@@ -15,7 +15,6 @@ import { formatAlgerianMobileDisplay } from '../profile/ProfilePage';
 import figmaHeaderLocation from '../../assets/figma/7090d04e-8d41-40c8-b456-e05a52238850.svg';
 import figmaHeaderBell from '../../assets/figma/f89c7e84-9e83-48fb-b4ac-fd06f441e9e7.svg';
 import figmaUnreadIndicator from '../../assets/figma/b3aca0f1-5226-4b0d-89ed-70ecc5b0568d.svg';
-import figmaPhotoDeProfil from '../../assets/figma/35776968-16f2-47d7-bee8-022b315658ba.png';
 import figmaShieldHeader from '../../assets/figma/77248eb1-eeba-4eec-a424-b3ffbf22693a.svg';
 import figmaLockIcon from '../../assets/figma/85235bb1-a3d2-41d9-bdd2-d6be3745813f.svg';
 import figmaSecurityShield from '../../assets/figma/8c8ce27c-9fc6-4174-89e1-8b8b160363f6.svg';
@@ -242,6 +241,14 @@ export const SecuritySettingsPage: React.FC = () => {
     }
   };
 
+  const displayName = user?.fullName || (user as any)?.name || 'Lydia Benali';
+  const initials =
+    displayName
+      .split(' ')
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((w: string) => w[0].toUpperCase())
+      .join('') || 'LB';
   const displayEmail = user?.email || 'lydia.benali@example.com';
   const userPhone = (user as any)?.phone || user?.phoneE164;
   const displayPhone = userPhone ? (userPhone.startsWith('+213') ? userPhone : `+213 ${formatAlgerianMobileDisplay(userPhone)}`) : '+213 663 488 312';
@@ -307,7 +314,7 @@ export const SecuritySettingsPage: React.FC = () => {
             {/* Circular User Avatar Photo (994:20868) */}
             <div
               onClick={() => navigate('/profile')}
-              className="relative size-[48px] rounded-full overflow-hidden shrink-0 bg-[#eef7ec] border border-black/5 shadow-xs cursor-pointer hover:opacity-90 transition flex items-center justify-center"
+              className="relative size-[48px] rounded-full overflow-hidden shrink-0 bg-[#0B2C25] text-white border border-black/5 shadow-xs cursor-pointer hover:opacity-90 transition flex items-center justify-center font-bold text-sm"
               data-node-id="994:20868"
               title="Mon profil"
             >
@@ -318,11 +325,7 @@ export const SecuritySettingsPage: React.FC = () => {
                   className="size-full object-cover rounded-full"
                 />
               ) : (
-                <img
-                  src={figmaPhotoDeProfil}
-                  alt="Avatar"
-                  className="size-full object-cover rounded-full"
-                />
+                <span>{initials}</span>
               )}
             </div>
           </div>

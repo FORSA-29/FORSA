@@ -1,26 +1,25 @@
+// frontend/src/features/settings/ModeSwitchPage.tsx
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import {
-  User,
-  Building,
-  Check,
-  ArrowRight,
-  X,
-  Repeat,
-  Info,
-  Clock,
-  AlertCircle,
-} from 'lucide-react';
 import {
   getCurrentUser,
   switchUserMode,
   AuthUser,
 } from '../auth/services/authService';
 
+// Official Figma SVGs (from 1:1876, 1:1933, 1:2069)
+import figmaBell from '../../assets/figma/9c2f9949-a296-44e8-9697-25437fc8d013.svg';
+import figmaUserIcon from '../../assets/figma/87780feb-713b-4dcc-bd85-afade5bac15c.svg';
+import figmaCheckIcon from '../../assets/figma/37420908-5c2a-4b22-ae0d-0a30c57a492f.svg';
+import figmaBuildingIcon from '../../assets/figma/92ea44f2-368f-47ab-8b87-67f6027d3d19.svg';
+import figmaSwapIcon from '../../assets/figma/98f8775f-b10b-456e-8a8f-acc34b68e3c4.svg';
+import figmaInfoIcon from '../../assets/figma/ba72f795-e986-49f5-be19-64a0ae9da1bc.svg';
+import figmaModalSwitchIcon from '../../assets/figma/6a155065-c0dd-4f46-87b7-3b8a2a652728.svg';
+import figmaModalCloseIcon from '../../assets/figma/0a3b1c18-9835-460d-bfdd-74511b4832d2.svg';
+
 export const ModeSwitchPage: React.FC = () => {
   const navigate = useNavigate();
   const [user, setUser] = useState<AuthUser | null>(null);
-  const [loading, setLoading] = useState(true);
   const [targetRole, setTargetRole] = useState<'CUSTOMER' | 'MERCHANT' | null>(null);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
   const [switching, setSwitching] = useState(false);
@@ -39,8 +38,6 @@ export const ModeSwitchPage: React.FC = () => {
             setUser(JSON.parse(cached));
           } catch {}
         }
-      } finally {
-        if (mounted) setLoading(false);
       }
     }
     loadUser();
@@ -54,11 +51,24 @@ export const ModeSwitchPage: React.FC = () => {
   const shopStatus = (user as any)?.shop?.status || (user as any)?.shopStatus || null;
   const isShopApproved = shopStatus === 'APPROVED' || isCurrentlyMerchant;
   const hasPendingShop = shopStatus === 'PENDING';
-  const hasRejectedShop = shopStatus === 'REJECTED';
+
+  const displayName = user?.fullName || (user as any)?.name || 'Lydia Benali';
+  const initials =
+    displayName
+      .split(' ')
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((w: string) => w[0].toUpperCase())
+      .join('') || 'LB';
+  const userAvatar = (user as any)?.avatarUrl || (user as any)?.photo || null;
 
   const handleRequestSwitch = (role: 'CUSTOMER' | 'MERCHANT') => {
     setError(null);
     if (role === 'MERCHANT' && !isShopApproved && !isCurrentlyMerchant) {
+      if (hasPendingShop) {
+        return;
+      }
+      navigate('/register/merchant/shop');
       return;
     }
     setTargetRole(role);
@@ -98,242 +108,256 @@ export const ModeSwitchPage: React.FC = () => {
 
   return (
     <div
-      className="min-h-screen bg-[#fffaf0] p-4 sm:p-6 md:p-10 font-poppins text-[#0B2C25]"
-      data-node-id="1155:25969"
+      className="w-full min-h-screen bg-[#fffaf0] font-poppins text-[#0B2C25] pb-[28px] pt-[30px] px-4 sm:px-[40px] select-none"
+      data-node-id="1:1876"
       data-name="Desktop · Mode — Passer en mode commerçant"
     >
-      <div className="max-w-5xl mx-auto space-y-8">
-        {/* En-tête */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4" data-node-id="1155:26118">
-          <div>
-            <h1 className="font-semibold text-3xl sm:text-[44px] text-[#0b2c25] leading-tight" data-node-id="1155:26119">
+      <div className="max-w-[1122px] mx-auto flex flex-col gap-[28px]">
+        {/* ── EN-TÊTE FIGMA (1:1899) ── */}
+        <div className="flex flex-col sm:flex-row items-start justify-between gap-[20px] w-full" data-node-id="1:1899" data-name="En-tête">
+          <div className="flex flex-col gap-[4px] items-start" data-node-id="1:1900">
+            <p className="font-normal text-[11px] text-[#0b2c25]" data-node-id="1:1901">
+              Mon espace / Mode d’utilisation
+            </p>
+            <h1 className="font-semibold text-[36px] sm:text-[48px] text-[#0b2c25] leading-tight" data-node-id="1:1902">
               Mode d’utilisation
             </h1>
-            <p className="text-base sm:text-xl text-[#0b2c25]/80 mt-1" data-node-id="1155:26120">
+            <p className="font-normal text-[16px] sm:text-[20px] text-[rgba(11,44,37,0.8)]" data-node-id="1:1903">
               Choisissez l’espace que vous souhaitez utiliser
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={() => navigate('/settings')}
-            className="self-start sm:self-auto border border-[#0b2c25]/30 hover:bg-stone-100 text-[#0b2c25] text-xs font-semibold px-4 py-2 rounded-full transition cursor-pointer"
-          >
-            ← Retour aux paramètres
-          </button>
+          <div className="flex items-center gap-[14px] shrink-0 self-start sm:self-center" data-node-id="1:1904">
+            {/* Cloche notification (1:1905) */}
+            <div
+              onClick={() => navigate('/notifications')}
+              className="size-[28px] flex items-center justify-center cursor-pointer hover:opacity-80 transition"
+              data-node-id="1:1905"
+              title="Notifications"
+            >
+              <img src={figmaBell} alt="" className="size-full" />
+            </div>
+
+            {/* Avatar utilisateur Figma (1:1906) */}
+            <div
+              onClick={() => navigate('/profile')}
+              className="size-[48px] rounded-full bg-[#0b2c25] text-white border border-[#dbf0dd] flex items-center justify-center overflow-hidden shrink-0 cursor-pointer hover:opacity-90 transition font-semibold text-[15px]"
+              data-node-id="1:1906"
+              title="Mon profil"
+            >
+              {userAvatar ? (
+                <img src={userAvatar} alt={displayName} className="size-full object-cover" />
+              ) : (
+                <span>{initials}</span>
+              )}
+            </div>
+          </div>
         </div>
 
+        {/* Message d'erreur éventuel */}
         {error && (
-          <div className="p-4 rounded-2xl bg-[#fdecea] border border-[#f2b8b3] text-[#b3261e] text-sm flex items-center gap-2">
-            <AlertCircle className="size-5 shrink-0" />
-            <span>{error}</span>
+          <div className="bg-[#fdecea] border border-[#f2b8b3] text-[#b3261e] p-4 rounded-[16px] text-sm font-medium">
+            {error}
           </div>
         )}
 
-        {/* Grille des 2 Options (Client vs Commerçant) */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-7 items-stretch" data-node-id="1155:26129">
-          {/* Option Client */}
+        {/* ── OPTIONS DE MODE FIGMA (1:1908) ── */}
+        <div className="flex flex-col md:flex-row gap-[28px] items-stretch w-full" data-node-id="1:1908" data-name="Options">
+          {/* OPTION 1 : MODE CLIENT (1:1909) */}
           <div
-            className={`rounded-[24px] p-7 sm:p-8 flex flex-col justify-between transition-all ${
+            className={`flex-1 rounded-[24px] p-[28px] flex flex-col justify-between gap-[16px] transition-all shadow-xs ${
               !isCurrentlyMerchant
-                ? 'bg-[#eef7ec] border-2 border-[#17664e] shadow-xs'
-                : 'bg-white border-[1.5px] border-[#dbf0dd] shadow-xs'
+                ? 'bg-[#eef7ec] border-2 border-[#17664e]'
+                : 'bg-white border-[1.5px] border-[#dbf0dd]'
             }`}
-            data-node-id="1155:26130"
+            data-node-id="1:1909"
+            data-name="Option — client"
           >
-            <div>
-              <div className="flex items-center justify-between mb-4">
-                <div className="size-12 rounded-full bg-white border border-[#e8ebdf] flex items-center justify-center text-[#17664e]">
-                  <User className="size-6" />
+            <div className="flex flex-col gap-[16px]">
+              <div className="flex items-center justify-between w-full" data-node-id="1:1910">
+                <div className={`p-[12px] rounded-full border border-[#e8ebdf] flex items-center justify-center shrink-0 ${!isCurrentlyMerchant ? 'bg-white' : 'bg-[#eef7ec]'}`} data-node-id="1:1911">
+                  <img src={figmaUserIcon} alt="" className="size-[24px]" />
                 </div>
                 {!isCurrentlyMerchant && (
-                  <span className="bg-[#17664e] text-white rounded-full px-3 py-1 text-xs font-medium" data-node-id="1155:26137">
-                    Mode actuel
-                  </span>
+                  <div className="bg-[#17664e] px-[12px] py-[5px] rounded-full shrink-0" data-node-id="1:1913">
+                    <p className="font-medium text-[12px] text-white whitespace-nowrap" data-node-id="1:1914">
+                      Mode actuel
+                    </p>
+                  </div>
                 )}
               </div>
 
-              <h2 className="font-medium text-2xl text-[#0b2c25] mb-2" data-node-id="1155:26139">
+              <h2 className="font-medium text-[20px] text-[#0b2c25]" data-node-id="1:1915">
                 Mode client
               </h2>
-              <p className="text-sm text-[#0b2c25]/70 leading-relaxed mb-6" data-node-id="1155:26140">
-                Trouvez des invendus près de vous, réservez en ligne et retirez en magasin à prix réduit.
+
+              <p className="font-normal text-[14px] leading-[22px] text-[rgba(11,44,37,0.7)]" data-node-id="1:1916">
+                Trouvez des invendus près de vous, réservez en ligne et retirez en magasin.
               </p>
             </div>
 
-            <div className="pt-4 border-t border-[#dbf0dd]/60">
+            <div className="pt-2">
               {!isCurrentlyMerchant ? (
-                <div className="flex items-center gap-2 text-[#17664e] font-medium text-sm py-2">
-                  <Check className="size-4.5" />
-                  <span>Vous utilisez actuellement cet espace</span>
+                <div className="flex items-center gap-[8px] w-full" data-node-id="1:1917">
+                  <img src={figmaCheckIcon} alt="" className="size-[18px] shrink-0" />
+                  <p className="font-medium text-[13px] text-[#17664e] whitespace-nowrap" data-node-id="1:1919">
+                    Vous utilisez actuellement cet espace
+                  </p>
                 </div>
               ) : (
                 <button
                   type="button"
                   onClick={() => handleRequestSwitch('CUSTOMER')}
-                  className="w-full sm:w-auto px-6 py-3.5 rounded-2xl bg-[#0b2c25] hover:bg-[#12443a] text-white font-medium text-sm flex items-center justify-center gap-2 transition-all cursor-pointer shadow-xs active:scale-98"
+                  className="bg-[#0b2c25] hover:bg-[#17664e] transition-colors text-white font-medium text-[15px] px-[26px] py-[14px] rounded-[14px] flex items-center justify-center gap-[10px] w-fit cursor-pointer shadow-xs"
                 >
-                  <Repeat className="size-4" />
-                  <span>Passer en mode client</span>
+                  <img src={figmaSwapIcon} alt="" className="size-[18px]" />
+                  <span>Revenir en mode client</span>
                 </button>
               )}
             </div>
           </div>
 
-          {/* Option Commerçant */}
+          {/* OPTION 2 : MODE COMMERÇANT (1:1920) */}
           <div
-            className={`rounded-[24px] p-7 sm:p-8 flex flex-col justify-between transition-all ${
+            className={`flex-1 rounded-[24px] p-[28px] flex flex-col justify-between gap-[16px] transition-all shadow-xs ${
               isCurrentlyMerchant
-                ? 'bg-[#eef7ec] border-2 border-[#17664e] shadow-xs'
-                : 'bg-white border-[1.5px] border-[#dbf0dd] shadow-xs'
+                ? 'bg-[#eef7ec] border-2 border-[#17664e]'
+                : 'bg-white border-[1.5px] border-[#dbf0dd]'
             }`}
-            data-node-id="1155:26147"
+            data-node-id="1:1920"
+            data-name="Option — commerçant"
           >
-            <div>
-              <div className="flex items-center justify-between mb-4">
-                <div className="size-12 rounded-full bg-[#eef7ec] border border-[#e8ebdf] flex items-center justify-center text-[#17664e]">
-                  <Building className="size-6" />
+            <div className="flex flex-col gap-[16px]">
+              <div className="flex items-center justify-between w-full" data-node-id="1:1921">
+                <div className={`p-[12px] rounded-full border border-[#e8ebdf] flex items-center justify-center shrink-0 ${isCurrentlyMerchant ? 'bg-white' : 'bg-[#eef7ec]'}`} data-node-id="1:1922">
+                  <img src={figmaBuildingIcon} alt="" className="size-[24px]" />
                 </div>
-                {isCurrentlyMerchant ? (
-                  <span className="bg-[#17664e] text-white rounded-full px-3 py-1 text-xs font-medium">
-                    Mode actuel
-                  </span>
-                ) : hasPendingShop ? (
-                  <span className="bg-[#fff4dc] text-[#8a5a00] border border-[#ffd580] rounded-full px-3 py-1 text-xs font-medium flex items-center gap-1">
-                    <Clock className="size-3" />
-                    En attente de validation
-                  </span>
-                ) : null}
+                {isCurrentlyMerchant && (
+                  <div className="bg-[#17664e] px-[12px] py-[5px] rounded-full shrink-0">
+                    <p className="font-medium text-[12px] text-white whitespace-nowrap">
+                      Mode actuel
+                    </p>
+                  </div>
+                )}
               </div>
 
-              <h2 className="font-medium text-2xl text-[#0b2c25] mb-2" data-node-id="1155:26157">
+              <h2 className="font-medium text-[20px] text-[#0b2c25]" data-node-id="1:1924">
                 Mode commerçant
               </h2>
-              <p className="text-sm text-[#0b2c25]/70 leading-relaxed mb-6" data-node-id="1155:26158">
-                Publiez vos invendus, suivez vos réservations, mettez à jour votre boutique et consultez vos avis.
+
+              <p className="font-normal text-[14px] leading-[22px] text-[rgba(11,44,37,0.7)]" data-node-id="1:1925">
+                Publiez vos invendus, suivez vos réservations et consultez vos avis.
               </p>
             </div>
 
-            <div className="pt-4 border-t border-[#dbf0dd]/60">
+            <div className="pt-2">
               {isCurrentlyMerchant ? (
-                <div className="flex items-center gap-2 text-[#17664e] font-medium text-sm py-2">
-                  <Check className="size-4.5" />
-                  <span>Vous utilisez actuellement cet espace</span>
+                <div className="flex items-center gap-[8px] w-full">
+                  <img src={figmaCheckIcon} alt="" className="size-[18px] shrink-0" />
+                  <p className="font-medium text-[13px] text-[#17664e] whitespace-nowrap">
+                    Vous utilisez actuellement cet espace
+                  </p>
                 </div>
-              ) : isShopApproved ? (
-                <button
-                  type="button"
-                  onClick={() => handleRequestSwitch('MERCHANT')}
-                  className="w-full sm:w-auto px-6 py-3.5 rounded-2xl bg-[#0b2c25] hover:bg-[#12443a] text-white font-medium text-sm flex items-center justify-center gap-2 transition-all cursor-pointer shadow-xs active:scale-98"
-                  data-node-id="1155:26159"
-                >
-                  <Repeat className="size-4" />
-                  <span>Passer en mode commerçant</span>
-                </button>
+              ) : hasPendingShop ? (
+                <div className="bg-[#fef9c3] border border-[#fde047] text-[#854d0e] px-[18px] py-[12px] rounded-[14px] text-[13px] font-medium flex items-center gap-2">
+                  <span>Boutique en attente de validation</span>
+                </div>
               ) : (
                 <button
                   type="button"
-                  onClick={() => {
-                    if (hasPendingShop || hasRejectedShop) {
-                      navigate('/merchant/status');
-                    } else {
-                      navigate('/register');
-                    }
-                  }}
-                  className="w-full sm:w-auto px-6 py-3.5 rounded-2xl border-[1.5px] border-[#0b2c25] text-[#0b2c25] font-medium text-sm flex items-center justify-center gap-2 transition-all cursor-pointer hover:bg-stone-50"
+                  onClick={() => handleRequestSwitch('MERCHANT')}
+                  className="bg-[#0b2c25] hover:bg-[#17664e] transition-colors text-white font-medium text-[15px] px-[26px] py-[14px] rounded-[14px] flex items-center justify-center gap-[10px] w-fit cursor-pointer shadow-xs"
+                  data-node-id="1:1926"
                 >
-                  <span>
-                    {hasPendingShop || hasRejectedShop ? 'Voir le statut de la boutique' : 'Créer un compte commerçant'}
-                  </span>
-                  <ArrowRight className="size-4" />
+                  <img src={figmaSwapIcon} alt="" className="size-[18px]" data-node-id="1:1927" />
+                  <span data-node-id="1:1928">Passer en mode commerçant</span>
                 </button>
               )}
             </div>
           </div>
         </div>
 
-        {/* Bannière info */}
+        {/* ── BANNIÈRE INFO FIGMA (1:1929) ── */}
         <div
-          className="bg-[#eef7ec] border border-[#dbf0dd] rounded-2xl p-5 flex items-start gap-3.5 shadow-xs"
-          data-node-id="1155:26167"
+          className="bg-[#eef7ec] border border-[#e8ebdf] rounded-[16px] p-[18px] flex items-center gap-[14px] w-full shadow-xs"
+          data-node-id="1:1929"
+          data-name="Bannière — info"
         >
-          <div className="size-8 rounded-full bg-white flex items-center justify-center text-[#17664e] shrink-0 mt-0.5">
-            <Info className="size-4.5" />
-          </div>
-          <p className="text-sm text-[#17664e] font-medium leading-relaxed" data-node-id="1155:26174">
-            Vos informations de profil et votre historique sont conservés lorsque vous changez de mode d'utilisation.
+          <img src={figmaInfoIcon} alt="" className="size-[22px] shrink-0" data-node-id="1:1930" />
+          <p className="font-semibold text-[15px] text-[#17664e]" data-node-id="1:1932">
+            Vos informations de profil et votre historique sont conservés quand vous changez de mode.
           </p>
         </div>
       </div>
 
-      {/* MODALE CENTRÉE FIGMA (1155:26176) */}
+      {/* ── MODALE DE CONFIRMATION FIGMA (1:1991 / 1:2069) ── */}
       {showConfirmModal && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs font-poppins"
-          data-node-id="1155:26175"
-        >
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div
-            className="backdrop-blur-[20px] bg-white/95 border-[1.2px] border-[rgba(255,255,255,0.7)] rounded-[24px] p-7 sm:p-8 max-w-[560px] w-full shadow-2xl relative animate-scale-in flex flex-col gap-5"
-            data-node-id="1155:26176"
+            className="fixed inset-0 bg-black/50 transition-opacity animate-fade-in"
+            onClick={() => !switching && setShowConfirmModal(false)}
+            data-node-id="1:1990"
+          />
+
+          <div
+            className="relative bg-white rounded-[24px] p-[32px] w-full max-w-[560px] shadow-[0px_12px_20px_rgba(0,0,0,0.18)] flex flex-col gap-[18px] z-10 animate-scale-up"
+            data-node-id="1:1991"
+            data-name="Modale"
           >
-            {/* Top row with badge and close button */}
-            <div className="flex items-center justify-between" data-node-id="1155:26177">
-              <div
-                className="size-14 rounded-full bg-[#eef7ec] flex items-center justify-center text-[#17664e]"
-                data-node-id="1155:26178"
-              >
-                <Repeat className="size-6" />
+            {/* En-tête modale */}
+            <div className="flex items-start justify-between w-full" data-node-id="1:1992">
+              <div className="size-[56px] rounded-full bg-[#eef7ec] flex items-center justify-center p-[14px] shrink-0" data-node-id="1:1993">
+                <img src={figmaModalSwitchIcon} alt="" className="size-[28px]" />
               </div>
 
               <button
                 type="button"
                 onClick={() => !switching && setShowConfirmModal(false)}
-                className="size-10 rounded-full border border-[#e8ebdf] flex items-center justify-center text-stone-500 hover:text-stone-800 hover:bg-stone-50 cursor-pointer transition-colors"
-                data-node-id="1155:26185"
-                aria-label="Fermer"
+                className="size-[38px] rounded-full border border-[#e8ebdf] hover:bg-stone-100 flex items-center justify-center transition cursor-pointer"
+                data-node-id="1:1995"
+                title="Fermer"
               >
-                <X className="size-5" />
+                <img src={figmaModalCloseIcon} alt="" className="size-[16px]" />
               </button>
             </div>
 
-            {/* Titre & Sous-titre */}
-            <div>
-              <h3 className="font-semibold text-2xl text-[#0b2c25] leading-tight mb-2" data-node-id="1155:26189">
-                {targetRole === 'MERCHANT' ? 'Passer en mode commerçant ?' : 'Passer en mode client ?'}
-              </h3>
-              <p className="text-[15px] text-[#0b2c25]/75 leading-relaxed" data-node-id="1155:26190">
-                {targetRole === 'MERCHANT'
-                  ? 'Vous accéderez à votre tableau de bord commerçant : offres, réservations et avis. Vous pourrez revenir en mode client à tout moment.'
-                  : 'Vous accéderez à l’espace client : découvrez les invendus disponibles autour de vous, réservez vos paniers et suivez vos commandes.'}
-              </p>
-            </div>
+            {/* Titre & Description */}
+            <h3 className="font-semibold text-[24px] text-[#0b2c25]" data-node-id="1:1997">
+              {targetRole === 'MERCHANT' ? 'Passer en mode commerçant ?' : 'Revenir en mode client ?'}
+            </h3>
+
+            <p className="font-normal text-[15px] leading-[24px] text-[rgba(11,44,37,0.7)]" data-node-id="1:1998">
+              {targetRole === 'MERCHANT'
+                ? 'Vous accéderez à votre tableau de bord commerçant : offres, réservations et avis. Vous pourrez revenir en mode client à tout moment.'
+                : 'Vous accéderez à votre espace client : recherche d’offres, réservations et commerces favoris. Vous pourrez repasser en mode commerçant à tout moment.'}
+            </p>
 
             {/* Actions */}
-            <div className="flex items-center justify-end gap-3 pt-4 border-t border-stone-100" data-node-id="1155:26191">
+            <div className="flex items-center justify-end gap-[12px] w-full pt-2" data-node-id="1:1999">
               <button
                 type="button"
-                disabled={switching}
                 onClick={() => setShowConfirmModal(false)}
-                className="px-6 py-3.5 rounded-[14px] border-[1.5px] border-[#0b2c25] text-[#0b2c25] text-[15px] font-medium hover:bg-stone-50 cursor-pointer transition-all"
-                data-node-id="1155:26192"
+                disabled={switching}
+                className="border border-[#0b2c25] hover:bg-[#ebeee1] text-[#0b2c25] font-medium text-[15px] px-[26px] py-[14px] rounded-[14px] transition cursor-pointer"
+                data-node-id="1:2000"
               >
                 Annuler
               </button>
 
               <button
                 type="button"
-                disabled={switching}
                 onClick={handleConfirmSwitch}
-                className="px-6 py-3.5 rounded-[14px] bg-[#0b2c25] hover:bg-[#12443a] text-white text-[15px] font-medium flex items-center gap-2 cursor-pointer transition-all shadow-xs active:scale-98"
-                data-node-id="1155:26194"
+                disabled={switching}
+                className="bg-[#0b2c25] hover:bg-[#17664e] text-white font-medium text-[15px] px-[26px] py-[14px] rounded-[14px] flex items-center justify-center gap-[10px] transition cursor-pointer shadow-xs disabled:opacity-50"
+                data-node-id="1:2002"
               >
-                <Repeat className="size-4" />
+                <img src={figmaSwapIcon} alt="" className="size-[18px]" />
                 <span>
                   {switching
-                    ? 'Bascule en cours...'
+                    ? 'Basculement...'
                     : targetRole === 'MERCHANT'
                     ? 'Passer en mode commerçant'
-                    : 'Passer en mode client'}
+                    : 'Revenir en mode client'}
                 </span>
               </button>
             </div>
@@ -343,3 +367,5 @@ export const ModeSwitchPage: React.FC = () => {
     </div>
   );
 };
+
+export default ModeSwitchPage;

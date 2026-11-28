@@ -10,13 +10,13 @@ import {
 } from 'lucide-react';
 import { logout } from '../../auth/services/authService';
 
-import figmaHomeIcon from '../../../assets/figma/4b82e5be-86c0-40c7-9e52-97e793808bf5.svg';
-import figmaMapIcon from '../../../assets/figma/21debbb3-ef5c-4a51-bf86-52e33289aced.svg';
-import figmaTicketIcon from '../../../assets/figma/bc9d9495-4b7c-4de4-a3f6-befd0bb44c5e.svg';
-import figmaNotifIcon from '../../../assets/figma/5b4553d3-2480-4d27-906c-3a1654a6c974.svg';
-import figmaUserIcon from '../../../assets/figma/3e209f7a-36eb-4328-8106-fece9eea4b35.svg';
-import figmaLeafIcon from '../../../assets/figma/2f1b04a9-d8a3-46c2-b237-44514279d9aa.svg';
-import figmaLogoutIcon from '../../../assets/figma/26ef9135-d05c-4ecc-ac3c-d97809deaa27.svg';
+import figmaHomeIcon from '../../../assets/figma/9e225c0b-6f87-4cb1-876e-9ea6af6f371e.svg';
+import figmaMapIcon from '../../../assets/figma/ddf326c2-b2dd-4123-a59a-3b82fac59a37.svg';
+import figmaTicketIcon from '../../../assets/figma/f0618755-608f-4874-a5c7-e017f510e768.svg';
+import figmaNotifIcon from '../../../assets/figma/a7a4461d-7dcd-4c2f-9cac-c0d6f9f7b534.svg';
+import figmaUserIcon from '../../../assets/figma/f9c4915d-f279-49a6-8045-cf83c226b9bc.svg';
+import figmaLeafIcon from '../../../assets/figma/fddc3609-4d24-437e-b327-f1036246a5b6.svg';
+import figmaLogoutIcon from '../../../assets/figma/b29d6bc4-ca93-4183-b306-8010498adafb.svg';
 
 interface SidebarItem {
   label: string;
@@ -77,7 +77,7 @@ export const MerchantSidebar: React.FC<MerchantSidebarProps> = ({
             FORSA
           </Link>
 
-          {/* Navigation */}
+          {/* Navigation (Figma 1:18095 / 72:20540) */}
           <nav className="mt-[60px] flex flex-col gap-[3px] pl-[20px]" data-node-id="72:20540">
             {CLIENT_ITEMS.map((item) => {
               const isProfileActive =
@@ -90,34 +90,53 @@ export const MerchantSidebar: React.FC<MerchantSidebarProps> = ({
               const isActive = isProfileActive || isStandardActive;
 
               return (
-                <NavLink
-                  key={item.label}
-                  to={item.to || '/'}
-                  className={`relative flex items-center gap-[9px] h-[60px] pl-[55px] pr-[16px] transition-colors ${
-                    isActive
-                      ? 'bg-[#fffaf0] rounded-l-[30px] text-[#0b2c25]'
-                      : 'text-white hover:bg-white/10 rounded-l-[30px]'
-                  }`}
-                >
-                  {/* Icône SVG officielle Figma */}
-                  <div className="size-[18px] shrink-0 flex items-center justify-center">
-                    <img
-                      src={item.svgIcon}
-                      alt=""
-                      className={`size-[18px] object-contain ${
-                        isActive ? 'brightness-0' : 'brightness-0 invert'
-                      }`}
-                    />
-                  </div>
+                <div key={item.label} className="relative w-full">
+                  {/* Filet concave supérieur quand actif */}
+                  {isActive && (
+                    <div className="absolute -top-[24px] right-0 w-[24px] h-[24px] pointer-events-none z-10">
+                      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" className="size-full block">
+                        <path d="M24 0V24H0C13.2548 24 24 13.2548 24 0Z" fill="#fffaf0" />
+                      </svg>
+                    </div>
+                  )}
 
-                  <span
-                    className={`font-semibold text-[13.87px] leading-normal whitespace-nowrap ${
-                      isActive ? 'text-[#0b2c25]' : 'text-white'
+                  <NavLink
+                    to={item.to || '/'}
+                    className={`relative flex items-center gap-[9px] h-[60px] pl-[35px] pr-[16px] transition-colors ${
+                      isActive
+                        ? 'bg-[#fffaf0] rounded-l-[30px] text-[#0b2c25] z-10'
+                        : 'text-white hover:bg-white/5 rounded-l-[30px]'
                     }`}
                   >
-                    {item.label}
-                  </span>
-                </NavLink>
+                    {/* Icône SVG officielle Figma */}
+                    <div className="size-[18px] shrink-0 flex items-center justify-center">
+                      <img
+                        src={item.svgIcon}
+                        alt=""
+                        className={`size-[18px] object-contain ${
+                          isActive ? 'brightness-0' : 'brightness-0 invert'
+                        }`}
+                      />
+                    </div>
+
+                    <span
+                      className={`font-semibold text-[13.87px] leading-normal whitespace-nowrap ${
+                        isActive ? 'text-[#0b2c25]' : 'text-white'
+                      }`}
+                    >
+                      {item.label}
+                    </span>
+                  </NavLink>
+
+                  {/* Filet concave inférieur quand actif */}
+                  {isActive && (
+                    <div className="absolute -bottom-[24px] right-0 w-[24px] h-[24px] pointer-events-none z-10">
+                      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" className="size-full block">
+                        <path d="M0 0H24V24C24 10.7452 13.2548 0 0 0Z" fill="#fffaf0" />
+                      </svg>
+                    </div>
+                  )}
+                </div>
               );
             })}
           </nav>

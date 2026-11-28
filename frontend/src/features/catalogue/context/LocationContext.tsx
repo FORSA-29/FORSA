@@ -19,9 +19,10 @@ interface LocationContextType {
 }
 
 const DEFAULT_LOCATION: UserLocation = {
-  lat: 36.7725,
-  lng: 3.0588,
-  label: 'Alger Centre, Alger',
+  lat: 36.7186,
+  lng: 3.0034,
+  label: 'Draria, Alger',
+  radiusKm: 10,
 };
 
 const LocationContext = createContext<LocationContextType | undefined>(undefined);
@@ -31,10 +32,33 @@ export const LocationProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     const saved = localStorage.getItem('forsa_user_location');
     if (saved) {
       try {
-        return JSON.parse(saved);
+        const parsed = JSON.parse(saved);
+        if (parsed.label) {
+          return {
+            lat: parsed.lat || 36.7186,
+            lng: parsed.lng || 3.0034,
+            label: parsed.label,
+            radiusKm: parsed.radiusKm || 10,
+          };
+        }
       } catch {
-        return DEFAULT_LOCATION;
+        // fallback
       }
+    }
+    const userSaved = localStorage.getItem('forsa_user');
+    if (userSaved) {
+      try {
+        const u = JSON.parse(userSaved);
+        const pref = u.preferences?.preferredLocation || u.preferredLocation;
+        if (pref) {
+          return {
+            lat: 36.7186,
+            lng: 3.0034,
+            label: pref,
+            radiusKm: u.preferences?.searchRadiusKm || 10,
+          };
+        }
+      } catch {}
     }
     return DEFAULT_LOCATION;
   });
@@ -43,8 +67,29 @@ export const LocationProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [permissionRequested, setPermissionRequested] = useState(false);
 
   const setLocation = (loc: UserLocation) => {
-    setLocationState(loc);
-    localStorage.setItem('forsa_user_location', JSON.stringify(loc));
+    const fullLoc: UserLocation = {
+      lat: loc.lat || 36.7186,
+      lng: loc.lng || 3.0034,
+      label: loc.label || 'Draria, Alger',
+      radiusKm: loc.radiusKm || 10,
+    };
+    setLocationState(fullLoc);
+    localStorage.setItem('forsa_user_location', JSON.stringify(fullLoc));
+
+    // Synchronisation automatique dans forsa_user
+    const userSaved = localStorage.getItem('forsa_user');
+    if (userSaved) {
+      try {
+        const u = JSON.parse(userSaved);
+        u.preferences = {
+          ...(u.preferences || {}),
+          preferredLocation: fullLoc.label,
+          searchRadiusKm: fullLoc.radiusKm,
+        };
+        u.preferredLocation = fullLoc.label;
+        localStorage.setItem('forsa_user', JSON.stringify(u));
+      } catch {}
+    }
   };
 
   const requestCurrentPosition = async (): Promise<void> => {

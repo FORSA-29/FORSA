@@ -362,7 +362,11 @@ export const LocationPage: React.FC = () => {
         setUserInitials(inits || 'HH');
 
         const pic = u.avatarUrl || u.profile_picture_url || u.avatar;
-        if (pic) setUserAvatar(pic);
+        if (pic && !pic.includes('07bc5241') && !pic.includes('35776968') && !pic.includes('d40ed88d') && !pic.includes('811_img') && !pic.includes('825_img')) {
+          setUserAvatar(pic);
+        } else {
+          setUserAvatar(null);
+        }
 
         const prefLoc = u.preferences?.preferredLocation || u.preferredLocation;
         if (prefLoc) setAddress(prefLoc);
@@ -886,7 +890,7 @@ export const LocationPage: React.FC = () => {
                 {/* Séparateur (1:17659) */}
                 <div className="h-px bg-[#0b2c25]/20 w-full my-1" data-node-id="1:17659" />
 
-                {/* Option 3 : Choisir une ville (1:17660) : Icône renversée corrigée avec rotate-180 */}
+                {/* Option 3 : Choisir une ville (1:17660) */}
                 <button
                   type="button"
                   onClick={() => setShowWilayaModal(true)}
@@ -894,7 +898,7 @@ export const LocationPage: React.FC = () => {
                   data-node-id="1:17660"
                 >
                   <div className="size-[40px] rounded-[14px] bg-[#ebeee1] flex items-center justify-center shrink-0" data-node-id="1:17661">
-                    <img src={figmaRowBuilding} alt="" className="size-[18px] transform rotate-180" data-node-id="1:17662" />
+                    <img src={figmaRowBuilding} alt="" className="size-[18px]" data-node-id="1:17662" />
                   </div>
                   <div className="flex-1 min-w-0" data-node-id="1:17663">
                     <p className="text-[15px] font-medium text-[#0b2c25]" data-node-id="1:17664">
@@ -909,7 +913,7 @@ export const LocationPage: React.FC = () => {
               </div>
             </div>
 
-            {/* SECTION 3 : Rayon de recherche (Figma 1:17667) : Icône renversée corrigée avec rotate-180 */}
+            {/* SECTION 3 : Rayon de recherche (Figma 1:17667) */}
             <div
               className="bg-white border-[1.5px] border-[#dbf0dd] rounded-[24px] p-[18px] flex flex-col gap-[14px] shadow-xs"
               data-node-id="1:17667"
@@ -918,7 +922,7 @@ export const LocationPage: React.FC = () => {
               {/* En-tête (1:17668) */}
               <div className="flex items-center gap-[12px] w-full" data-node-id="1:17668">
                 <div className="size-[40px] rounded-full bg-[#eef7ec] border border-[#235347] flex items-center justify-center shrink-0" data-node-id="1:17669">
-                  <img src={figmaRadiusCityIcon} alt="" className="size-[20px] transform rotate-180" data-node-id="1:17670" />
+                  <img src={figmaRadiusCityIcon} alt="" className="size-[20px]" data-node-id="1:17670" />
                 </div>
                 <h3 className="text-[15px] font-semibold text-[#0b2c25]" data-node-id="1:17671">
                   Rayon de recherche
@@ -943,7 +947,16 @@ export const LocationPage: React.FC = () => {
                     min="1"
                     max="50"
                     value={radiusKm}
-                    onChange={(e) => setRadiusKm(Number(e.target.value))}
+                    onChange={(e) => {
+                      const r = Number(e.target.value);
+                      setRadiusKm(r);
+                      setLocation({
+                        lat: coordinates[0],
+                        lng: coordinates[1],
+                        label: address,
+                        radiusKm: r,
+                      });
+                    }}
                     className="w-full accent-[#0b2c25] h-[6px] bg-[#ebeee1] rounded-[3px] appearance-none cursor-pointer"
                   />
                 </div>
@@ -1364,7 +1377,7 @@ export const LocationPage: React.FC = () => {
             <div className="flex items-start justify-between w-full">
               <div className="flex items-center gap-[12px]">
                 <div className="size-[40px] rounded-full bg-[#eef7ec] border border-[#235347] flex items-center justify-center shrink-0">
-                  <img src={figmaRowBuilding} alt="" className="size-[20px] transform rotate-180" />
+                  <img src={figmaRowBuilding} alt="" className="size-[20px]" />
                 </div>
                 <div>
                   <h3 className="text-[18px] font-semibold text-[#0b2c25]">Choisir une wilaya</h3>

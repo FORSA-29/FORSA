@@ -1,321 +1,422 @@
-import React, { useState } from 'react';
+// frontend/src/features/settings/AccountDangerPage.tsx
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import {
-  PauseCircle,
-  Trash2,
-  AlertTriangle,
-  AlertCircle,
-  ArrowLeft,
-  Info,
-  CheckCircle2,
-  X,
-  Lock,
-} from 'lucide-react';
+import { getCurrentUser, logout, AuthUser } from '../auth/services/authService';
+
+// Official Figma SVGs (from 1:2263, 1:2319)
+import figmaBell from '../../assets/figma/9c2f9949-a296-44e8-9697-25437fc8d013.svg';
+import figmaPauseBadge from '../../assets/figma/b90f4f79-7244-4fb1-945e-ed078cc47107.svg';
+import figmaPauseBtn from '../../assets/figma/f1e4ef56-1bcc-411c-a1ce-1b07bd2714ba.svg';
+import figmaTrashBadgeRed from '../../assets/figma/2eea3609-3a8c-4347-880c-5c1b61278ff1.svg';
+import figmaTrashBtnRed from '../../assets/figma/8159cd91-6643-43b5-a95c-46dfb5affcf5.svg';
+import figmaInfoIcon from '../../assets/figma/67487f84-609b-4957-abb8-d81a9378bc31.svg';
+import figmaModalClose from '../../assets/figma/0a3b1c18-9835-460d-bfdd-74511b4832d2.svg';
+import figmaModalAlertIcon from '../../assets/figma/a242038e-956b-43ea-ad70-85bce35baade.svg';
+import figmaModalLockIcon from '../../assets/figma/86618de6-deff-43d3-9dea-60488f437e3d.svg';
+import figmaModalTickIcon from '../../assets/figma/845d55cc-d40d-4bf4-bdff-0479fbcee714.svg';
+import figmaModalTrashDelete from '../../assets/figma/8c3b66b5-35e1-4b1b-9a27-5ac5e4e84a4a.svg';
 
 export const AccountDangerPage: React.FC = () => {
   const navigate = useNavigate();
-  const [showDeactivateDialog, setShowDeactivateDialog] = useState(false);
-  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [showDeactivateModal, setShowDeactivateModal] = useState(false);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [confirmCheckbox, setConfirmCheckbox] = useState(false);
+  const [passwordInput, setPasswordInput] = useState('');
+  const [passwordError, setPasswordError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
 
-  // Simulation état : commerçant avec commandes ou réservations en cours
-  const [hasActiveOrders, setHasActiveOrders] = useState(true);
+  useEffect(() => {
+    let mounted = true;
+    async function loadUser() {
+      try {
+        const u = await getCurrentUser();
+        if (mounted) setUser(u);
+      } catch {
+        const cached = localStorage.getItem('forsa_user');
+        if (cached && mounted) {
+          try {
+            setUser(JSON.parse(cached));
+          } catch {}
+        }
+      }
+    }
+    loadUser();
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const displayName = user?.fullName || (user as any)?.name || 'Lydia Benali';
+  const initials =
+    displayName
+      .split(' ')
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((w: string) => w[0].toUpperCase())
+      .join('') || 'LB';
+  const userAvatar = (user as any)?.avatarUrl || (user as any)?.photo || null;
+
+  const handleDeactivate = async () => {
+    setSubmitting(true);
+    try {
+      await logout();
+      navigate('/login');
+    } catch {
+      navigate('/login');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleDeleteAccount = async () => {
+    if (!confirmCheckbox) return;
+    if (!passwordInput.trim()) {
+      setPasswordError('Veuillez saisir votre mot de passe pour confirmer la suppression.');
+      return;
+    }
+    setSubmitting(true);
+    setPasswordError(null);
+    try {
+      // Nettoyage local et déconnexion
+      localStorage.removeItem('forsa_user');
+      localStorage.removeItem('forsa_auth_token');
+      await logout();
+      navigate('/login');
+    } catch {
+      navigate('/login');
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   return (
     <div
-      className="min-h-screen bg-[#fffaf0] p-4 sm:p-6 md:p-10 font-poppins text-[#0B2C25]"
-      data-node-id="1156:26272"
+      className="w-full min-h-screen bg-[#fffaf0] font-poppins text-[#0B2C25] pb-[28px] pt-[30px] px-4 sm:px-[40px] select-none"
+      data-node-id="1:2263"
       data-name="Desktop · Compte — Zone sensible"
     >
-      <div className="max-w-4xl mx-auto space-y-6">
-        {/* Fil d'ariane & En-tête */}
-        <div>
-          <button
-            type="button"
-            onClick={() => navigate('/settings')}
-            className="inline-flex items-center gap-1.5 text-xs text-[#0b2c25]/70 hover:text-[#0b2c25] mb-2 cursor-pointer transition-colors"
-          >
-            <ArrowLeft className="size-3.5" />
-            <span>Mon compte / Paramètres / Gestion du compte</span>
-          </button>
+      <div className="max-w-[1122px] mx-auto flex flex-col gap-[28px]">
+        {/* ── EN-TÊTE FIGMA (1:2286) ── */}
+        <div className="flex flex-col sm:flex-row items-start justify-between gap-[20px] w-full" data-node-id="1:2286" data-name="En-tête">
+          <div className="flex flex-col gap-[4px] items-start" data-node-id="1:2287">
+            <p className="font-normal text-[11px] text-[#0b2c25]" data-node-id="1:2288">
+              Mon espace / Gérer mon compte
+            </p>
+            <h1 className="font-semibold text-[36px] sm:text-[48px] text-[#0b2c25] leading-tight" data-node-id="1:2289">
+              Gérer mon compte
+            </h1>
+            <p className="font-normal text-[16px] sm:text-[20px] text-[rgba(11,44,37,0.8)]" data-node-id="1:2290">
+              Désactivez ou supprimez votre compte FORSA
+            </p>
+          </div>
 
-          <h1 className="font-semibold text-3xl sm:text-4xl text-[#0b2c25]">
-            Gérer mon compte
-          </h1>
-          <p className="text-sm sm:text-base text-[#0b2c25]/75 mt-1">
-            Désactivez ou supprimez définitivement votre compte FORSA
-          </p>
-        </div>
-
-        {/* Bannière Blocage : Suppression impossible si commandes en cours */}
-        {hasActiveOrders && (
-          <div
-            className="p-5 sm:p-6 rounded-[20px] bg-[#fdecea] border border-[#f2b8b3] text-[#b3261e] flex flex-col sm:flex-row items-start gap-4 shadow-xs animate-fade-in"
-            data-node-id="1156:26649"
-            data-name="Bannière — Suppression impossible (commandes en cours)"
-          >
-            <div className="size-10 rounded-full bg-white/80 flex items-center justify-center shrink-0 text-[#b3261e] shadow-xs">
-              <AlertTriangle className="size-5" />
+          <div className="flex items-center gap-[14px] shrink-0 self-start sm:self-center" data-node-id="1:2291">
+            {/* Cloche notification (1:2292) */}
+            <div
+              onClick={() => navigate('/notifications')}
+              className="size-[28px] flex items-center justify-center cursor-pointer hover:opacity-80 transition"
+              data-node-id="1:2292"
+              title="Notifications"
+            >
+              <img src={figmaBell} alt="" className="size-full" />
             </div>
 
-            <div className="flex-1">
-              <h3 className="font-semibold text-base sm:text-lg text-[#b3261e] mb-1">
-                Suppression impossible pour le moment
-              </h3>
-              <p className="text-xs sm:text-sm text-[#b3261e]/90 leading-relaxed">
-                Vous avez actuellement des réservations ou commandes en cours. Conformément aux règles de sécurité FORSA, vous devez finaliser ou annuler toutes vos transactions actives avant de pouvoir supprimer votre compte.
-              </p>
-
-              <div className="mt-3 flex items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => navigate('/reservations')}
-                  className="px-4 py-2 rounded-xl bg-[#b3261e] hover:bg-[#962019] text-white text-xs font-semibold cursor-pointer transition-all shadow-xs"
-                >
-                  Gérer mes commandes en cours
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setHasActiveOrders(false)}
-                  className="px-3 py-2 rounded-xl text-xs text-[#b3261e] underline hover:no-underline cursor-pointer"
-                >
-                  (Simuler 0 commande active)
-                </button>
-              </div>
+            {/* Avatar utilisateur Figma (1:2293) */}
+            <div
+              onClick={() => navigate('/profile')}
+              className="size-[48px] rounded-full bg-[#0b2c25] text-white border border-[#dbf0dd] flex items-center justify-center overflow-hidden shrink-0 cursor-pointer hover:opacity-90 transition font-semibold text-[15px]"
+              data-node-id="1:2293"
+              title="Mon profil"
+            >
+              {userAvatar ? (
+                <img src={userAvatar} alt={displayName} className="size-full object-cover" />
+              ) : (
+                <span>{initials}</span>
+              )}
             </div>
           </div>
-        )}
+        </div>
 
-        {/* Grille 2 cartes */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
-          {/* Carte 1 : Désactiver mon compte */}
+        {/* ── CARTES PRINCIPALES (1:2295) ── */}
+        <div className="flex flex-col md:flex-row gap-[28px] items-stretch w-full" data-node-id="1:2295" data-name="Options">
+          {/* CARTE 1 : DÉSACTIVER MON COMPTE (1:2296) */}
           <div
-            className="bg-white border-[1.5px] border-[#dbf0dd] rounded-[24px] p-6 sm:p-8 flex flex-col justify-between shadow-xs"
-            data-node-id="1156:26330"
+            className="flex-1 bg-white border-[#dbf0dd] border-[1.5px] rounded-[24px] p-[28px] flex flex-col justify-between gap-[20px] shadow-xs"
+            data-node-id="1:2296"
+            data-name="Carte — Désactiver mon compte"
           >
-            <div>
-              <div className="flex items-center gap-3 mb-4">
-                <div className="size-11 rounded-full bg-[#eef7ec] border border-[#dbf0dd] flex items-center justify-center text-[#17664e]">
-                  <PauseCircle className="size-5" />
+            <div className="flex flex-col gap-[20px]">
+              <div className="flex items-center gap-[14px]" data-node-id="1:2297">
+                <div className="size-[44px] rounded-full bg-[#eef7ec] border border-[#e8ebdf] flex items-center justify-center shrink-0" data-node-id="1:2298">
+                  <img src={figmaPauseBadge} alt="" className="size-[20px]" />
                 </div>
-                <h2 className="font-semibold text-xl text-[#0b2c25]" data-node-id="1156:26337">
+                <h2 className="font-medium text-[20px] text-[#0b2c25]" data-node-id="1:2300">
                   Désactiver mon compte
                 </h2>
               </div>
 
-              <p className="text-sm text-[#0b2c25]/75 leading-relaxed mb-6" data-node-id="1156:26348">
-                Votre profil, vos offres et vos informations seront temporairement masqués. Vous pourrez réactiver votre compte à tout moment en vous reconnectant simplement.
+              <p className="font-normal text-[14px] leading-[22px] text-[rgba(11,44,37,0.7)]" data-node-id="1:2301">
+                Votre profil, vos offres et vos réservations ne sont plus visibles. Vous pouvez réactiver votre compte à tout moment en vous reconnectant.
               </p>
             </div>
 
-            <div className="pt-4 border-t border-stone-100">
-              <button
-                type="button"
-                onClick={() => setShowDeactivateDialog(true)}
-                className="w-full sm:w-auto px-6 py-3 rounded-2xl border-[1.5px] border-[#0b2c25] hover:bg-stone-50 active:scale-98 text-[#0b2c25] font-semibold text-sm flex items-center justify-center gap-2 transition-all cursor-pointer"
-                data-node-id="1156:26349"
-              >
-                <PauseCircle className="size-4.5" />
-                <span>Désactiver temporairement</span>
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => setShowDeactivateModal(true)}
+              className="bg-white border-[#0b2c25] border-[1.5px] hover:bg-[#ebeee1] text-[#0b2c25] font-medium text-[15px] px-[26px] py-[14px] rounded-[14px] flex items-center justify-center gap-[10px] w-fit cursor-pointer transition shadow-xs"
+              data-node-id="1:2302"
+            >
+              <img src={figmaPauseBtn} alt="" className="size-[18px]" />
+              <span data-node-id="1:2304">Désactiver temporairement</span>
+            </button>
           </div>
 
-          {/* Carte 2 : Supprimer mon compte */}
+          {/* CARTE 2 : SUPPRIMER MON COMPTE (1:2305) */}
           <div
-            className="bg-[#fffafa] border-[1.5px] border-[#f2b8b3] rounded-[24px] p-6 sm:p-8 flex flex-col justify-between shadow-xs"
-            data-node-id="1156:26338"
+            className="flex-1 bg-[#fffafa] border-[#f2b8b3] border-[1.5px] rounded-[24px] p-[28px] flex flex-col justify-between gap-[20px] shadow-xs"
+            data-node-id="1:2305"
+            data-name="Carte — Supprimer mon compte"
           >
-            <div>
-              <div className="flex items-center gap-3 mb-4">
-                <div className="size-11 rounded-full bg-[#fdecea] border border-[#f2b8b3] flex items-center justify-center text-[#b3261e]">
-                  <Trash2 className="size-5" />
+            <div className="flex flex-col gap-[20px]">
+              <div className="flex items-center gap-[14px]" data-node-id="1:2306">
+                <div className="size-[44px] rounded-full bg-[#fdecea] border border-[#e8ebdf] flex items-center justify-center shrink-0" data-node-id="1:2307">
+                  <img src={figmaTrashBadgeRed} alt="" className="size-[20px]" />
                 </div>
-                <h2 className="font-semibold text-xl text-[#b3261e]" data-node-id="1156:26347">
+                <h2 className="font-medium text-[20px] text-[#b3261e]" data-node-id="1:2309">
                   Supprimer mon compte
                 </h2>
               </div>
 
-              <p className="text-sm text-[#0b2c25]/75 leading-relaxed mb-6" data-node-id="1156:26355">
-                Vos données personnelles, vos réservations et vos préférences seront définitivement effacées. Cette action est irréversible.
+              <p className="font-normal text-[14px] leading-[22px] text-[rgba(11,44,37,0.7)]" data-node-id="1:2310">
+                Vos données personnelles, vos réservations et vos avis sont supprimés définitivement. Cette action est irréversible.
               </p>
             </div>
 
-            <div className="pt-4 border-t border-red-100">
-              <button
-                type="button"
-                disabled={hasActiveOrders}
-                onClick={() => setShowDeleteDialog(true)}
-                className={`w-full sm:w-auto px-6 py-3 rounded-2xl font-semibold text-sm flex items-center justify-center gap-2 transition-all ${
-                  hasActiveOrders
-                    ? 'bg-stone-200 text-stone-400 cursor-not-allowed'
-                    : 'bg-[#b3261e] hover:bg-[#962019] text-white active:scale-98 cursor-pointer shadow-xs'
-                }`}
-                data-node-id="1156:26356"
-              >
-                <Trash2 className="size-4.5" />
-                <span>Supprimer mon compte</span>
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setPasswordInput('');
+                setPasswordError(null);
+                setConfirmCheckbox(false);
+                setShowDeleteModal(true);
+              }}
+              className="bg-white border-[#b3261e] border-[1.5px] hover:bg-[#fdecea] text-[#b3261e] font-medium text-[15px] px-[26px] py-[14px] rounded-[14px] flex items-center justify-center gap-[10px] w-fit cursor-pointer transition shadow-xs"
+              data-node-id="1:2311"
+            >
+              <img src={figmaTrashBtnRed} alt="" className="size-[18px]" />
+              <span data-node-id="1:2313">Supprimer mon compte</span>
+            </button>
           </div>
         </div>
 
-        {/* Bannière — info support */}
+        {/* ── BANNIÈRE INFO FIGMA (1:2314) ── */}
         <div
-          className="p-5 sm:p-6 rounded-[20px] bg-white border border-[#dbf0dd] flex items-start gap-4 shadow-xs"
-          data-node-id="1156:26364"
+          className="bg-[#eef7ec] border border-[#e8ebdf] rounded-[16px] p-[18px] flex items-start gap-[14px] w-full shadow-xs"
+          data-node-id="1:2314"
+          data-name="Bannière — info"
         >
-          <div className="size-9 rounded-full bg-[#eef7ec] border border-[#dbf0dd] flex items-center justify-center text-[#17664e] shrink-0">
-            <Info className="size-4.5" />
-          </div>
-          <div>
-            <h4 className="font-semibold text-sm text-[#0b2c25]" data-node-id="1156:26371">
+          <img src={figmaInfoIcon} alt="" className="size-[22px] shrink-0 mt-0.5" data-node-id="1:2315" />
+          <div className="flex flex-col gap-[4px] items-start" data-node-id="1:2316">
+            <p className="font-semibold text-[15px] text-[#17664e]" data-node-id="1:2317">
               Un souci avec votre compte ?
-            </h4>
-            <p className="text-xs text-[#0b2c25]/70 mt-0.5" data-node-id="1156:26372">
-              Contactez le support avant de supprimer votre compte. Notre équipe peut vous aider à résoudre la majorité des difficultés.
             </p>
-            <a
-              href="mailto:support@forsa.dz"
-              className="inline-block mt-2 text-xs font-semibold text-[#17664e] hover:underline"
-            >
-              Écrire au support FORSA →
-            </a>
+            <p className="font-normal text-[13px] text-[rgba(11,44,37,0.7)]" data-node-id="1:2318">
+              Contactez le support avant de supprimer votre compte : nous pouvons peut-être vous aider.
+            </p>
           </div>
         </div>
       </div>
 
-      {/* Modal Confirmation Désactivation */}
-      {showDeactivateDialog && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs font-poppins">
-          <div className="bg-white border-[1.5px] border-[#dbf0dd] rounded-[24px] p-6 sm:p-8 max-w-lg w-full shadow-2xl relative animate-scale-in">
-            <button
-              type="button"
-              onClick={() => setShowDeactivateDialog(false)}
-              className="absolute top-5 right-5 text-stone-400 hover:text-stone-700 cursor-pointer p-1"
-            >
-              <X className="size-5" />
-            </button>
+      {/* ── MODALE DE CONFIRMATION DE SUPPRESSION FIGMA (1:2376) ── */}
+      {showDeleteModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div
+            className="fixed inset-0 bg-black/50 transition-opacity animate-fade-in"
+            onClick={() => !submitting && setShowDeleteModal(false)}
+            data-node-id="1:2375"
+          />
 
-            <div className="flex items-center gap-3 mb-4">
-              <div className="size-11 rounded-full bg-[#eef7ec] flex items-center justify-center text-[#17664e]">
-                <PauseCircle className="size-6" />
+          <div
+            className="relative bg-white rounded-[24px] p-[32px] w-full max-w-[580px] shadow-[0px_12px_20px_rgba(0,0,0,0.18)] flex flex-col gap-[18px] z-10 animate-scale-up"
+            data-node-id="1:2376"
+            data-name="Modale"
+          >
+            {/* En-tête */}
+            <div className="flex items-start justify-between w-full" data-node-id="1:2377">
+              <div className="size-[56px] rounded-full bg-[#fdecea] flex items-center justify-center p-[14px] shrink-0" data-node-id="1:2378">
+                <img src={figmaTrashBadgeRed} alt="" className="size-[28px]" />
               </div>
-              <h3 className="font-semibold text-xl text-[#0b2c25]">
-                Désactiver temporairement
-              </h3>
-            </div>
 
-            <p className="text-sm text-[#0b2c25]/75 leading-relaxed mb-6">
-              Êtes-vous certain de vouloir mettre votre compte en pause ? Vos offres ne seront plus visibles des acheteurs jusqu'à votre prochaine reconnexion.
-            </p>
-
-            <div className="flex items-center justify-end gap-3 pt-4 border-t border-stone-100">
               <button
                 type="button"
-                onClick={() => setShowDeactivateDialog(false)}
-                className="px-5 py-2.5 rounded-xl border border-stone-200 text-xs font-medium text-[#0b2c25] hover:bg-stone-50 cursor-pointer"
+                onClick={() => !submitting && setShowDeleteModal(false)}
+                className="size-[38px] rounded-full border border-[#e8ebdf] hover:bg-stone-100 flex items-center justify-center transition cursor-pointer"
+                data-node-id="1:2380"
+                title="Fermer"
+              >
+                <img src={figmaModalClose} alt="" className="size-[16px]" />
+              </button>
+            </div>
+
+            {/* Titre & Description */}
+            <h3 className="font-semibold text-[24px] text-[#0b2c25]" data-node-id="1:2382">
+              Supprimer définitivement votre compte ?
+            </h3>
+
+            <p className="font-normal text-[15px] leading-[24px] text-[rgba(11,44,37,0.7)]" data-node-id="1:2383">
+              Cette action est irréversible. Vérifiez ce qui sera supprimé avant de continuer.
+            </p>
+
+            {/* Encadré Conséquences (1:2384) */}
+            <div className="bg-[#fffaf0] rounded-[14px] p-[16px] flex flex-col gap-[10px] w-full" data-node-id="1:2384">
+              <div className="flex items-center gap-[10px]" data-node-id="1:2385">
+                <img src={figmaModalAlertIcon} alt="" className="size-[18px] shrink-0" />
+                <p className="font-normal text-[14px] text-[#0b2c25]">
+                  Vos données personnelles et votre profil seront supprimés.
+                </p>
+              </div>
+
+              <div className="flex items-center gap-[10px]" data-node-id="1:2388">
+                <img src={figmaModalAlertIcon} alt="" className="size-[18px] shrink-0" />
+                <p className="font-normal text-[14px] text-[#0b2c25]">
+                  Vos réservations en cours seront annulées.
+                </p>
+              </div>
+
+              <div className="flex items-center gap-[10px]" data-node-id="1:2391">
+                <img src={figmaModalAlertIcon} alt="" className="size-[18px] shrink-0" />
+                <p className="font-normal text-[14px] text-[#0b2c25]">
+                  Vos avis et signalements seront supprimés.
+                </p>
+              </div>
+            </div>
+
+            {/* Champ Mot de passe actuel (1:2394) */}
+            <div className="flex flex-col gap-[8px] w-full" data-node-id="1:2394">
+              <label className="font-medium text-[14px] text-[#0b2c25]" data-node-id="1:2395">
+                Mot de passe actuel
+              </label>
+
+              <div className="bg-white border-2 border-[#17664e] rounded-[14px] px-[16px] py-[12px] flex items-center gap-[12px] w-full" data-node-id="1:2396">
+                <img src={figmaModalLockIcon} alt="" className="size-[20px] shrink-0" />
+                <input
+                  type="password"
+                  value={passwordInput}
+                  onChange={(e) => {
+                    setPasswordInput(e.target.value);
+                    if (passwordError) setPasswordError(null);
+                  }}
+                  placeholder="••••••••"
+                  className="w-full bg-transparent border-none outline-hidden font-normal text-[15px] text-[#0b2c25] placeholder:text-[#0b2c25]/40"
+                  data-node-id="1:2398"
+                />
+              </div>
+
+              {passwordError && (
+                <p className="text-[12px] text-[#b3261e] font-medium">{passwordError}</p>
+              )}
+            </div>
+
+            {/* Case à cocher (1:2399) */}
+            <label
+              onClick={() => setConfirmCheckbox(!confirmCheckbox)}
+              className="flex items-center gap-[12px] cursor-pointer select-none w-full"
+              data-node-id="1:2399"
+            >
+              <div
+                className={`size-[22px] rounded-[6px] border-[1.5px] border-[#0b2c25] flex items-center justify-center shrink-0 transition-colors ${
+                  confirmCheckbox ? 'bg-[#0b2c25]' : 'bg-white'
+                }`}
+                data-node-id="1:2400"
+              >
+                {confirmCheckbox && (
+                  <img src={figmaModalTickIcon} alt="" className="size-[14px]" />
+                )}
+              </div>
+
+              <p className="font-normal text-[14px] text-[#0b2c25]" data-node-id="1:2402">
+                Je comprends que cette action est irréversible.
+              </p>
+            </label>
+
+            {/* Actions (1:2403) */}
+            <div className="flex items-center justify-end gap-[12px] w-full pt-2" data-node-id="1:2403">
+              <button
+                type="button"
+                onClick={() => setShowDeleteModal(false)}
+                disabled={submitting}
+                className="bg-white border-[#0b2c25] border-[1.5px] hover:bg-[#ebeee1] text-[#0b2c25] font-medium text-[15px] px-[26px] py-[14px] rounded-[14px] transition cursor-pointer"
+                data-node-id="1:2404"
               >
                 Annuler
               </button>
+
               <button
                 type="button"
-                onClick={() => {
-                  setShowDeactivateDialog(false);
-                  navigate('/welcome');
-                }}
-                className="px-5 py-2.5 rounded-xl bg-[#0b2c25] hover:bg-[#12443a] text-white text-xs font-semibold cursor-pointer shadow-xs"
+                onClick={handleDeleteAccount}
+                disabled={!confirmCheckbox || submitting}
+                className="bg-[#b3261e] hover:bg-[#8f1e17] text-white font-medium text-[15px] px-[26px] py-[14px] rounded-[14px] flex items-center justify-center gap-[10px] transition cursor-pointer shadow-xs disabled:opacity-40"
+                data-node-id="1:2406"
               >
-                Confirmer la désactivation
+                <img src={figmaModalTrashDelete} alt="" className="size-[18px]" />
+                <span>{submitting ? 'Suppression...' : 'Supprimer mon compte'}</span>
               </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* Modal Confirmation Suppression (1156:26512) */}
-      {showDeleteDialog && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs font-poppins">
+      {/* ── MODALE DE DÉSACTIVATION TEMPORAIRE ── */}
+      {showDeactivateModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div
-            className="bg-white border-[1.5px] border-[#f2b8b3] rounded-[28px] p-6 sm:p-8 max-w-lg w-full shadow-2xl relative animate-scale-in"
-            data-node-id="1156:26512"
-          >
-            <button
-              type="button"
-              onClick={() => setShowDeleteDialog(false)}
-              className="absolute top-5 right-5 text-stone-400 hover:text-stone-700 cursor-pointer p-1"
-              data-node-id="1156:26521"
-            >
-              <X className="size-5" />
-            </button>
+            className="fixed inset-0 bg-black/50 transition-opacity animate-fade-in"
+            onClick={() => !submitting && setShowDeactivateModal(false)}
+          />
 
-            <div className="flex items-center gap-3 mb-4">
-              <div className="size-12 rounded-full bg-[#fdecea] flex items-center justify-center text-[#b3261e]">
-                <Trash2 className="size-6" />
+          <div className="relative bg-white rounded-[24px] p-[32px] w-full max-w-[560px] shadow-[0px_12px_20px_rgba(0,0,0,0.18)] flex flex-col gap-[18px] z-10 animate-scale-up">
+            <div className="flex items-start justify-between w-full">
+              <div className="size-[56px] rounded-full bg-[#eef7ec] flex items-center justify-center p-[14px] shrink-0">
+                <img src={figmaPauseBadge} alt="" className="size-[28px]" />
               </div>
-              <h3 className="font-semibold text-xl text-[#b3261e]" data-node-id="1156:26525">
-                Supprimer définitivement votre compte
-              </h3>
-            </div>
 
-            <p className="text-sm text-[#0b2c25]/80 leading-relaxed mb-4" data-node-id="1156:26526">
-              Cette action est irréversible. Vos données personnelles et votre accès ne pourront pas être restaurés.
-            </p>
-
-            {/* Conséquences */}
-            <div className="bg-[#fdecea]/40 border border-[#f2b8b3]/60 rounded-2xl p-4 space-y-2.5 mb-5 text-xs text-[#0b2c25]/85" data-node-id="1156:26474">
-              <div className="flex items-start gap-2.5">
-                <AlertCircle className="size-4 text-[#b3261e] shrink-0 mt-0.5" />
-                <span>Vos données personnelles et votre profil seront définitivement effacés.</span>
-              </div>
-              <div className="flex items-start gap-2.5">
-                <AlertCircle className="size-4 text-[#b3261e] shrink-0 mt-0.5" />
-                <span>Vos offres et historiques de réservations seront archivés sans association nominative.</span>
-              </div>
-              <div className="flex items-start gap-2.5">
-                <AlertCircle className="size-4 text-[#b3261e] shrink-0 mt-0.5" />
-                <span>Votre numéro de téléphone sera dissocié de notre système d'authentification.</span>
-              </div>
-            </div>
-
-            {/* Case à cocher */}
-            <label className="flex items-start gap-3 mb-6 cursor-pointer select-none">
-              <input
-                type="checkbox"
-                checked={confirmCheckbox}
-                onChange={(e) => setConfirmCheckbox(e.target.checked)}
-                className="mt-0.5 size-4 accent-[#b3261e] rounded cursor-pointer"
-                data-node-id="1156:26505"
-              />
-              <span className="text-xs text-[#0b2c25] leading-relaxed" data-node-id="1156:26510">
-                Je comprends que cette action est définitive et que je ne pourrai pas récupérer mes informations.
-              </span>
-            </label>
-
-            {/* Actions */}
-            <div className="flex items-center justify-end gap-3 pt-4 border-t border-stone-100">
               <button
                 type="button"
-                onClick={() => setShowDeleteDialog(false)}
-                className="px-5 py-2.5 rounded-xl border border-stone-200 text-xs font-medium text-[#0b2c25] hover:bg-stone-50 cursor-pointer"
+                onClick={() => !submitting && setShowDeactivateModal(false)}
+                className="size-[38px] rounded-full border border-[#e8ebdf] hover:bg-stone-100 flex items-center justify-center transition cursor-pointer"
+                title="Fermer"
+              >
+                <img src={figmaModalClose} alt="" className="size-[16px]" />
+              </button>
+            </div>
+
+            <h3 className="font-semibold text-[24px] text-[#0b2c25]">
+              Désactiver temporairement votre compte ?
+            </h3>
+
+            <p className="font-normal text-[15px] leading-[24px] text-[rgba(11,44,37,0.7)]">
+              Votre compte sera immédiatement masqué. Vous pourrez le réactiver à tout moment simplement en vous reconnectant avec vos identifiants habituels.
+            </p>
+
+            <div className="flex items-center justify-end gap-[12px] w-full pt-2">
+              <button
+                type="button"
+                onClick={() => setShowDeactivateModal(false)}
+                disabled={submitting}
+                className="bg-white border-[#0b2c25] border-[1.5px] hover:bg-[#ebeee1] text-[#0b2c25] font-medium text-[15px] px-[26px] py-[14px] rounded-[14px] transition cursor-pointer"
               >
                 Annuler
               </button>
+
               <button
                 type="button"
-                disabled={!confirmCheckbox}
-                onClick={() => {
-                  setShowDeleteDialog(false);
-                  navigate('/welcome');
-                }}
-                className={`px-5 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all ${
-                  confirmCheckbox
-                    ? 'bg-[#b3261e] hover:bg-[#962019] text-white cursor-pointer shadow-xs active:scale-98'
-                    : 'bg-stone-200 text-stone-400 cursor-not-allowed'
-                }`}
+                onClick={handleDeactivate}
+                disabled={submitting}
+                className="bg-[#0b2c25] hover:bg-[#17664e] text-white font-medium text-[15px] px-[26px] py-[14px] rounded-[14px] flex items-center justify-center gap-[10px] transition cursor-pointer shadow-xs disabled:opacity-50"
               >
-                <Trash2 className="size-3.5" />
-                <span>Confirmer la suppression</span>
+                <img src={figmaPauseBtn} alt="" className="size-[18px] filter invert" />
+                <span>{submitting ? 'Désactivation...' : 'Désactiver le compte'}</span>
               </button>
             </div>
           </div>
@@ -324,3 +425,5 @@ export const AccountDangerPage: React.FC = () => {
     </div>
   );
 };
+
+export default AccountDangerPage;

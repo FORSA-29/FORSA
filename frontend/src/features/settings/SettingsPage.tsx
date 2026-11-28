@@ -8,7 +8,6 @@ import figmaHeaderLocation from '../../assets/figma/423cff92-c550-42d1-b4fe-371a
 import figmaHeaderBell from '../../assets/figma/c23b074e-1229-436c-9d23-a01534e8e968.svg';
 import figmaUnreadIndicator from '../../assets/figma/7b49c9a6-2c16-4353-a466-57742c6a7ba9.svg';
 import figmaFoodAvatar from '../../assets/figma/2b6c7bd1-5d3c-41bf-9e66-f19424baa74e.png';
-import figmaPhotoDeProfil from '../../assets/figma/35776968-16f2-47d7-bee8-022b315658ba.png';
 import figmaUserCircleHeader from '../../assets/figma/0fdf24b7-51f9-4635-a2f9-af2bc8060d40.svg';
 import figmaReservationsTicket from '../../assets/figma/10c96e64-188f-49c1-ada2-3dc381159365.svg';
 import figmaArrowRight from '../../assets/figma/03823da1-a693-434e-b36b-a5dbf3b1e9cb.svg';
@@ -71,11 +70,18 @@ export const SettingsPage: React.FC = () => {
 
   const displayName = user?.fullName || (user as any)?.name || 'Lydia Benali';
   const displayEmail = user?.email || 'lydia.benali@example.com';
+  const initials =
+    displayName
+      .split(' ')
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((w: string) => w[0].toUpperCase())
+      .join('') || 'LB';
   const preferredLocation =
     (user as any)?.preferences?.preferredLocation ||
     (user as any)?.preferredLocation ||
     'Bab Ezzouar, Alger';
-  const currentAvatar = (user as any)?.avatarUrl || (user as any)?.photo || figmaPhotoDeProfil;
+  const userAvatar = (user as any)?.avatarUrl || (user as any)?.photo || null;
 
   return (
     <div
@@ -132,15 +138,19 @@ export const SettingsPage: React.FC = () => {
             {/* Circular User Avatar Photo (994:20757) */}
             <div
               onClick={() => navigate('/profile')}
-              className="relative size-[48px] rounded-full overflow-hidden shrink-0 border border-black/5 shadow-xs cursor-pointer hover:opacity-90 transition"
+              className="relative size-[48px] rounded-full overflow-hidden shrink-0 border border-black/5 shadow-xs bg-[#0B2C25] text-white flex items-center justify-center font-bold text-sm cursor-pointer hover:opacity-90 transition"
               data-node-id="994:20757"
               title="Mon profil"
             >
-              <img
-                src={currentAvatar || figmaPhotoDeProfil}
-                alt="Avatar"
-                className="size-full object-cover"
-              />
+              {userAvatar ? (
+                <img
+                  src={userAvatar}
+                  alt={displayName}
+                  className="size-full object-cover"
+                />
+              ) : (
+                <span>{initials}</span>
+              )}
             </div>
           </div>
         </div>
@@ -336,12 +346,16 @@ export const SettingsPage: React.FC = () => {
               data-name="Carte sécurité"
             >
               {/* Photo de profil (96px) */}
-              <div className="size-[96px] rounded-full overflow-hidden border-2 border-[#17664e]/20 shadow-xs shrink-0" data-node-id="994:20822">
-                <img
-                  src={currentAvatar}
-                  alt={displayName}
-                  className="size-full object-cover"
-                />
+              <div className="size-[96px] rounded-full overflow-hidden border-2 border-[#17664e]/20 shadow-xs shrink-0 bg-[#0B2C25] text-white flex items-center justify-center font-bold text-2xl" data-node-id="994:20822">
+                {userAvatar ? (
+                  <img
+                    src={userAvatar}
+                    alt={displayName}
+                    className="size-full object-cover"
+                  />
+                ) : (
+                  <span>{initials}</span>
+                )}
               </div>
 
               {/* Nom & Email */}

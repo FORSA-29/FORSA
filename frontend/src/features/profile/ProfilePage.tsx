@@ -264,7 +264,15 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
                     setPhone(clean);
                     setModalPhoneInput('');
                     setAvatarPreview(u.avatarUrl || null);
-                    const loc = u.preferences?.preferredLocation || u.preferredLocation;
+                    const locSaved = localStorage.getItem('forsa_user_location');
+                    let localSavedLabel = '';
+                    if (locSaved) {
+                      try {
+                        const parsed = JSON.parse(locSaved);
+                        if (parsed.label) localSavedLabel = parsed.label;
+                      } catch {}
+                    }
+                    const loc = localSavedLabel || u.preferences?.preferredLocation || u.preferredLocation;
                     if (loc) setPreferredLocation(loc);
                     return;
                   }
@@ -289,7 +297,15 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
               setModalPhoneInput('');
               setModalPhoneInput(clean);
               setAvatarPreview(u.avatarUrl || null);
-              const loc = u.preferences?.preferredLocation || u.preferredLocation;
+              const locSaved = localStorage.getItem('forsa_user_location');
+              let localSavedLabel = '';
+              if (locSaved) {
+                try {
+                  const parsed = JSON.parse(locSaved);
+                  if (parsed.label) localSavedLabel = parsed.label;
+                } catch {}
+              }
+              const loc = localSavedLabel || u.preferences?.preferredLocation || u.preferredLocation;
               if (loc) setPreferredLocation(loc);
               return;
             } catch {
@@ -320,7 +336,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
           if (parsed.label) localSavedLabel = parsed.label;
         } catch {}
       }
-      const userLoc = location?.label || localSavedLabel || user.preferences?.preferredLocation || user.preferredLocation;
+      const userLoc = localSavedLabel || location?.label || user.preferences?.preferredLocation || user.preferredLocation;
       if (userLoc) {
         setPreferredLocation(userLoc);
       }
@@ -829,7 +845,8 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
   const displayName = profile?.fullName || (profile?.phone ? profile.phone : 'Mon Compte');
   const displayEmail = profile?.email || '';
   const displayPhone = hasPhone ? `+213 ${formatAlgerianMobileDisplay(profile!.phone)}` : '';
-  const currentAvatar = avatarPreview || profile?.avatarUrl || null;
+  const rawAvatar = avatarPreview || profile?.avatarUrl || null;
+  const currentAvatar = (rawAvatar && !rawAvatar.includes('07bc5241') && !rawAvatar.includes('35776968') && !rawAvatar.includes('d40ed88d') && !rawAvatar.includes('811_img') && !rawAvatar.includes('825_img')) ? rawAvatar : null;
   const initials = displayName
     .split(' ')
     .filter(Boolean)
