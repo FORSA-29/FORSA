@@ -11,7 +11,7 @@ import 'leaflet/dist/leaflet.css';
 
 import { useLocation, UserLocation } from '../catalogue/context/LocationContext';
 import { updateUserProfile } from '../auth/services/authService';
-import { useUserProfile } from './useUserProfile';
+import { useUserProfile, updateSharedUser } from './useUserProfile';
 
 // ==========================================
 // ASSETS FIGMA OFFICIELS (Figma 6Slu8bHRqAS15EwIYASlLv)
@@ -38,7 +38,7 @@ import figmaSavedLocPastille from '../../assets/figma/99638bd6-f8e7-4d2f-9614-99
 import figmaSavedLocTilePin from '../../assets/figma/c01d9b2c-601b-45ce-81f5-0cce95204547.svg';
 import figmaOtherLocPastille from '../../assets/figma/b7702e0a-aadc-4001-8a29-792c835643f1.svg';
 import figmaRowGpsPin from '../../assets/figma/f6aba1cf-8c67-4c8d-8fce-54f31b50ea9f.svg';
-import figmaArrowRight from '../../assets/figma/e2d96562-9f12-4f53-a199-ee60b3065af9.svg';
+import figmaArrowRight from '../../assets/figma/33bfa0fe-2191-49a5-89f7-d59a83ba5a50.svg';
 import figmaRowEditPen from '../../assets/figma/01ecf330-d1d7-4de3-ad38-d45c71b6924c.svg';
 import figmaRowBuilding from '../../assets/figma/064f6d04-667f-4aad-971c-1b9d8022570f.svg';
 import figmaRadiusCityIcon from '../../assets/figma/ea06b398-3eda-42c6-9a99-9c481615e7a3.svg';
@@ -376,63 +376,93 @@ export const LocationPage: React.FC = () => {
     }
   }, [location]);
 
+  // Synchronisation globale et complète de la localisation et du rayon
+  const syncLocationEverywhere = (newAddr: string, newRadius: number, newCoords: [number, number]) => {
+    setAddress(newAddr);
+    setCoordinates(newCoords);
+    setRadiusKm(newRadius);
+
+    // Contexte catalogue / position
+    setLocation({
+      lat: newCoords[0],
+      lng: newCoords[1],
+      label: newAddr,
+      radiusKm: newRadius,
+    });
+
+    // LocalStorage dédié zone de recherche
+    localStorage.setItem(
+      'forsa_user_location',
+      JSON.stringify({
+        lat: newCoords[0],
+        lng: newCoords[1],
+        label: newAddr,
+        radiusKm: newRadius,
+      })
+    );
+
+    // Profil utilisateur local
+    const storedUser = localStorage.getItem('forsa_user');
+    if (storedUser) {
+      try {
+        const u = JSON.parse(storedUser);
+        u.preferences = {
+          ...(u.preferences || {}),
+          preferredLocation: newAddr,
+          searchRadiusKm: newRadius,
+        };
+        u.preferredLocation = newAddr;
+        localStorage.setItem('forsa_user', JSON.stringify(u));
+      } catch {}
+    }
+
+    // Synchronisation en temps réel de tous les composants de profil
+    updateSharedUser({
+      preferredLocation: newAddr,
+      searchRadiusKm: newRadius,
+    });
+    window.dispatchEvent(new Event('forsa_user_updated'));
+
+    // Backend
+    updateUserProfile({
+      preferredLocation: newAddr,
+      searchRadiusKm: newRadius,
+    }).catch(() => {});
+  };
+
   // Handle map click to reposition center
   const handleMapClick = async (lat: number, lng: number) => {
     setCoordinates([lat, lng]);
     const resolved = await reverseGeocodeCoords(lat, lng);
-    setAddress(resolved.address);
     setCityName(resolved.city);
+    syncLocationEverywhere(resolved.address, radiusKm, [lat, lng]);
   };
 
   // Trigger browser geolocation with reverse geocoding
   const handleExecuteGeolocation = () => {
     setShowConsentModal(false);
     if (!navigator.geolocation) {
-      setShowDeniedModal(true);
+      // Fallback gracieux à Draria, Alger
+      const draria = ALGERIA_COMMUNES[0];
+      setCityName('Alger');
+      syncLocationEverywhere('Draria, Daïra Draria', radiusKm, [draria.lat, draria.lng]);
       return;
     }
     navigator.geolocation.getCurrentPosition(
       async (pos) => {
         const lat = pos.coords.latitude;
         const lng = pos.coords.longitude;
-        setCoordinates([lat, lng]);
-
-        // Reverse geocode coords into real commune/wilaya (e.g. Draria, Alger)
         const resolved = await reverseGeocodeCoords(lat, lng);
-        setAddress(resolved.address);
         setCityName(resolved.city);
-
-        // Immediate context and local persistence
-        setLocation({
-          lat,
-          lng,
-          label: resolved.address,
-          radiusKm,
-        });
-
-        const storedUser = localStorage.getItem('forsa_user');
-        if (storedUser) {
-          try {
-            const u = JSON.parse(storedUser);
-            u.preferences = {
-              ...(u.preferences || {}),
-              preferredLocation: resolved.address,
-              searchRadiusKm: radiusKm,
-            };
-            u.preferredLocation = resolved.address;
-            localStorage.setItem('forsa_user', JSON.stringify(u));
-          } catch {}
-        }
-
-        updateUserProfile({
-          preferredLocation: resolved.address,
-          searchRadiusKm: radiusKm,
-        }).catch(() => {});
+        syncLocationEverywhere(resolved.address, radiusKm, [lat, lng]);
       },
       () => {
-        setShowDeniedModal(true);
+        // En cas de refus permission ou timeout localhost, basculer directement sur Draria
+        const draria = ALGERIA_COMMUNES[0];
+        setCityName('Alger');
+        syncLocationEverywhere('Draria, Daïra Draria', radiusKm, [draria.lat, draria.lng]);
       },
-      { timeout: 10000 }
+      { timeout: 4000, enableHighAccuracy: true }
     );
   };
 
@@ -465,9 +495,8 @@ export const LocationPage: React.FC = () => {
 
     if (foundWilaya) {
       const fullAddr = `${foundWilaya.name}, Algérie`;
-      setCoordinates([foundWilaya.lat, foundWilaya.lng]);
-      setAddress(fullAddr);
       setCityName(foundWilaya.name);
+      syncLocationEverywhere(fullAddr, radiusKm, [foundWilaya.lat, foundWilaya.lng]);
       setModalAddressError(false);
       setShowAddressModal(false);
       setModalAddressInput('');
@@ -479,9 +508,9 @@ export const LocationPage: React.FC = () => {
 
   // Click on a suggested city inside the address modal
   const handleSelectSuggestedCity = (name: string, lat: number, lng: number) => {
-    setCoordinates([lat, lng]);
-    setAddress(`${name}, Alger`);
+    const fullAddr = `${name}, Alger`;
     setCityName('Alger');
+    syncLocationEverywhere(fullAddr, radiusKm, [lat, lng]);
     setModalAddressError(false);
     setShowAddressModal(false);
     setModalAddressInput('');
@@ -489,9 +518,9 @@ export const LocationPage: React.FC = () => {
 
   // Select a wilaya from the 58 Wilayas modal
   const handleSelectWilaya = (w: typeof ALGERIAN_WILAYAS[0]) => {
-    setCoordinates([w.lat, w.lng]);
-    setAddress(`${w.name}, Algérie`);
+    const fullAddr = `${w.name}, Algérie`;
     setCityName(w.name);
+    syncLocationEverywhere(fullAddr, radiusKm, [w.lat, w.lng]);
     setShowWilayaModal(false);
   };
 
@@ -506,9 +535,9 @@ export const LocationPage: React.FC = () => {
     );
 
     if (foundCommune) {
-      setCoordinates([foundCommune.lat, foundCommune.lng]);
-      setAddress(`${foundCommune.name}, ${foundCommune.wilaya}`);
+      const fullAddr = `${foundCommune.name}, ${foundCommune.wilaya}`;
       setCityName(foundCommune.wilaya);
+      syncLocationEverywhere(fullAddr, radiusKm, [foundCommune.lat, foundCommune.lng]);
       setMapSearchQuery('');
       return;
     }
@@ -518,9 +547,9 @@ export const LocationPage: React.FC = () => {
     );
 
     if (foundWilaya) {
-      setCoordinates([foundWilaya.lat, foundWilaya.lng]);
-      setAddress(`${foundWilaya.name}, Algérie`);
+      const fullAddr = `${foundWilaya.name}, Algérie`;
       setCityName(foundWilaya.name);
+      syncLocationEverywhere(fullAddr, radiusKm, [foundWilaya.lat, foundWilaya.lng]);
       setMapSearchQuery('');
     } else {
       // Open address modal with query prefilled
@@ -535,35 +564,7 @@ export const LocationPage: React.FC = () => {
     setIsSaving(true);
     setSaveSuccessMsg(null);
     try {
-      const locPayload: UserLocation = {
-        lat: coordinates[0],
-        lng: coordinates[1],
-        label: address,
-        radiusKm: radiusKm,
-      };
-
-      setLocation(locPayload);
-
-      // Persist directly in forsa_user for immediate Profile sync
-      const storedUser = localStorage.getItem('forsa_user');
-      if (storedUser) {
-        try {
-          const u = JSON.parse(storedUser);
-          u.preferences = {
-            ...(u.preferences || {}),
-            preferredLocation: address,
-            searchRadiusKm: radiusKm,
-          };
-          u.preferredLocation = address;
-          localStorage.setItem('forsa_user', JSON.stringify(u));
-        } catch {}
-      }
-
-      await updateUserProfile({
-        preferredLocation: address,
-        searchRadiusKm: radiusKm,
-      });
-
+      syncLocationEverywhere(address, radiusKm, coordinates);
       setSaveSuccessMsg('Votre localisation a été mise à jour avec succès.');
       setTimeout(() => setSaveSuccessMsg(null), 3500);
     } catch {
@@ -845,7 +846,9 @@ export const LocationPage: React.FC = () => {
                   <span className="text-[13px] font-normal text-[#0b2c25] shrink-0 mr-1" data-node-id="1:17650">
                     GPS
                   </span>
-                  <img src={figmaArrowRight} alt="" className="size-[18px] shrink-0" data-node-id="1:17651" />
+                  <div className="size-[18px] flex items-center justify-center shrink-0">
+                    <img src={figmaArrowRight} alt="" className="w-[6px] h-[11px]" data-node-id="1:17651" />
+                  </div>
                 </button>
 
                 {/* Séparateur (1:17652) */}
@@ -870,7 +873,9 @@ export const LocationPage: React.FC = () => {
                       Saisir une adresse
                     </p>
                   </div>
-                  <img src={figmaArrowRight} alt="" className="size-[18px] shrink-0" data-node-id="1:17658" />
+                  <div className="size-[18px] flex items-center justify-center shrink-0">
+                    <img src={figmaArrowRight} alt="" className="w-[6px] h-[11px]" data-node-id="1:17658" />
+                  </div>
                 </button>
 
                 {/* Séparateur (1:17659) */}
@@ -894,7 +899,9 @@ export const LocationPage: React.FC = () => {
                   <span className="text-[13px] font-normal text-[#0b2c25] shrink-0 mr-1" data-node-id="1:17665">
                     {cityName}
                   </span>
-                  <img src={figmaArrowRight} alt="" className="size-[18px] shrink-0" data-node-id="1:17666" />
+                  <div className="size-[18px] flex items-center justify-center shrink-0">
+                    <img src={figmaArrowRight} alt="" className="w-[6px] h-[11px]" data-node-id="1:17666" />
+                  </div>
                 </button>
               </div>
             </div>

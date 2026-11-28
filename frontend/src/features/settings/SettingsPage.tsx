@@ -11,7 +11,7 @@ import figmaUnreadIndicator from '../../assets/figma/7b49c9a6-2c16-4353-a466-577
 import figmaFoodAvatar from '../../assets/figma/2b6c7bd1-5d3c-41bf-9e66-f19424baa74e.png';
 import figmaUserCircleHeader from '../../assets/figma/0fdf24b7-51f9-4635-a2f9-af2bc8060d40.svg';
 import figmaReservationsTicket from '../../assets/figma/10c96e64-188f-49c1-ada2-3dc381159365.svg';
-import figmaArrowRight from '../../assets/figma/03823da1-a693-434e-b36b-a5dbf3b1e9cb.svg';
+import figmaArrowRight from '../../assets/figma/33bfa0fe-2191-49a5-89f7-d59a83ba5a50.svg';
 import figmaSecurity from '../../assets/figma/b20b8dcc-9360-4b87-9be2-cf72038bfbf3.svg';
 import figmaSmartPhone from '../../assets/figma/df47d7c6-a8ac-4730-a87b-c249af84ade2.svg';
 import figmaBellPref from '../../assets/figma/274f6b9e-5b2a-4962-bad0-86f50e84ff6a.svg';
@@ -201,10 +201,14 @@ export const SettingsPage: React.FC = () => {
                     Codes de retrait et historique
                   </p>
                 </div>
-                <span className="font-normal text-[12px] text-[#0b2c25]/70" data-node-id="994:20772">
-                  {activeReservationsCount > 0 ? `${activeReservationsCount} en cours` : '0 en cours'}
-                </span>
-                <img src={figmaArrowRight} alt="" className="size-[18px] opacity-70 group-hover:opacity-100 transition" />
+                {activeReservationsCount > 0 && (
+                  <span className="font-normal text-[12px] text-[#0b2c25]/70" data-node-id="994:20772">
+                    {activeReservationsCount} en cours
+                  </span>
+                )}
+                <div className="size-[18px] flex items-center justify-center shrink-0">
+                  <img src={figmaArrowRight} alt="" className="w-[6px] h-[11px] opacity-70 group-hover:opacity-100 transition" />
+                </div>
               </div>
 
               <div className="h-px bg-[#ebeee1] w-full" data-node-id="994:20774" />
@@ -226,7 +230,9 @@ export const SettingsPage: React.FC = () => {
                     Mot de passe, double authentification
                   </p>
                 </div>
-                <img src={figmaArrowRight} alt="" className="size-[18px] opacity-70 group-hover:opacity-100 transition" />
+                <div className="size-[18px] flex items-center justify-center shrink-0">
+                  <img src={figmaArrowRight} alt="" className="w-[6px] h-[11px] opacity-70 group-hover:opacity-100 transition" />
+                </div>
               </div>
 
               <div className="h-px bg-[#ebeee1] w-full" data-node-id="994:20782" />
@@ -238,7 +244,7 @@ export const SettingsPage: React.FC = () => {
                 data-node-id="994:20783"
               >
                 <div className="size-[40px] rounded-full bg-[#ebeee1] flex items-center justify-center shrink-0 group-hover:bg-[#dbf0dd] transition-colors" data-node-id="994:20784">
-                  <img src={figmaSmartPhone} alt="" className="size-[20px]" />
+                  <img src={figmaSmartPhone} alt="" className="w-[14px] h-[19px] object-contain" />
                 </div>
                 <div className="flex flex-col gap-px flex-1 min-w-0" data-node-id="994:20786">
                   <p className="font-semibold text-[14px] text-[#0b2c25]" data-node-id="994:20787">
@@ -251,7 +257,9 @@ export const SettingsPage: React.FC = () => {
                 <span className="font-normal text-[12px] text-[#0b2c25]/70" data-node-id="994:20789">
                   Vérifié
                 </span>
-                <img src={figmaArrowRight} alt="" className="size-[18px] opacity-70 group-hover:opacity-100 transition" />
+                <div className="size-[18px] flex items-center justify-center shrink-0">
+                  <img src={figmaArrowRight} alt="" className="w-[6px] h-[11px] opacity-70 group-hover:opacity-100 transition" />
+                </div>
               </div>
             </div>
 
@@ -292,7 +300,9 @@ export const SettingsPage: React.FC = () => {
                 <span className="font-normal text-[12px] text-[#0b2c25]/70" data-node-id="994:20803">
                   Activées
                 </span>
-                <img src={figmaArrowRight} alt="" className="size-[18px] opacity-70 group-hover:opacity-100 transition" />
+                <div className="size-[18px] flex items-center justify-center shrink-0">
+                  <img src={figmaArrowRight} alt="" className="w-[6px] h-[11px] opacity-70 group-hover:opacity-100 transition" />
+                </div>
               </div>
 
               <div className="h-px bg-[#ebeee1] w-full" data-node-id="994:20805" />
@@ -318,7 +328,9 @@ export const SettingsPage: React.FC = () => {
                 <span className="font-normal text-[12px] text-[#0b2c25]/70" data-node-id="994:20812">
                   Français
                 </span>
-                <img src={figmaArrowRight} alt="" className="size-[18px] opacity-70 group-hover:opacity-100 transition" />
+                <div className="size-[18px] flex items-center justify-center shrink-0">
+                  <img src={figmaArrowRight} alt="" className="w-[6px] h-[11px] opacity-70 group-hover:opacity-100 transition" />
+                </div>
               </div>
             </div>
 
@@ -437,7 +449,9 @@ export const SettingsPage: React.FC = () => {
                     Contacter l’équipe FORSA
                   </p>
                 </div>
-                <img src={figmaArrowRight} alt="" className="size-[18px] opacity-70 group-hover:opacity-100 transition" />
+                <div className="size-[18px] flex items-center justify-center shrink-0">
+                  <img src={figmaArrowRight} alt="" className="w-[6px] h-[11px] opacity-70 group-hover:opacity-100 transition" />
+                </div>
               </a>
 
               <div className="h-px bg-[#ebeee1] w-full" data-node-id="994:20845" />
@@ -459,7 +473,9 @@ export const SettingsPage: React.FC = () => {
                     Mission et conditions
                   </p>
                 </div>
-                <img src={figmaArrowRight} alt="" className="size-[18px] opacity-70 group-hover:opacity-100 transition" />
+                <div className="size-[18px] flex items-center justify-center shrink-0">
+                  <img src={figmaArrowRight} alt="" className="w-[6px] h-[11px] opacity-70 group-hover:opacity-100 transition" />
+                </div>
               </div>
             </div>
           </div>

@@ -27,7 +27,7 @@ import figmaLaptopPhone from '../../assets/figma/6057a61c-b6c4-4b0a-9b6f-0395c89
 import figmaZoneSensibleHeader from '../../assets/figma/1876d889-44a6-4495-8c43-ddf42ccaa3bc.svg';
 import figmaUserRemove from '../../assets/figma/02e85fba-af30-4a8e-8407-9aa41e66a518.svg';
 import figmaTickVerified from '../../assets/figma/463a968a-1f45-4468-8998-a9aa9f91b46f.svg';
-import figmaArrowRight from '../../assets/figma/b3d5f2e7-edc6-49da-86ad-706f3e52fe5d.svg';
+import figmaArrowRight from '../../assets/figma/33bfa0fe-2191-49a5-89f7-d59a83ba5a50.svg';
 import figmaLogoutIcon from '../../assets/figma/d54f100c-1589-411e-be23-dc4a7b045ba0.svg';
 
 // Modales Mot de passe & Déconnexion (Figma 994:21066, 994:21184, 994:21332, 994:21491, 994:21654)
@@ -514,7 +514,9 @@ export const SecuritySettingsPage: React.FC = () => {
                 <span className="font-normal text-[12px] text-[#0b2c25]/70" data-node-id="994:20932">
                   {deviceCountText}
                 </span>
-                <img src={figmaArrowRight} alt="" className="size-[18px] opacity-70 group-hover:opacity-100 transition" />
+                <div className="size-[18px] flex items-center justify-center shrink-0">
+                  <img src={figmaArrowRight} alt="" className="w-[6px] h-[11px] opacity-70 group-hover:opacity-100 transition" />
+                </div>
               </div>
 
               <div className="h-px bg-[#ebeee1] w-full" data-node-id="994:20934" />
@@ -536,7 +538,9 @@ export const SecuritySettingsPage: React.FC = () => {
                     Fermer toutes les sessions ouvertes
                   </p>
                 </div>
-                <img src={figmaArrowRight} alt="" className="size-[18px] opacity-70 group-hover:opacity-100 transition" />
+                <div className="size-[18px] flex items-center justify-center shrink-0">
+                  <img src={figmaArrowRight} alt="" className="w-[6px] h-[11px] opacity-70 group-hover:opacity-100 transition" />
+                </div>
               </div>
             </div>
 

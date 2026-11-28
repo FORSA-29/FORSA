@@ -148,7 +148,7 @@ export const NotificationsPage: React.FC = () => {
             <button
               type="button"
               onClick={() => navigate('/profile')}
-              className="self-start sm:self-auto border border-[#0b2c25]/30 hover:bg-stone-100 text-[#0b2c25] text-xs font-semibold px-4 py-2 rounded-full transition cursor-pointer"
+              className="self-start sm:self-auto border-[1.5px] border-[#0b2c25] hover:bg-[#0b2c25]/5 text-[#0b2c25] text-xs font-semibold px-4 py-2 rounded-full transition cursor-pointer"
             >
               ← Retour au profil
             </button>

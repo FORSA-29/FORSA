@@ -133,25 +133,61 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
   const [saveSuccess, setSaveSuccess] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
-  // Synchronisation automatique de la localisation préférée depuis le contexte
+  // Rayon de recherche réactif
+  const [profileRadius, setProfileRadius] = useState<number>(() => {
+    try {
+      const locSaved = localStorage.getItem('forsa_user_location');
+      if (locSaved) {
+        const r = JSON.parse(locSaved).radiusKm;
+        if (typeof r === 'number') return r;
+      }
+      const u = localStorage.getItem('forsa_user');
+      if (u) {
+        const r = JSON.parse(u).preferences?.searchRadiusKm;
+        if (typeof r === 'number') return r;
+      }
+    } catch {}
+    return location?.radiusKm || 10;
+  });
+
+  // Synchronisation automatique de la localisation préférée et du rayon depuis le contexte et les événements
   useEffect(() => {
     if (location?.label) {
       setPreferredLocation(location.label);
     }
-  }, [location?.label]);
+    if (location?.radiusKm) {
+      setProfileRadius(location.radiusKm);
+    }
+  }, [location?.label, location?.radiusKm]);
 
-  const currentRadius =
-    location?.radiusKm ||
-    (() => {
+  useEffect(() => {
+    const handleSync = () => {
       try {
-        const r = localStorage.getItem('forsa_user_location');
-        if (r) return JSON.parse(r).radiusKm;
+        const locSaved = localStorage.getItem('forsa_user_location');
+        if (locSaved) {
+          const parsed = JSON.parse(locSaved);
+          if (parsed.label) setPreferredLocation(parsed.label);
+          if (typeof parsed.radiusKm === 'number') setProfileRadius(parsed.radiusKm);
+        } else {
+          const u = localStorage.getItem('forsa_user');
+          if (u) {
+            const parsed = JSON.parse(u);
+            const loc = parsed.preferences?.preferredLocation || parsed.preferredLocation;
+            if (loc) setPreferredLocation(loc);
+            const r = parsed.preferences?.searchRadiusKm;
+            if (typeof r === 'number') setProfileRadius(r);
+          }
+        }
       } catch {}
-      return undefined;
-    })() ||
-    profile?.preferences?.searchRadiusKm ||
-    (location as any)?.radius ||
-    10;
+    };
+
+    window.addEventListener('forsa_user_updated', handleSync);
+    window.addEventListener('storage', handleSync);
+    return () => {
+      window.removeEventListener('forsa_user_updated', handleSync);
+      window.removeEventListener('storage', handleSync);
+    };
+  }, []);
 
   // Avatar Upload & Cropper
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -847,7 +883,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
               if (initialMode === 'edit') navigate('/profile');
               else setViewMode('view');
             }}
-            className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-white hover:bg-emerald-50 text-emerald-800 hover:text-emerald-900 text-xs sm:text-sm font-semibold border border-emerald-200 transition shadow-xs cursor-pointer mb-4 w-fit group"
+            className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-white hover:bg-[#0b2c25]/5 text-[#0b2c25] text-xs sm:text-sm font-semibold border-[1.5px] border-[#0b2c25] transition shadow-xs cursor-pointer mb-4 w-fit group"
           >
             <svg
               width="18"
@@ -885,13 +921,13 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
 
           {/* Account Actions (732:15080) */}
           <div className="flex items-center gap-[12px] flex-wrap self-start md:self-center shrink-0">
-            {/* Bouton Changer de mode */}
+            {/* Bouton Changer de mode (732:15080) */}
             <button
               type="button"
               onClick={() => navigate('/settings/mode')}
-              className="h-[42px] px-[16px] rounded-[12px] border border-ui-emerald/40 text-ui-emerald text-[13px] font-semibold flex items-center gap-[8px] hover:bg-ui-mint/30 transition cursor-pointer bg-white"
+              className="h-[42px] px-[16px] rounded-[12px] border border-[#78847f] text-[#0b2c25] text-[13px] font-semibold flex items-center gap-[8px] hover:bg-white transition cursor-pointer bg-transparent"
             >
-              <span>{isMerchant ? 'Mode Commerçant' : 'Changer de mode'}</span>
+              <span>Changer de mode</span>
             </button>
 
             {/* Bouton Paramètres (793:23356) */}
@@ -1090,17 +1126,29 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
                   </div>
 
                   {/* Identité (756:21209) */}
-                  <div className="flex flex-col gap-[10px] items-center sm:items-start min-w-0">
-                    {/* Nom + Badge certifié (756:21210) */}
-                    <div className="flex items-center gap-[10px]">
-                      <h2 className="text-[26px] font-bold text-[#0b2c25] leading-none whitespace-nowrap">
-                        {displayName}
-                      </h2>
-                      <img
-                        src={figmaCheckmarkBadge}
-                        alt="Badge vérifié"
-                        className="size-[24px] shrink-0"
-                      />
+                  <div className="flex flex-col gap-[12px] items-center sm:items-start flex-1 min-w-0 w-full">
+                    {/* Ligne Nom + Badge vérifié + Bouton Modifier le profil aligné */}
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between w-full gap-3">
+                      <div className="flex items-center gap-[10px]">
+                        <h2 className="text-[28px] font-bold text-[#0b2c25] leading-none whitespace-nowrap">
+                          {displayName}
+                        </h2>
+                        <img
+                          src={figmaCheckmarkBadge}
+                          alt="Badge vérifié"
+                          className="size-[26px] shrink-0"
+                        />
+                      </div>
+
+                      {/* Bouton Modifier le profil agrandi et aligné sur la même ligne (994:13602) */}
+                      <button
+                        type="button"
+                        onClick={() => setViewMode('edit')}
+                        className="bg-[#0b2c25] hover:bg-[#17664e] flex items-center justify-center gap-[10px] px-[22px] h-[46px] rounded-[14px] text-white text-[15px] font-semibold transition cursor-pointer shadow-sm shrink-0 self-center sm:self-auto"
+                      >
+                        <img src={figmaEditBtnWhite} alt="" className="size-[20px] shrink-0" />
+                        <span>Modifier le profil</span>
+                      </button>
                     </div>
 
                     {/* Localisation (756:21216) */}
@@ -1116,7 +1164,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
                     </div>
 
                     {/* Pastilles de vérification (756:21222) */}
-                    <div className="flex items-center gap-[8px] flex-wrap sm:flex-nowrap pt-1 justify-center sm:justify-start">
+                    <div className="flex items-center gap-[8px] flex-wrap pt-1 justify-center sm:justify-start">
                       {/* E-mail vérifié / non vérifié */}
                       <div className={`${isEmailVerified ? 'bg-[#dbf0dd] text-[#17664e]' : 'bg-[#f7dcd8] text-[#b13b3b]'} flex items-center gap-[6px] pl-[10px] pr-[12px] py-[5px] rounded-[100px] shrink-0`}>
                         {isEmailVerified ? (
@@ -1162,16 +1210,6 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
                     </div>
                   </div>
                 </div>
-
-                {/* Bouton Modifier le profil (994:13602) */}
-                <button
-                  type="button"
-                  onClick={() => setViewMode('edit')}
-                  className="bg-[#0b2c25] hover:bg-[#17664e] flex items-center justify-center gap-[8px] pl-[18px] pr-[20px] py-[12px] rounded-[12px] text-white text-[14px] font-semibold transition cursor-pointer shadow-sm shrink-0 self-center"
-                >
-                  <img src={figmaEditBtnWhite} alt="" className="size-[18px] shrink-0" />
-                  <span>Modifier le profil</span>
-                </button>
               </div>
 
               {/* 2. CARTE INFORMATIONS PERSONNELLES (FRAME 756:21242) */}
@@ -1390,19 +1428,19 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
                         <span className="text-[11px] font-normal text-[#0b2c25]">
                           Rayon de recherche
                         </span>
-                        <span className="text-[12px] font-semibold text-[#17664e]">{currentRadius} km</span>
+                        <span className="text-[12px] font-semibold text-[#17664e]">{profileRadius} km</span>
                       </div>
                       {/* Curseur dynamique (757:21337) */}
                       <div className="relative w-full h-[6px] bg-[#d9d9d9] rounded-[100px]">
                         <div
                           className="absolute left-0 top-0 h-[6px] bg-[#17664e] rounded-[3px] transition-all"
-                          style={{ width: `${Math.min(100, Math.max(4, (currentRadius / 50) * 100))}%` }}
+                          style={{ width: `${Math.min(100, Math.max(4, (profileRadius / 50) * 100))}%` }}
                         />
                         <img
                           src={figmaPoignee}
                           alt=""
                           className="absolute top-[-5px] size-[16px] -translate-x-1/2 transition-all"
-                          style={{ left: `${Math.min(100, Math.max(4, (currentRadius / 50) * 100))}%` }}
+                          style={{ left: `${Math.min(100, Math.max(4, (profileRadius / 50) * 100))}%` }}
                         />
                       </div>
                     </div>

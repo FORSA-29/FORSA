@@ -12,7 +12,7 @@ import { useUserProfile } from '../profile/useUserProfile';
 import figmaBell from '../../assets/figma/9c2f9949-a296-44e8-9697-25437fc8d013.svg';
 import figmaUserIcon from '../../assets/figma/87780feb-713b-4dcc-bd85-afade5bac15c.svg';
 import figmaCheckIcon from '../../assets/figma/37420908-5c2a-4b22-ae0d-0a30c57a492f.svg';
-import figmaBuildingIcon from '../../assets/figma/92ea44f2-368f-47ab-8b87-67f6027d3d19.svg';
+import figmaBuildingIcon from '../../assets/figma/76ce1147-d180-4ca7-a97f-6ddb3693f2b9.svg';
 import figmaSwapIcon from '../../assets/figma/98f8775f-b10b-456e-8a8f-acc34b68e3c4.svg';
 import figmaInfoIcon from '../../assets/figma/ba72f795-e986-49f5-be19-64a0ae9da1bc.svg';
 import figmaModalSwitchIcon from '../../assets/figma/6a155065-c0dd-4f46-87b7-3b8a2a652728.svg';
@@ -48,10 +48,14 @@ export const ModeSwitchPage: React.FC = () => {
   }, []);
 
   const roles = user?.roles || [];
-  const isCurrentlyMerchant = roles.includes('MERCHANT') || user?.activeMode === 'merchant';
+  // Détermination précise du mode actif : basé sur localStorage ou activeMode (par défaut 'customer' dans l'espace client)
+  const [activeMode, setActiveMode] = useState<string>(() => {
+    return localStorage.getItem('forsa_active_mode') || 'customer';
+  });
+  const isCurrentlyMerchant = activeMode === 'merchant';
   const shopStatus = (user as any)?.shop?.status || (user as any)?.shopStatus || null;
-  const isShopApproved = shopStatus === 'APPROVED' || isCurrentlyMerchant;
-  const hasPendingShop = shopStatus === 'PENDING';
+  const isShopApproved = shopStatus === 'APPROVED' || roles.includes('MERCHANT');
+  const hasPendingShop = shopStatus === 'PENDING' && !roles.includes('MERCHANT');
 
   const shared = useUserProfile();
   const displayName = user?.fullName || shared.displayName;
@@ -60,7 +64,7 @@ export const ModeSwitchPage: React.FC = () => {
 
   const handleRequestSwitch = (role: 'CUSTOMER' | 'MERCHANT') => {
     setError(null);
-    if (role === 'MERCHANT' && !isShopApproved && !isCurrentlyMerchant) {
+    if (role === 'MERCHANT' && !isShopApproved && !roles.includes('MERCHANT')) {
       if (hasPendingShop) {
         return;
       }
@@ -77,11 +81,14 @@ export const ModeSwitchPage: React.FC = () => {
     setError(null);
     try {
       await switchUserMode(targetRole);
+      const newMode = targetRole === 'MERCHANT' ? 'merchant' : 'customer';
+      setActiveMode(newMode);
+      localStorage.setItem('forsa_active_mode', newMode);
+
       if (user) {
         const updatedUser: AuthUser = {
           ...user,
-          roles: targetRole === 'MERCHANT' ? ['MERCHANT'] : ['CUSTOMER'],
-          activeMode: targetRole === 'MERCHANT' ? 'merchant' : 'customer',
+          activeMode: newMode,
         };
         setUser(updatedUser);
         localStorage.setItem('forsa_user', JSON.stringify(updatedUser));
