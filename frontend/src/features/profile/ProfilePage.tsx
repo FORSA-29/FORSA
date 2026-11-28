@@ -101,15 +101,24 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
     return 'view';
   });
 
-  // Profile data
-  const [profile, setProfile] = useState<UserProfile | null>(null);
-  const [initialProfile, setInitialProfile] = useState<UserProfile | null>(null);
-  const [loading, setLoading] = useState(true);
+  // Profile data initialisé immédiatement depuis le localStorage pour éviter tout écran blanc / déconnexion
+  const [profile, setProfile] = useState<UserProfile | null>(() => {
+    try {
+      const cached = localStorage.getItem('forsa_user');
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        return parsed.user || parsed;
+      }
+    } catch {}
+    return null;
+  });
+  const [initialProfile, setInitialProfile] = useState<UserProfile | null>(profile);
+  const [loading, setLoading] = useState(false);
 
   // Form Profile State (Modifier le profil)
-  const [fullName, setFullName] = useState('');
-  const [email, setEmail] = useState('');
-  const [phone, setPhone] = useState('');
+  const [fullName, setFullName] = useState(() => profile?.fullName || '');
+  const [email, setEmail] = useState(() => profile?.email || '');
+  const [phone, setPhone] = useState(() => extractAlgerianMobile9(profile?.phone));
   const [preferredLocation, setPreferredLocation] = useState<string>(() => {
     try {
       const cached = localStorage.getItem('forsa_user');
@@ -253,6 +262,36 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
         headers: { Authorization: `Bearer ${token}` },
       });
 
+      const applyCachedFallback = () => {
+        const cachedUserStr = localStorage.getItem('forsa_user');
+        if (cachedUserStr) {
+          try {
+            const parsed = JSON.parse(cachedUserStr);
+            const u = parsed.user || parsed;
+            setProfile(u);
+            setInitialProfile(u);
+            if (u.fullName) setFullName(u.fullName);
+            if (u.email) setEmail(u.email);
+            const clean = extractAlgerianMobile9(u.phone);
+            if (clean) {
+              setPhone(clean);
+              setModalPhoneInput(clean);
+            }
+            if (u.avatarUrl) setAvatarPreview(u.avatarUrl);
+            const locSaved = localStorage.getItem('forsa_user_location');
+            let localSavedLabel = '';
+            if (locSaved) {
+              try {
+                const parsedLoc = JSON.parse(locSaved);
+                if (parsedLoc.label) localSavedLabel = parsedLoc.label;
+              } catch {}
+            }
+            const loc = localSavedLabel || u.preferences?.preferredLocation || u.preferredLocation;
+            if (loc) setPreferredLocation(loc);
+          } catch {}
+        }
+      };
+
       if (!res.ok) {
         if (res.status === 401) {
           // Tentative de renouvellement silencieux avec le refresh token
@@ -283,7 +322,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
                     setEmail(u.email || '');
                     const clean = extractAlgerianMobile9(u.phone);
                     setPhone(clean);
-                    setModalPhoneInput('');
+                    setModalPhoneInput(clean);
                     setAvatarPreview(u.avatarUrl || null);
                     const locSaved = localStorage.getItem('forsa_user_location');
                     let localSavedLabel = '';
@@ -299,43 +338,12 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
                   }
                 }
               }
-            } catch {
-              // ignore
-            }
+            } catch {}
           }
-
-          // Fallback gracieux sur les données locales persistantes : JAMAIS de déconnexion automatique
-          const cachedUserStr = localStorage.getItem('forsa_user');
-          if (cachedUserStr) {
-            try {
-              const u = JSON.parse(cachedUserStr);
-              setProfile(u);
-              setInitialProfile(u);
-              setFullName(u.fullName || 'Mon Compte');
-              setEmail(u.email || '');
-              const clean = extractAlgerianMobile9(u.phone);
-              setPhone(clean);
-              setModalPhoneInput('');
-              setModalPhoneInput(clean);
-              setAvatarPreview(u.avatarUrl || null);
-              const locSaved = localStorage.getItem('forsa_user_location');
-              let localSavedLabel = '';
-              if (locSaved) {
-                try {
-                  const parsed = JSON.parse(locSaved);
-                  if (parsed.label) localSavedLabel = parsed.label;
-                } catch {}
-              }
-              const loc = localSavedLabel || u.preferences?.preferredLocation || u.preferredLocation;
-              if (loc) setPreferredLocation(loc);
-              return;
-            } catch {
-              // ignore
-            }
-          }
-          return;
         }
-        throw new Error('Impossible de charger votre profil.');
+        // Fallback gracieux sur les données locales persistantes : JAMAIS de déconnexion ni d'effacement
+        applyCachedFallback();
+        return;
       }
 
       const data = await res.json();
@@ -362,8 +370,25 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
       if (userLoc) {
         setPreferredLocation(userLoc);
       }
-    } catch (err: any) {
-      setGeneralError(err.message || 'Erreur réseau lors du chargement.');
+    } catch {
+      // Sur erreur réseau ou crash serveur, préserver obligatoirement les données locales
+      const cachedUserStr = localStorage.getItem('forsa_user');
+      if (cachedUserStr) {
+        try {
+          const parsed = JSON.parse(cachedUserStr);
+          const u = parsed.user || parsed;
+          setProfile(u);
+          setInitialProfile(u);
+          if (u.fullName) setFullName(u.fullName);
+          if (u.email) setEmail(u.email);
+          const clean = extractAlgerianMobile9(u.phone);
+          if (clean) {
+            setPhone(clean);
+            setModalPhoneInput(clean);
+          }
+          if (u.avatarUrl) setAvatarPreview(u.avatarUrl);
+        } catch {}
+      }
     } finally {
       setLoading(false);
     }
@@ -1070,9 +1095,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
                 ) : (
                   <button
                     type="button"
-                    onClick={() => {
-                      setViewMode('edit');
-                    }}
+                    onClick={handleOpenChangePhoneModal}
                     className="h-[44px] px-[20px] bg-[#0b2c25] hover:bg-[#17664e] text-white text-[14px] font-semibold rounded-[12px] flex items-center gap-2 transition cursor-pointer"
                   >
                     <span>+ Ajouter un numéro</span>

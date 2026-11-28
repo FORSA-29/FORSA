@@ -212,7 +212,7 @@ export async function startTelegramAuth(phone: string): Promise<TelegramStartRes
     body: JSON.stringify({ phone }),
   });
 
-  const data = await res.json();
+  const data = await res.json().catch(() => null);
   if (!res.ok) {
     const errorMsg = data?.error?.message || data?.message || 'Erreur lors de l’initialisation Telegram.';
     const err: any = new Error(errorMsg);
@@ -234,7 +234,7 @@ export async function getTelegramChallengeStatus(challengeId: string): Promise<T
     headers: { 'Content-Type': 'application/json' },
   });
 
-  const data = await res.json();
+  const data = await res.json().catch(() => null);
   if (!res.ok) {
     const errorMsg = data?.error?.message || data?.message || 'Erreur lors de la récupération du statut.';
     const err: any = new Error(errorMsg);
@@ -259,7 +259,7 @@ export async function verifyTelegramAuth(
     body: JSON.stringify({ challengeId, code, role }),
   });
 
-  const data = await res.json();
+  const data = await res.json().catch(() => null);
   if (!res.ok) {
     const errorMsg = data?.error?.message || data?.message || 'Code de vérification invalide.';
     const err: any = new Error(errorMsg);
@@ -356,7 +356,7 @@ export async function startPhoneChange(): Promise<{ challengeId: string; expires
     headers: { 'Content-Type': 'application/json' },
   });
 
-  const data = await res.json();
+  const data = await res.json().catch(() => null);
   if (!res.ok) {
     const errorMsg = data?.error?.message || data?.message || 'Impossible d’initier le changement de numéro.';
     const err: any = new Error(errorMsg);
@@ -381,7 +381,7 @@ export async function verifyPhoneChange(
     body: JSON.stringify({ challengeId, code, newPhone }),
   });
 
-  const data = await res.json();
+  const data = await res.json().catch(() => null);
   if (!res.ok) {
     const errorMsg = data?.error?.message || data?.message || 'Erreur lors de la confirmation du nouveau numéro.';
     const err: any = new Error(errorMsg);
@@ -402,7 +402,7 @@ export async function getCurrentUser(): Promise<AuthUser> {
     headers: { 'Content-Type': 'application/json' },
   });
 
-  const data = await res.json();
+  const data = await res.json().catch(() => null);
   if (!res.ok) {
     const errorMsg = data?.error?.message || data?.message || 'Impossible de récupérer le profil.';
     const err: any = new Error(errorMsg);
