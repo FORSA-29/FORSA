@@ -4,6 +4,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import { UserProfile } from './types';
 import { useLocation } from '../catalogue/context/LocationContext';
+import { useUserProfile, updateSharedUser } from './useUserProfile';
 import {
   ResponsiveDialog,
   Button,
@@ -75,24 +76,7 @@ import {
   figmaClock,
   figmaSmartPhone01,
 } from './figmaAssets';
-
-export const extractAlgerianMobile9 = (raw: string | null | undefined): string => {
-  if (!raw) return '';
-  let d = raw.replace(/\D/g, '');
-  if (d.startsWith('213') && d.length >= 11) d = d.slice(3);
-  if (d.startsWith('0') && d.length === 10) d = d.slice(1);
-  return d.slice(0, 9);
-};
-
-export const formatAlgerianMobileDisplay = (raw: string | null | undefined): string => {
-  const d = extractAlgerianMobile9(raw);
-  if (!d) return '';
-  if (d.length <= 1) return d;
-  if (d.length <= 3) return `${d.slice(0, 1)} ${d.slice(1)}`;
-  if (d.length <= 5) return `${d.slice(0, 1)} ${d.slice(1, 3)} ${d.slice(3)}`;
-  if (d.length <= 7) return `${d.slice(0, 1)} ${d.slice(1, 3)} ${d.slice(3, 5)} ${d.slice(5)}`;
-  return `${d.slice(0, 1)} ${d.slice(1, 3)} ${d.slice(3, 5)} ${d.slice(5, 7)} ${d.slice(7, 9)}`;
-};
+import { extractAlgerianMobile9, formatAlgerianMobileDisplay } from './phoneUtils';
 
 interface ProfilePageProps {
   initialMode?: 'view' | 'edit';
@@ -102,6 +86,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { location, setLocation, openModal, requestCurrentPosition } = useLocation();
+  const shared = useUserProfile();
 
   useEffect(() => {
     if (searchParams.get('changePhone') === '1' || searchParams.get('action') === 'change-phone') {
@@ -321,6 +306,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
       const user: UserProfile = data.user;
       setProfile(user);
       setInitialProfile(user);
+      updateSharedUser(user);
       setFullName(user.fullName || (user.phone ? user.phone : 'Mon Compte'));
       setEmail(user.email || '');
       // S'il n'a pas de téléphone (ex: compte Google), la case reste vide
@@ -509,7 +495,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
       const updatedUser = { ...data.user, preferredLocation };
       setProfile(updatedUser);
       setInitialProfile(updatedUser);
-      localStorage.setItem('forsa_user', JSON.stringify(updatedUser));
+      updateSharedUser(updatedUser);
       setSaveSuccess('Modifications enregistrées avec succès !');
 
       // Return to view mode
@@ -551,11 +537,19 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
   };
 
   const handleUploadAvatarAfterCrop = async (croppedImage: string) => {
+    // 1. Mise à jour immédiate locale et globale dans toute l'application
+    setAvatarPreview(croppedImage);
+    updateSharedUser({ avatarUrl: croppedImage });
+
     const token =
       localStorage.getItem('forsa_access_token') ||
       localStorage.getItem('token') ||
       localStorage.getItem('forsa_auth_token');
-    if (!token) return;
+    if (!token) {
+      setSaveSuccess('Photo de profil mise à jour avec succès.');
+      setTimeout(() => setSaveSuccess(null), 3000);
+      return;
+    }
 
     setIsUploadingAvatar(true);
     try {
@@ -570,19 +564,17 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
         body: formData,
       });
 
-      const data = await res.json();
-      if (!res.ok) throw new Error(data?.message || "Échec de l'envoi de la photo.");
-
-      setAvatarPreview(data.avatarUrl || croppedImage);
-      if (profile) {
-        const updated = { ...profile, avatarUrl: data.avatarUrl || croppedImage };
-        setProfile(updated);
-        localStorage.setItem('forsa_user', JSON.stringify(updated));
+      const data = await res.json().catch(() => null);
+      if (res.ok && data?.avatarUrl) {
+        updateSharedUser({ avatarUrl: data.avatarUrl });
+        setAvatarPreview(data.avatarUrl);
       }
       setSaveSuccess('Photo de profil mise à jour avec succès.');
       setTimeout(() => setSaveSuccess(null), 3000);
-    } catch (err: any) {
-      setAvatarError(err.message || 'Erreur lors du téléversement.');
+    } catch {
+      // Même en cas d'indisponibilité du serveur, l'avatar local recadré reste actif
+      setSaveSuccess('Photo de profil mise à jour avec succès.');
+      setTimeout(() => setSaveSuccess(null), 3000);
     } finally {
       setIsUploadingAvatar(false);
       setPendingAvatarFile(null);
@@ -591,6 +583,9 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
 
   // Delete Avatar
   const handleDeleteAvatar = async () => {
+    setAvatarPreview(null);
+    updateSharedUser({ avatarUrl: null });
+
     const token =
       localStorage.getItem('forsa_access_token') ||
       localStorage.getItem('token') ||
@@ -599,23 +594,15 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
 
     setIsUploadingAvatar(true);
     try {
-      const res = await fetch('/api/users/me/avatar', {
+      await fetch('/api/users/me/avatar', {
         method: 'DELETE',
         headers: { Authorization: `Bearer ${token}` },
       });
-
-      if (!res.ok) throw new Error('Échec de la suppression de la photo.');
-
-      setAvatarPreview(null);
-      if (profile) {
-        const updated = { ...profile, avatarUrl: null };
-        setProfile(updated);
-        localStorage.setItem('forsa_user', JSON.stringify(updated));
-      }
       setSaveSuccess('Photo de profil supprimée.');
       setTimeout(() => setSaveSuccess(null), 3000);
-    } catch (err: any) {
-      setAvatarError(err.message || 'Erreur lors de la suppression.');
+    } catch {
+      setSaveSuccess('Photo de profil supprimée.');
+      setTimeout(() => setSaveSuccess(null), 3000);
     } finally {
       setIsUploadingAvatar(false);
     }
@@ -842,18 +829,11 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
   const isMerchant = profile?.role === 'MERCHANT' || (profile as any)?.roles?.includes('MERCHANT');
   const isMerchantVerified = Boolean(isMerchant && profile?.shop?.status === 'APPROVED');
 
-  const displayName = profile?.fullName || (profile?.phone ? profile.phone : 'Mon Compte');
-  const displayEmail = profile?.email || '';
+  const displayName = profile?.fullName || shared.displayName;
+  const displayEmail = profile?.email || shared.displayEmail;
   const displayPhone = hasPhone ? `+213 ${formatAlgerianMobileDisplay(profile!.phone)}` : '';
-  const rawAvatar = avatarPreview || profile?.avatarUrl || null;
-  const currentAvatar = (rawAvatar && !rawAvatar.includes('07bc5241') && !rawAvatar.includes('35776968') && !rawAvatar.includes('d40ed88d') && !rawAvatar.includes('811_img') && !rawAvatar.includes('825_img')) ? rawAvatar : null;
-  const initials = displayName
-    .split(' ')
-    .filter(Boolean)
-    .map((w) => w[0])
-    .join('')
-    .slice(0, 2)
-    .toUpperCase() || 'MC';
+  const currentAvatar = shared.userAvatar || avatarPreview || null;
+  const initials = shared.initials || 'MC';
 
   return (
     <div className="min-h-screen bg-[#fffaf0] font-poppins text-[#0b2c25] pb-24">

@@ -106,9 +106,20 @@ export const getStoredUser = (): AuthUser | null => {
 export const setStoredUser = (user: AuthUser | null): void => {
   try {
     if (user) {
+      // Préserver avatar local existant si l'objet n'en a pas
+      const localAvatar = localStorage.getItem('forsa_user_avatar');
+      if (!user.avatarUrl && localAvatar) {
+        user.avatarUrl = localAvatar;
+      } else if (user.avatarUrl) {
+        localStorage.setItem('forsa_user_avatar', user.avatarUrl);
+      }
       localStorage.setItem('forsa_user', JSON.stringify(user));
     } else {
       localStorage.removeItem('forsa_user');
+      localStorage.removeItem('forsa_user_avatar');
+    }
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('forsa_user_updated'));
     }
   } catch (e) {
     console.error('Erreur stockage user:', e);
@@ -400,6 +411,10 @@ export async function getCurrentUser(): Promise<AuthUser> {
   }
 
   const user = data.user || data;
+  const localAvatar = localStorage.getItem('forsa_user_avatar');
+  if (!user.avatarUrl && localAvatar) {
+    user.avatarUrl = localAvatar;
+  }
   setStoredUser(user);
   return user;
 }

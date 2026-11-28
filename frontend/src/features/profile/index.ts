@@ -1,5 +1,7 @@
 // frontend/src/features/profile/index.ts
 export * from './types';
+export * from './phoneUtils';
+export * from './useUserProfile';
 export * from './ProfileCard';
 export * from './ProfilePage';
 export * from './EditProfilePage';

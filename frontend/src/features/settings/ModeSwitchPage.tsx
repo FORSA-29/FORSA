@@ -6,6 +6,7 @@ import {
   switchUserMode,
   AuthUser,
 } from '../auth/services/authService';
+import { useUserProfile } from '../profile/useUserProfile';
 
 // Official Figma SVGs (from 1:1876, 1:1933, 1:2069)
 import figmaBell from '../../assets/figma/9c2f9949-a296-44e8-9697-25437fc8d013.svg';
@@ -52,15 +53,10 @@ export const ModeSwitchPage: React.FC = () => {
   const isShopApproved = shopStatus === 'APPROVED' || isCurrentlyMerchant;
   const hasPendingShop = shopStatus === 'PENDING';
 
-  const displayName = user?.fullName || (user as any)?.name || 'Lydia Benali';
-  const initials =
-    displayName
-      .split(' ')
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((w: string) => w[0].toUpperCase())
-      .join('') || 'LB';
-  const userAvatar = (user as any)?.avatarUrl || (user as any)?.photo || null;
+  const shared = useUserProfile();
+  const displayName = user?.fullName || shared.displayName;
+  const initials = shared.initials;
+  const userAvatar = shared.userAvatar;
 
   const handleRequestSwitch = (role: 'CUSTOMER' | 'MERCHANT') => {
     setError(null);

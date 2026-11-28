@@ -9,7 +9,8 @@ import {
   AuthUser,
   UserSession,
 } from '../auth/services/authService';
-import { formatAlgerianMobileDisplay } from '../profile/ProfilePage';
+import { formatAlgerianMobileDisplay } from '../profile/phoneUtils';
+import { useUserProfile } from '../profile/useUserProfile';
 
 // Figma Icons (exact from Figma 994:20855)
 import figmaHeaderLocation from '../../assets/figma/7090d04e-8d41-40c8-b456-e05a52238850.svg';
@@ -241,21 +242,14 @@ export const SecuritySettingsPage: React.FC = () => {
     }
   };
 
-  const displayName = user?.fullName || (user as any)?.name || 'Lydia Benali';
-  const initials =
-    displayName
-      .split(' ')
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((w: string) => w[0].toUpperCase())
-      .join('') || 'LB';
-  const displayEmail = user?.email || 'lydia.benali@example.com';
-  const userPhone = (user as any)?.phone || user?.phoneE164;
+  const shared = useUserProfile();
+  const displayName = user?.fullName || shared.displayName;
+  const initials = shared.initials;
+  const displayEmail = user?.email || shared.displayEmail;
+  const userAvatar = shared.userAvatar;
+  const userPhone = (user as any)?.phone || user?.phoneE164 || shared.phone;
   const displayPhone = userPhone ? (userPhone.startsWith('+213') ? userPhone : `+213 ${formatAlgerianMobileDisplay(userPhone)}`) : '+213 663 488 312';
-  const preferredLocation =
-    (user as any)?.preferences?.preferredLocation ||
-    (user as any)?.preferredLocation ||
-    'Bab Ezzouar, Alger';
+  const preferredLocation = shared.preferredLocation;
 
   const deviceCountText = `${sessions.length} appareil${sessions.length > 1 ? 's' : ''}`;
 
@@ -318,10 +312,10 @@ export const SecuritySettingsPage: React.FC = () => {
               data-node-id="994:20868"
               title="Mon profil"
             >
-              {(user as any)?.avatarUrl || (user as any)?.photo ? (
+              {userAvatar ? (
                 <img
-                  src={(user as any)?.avatarUrl || (user as any)?.photo}
-                  alt="Avatar"
+                  src={userAvatar}
+                  alt={displayName}
                   className="size-full object-cover rounded-full"
                 />
               ) : (

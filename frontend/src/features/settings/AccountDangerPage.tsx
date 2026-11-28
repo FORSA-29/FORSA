@@ -2,6 +2,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getCurrentUser, logout, AuthUser } from '../auth/services/authService';
+import { useUserProfile } from '../profile/useUserProfile';
 
 // Official Figma SVGs (from 1:2263, 1:2319)
 import figmaBell from '../../assets/figma/9c2f9949-a296-44e8-9697-25437fc8d013.svg';
@@ -47,15 +48,10 @@ export const AccountDangerPage: React.FC = () => {
     };
   }, []);
 
-  const displayName = user?.fullName || (user as any)?.name || 'Lydia Benali';
-  const initials =
-    displayName
-      .split(' ')
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((w: string) => w[0].toUpperCase())
-      .join('') || 'LB';
-  const userAvatar = (user as any)?.avatarUrl || (user as any)?.photo || null;
+  const shared = useUserProfile();
+  const displayName = user?.fullName || shared.displayName;
+  const initials = shared.initials;
+  const userAvatar = shared.userAvatar;
 
   const handleDeactivate = async () => {
     setSubmitting(true);

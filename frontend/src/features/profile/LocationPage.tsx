@@ -11,6 +11,7 @@ import 'leaflet/dist/leaflet.css';
 
 import { useLocation, UserLocation } from '../catalogue/context/LocationContext';
 import { updateUserProfile } from '../auth/services/authService';
+import { useUserProfile } from './useUserProfile';
 
 // ==========================================
 // ASSETS FIGMA OFFICIELS (Figma 6Slu8bHRqAS15EwIYASlLv)
@@ -320,10 +321,8 @@ export const LocationPage: React.FC = () => {
   const [cityName, setCityName] = useState('Alger');
   const [radiusKm, setRadiusKm] = useState<number>(10);
 
-  // Authenticated user identity (NO fake girl stock photo!)
-  const [userName, setUserName] = useState('Hiba hambli');
-  const [userInitials, setUserInitials] = useState('HH');
-  const [userAvatar, setUserAvatar] = useState<string | null>(null);
+  // Authenticated user identity (synchronisé avec Mon Profil)
+  const { displayName: userName, initials: userInitials, userAvatar } = useUserProfile();
 
   // Search input state on the map
   const [mapSearchQuery, setMapSearchQuery] = useState('');
@@ -355,19 +354,6 @@ export const LocationPage: React.FC = () => {
       const stored = localStorage.getItem('forsa_user') || localStorage.getItem('user');
       if (stored) {
         const u = JSON.parse(stored);
-        const name = u.fullName || u.name || 'Hiba hambli';
-        setUserName(name);
-        const parts = name.trim().split(/\s+/);
-        const inits = parts.length >= 2 ? (parts[0][0] + parts[1][0]).toUpperCase() : name.slice(0, 2).toUpperCase();
-        setUserInitials(inits || 'HH');
-
-        const pic = u.avatarUrl || u.profile_picture_url || u.avatar;
-        if (pic && !pic.includes('07bc5241') && !pic.includes('35776968') && !pic.includes('d40ed88d') && !pic.includes('811_img') && !pic.includes('825_img')) {
-          setUserAvatar(pic);
-        } else {
-          setUserAvatar(null);
-        }
-
         const prefLoc = u.preferences?.preferredLocation || u.preferredLocation;
         if (prefLoc) setAddress(prefLoc);
         if (u.preferences?.searchRadiusKm) setRadiusKm(u.preferences.searchRadiusKm);

@@ -2,6 +2,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getCurrentUser, logout, AuthUser } from '../auth/services/authService';
+import { useUserProfile } from '../profile/useUserProfile';
 
 // Figma Icons (exact from Figma 994:20744)
 import figmaHeaderLocation from '../../assets/figma/423cff92-c550-42d1-b4fe-371a5535cf1a.svg';
@@ -83,20 +84,12 @@ export const SettingsPage: React.FC = () => {
     }
   };
 
-  const displayName = user?.fullName || (user as any)?.name || 'Lydia Benali';
-  const displayEmail = user?.email || 'lydia.benali@example.com';
-  const initials =
-    displayName
-      .split(' ')
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((w: string) => w[0].toUpperCase())
-      .join('') || 'LB';
-  const preferredLocation =
-    (user as any)?.preferences?.preferredLocation ||
-    (user as any)?.preferredLocation ||
-    'Bab Ezzouar, Alger';
-  const userAvatar = (user as any)?.avatarUrl || (user as any)?.photo || null;
+  const shared = useUserProfile();
+  const displayName = user?.fullName || shared.displayName;
+  const displayEmail = user?.email || shared.displayEmail;
+  const initials = shared.initials;
+  const preferredLocation = shared.preferredLocation;
+  const userAvatar = shared.userAvatar;
 
   return (
     <div
@@ -392,7 +385,7 @@ export const SettingsPage: React.FC = () => {
               {/* Bouton Modifier le profil (994:20828) */}
               <button
                 type="button"
-                onClick={() => navigate('/profile/edit')}
+                onClick={() => navigate('/profile?mode=edit')}
                 className="w-full h-[38px] rounded-[12px] bg-[#0b2c25] hover:bg-[#17664e] text-white font-semibold text-[12px] flex items-center justify-center transition cursor-pointer mt-2 shadow-xs"
                 data-node-id="994:20828"
               >
@@ -402,7 +395,7 @@ export const SettingsPage: React.FC = () => {
               {/* Bouton Changer la photo (994:20830) */}
               <button
                 type="button"
-                onClick={() => navigate('/profile/photo')}
+                onClick={() => navigate('/profile?mode=edit')}
                 className="w-full h-[38px] rounded-[12px] border border-[#0b2c25] hover:bg-[#ebeee1] text-[#0b2c25] font-semibold text-[12px] flex items-center justify-center transition cursor-pointer"
                 data-node-id="994:20830"
               >
