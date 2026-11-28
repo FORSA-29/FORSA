@@ -21,6 +21,11 @@ import figmaHeadset from '../../assets/figma/c0842e12-1b58-41c5-928a-ea55c0da7b2
 import figmaHelpCircle from '../../assets/figma/0d77419f-d49b-4fcf-bc22-50ccb152951c.svg';
 import figmaInfoCircle from '../../assets/figma/63d30b3d-6dd2-4964-b4d1-065c45b60062.svg';
 
+// Modale Déconnexion (Figma 994:21066)
+import figmaModalCloseX from '../../assets/figma/9772985f-89cc-4f1a-b8a8-46bde42fdd05.svg';
+import figmaModalLogoutPastille from '../../assets/figma/19a28585-b8ce-45d5-8026-09c9fe2b8043.svg';
+import figmaModalLogoutRedBtn from '../../assets/figma/1b7306e8-16fc-4825-ae5e-b84984ecba7d.svg';
+
 export const SettingsPage: React.FC = () => {
   const navigate = useNavigate();
   const [user, setUser] = useState<AuthUser | null>(null);
@@ -439,32 +444,74 @@ export const SettingsPage: React.FC = () => {
         </div>
       </div>
 
-      {/* MODALE DE CONFIRMATION DE DÉCONNEXION (Figma 994:20954) */}
+      {/* MODALE DE CONFIRMATION DE DÉCONNEXION (Figma 994:21066) */}
       {showLogoutModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4">
-          <div className="bg-white rounded-[24px] border-[1.5px] border-[#dbf0dd] p-6 max-w-sm w-full space-y-4 shadow-xl">
-            <h3 className="font-semibold text-lg text-[#0B2C25]">
-              Confirmer la déconnexion
-            </h3>
-            <p className="font-normal text-sm text-[#0B2C25]/80">
-              Êtes-vous sûr de vouloir vous déconnecter de votre compte FORSA ?
-            </p>
-            <div className="flex gap-3 pt-2">
+        <div
+          onClick={() => setShowLogoutModal(false)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4 animate-in fade-in duration-200"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white border-[1.5px] border-[#dbf0dd] rounded-[24px] p-[28px] max-w-[440px] w-full flex flex-col gap-[14px] shadow-[0px_8px_10px_rgba(10,43,36,0.12)] relative"
+            data-node-id="994:21066"
+            data-name="Modale x"
+          >
+            {/* Ligne fermer (994:21067) */}
+            <div className="flex items-center justify-end w-full">
               <button
                 type="button"
                 onClick={() => setShowLogoutModal(false)}
-                className="flex-1 py-2.5 rounded-xl border border-[#0B2C25]/40 text-[#0B2C25] font-semibold text-xs hover:bg-stone-50 transition"
+                className="size-[36px] rounded-full border-[1.5px] border-[#e8ebdf] hover:bg-stone-50 flex items-center justify-center transition cursor-pointer"
+                data-node-id="994:21068"
+                title="Fermer"
               >
-                Annuler
+                <img src={figmaModalCloseX} alt="" className="size-[16px]" />
               </button>
-              <button
-                type="button"
-                onClick={handleConfirmLogout}
-                disabled={logoutLoading}
-                className="flex-1 py-2.5 rounded-xl bg-[#b13b3b] text-white font-semibold text-xs hover:bg-[#922a2a] transition"
-              >
-                {logoutLoading ? 'Déconnexion...' : 'Se déconnecter'}
-              </button>
+            </div>
+
+            {/* Contenu résultat (994:21070) */}
+            <div className="flex flex-col gap-[14px] items-center text-center w-full">
+              {/* Pastille icône logout-01 (994:21071) */}
+              <div className="size-[72px] rounded-full bg-[#eef7ec] flex items-center justify-center shrink-0" data-node-id="994:21071">
+                <img src={figmaModalLogoutPastille} alt="" className="size-[36px]" />
+              </div>
+
+              {/* Titre (994:21073) */}
+              <h3 className="font-semibold text-[18px] text-[#0b2c25]" data-node-id="994:21073">
+                Se déconnecter ?
+              </h3>
+
+              {/* Description (994:21074) */}
+              <p className="font-medium text-[14px] text-[#0b2c25]/85 leading-relaxed" data-node-id="994:21074">
+                Vous devrez vous reconnecter pour réserver ou consulter vos réservations.
+              </p>
+
+              {/* Actions (994:21075) */}
+              <div className="flex flex-col gap-[10px] w-full pt-2">
+                <button
+                  type="button"
+                  onClick={handleConfirmLogout}
+                  disabled={logoutLoading}
+                  className="w-full h-[48px] rounded-[12px] bg-[#f7dcd8] border border-[#b13b3b] hover:bg-[#fad4cf] flex items-center justify-center gap-[8px] cursor-pointer transition shadow-xs disabled:opacity-50"
+                  data-node-id="994:21076"
+                >
+                  <img src={figmaModalLogoutRedBtn} alt="" className="size-[18px]" />
+                  <span className="font-semibold text-[14px] text-[#b13b3b]">
+                    {logoutLoading ? 'Déconnexion...' : 'Se déconnecter'}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setShowLogoutModal(false)}
+                  className="w-full h-[48px] rounded-[12px] border border-[#0b2c25] hover:bg-stone-50 flex items-center justify-center cursor-pointer transition"
+                  data-node-id="994:21079"
+                >
+                  <span className="font-semibold text-[14px] text-[#0b2c25]">
+                    Annuler
+                  </span>
+                </button>
+              </div>
             </div>
           </div>
         </div>

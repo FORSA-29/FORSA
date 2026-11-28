@@ -30,6 +30,20 @@ import figmaTickVerified from '../../assets/figma/463a968a-1f45-4468-8998-a9aa9f
 import figmaArrowRight from '../../assets/figma/b3d5f2e7-edc6-49da-86ad-706f3e52fe5d.svg';
 import figmaLogoutIcon from '../../assets/figma/d54f100c-1589-411e-be23-dc4a7b045ba0.svg';
 
+// Modales Mot de passe & Déconnexion (Figma 994:21066, 994:21184, 994:21332, 994:21491, 994:21654)
+import figmaModalCloseX from '../../assets/figma/9772985f-89cc-4f1a-b8a8-46bde42fdd05.svg';
+import figmaPasswordPastille from '../../assets/figma/256652af-f895-4d31-a115-4bca87a1d4c6.svg';
+import figmaInputLock from '../../assets/figma/9f9820ec-10c6-4109-937c-81ee8d3cb36a.svg';
+import figmaEyeView from '../../assets/figma/38811ec5-82bf-46cc-a253-3863f6e9d247.svg';
+import figmaEyeViewOff from '../../assets/figma/6055dbc6-5dd2-4e04-84d3-3c9d48db6cca.svg';
+import figmaCaseVide from '../../assets/figma/658d8676-0041-4a9b-8c9a-986ad752ea6a.svg';
+import figmaRuleCheck from '../../assets/figma/d130b454-02ef-4bf0-b333-3a3a452581ea.svg';
+import figmaTickButton from '../../assets/figma/d8719aad-27ba-405c-93a4-21dad00ea9e6.svg';
+import figmaAlertError from '../../assets/figma/421221dd-194f-4211-8695-d51932148639.svg';
+import figmaSuccessPastille from '../../assets/figma/eed3d9bd-51ae-4014-b85e-4b1902d7e34b.svg';
+import figmaLogoutModalPastille from '../../assets/figma/19a28585-b8ce-45d5-8026-09c9fe2b8043.svg';
+import figmaLogoutModalRedBtn from '../../assets/figma/1b7306e8-16fc-4825-ae5e-b84984ecba7d.svg';
+
 function formatDeviceName(rawDevice?: string, userAgent?: string): string {
   if (rawDevice && rawDevice !== 'Appareil Web' && rawDevice.trim().length > 0) {
     return rawDevice;
@@ -62,14 +76,21 @@ export const SecuritySettingsPage: React.FC = () => {
   const [twoFactorEnabled, setTwoFactorEnabled] = useState(false);
   const [twoFactorUpdating, setTwoFactorUpdating] = useState(false);
 
-  // Password Modal
+  // Password Modal (Figma 994:21184, 994:21332, 994:21491, 994:21654)
   const [showPasswordModal, setShowPasswordModal] = useState(false);
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [showCurrentPassword, setShowCurrentPassword] = useState(false);
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [currentPasswordError, setCurrentPasswordError] = useState<string | null>(null);
+  const [confirmPasswordError, setConfirmPasswordError] = useState<string | null>(null);
   const [passwordSaving, setPasswordSaving] = useState(false);
-  const [passwordError, setPasswordError] = useState<string | null>(null);
-  const [passwordSuccess, setPasswordSuccess] = useState(false);
+  const [showSuccessModal, setShowSuccessModal] = useState(false);
+
+  // Logout everywhere modal (Figma 994:21066)
+  const [showLogoutEverywhereModal, setShowLogoutEverywhereModal] = useState(false);
 
   // Sessions Modal
   const [showSessionsModal, setShowSessionsModal] = useState(false);
@@ -184,14 +205,18 @@ export const SecuritySettingsPage: React.FC = () => {
 
   const handlePasswordSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setPasswordError(null);
+    setCurrentPasswordError(null);
+    setConfirmPasswordError(null);
 
+    if (!currentPassword.trim()) {
+      setCurrentPasswordError('Veuillez saisir votre mot de passe actuel.');
+      return;
+    }
     if (newPassword.length < 8) {
-      setPasswordError('Le nouveau mot de passe doit comporter au moins 8 caractères.');
       return;
     }
     if (newPassword !== confirmPassword) {
-      setPasswordError('La confirmation du mot de passe ne correspond pas.');
+      setConfirmPasswordError('Les mots de passe ne correspondent pas.');
       return;
     }
 
@@ -200,16 +225,18 @@ export const SecuritySettingsPage: React.FC = () => {
       await updateUserProfile({
         password: newPassword,
       });
-      setPasswordSuccess(true);
-      setTimeout(() => {
-        setShowPasswordModal(false);
-        setPasswordSuccess(false);
-        setCurrentPassword('');
-        setNewPassword('');
-        setConfirmPassword('');
-      }, 1500);
+      setShowPasswordModal(false);
+      setShowSuccessModal(true);
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
     } catch (err: any) {
-      setPasswordError(err.message || 'Impossible de mettre à jour le mot de passe.');
+      const msg = err.message || '';
+      if (msg.toLowerCase().includes('actuel') || msg.toLowerCase().includes('current') || msg.toLowerCase().includes('incorrect')) {
+        setCurrentPasswordError('Mot de passe actuel incorrect.');
+      } else {
+        setConfirmPasswordError(msg || 'Impossible de mettre à jour le mot de passe.');
+      }
     } finally {
       setPasswordSaving(false);
     }
@@ -497,7 +524,7 @@ export const SecuritySettingsPage: React.FC = () => {
 
               {/* Ligne Se déconnecter partout (994:20935) */}
               <div
-                onClick={handleRevokeOtherSessions}
+                onClick={() => setShowLogoutEverywhereModal(true)}
                 className="flex items-center gap-[12px] py-[12px] px-2 hover:bg-[#fffaf0] rounded-[16px] transition cursor-pointer group w-full"
                 data-node-id="994:20935"
               >
@@ -556,82 +583,442 @@ export const SecuritySettingsPage: React.FC = () => {
         </div>
       </div>
 
-      {/* MODALE MOT DE PASSE (Figma 994:21082) */}
-      {showPasswordModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4">
-          <div className="bg-white rounded-[24px] border-[1.5px] border-[#dbf0dd] p-6 max-w-md w-full space-y-4 shadow-xl">
-            <h3 className="font-semibold text-lg text-[#0B2C25]">
-              Modifier le mot de passe
-            </h3>
-            <p className="font-normal text-xs text-[#0B2C25]/75">
-              Choisissez un mot de passe sécurisé comportant au moins 8 caractères.
-            </p>
+      {/* ── MODALE 1 : CHANGER LE MOT DE PASSE (Figma 994:21184, 994:21332, 994:21491) ── */}
+      {showPasswordModal && (() => {
+        const hasMinLen = newPassword.length >= 8;
+        const hasUpperLower = /[A-Z]/.test(newPassword) && /[a-z]/.test(newPassword);
+        const hasDigit = /[0-9]/.test(newPassword);
+        const hasSpecial = /[!@#$%^&*(),.?":{}|<>]/.test(newPassword);
+        const rulesPassed = [hasMinLen, hasUpperLower, hasDigit, hasSpecial].filter(Boolean).length;
+        const strengthLabel =
+          rulesPassed === 0
+            ? ''
+            : rulesPassed === 1
+            ? 'Faible'
+            : rulesPassed === 2
+            ? 'Moyen'
+            : rulesPassed === 3
+            ? 'Bon'
+            : 'Fort';
 
-            {passwordError && (
-              <div className="p-3 rounded-xl bg-red-50 text-red-700 text-xs font-semibold">
-                {passwordError}
-              </div>
-            )}
-            {passwordSuccess && (
-              <div className="p-3 rounded-xl bg-[#eef7ec] text-[#17664e] text-xs font-semibold">
-                Mot de passe mis à jour avec succès !
-              </div>
-            )}
+        const canSubmit = hasMinLen && hasUpperLower && hasDigit && hasSpecial && Boolean(currentPassword) && Boolean(confirmPassword) && newPassword === confirmPassword;
 
-            <form onSubmit={handlePasswordSubmit} className="space-y-3 pt-1">
-              <div>
-                <label className="block text-xs font-semibold text-[#0B2C25] mb-1">
-                  Nouveau mot de passe
-                </label>
-                <input
-                  type="password"
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                  required
-                  placeholder="Minimum 8 caractères"
-                  className="w-full h-11 px-3 text-sm bg-[#fffaf0] border border-[#78847F]/40 rounded-xl focus:outline-none focus:border-[#17664E]"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-[#0B2C25] mb-1">
-                  Confirmer le mot de passe
-                </label>
-                <input
-                  type="password"
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  required
-                  placeholder="Répétez le mot de passe"
-                  className="w-full h-11 px-3 text-sm bg-[#fffaf0] border border-[#78847F]/40 rounded-xl focus:outline-none focus:border-[#17664E]"
-                />
-              </div>
-
-              <div className="flex gap-3 pt-3">
+        return (
+          <div
+            onClick={() => setShowPasswordModal(false)}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4 animate-in fade-in duration-200"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="bg-white border-[1.5px] border-[#dbf0dd] rounded-[24px] p-[28px] max-w-[520px] w-full flex flex-col gap-[20px] shadow-[0px_8px_10px_rgba(10,43,36,0.12)] relative"
+              data-node-id="994:21184"
+              data-name="Modale Changer le mot de passe"
+            >
+              {/* En-tête (994:21185) */}
+              <div className="flex gap-[14px] items-start w-full">
+                <div className="size-[48px] rounded-full bg-[#eef7ec] border border-[#235347] flex items-center justify-center shrink-0" data-node-id="994:21186">
+                  <img src={figmaPasswordPastille} alt="" className="size-[24px]" />
+                </div>
+                <div className="flex flex-col gap-[3px] flex-1 min-w-0" data-node-id="994:21188">
+                  <h3 className="font-semibold text-[18px] text-[#0b2c25]" data-node-id="994:21189">
+                    Changer le mot de passe
+                  </h3>
+                  <p className="font-normal text-[12px] text-[#0b2c25]/75" data-node-id="994:21190">
+                    Choisissez un mot de passe que vous n’utilisez nulle part ailleurs.
+                  </p>
+                </div>
                 <button
                   type="button"
                   onClick={() => setShowPasswordModal(false)}
-                  className="flex-1 py-2.5 rounded-xl border border-[#0B2C25]/40 text-[#0B2C25] font-semibold text-xs hover:bg-stone-50 transition"
+                  className="size-[36px] rounded-full border-[1.5px] border-[#e8ebdf] hover:bg-stone-50 flex items-center justify-center shrink-0 transition cursor-pointer"
+                  data-node-id="994:21191"
+                  title="Fermer"
+                >
+                  <img src={figmaModalCloseX} alt="" className="size-[16px]" />
+                </button>
+              </div>
+
+              {/* Champ Mot de passe actuel (994:21193) */}
+              <div className="flex flex-col gap-[6px] w-full" data-node-id="994:21193">
+                <label className="font-semibold text-[12px] text-[#0b2c25]" data-node-id="994:21194">
+                  Mot de passe actuel
+                </label>
+                <div
+                  className={`bg-white border-[1.5px] ${
+                    currentPasswordError ? 'border-[#b13b3b]' : 'border-[#17664e]'
+                  } rounded-[12px] h-[48px] px-[14px] flex items-center gap-[10px] w-full transition-colors`}
+                  data-node-id="994:21195"
+                >
+                  <img src={figmaInputLock} alt="" className="size-[18px] shrink-0" />
+                  <input
+                    type={showCurrentPassword ? 'text' : 'password'}
+                    value={currentPassword}
+                    onChange={(e) => {
+                      setCurrentPassword(e.target.value);
+                      if (currentPasswordError) setCurrentPasswordError(null);
+                    }}
+                    placeholder="Votre mot de passe actuel"
+                    className="flex-1 h-full bg-transparent font-medium text-[14px] text-[#0b2c25] placeholder:text-[#0b2c25]/40 focus:outline-none"
+                    autoFocus
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowCurrentPassword(!showCurrentPassword)}
+                    className="size-[18px] shrink-0 opacity-70 hover:opacity-100 transition cursor-pointer"
+                    title={showCurrentPassword ? 'Masquer' : 'Afficher'}
+                  >
+                    <img src={showCurrentPassword ? figmaEyeViewOff : figmaEyeView} alt="" className="size-full" />
+                  </button>
+                </div>
+                {currentPasswordError && (
+                  <div className="flex items-center gap-[6px] pt-1" data-node-id="994:21506">
+                    <img src={figmaAlertError} alt="" className="size-[14px] shrink-0" />
+                    <p className="font-normal text-[11px] text-[#b13b3b]" data-node-id="994:21508">
+                      {currentPasswordError}
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              {/* Champ Nouveau mot de passe (994:21199) */}
+              <div className="flex flex-col gap-[6px] w-full" data-node-id="994:21199">
+                <label className="font-semibold text-[12px] text-[#0b2c25]" data-node-id="994:21200">
+                  Nouveau mot de passe
+                </label>
+                <div
+                  className="bg-white border-[1.5px] border-[#78847f] focus-within:border-[#17664e] rounded-[12px] h-[48px] px-[14px] flex items-center gap-[10px] w-full transition-colors"
+                  data-node-id="994:21201"
+                >
+                  <img src={figmaInputLock} alt="" className="size-[18px] shrink-0" />
+                  <input
+                    type={showNewPassword ? 'text' : 'password'}
+                    value={newPassword}
+                    onChange={(e) => {
+                      setNewPassword(e.target.value);
+                      if (confirmPasswordError) setConfirmPasswordError(null);
+                    }}
+                    placeholder="Au moins 8 caractères"
+                    className="flex-1 h-full bg-transparent font-medium text-[14px] text-[#0b2c25] placeholder:text-[#0b2c25]/40 focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowNewPassword(!showNewPassword)}
+                    className="size-[18px] shrink-0 opacity-70 hover:opacity-100 transition cursor-pointer"
+                    title={showNewPassword ? 'Masquer' : 'Afficher'}
+                  >
+                    <img src={showNewPassword ? figmaEyeViewOff : figmaEyeView} alt="" className="size-full" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Barre de Force du mot de passe (Figma 994:21353) */}
+              {newPassword.length > 0 && (
+                <div className="flex items-center gap-[10px] w-full" data-node-id="994:21353">
+                  <div className="flex-1 flex gap-[6px] items-center" data-node-id="994:21354">
+                    <div
+                      className={`h-[6px] flex-1 rounded-full transition-colors ${
+                        rulesPassed >= 1 ? (rulesPassed === 1 ? 'bg-[#b13b3b]' : rulesPassed === 2 ? 'bg-[#e07a2c]' : 'bg-[#17664e]') : 'bg-[#d9d9d9]'
+                      }`}
+                      data-node-id="994:21355"
+                    />
+                    <div
+                      className={`h-[6px] flex-1 rounded-full transition-colors ${
+                        rulesPassed >= 2 ? (rulesPassed === 2 ? 'bg-[#e07a2c]' : 'bg-[#17664e]') : 'bg-[#d9d9d9]'
+                      }`}
+                      data-node-id="994:21356"
+                    />
+                    <div
+                      className={`h-[6px] flex-1 rounded-full transition-colors ${
+                        rulesPassed >= 3 ? 'bg-[#17664e]' : 'bg-[#d9d9d9]'
+                      }`}
+                      data-node-id="994:21357"
+                    />
+                    <div
+                      className={`h-[6px] flex-1 rounded-full transition-colors ${
+                        rulesPassed >= 4 ? 'bg-[#17664e]' : 'bg-[#d9d9d9]'
+                      }`}
+                      data-node-id="994:21358"
+                    />
+                  </div>
+                  <span
+                    className={`font-semibold text-[11px] whitespace-nowrap ${
+                      rulesPassed <= 1 ? 'text-[#b13b3b]' : rulesPassed === 2 ? 'text-[#e07a2c]' : 'text-[#17664e]'
+                    }`}
+                    data-node-id="994:21359"
+                  >
+                    {strengthLabel}
+                  </span>
+                </div>
+              )}
+
+              {/* Champ Confirmer le nouveau mot de passe (994:21205) */}
+              <div className="flex flex-col gap-[6px] w-full" data-node-id="994:21205">
+                <label className="font-semibold text-[12px] text-[#0b2c25]" data-node-id="994:21206">
+                  Confirmer le nouveau mot de passe
+                </label>
+                <div
+                  className={`bg-white border-[1.5px] ${
+                    confirmPasswordError ? 'border-[#b13b3b]' : 'border-[#78847f] focus-within:border-[#17664e]'
+                  } rounded-[12px] h-[48px] px-[14px] flex items-center gap-[10px] w-full transition-colors`}
+                  data-node-id="994:21207"
+                >
+                  <img src={figmaInputLock} alt="" className="size-[18px] shrink-0" />
+                  <input
+                    type={showConfirmPassword ? 'text' : 'password'}
+                    value={confirmPassword}
+                    onChange={(e) => {
+                      setConfirmPassword(e.target.value);
+                      if (confirmPasswordError) setConfirmPasswordError(null);
+                    }}
+                    placeholder="Saisissez-le à nouveau"
+                    className="flex-1 h-full bg-transparent font-medium text-[14px] text-[#0b2c25] placeholder:text-[#0b2c25]/40 focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                    className="size-[18px] shrink-0 opacity-70 hover:opacity-100 transition cursor-pointer"
+                    title={showConfirmPassword ? 'Masquer' : 'Afficher'}
+                  >
+                    <img src={showConfirmPassword ? figmaEyeViewOff : figmaEyeView} alt="" className="size-full" />
+                  </button>
+                </div>
+                {confirmPasswordError && (
+                  <div className="flex items-center gap-[6px] pt-1">
+                    <img src={figmaAlertError} alt="" className="size-[14px] shrink-0" />
+                    <p className="font-normal text-[11px] text-[#b13b3b]">
+                      {confirmPasswordError}
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              {/* Règles du mot de passe (Figma 994:21211, 994:21366) */}
+              <div
+                className="bg-[#fffaf0] border border-[#e8ebdf] rounded-[16px] px-[16px] py-[14px] flex flex-col gap-[8px] w-full"
+                data-node-id="994:21211"
+              >
+                {/* Règle 1 : 8 caractères */}
+                <div className="flex items-center gap-[10px]" data-node-id="994:21212">
+                  {hasMinLen ? (
+                    <div className="size-[20px] rounded-full bg-[#dbf0dd] flex items-center justify-center shrink-0">
+                      <img src={figmaRuleCheck} alt="" className="size-[10px]" />
+                    </div>
+                  ) : (
+                    <img src={figmaCaseVide} alt="" className="size-[20px] shrink-0" />
+                  )}
+                  <span className={`font-medium text-[12px] ${hasMinLen ? 'text-[#17664e]' : 'text-[#0b2c25]'}`}>
+                    8 caractères minimum
+                  </span>
+                </div>
+
+                {/* Règle 2 : Majuscule et minuscule */}
+                <div className="flex items-center gap-[10px]" data-node-id="994:21215">
+                  {hasUpperLower ? (
+                    <div className="size-[20px] rounded-full bg-[#dbf0dd] flex items-center justify-center shrink-0">
+                      <img src={figmaRuleCheck} alt="" className="size-[10px]" />
+                    </div>
+                  ) : (
+                    <img src={figmaCaseVide} alt="" className="size-[20px] shrink-0" />
+                  )}
+                  <span className={`font-medium text-[12px] ${hasUpperLower ? 'text-[#17664e]' : 'text-[#0b2c25]'}`}>
+                    Une majuscule et une minuscule
+                  </span>
+                </div>
+
+                {/* Règle 3 : Un chiffre */}
+                <div className="flex items-center gap-[10px]" data-node-id="994:21218">
+                  {hasDigit ? (
+                    <div className="size-[20px] rounded-full bg-[#dbf0dd] flex items-center justify-center shrink-0">
+                      <img src={figmaRuleCheck} alt="" className="size-[10px]" />
+                    </div>
+                  ) : (
+                    <img src={figmaCaseVide} alt="" className="size-[20px] shrink-0" />
+                  )}
+                  <span className={`font-medium text-[12px] ${hasDigit ? 'text-[#17664e]' : 'text-[#0b2c25]'}`}>
+                    Au moins un chiffre
+                  </span>
+                </div>
+
+                {/* Règle 4 : Un caractère spécial */}
+                <div className="flex items-center gap-[10px]" data-node-id="994:21221">
+                  {hasSpecial ? (
+                    <div className="size-[20px] rounded-full bg-[#dbf0dd] flex items-center justify-center shrink-0">
+                      <img src={figmaRuleCheck} alt="" className="size-[10px]" />
+                    </div>
+                  ) : (
+                    <img src={figmaCaseVide} alt="" className="size-[20px] shrink-0" />
+                  )}
+                  <span className={`font-medium text-[12px] ${hasSpecial ? 'text-[#17664e]' : 'text-[#0b2c25]'}`}>
+                    Un caractère spécial (! @ # …)
+                  </span>
+                </div>
+              </div>
+
+              {/* Actions (Figma 994:21224) */}
+              <div className="flex items-center justify-end gap-[12px] w-full pt-1" data-node-id="994:21224">
+                <button
+                  type="button"
+                  onClick={() => setShowPasswordModal(false)}
+                  className="h-[45px] px-[20px] rounded-[12px] border border-[#0b2c25] hover:bg-stone-50 font-semibold text-[14px] text-[#0b2c25] flex items-center justify-center transition cursor-pointer"
+                  data-node-id="994:21225"
                 >
                   Annuler
                 </button>
+
                 <button
-                  type="submit"
-                  disabled={passwordSaving}
-                  className="flex-1 py-2.5 rounded-xl bg-[#0B2C25] text-white font-semibold text-xs hover:bg-[#17664E] transition"
+                  type="button"
+                  onClick={handlePasswordSubmit}
+                  disabled={passwordSaving || !canSubmit}
+                  className={`h-[45px] px-[20px] rounded-[12px] bg-[#0b2c25] text-white font-semibold text-[14px] flex items-center justify-center gap-2 transition cursor-pointer shadow-xs ${
+                    !canSubmit ? 'opacity-40 cursor-not-allowed' : 'hover:bg-[#17664e]'
+                  }`}
+                  data-node-id="994:21227"
                 >
-                  {passwordSaving ? 'Enregistrement...' : 'Enregistrer'}
+                  <img src={figmaTickButton} alt="" className="size-[18px]" />
+                  <span>{passwordSaving ? 'Enregistrement...' : 'Modifier le mot de passe'}</span>
                 </button>
               </div>
-            </form>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* ── MODALE 2 : MOT DE PASSE MODIFIÉ / SUCCÈS (Figma 994:21654) ── */}
+      {showSuccessModal && (
+        <div
+          onClick={() => setShowSuccessModal(false)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4 animate-in fade-in duration-200"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white border-[1.5px] border-[#dbf0dd] rounded-[24px] p-[28px] max-w-[520px] w-full flex flex-col gap-[14px] shadow-[0px_8px_10px_rgba(10,43,36,0.12)] relative"
+            data-node-id="994:21654"
+            data-name="Modale x"
+          >
+            {/* Ligne fermer (994:21655) */}
+            <div className="flex items-center justify-end w-full">
+              <button
+                type="button"
+                onClick={() => setShowSuccessModal(false)}
+                className="size-[36px] rounded-full border-[1.5px] border-[#e8ebdf] hover:bg-stone-50 flex items-center justify-center transition cursor-pointer"
+                title="Fermer"
+              >
+                <img src={figmaModalCloseX} alt="" className="size-[16px]" />
+              </button>
+            </div>
+
+            {/* Contenu résultat (994:21658) */}
+            <div className="flex flex-col gap-[14px] items-center text-center w-full">
+              {/* Pastille icône tick-02 (994:21659) */}
+              <div className="size-[72px] rounded-full bg-[#dbf0dd] flex items-center justify-center shrink-0" data-node-id="994:21659">
+                <img src={figmaSuccessPastille} alt="" className="size-[36px]" />
+              </div>
+
+              {/* Titre (994:21661) */}
+              <h3 className="font-semibold text-[18px] text-[#0b2c25]" data-node-id="994:21661">
+                Mot de passe modifié
+              </h3>
+
+              {/* Description (994:21662) */}
+              <p className="font-medium text-[14px] text-[#0b2c25]/85 leading-relaxed" data-node-id="994:21662">
+                Par sécurité, vous avez été déconnecté de vos autres appareils.
+              </p>
+
+              {/* Actions (994:21663) */}
+              <div className="flex flex-col gap-[10px] w-full pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowSuccessModal(false)}
+                  className="w-full h-[48px] rounded-[12px] bg-[#0b2c25] hover:bg-[#17664e] text-white font-semibold text-[14px] flex items-center justify-center cursor-pointer transition shadow-xs"
+                  data-node-id="994:21664"
+                >
+                  Terminer
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}
 
-      {/* MODALE SESSIONS ACTIVES (Figma 994:20926) */}
+      {/* ── MODALE 3 : SE DÉCONNECTER PARTOUT / DÉCONNEXION (Figma 994:21066) ── */}
+      {showLogoutEverywhereModal && (
+        <div
+          onClick={() => setShowLogoutEverywhereModal(false)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4 animate-in fade-in duration-200"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white border-[1.5px] border-[#dbf0dd] rounded-[24px] p-[28px] max-w-[440px] w-full flex flex-col gap-[14px] shadow-[0px_8px_10px_rgba(10,43,36,0.12)] relative"
+            data-node-id="994:21066"
+            data-name="Modale x"
+          >
+            {/* Ligne fermer */}
+            <div className="flex items-center justify-end w-full">
+              <button
+                type="button"
+                onClick={() => setShowLogoutEverywhereModal(false)}
+                className="size-[36px] rounded-full border-[1.5px] border-[#e8ebdf] hover:bg-stone-50 flex items-center justify-center transition cursor-pointer"
+                title="Fermer"
+              >
+                <img src={figmaModalCloseX} alt="" className="size-[16px]" />
+              </button>
+            </div>
+
+            {/* Contenu résultat */}
+            <div className="flex flex-col gap-[14px] items-center text-center w-full">
+              <div className="size-[72px] rounded-full bg-[#eef7ec] flex items-center justify-center shrink-0">
+                <img src={figmaLogoutModalPastille} alt="" className="size-[36px]" />
+              </div>
+
+              <h3 className="font-semibold text-[18px] text-[#0b2c25]">
+                Se déconnecter ?
+              </h3>
+
+              <p className="font-medium text-[14px] text-[#0b2c25]/85 leading-relaxed">
+                Vous devrez vous reconnecter pour réserver ou consulter vos réservations.
+              </p>
+
+              <div className="flex flex-col gap-[10px] w-full pt-2">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await handleRevokeOtherSessions();
+                    setShowLogoutEverywhereModal(false);
+                  }}
+                  disabled={revokingAll}
+                  className="w-full h-[48px] rounded-[12px] bg-[#f7dcd8] border border-[#b13b3b] hover:bg-[#fad4cf] flex items-center justify-center gap-[8px] cursor-pointer transition shadow-xs disabled:opacity-50"
+                >
+                  <img src={figmaLogoutModalRedBtn} alt="" className="size-[18px]" />
+                  <span className="font-semibold text-[14px] text-[#b13b3b]">
+                    {revokingAll ? 'Déconnexion...' : 'Se déconnecter'}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setShowLogoutEverywhereModal(false)}
+                  className="w-full h-[48px] rounded-[12px] border border-[#0b2c25] hover:bg-stone-50 flex items-center justify-center cursor-pointer transition"
+                >
+                  <span className="font-semibold text-[14px] text-[#0b2c25]">
+                    Annuler
+                  </span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── MODALE 4 : SESSIONS ACTIVES (Figma 994:20926) ── */}
       {showSessionsModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4">
-          <div className="bg-white rounded-[24px] border-[1.5px] border-[#dbf0dd] p-6 max-w-lg w-full space-y-4 shadow-xl max-h-[85vh] overflow-y-auto">
+        <div
+          onClick={() => setShowSessionsModal(false)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4 animate-in fade-in duration-200"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white rounded-[24px] border-[1.5px] border-[#dbf0dd] p-6 max-w-lg w-full space-y-4 shadow-xl max-h-[85vh] overflow-y-auto"
+          >
             <div className="flex items-center justify-between">
               <h3 className="font-semibold text-lg text-[#0B2C25]">
                 Sessions actives ({sessions.length})
@@ -639,9 +1026,9 @@ export const SecuritySettingsPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setShowSessionsModal(false)}
-                className="text-stone-400 hover:text-stone-700 text-sm font-semibold"
+                className="size-[32px] rounded-full border border-[#e8ebdf] hover:bg-stone-50 flex items-center justify-center transition cursor-pointer"
               >
-                ✕
+                <img src={figmaModalCloseX} alt="" className="size-[14px]" />
               </button>
             </div>
             <p className="font-normal text-xs text-[#0B2C25]/75">
