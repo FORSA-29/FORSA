@@ -1,83 +1,119 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
-import clockIcon from '../../assets/icons/illustration-clock-pending.svg';
-import checkmarkIcon from '../../assets/icons/checkmark-circle-02.svg';
+import { Link, useNavigate } from 'react-router-dom';
+import { Check, Clock } from 'lucide-react';
+import iconeBell from '../../assets/icons/figma/icone-bell.svg';
 
 export const MerchantPendingPage: React.FC = () => {
-  return (
-    <div className="flex-1 bg-[#fffaf0] min-h-screen p-4 sm:p-8 font-poppins selection:bg-[#17664e] selection:text-white">
-      {/* Fil d'Ariane & Titre */}
-      <div className="mb-6">
-        <p className="text-xs text-[rgba(11,44,37,0.7)] font-medium mb-1">
-          Mon espace / Ajouter une offre
-        </p>
-        <h1 className="text-3xl sm:text-[40px] font-bold text-[#0b2c25] tracking-tight">
-          Ajouter une offre
-        </h1>
-        <p className="text-sm sm:text-base text-[rgba(11,44,37,0.7)] mt-1">
-          Votre compte doit être validé avant de publier
-        </p>
-      </div>
+  const navigate = useNavigate();
 
-      {/* Carte centrale 3B (Figma 1150:28278) */}
-      <div className="bg-white border-[1.5px] border-[#dbf0dd] rounded-[24px] p-6 sm:p-12 shadow-sm flex flex-col items-center text-center max-w-4xl mx-auto my-6">
-        {/* Pastille en attente */}
-        <div className="size-24 rounded-full bg-[#fbe7bf] flex items-center justify-center mb-6">
-          <img src={clockIcon} alt="" className="size-12" />
+  return (
+    <div
+      className="max-w-[1122px] mx-auto pb-16 font-poppins text-[#0B2C25]"
+      data-node-id="1:1143"
+      data-name="Desktop · MS1 — Compte commerçant en attente de validation"
+    >
+      {/* En-tête Figma (1:1165) */}
+      <header className="flex items-start justify-between mb-8" data-node-id="1:1165">
+        <div data-node-id="1:1166">
+          <p className="text-xs text-[#0b2c25]/80 uppercase tracking-wider mb-1 font-medium" data-node-id="1:1167">
+            Mon espace / Ajouter une offre
+          </p>
+          <h1 className="font-semibold text-[44px] lg:text-[48px] text-[#0b2c25] leading-tight" data-node-id="1:1168">
+            Ajouter une offre
+          </h1>
+          <p className="text-lg lg:text-[20px] text-[#0b2c25]/80 mt-1" data-node-id="1:1169">
+            Votre compte doit être validé avant de publier
+          </p>
         </div>
 
-        <h2 className="text-2xl sm:text-[28px] font-bold text-[#0b2c25] leading-tight mb-2">
+        <div className="flex items-center gap-4 pt-2" data-node-id="1:1170">
+          <button
+            type="button"
+            onClick={() => navigate('/notifications')}
+            className="size-12 rounded-full bg-white border border-[#dbf0dd] flex items-center justify-center text-[#0b2c25] hover:bg-stone-50 cursor-pointer transition-colors shadow-xs"
+            aria-label="Notifications"
+            data-node-id="1:1171"
+          >
+            <img src={iconeBell} alt="" className="size-5" />
+          </button>
+          <div
+            className="size-12 rounded-full bg-[#eef7ec] border border-[#dbf0dd] flex items-center justify-center text-[#17664e] font-semibold text-base shadow-xs"
+            data-node-id="1:1172"
+          >
+            MG
+          </div>
+        </div>
+      </header>
+
+      {/* Carte centrale 3B (1:1173) */}
+      <div
+        className="bg-white border-[1.5px] border-[#dbf0dd] rounded-[24px] p-8 sm:p-14 shadow-xs flex flex-col items-center text-center my-6"
+        data-node-id="1:1173"
+      >
+        {/* Pastille en attente (1:1174) */}
+        <div
+          className="size-24 rounded-full bg-[#fbe7bf] flex items-center justify-center mb-6 shadow-xs"
+          data-node-id="1:1174"
+        >
+          <Clock className="size-12 text-[#b07d1a]" strokeWidth={2.2} />
+        </div>
+
+        {/* Titre (1:1176) */}
+        <h2 className="text-2xl sm:text-[32px] font-semibold text-[#0b2c25] leading-tight mb-3" data-node-id="1:1176">
           Votre compte est en cours de vérification
         </h2>
 
-        <p className="text-sm sm:text-[15px] text-[rgba(11,44,37,0.65)] max-w-2xl leading-relaxed mb-10">
+        {/* Sous-titre explicatif (1:1177) */}
+        <p className="text-sm sm:text-base text-[#0b2c25]/75 max-w-2xl leading-relaxed mb-12" data-node-id="1:1177">
           Vous pourrez publier des offres dès que l’équipe FORSA aura validé vos documents. Délai habituel : 48 h. Vous serez prévenu par e-mail.
         </p>
 
-        {/* Timeline 3 étapes (Figma 1150:28283 - 28290) */}
-        <div className="w-full max-w-xl flex items-center justify-between relative mb-12 px-4">
+        {/* Roadmap 3 étapes Figma (1:1191) */}
+        <div className="w-full max-w-xl flex items-center justify-between relative mb-12 px-6" data-node-id="1:1191">
           {/* Ligne 1-2 */}
-          <div className="absolute left-[20%] right-[50%] top-6 h-0.5 bg-[#17664e]" />
+          <div className="absolute left-[22%] right-[50%] top-6 h-0.5 bg-[#17664e]" />
           {/* Ligne 2-3 */}
-          <div className="absolute left-[50%] right-[20%] top-6 h-0.5 bg-[rgba(11,44,37,0.2)]" />
+          <div className="absolute left-[50%] right-[22%] top-6 h-0.5 bg-[#0b2c25]/15" />
 
-          {/* Étape 1 : Soumis */}
-          <div className="flex flex-col items-center gap-2 relative z-10">
-            <div className="size-12 rounded-full bg-[#17664e] text-white flex items-center justify-center shadow-sm">
-              <img src={checkmarkIcon} alt="" className="size-6" />
+          {/* Étape 1 : Documents soumis */}
+          <div className="flex flex-col items-center gap-2.5 relative z-10" data-node-id="1:1192">
+            <div className="size-12 rounded-full bg-[#17664e] text-white flex items-center justify-center shadow-xs">
+              <Check className="size-6 text-white" strokeWidth={3} />
             </div>
             <span className="text-xs font-semibold text-[#0b2c25]">Documents soumis</span>
           </div>
 
-          {/* Étape 2 : Vérification */}
-          <div className="flex flex-col items-center gap-2 relative z-10">
-            <div className="size-12 rounded-full bg-[#fbe7bf] border-2 border-[#17664e] text-[#0b2c25] flex items-center justify-center shadow-sm">
-              <img src={clockIcon} alt="" className="size-6" />
+          {/* Étape 2 : Vérification en cours */}
+          <div className="flex flex-col items-center gap-2.5 relative z-10" data-node-id="1:1197">
+            <div className="size-12 rounded-full bg-[#fbe7bf] border-2 border-[#17664e] text-[#17664e] flex items-center justify-center shadow-xs">
+              <Clock className="size-6 text-[#17664e]" strokeWidth={2.5} />
             </div>
             <span className="text-xs font-semibold text-[#17664e]">Vérification en cours</span>
           </div>
 
           {/* Étape 3 : Compte activé */}
-          <div className="flex flex-col items-center gap-2 relative z-10">
-            <div className="size-12 rounded-full bg-[#fffaf0] border border-[rgba(11,44,37,0.2)] text-[rgba(11,44,37,0.35)] font-semibold text-lg flex items-center justify-center">
+          <div className="flex flex-col items-center gap-2.5 relative z-10" data-node-id="1:1202">
+            <div className="size-12 rounded-full bg-[#fffaf0] border border-[#0b2c25]/20 text-[#0b2c25]/40 font-semibold text-lg flex items-center justify-center">
               3
             </div>
-            <span className="text-xs font-medium text-[rgba(11,44,37,0.5)]">Compte activé</span>
+            <span className="text-xs font-medium text-[#0b2c25]/50">Compte activé</span>
           </div>
         </div>
 
-        {/* Boutons d'action */}
-        <div className="flex flex-wrap gap-4 justify-center items-center">
+        {/* Boutons d'action (1:1186) */}
+        <div className="flex flex-wrap gap-4 justify-center items-center mt-2" data-node-id="1:1186">
           <Link
             to="/merchant/documents"
-            className="bg-white border-[1.5px] border-[#0b2c25] hover:bg-stone-50 text-[#0b2c25] font-semibold text-base sm:text-[18px] px-6 py-3 rounded-[14px] transition cursor-pointer"
+            className="h-[53px] px-7 bg-white border-[1.5px] border-[#0b2c25] hover:bg-stone-50 text-[#0b2c25] font-medium text-[16px] rounded-[14px] flex items-center justify-center transition-all cursor-pointer shadow-xs active:scale-95"
+            data-node-id="1:1187"
           >
             Voir mes documents
           </Link>
 
           <Link
             to="/merchant/dashboard"
-            className="bg-[#0b2c25] hover:bg-[#17664e] text-white font-semibold text-base sm:text-[18px] px-6 py-3 rounded-[14px] transition shadow-sm"
+            className="h-[50px] px-7 bg-[#0b2c25] hover:bg-[#12443a] text-white font-medium text-[16px] rounded-[14px] flex items-center justify-center transition-all shadow-xs active:scale-95"
+            data-node-id="1:1189"
           >
             Retour au tableau de bord
           </Link>

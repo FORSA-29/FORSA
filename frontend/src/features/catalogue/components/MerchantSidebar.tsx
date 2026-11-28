@@ -169,57 +169,115 @@ export const MerchantSidebar: React.FC<MerchantSidebarProps> = ({
 
   // Merchant variant
   return (
-    <aside className="fixed inset-y-0 left-0 z-30 hidden w-[238px] rounded-r-[31px] bg-[#0B2C25] shadow-[10px_11px_72px_rgba(0,0,0,0.18)] md:block">
-      <Link
-        to="/merchant/dashboard"
-        className="absolute left-[75px] top-[71px] font-poppins text-[18.49px] font-extrabold leading-[28px] text-white"
-      >
-        FORSA
-      </Link>
+    <aside
+      className="fixed inset-y-0 left-0 z-30 hidden w-[238px] rounded-r-[31px] bg-[#0B2C25] shadow-[10px_11px_72px_rgba(0,0,0,0.18)] md:flex flex-col justify-between select-none"
+      data-node-id="1:1016"
+      data-name="Sidebar — merchant"
+    >
+      <div>
+        <Link
+          to="/merchant/dashboard"
+          className="block pl-[75px] pt-[71px] font-extrabold text-[18.49px] leading-normal text-white tracking-wide"
+          data-node-id="1:1017"
+        >
+          FORSA
+        </Link>
 
-      <nav className="absolute inset-x-0 top-[190px] flex flex-col gap-[3px]">
-        {MERCHANT_ITEMS.map((item) => {
-          const Icon = item.icon || LayoutGrid;
-          return item.to ? (
-            <NavLink
-              key={item.label}
-              to={item.to}
-              end
-              className={({ isActive }) =>
-                `ml-[15px] h-[60px] pl-[39px] pt-[10px] text-[13.87px] font-semibold leading-[21px] block ${
-                  isActive
-                    ? 'forsa-nav-active text-[#0B2C25]'
-                    : 'text-white'
-                }`
-              }
-            >
-              <span className="flex h-[21px] items-center gap-[9px] whitespace-nowrap">
-                <Icon className="h-[18.5px] w-[18.5px] shrink-0" strokeWidth={1.75} />
-                {item.label}
-              </span>
-            </NavLink>
-          ) : (
-            <div
-              key={item.label}
-              className="ml-[15px] h-[60px] pl-[39px] pt-[10px] text-[13.87px] font-semibold leading-[21px] cursor-default text-white"
-            >
-              <span className="flex h-[21px] items-center gap-[9px] whitespace-nowrap">
-                <Icon className="h-[18.5px] w-[18.5px] shrink-0" strokeWidth={1.75} />
-                {item.label}
-              </span>
-            </div>
-          );
-        })}
-      </nav>
+        <nav className="mt-[60px] flex flex-col gap-[3px] pl-[20px]" data-node-id="1:1018">
+          {MERCHANT_ITEMS.map((item) => {
+            const Icon = item.icon || LayoutGrid;
 
-      <button
-        type="button"
-        onClick={handleLogout}
-        className="absolute bottom-[54px] left-[37px] flex h-[46px] w-[164px] items-center gap-[15px] rounded-[10.8px] bg-white pl-5 font-poppins text-[13.87px] font-semibold text-[#0B2C25] cursor-pointer hover:bg-stone-50 transition-colors shadow-xs"
-      >
-        <LogOut className="h-[18.5px] w-[18.5px]" strokeWidth={1.75} />
-        Déconnexion
-      </button>
+            const isDashboardActive =
+              item.label === 'Tableau de bord' &&
+              (location.pathname === '/merchant/dashboard' || location.pathname === '/merchant');
+
+            const isOfferActive =
+              item.label === 'Ajouter une offre' &&
+              (location.pathname.startsWith('/merchant/create-offer') ||
+                location.pathname.startsWith('/merchant/account/pending'));
+
+            const isAccountActive =
+              item.label === 'Compte' &&
+              ((location.pathname.startsWith('/merchant/account') &&
+                !location.pathname.startsWith('/merchant/account/pending')) ||
+                location.pathname.startsWith('/merchant/shop'));
+
+            const isStandardActive =
+              item.to && !['Tableau de bord', 'Ajouter une offre', 'Compte'].includes(item.label)
+                ? location.pathname === item.to
+                : false;
+
+            const isActive = isDashboardActive || isOfferActive || isAccountActive || isStandardActive;
+
+            return (
+              <div key={item.label} className="relative w-full">
+                {/* Filet concave supérieur quand actif */}
+                {isActive && (
+                  <div className="absolute -top-[23px] -right-px w-[24px] h-[25px] pointer-events-none z-20">
+                    <svg width="24" height="25" viewBox="0 0 24 25" fill="none" className="size-full block">
+                      <path d="M24 0V25H0V24C13.2548 24 24 13.2548 24 0Z" fill="#fffaf0" />
+                    </svg>
+                  </div>
+                )}
+
+                {item.to ? (
+                  <NavLink
+                    to={item.to}
+                    className={`relative flex items-center gap-[9px] h-[60px] pl-[35px] pr-[16px] transition-colors ${
+                      isActive
+                        ? 'bg-[#fffaf0] rounded-l-[30px] text-[#0b2c25] z-10 -mr-px font-semibold'
+                        : 'text-white hover:bg-white/5 rounded-l-[30px] font-semibold'
+                    }`}
+                  >
+                    <Icon
+                      className={`size-[18.5px] shrink-0 ${isActive ? 'text-[#0b2c25]' : 'text-white'}`}
+                      strokeWidth={1.75}
+                    />
+                    <span
+                      className={`text-[13.87px] leading-normal whitespace-nowrap ${
+                        isActive ? 'text-[#0b2c25]' : 'text-white'
+                      }`}
+                    >
+                      {item.label}
+                    </span>
+                  </NavLink>
+                ) : (
+                  <div
+                    className="relative flex items-center gap-[9px] h-[60px] pl-[35px] pr-[16px] text-white/60 cursor-default rounded-l-[30px] font-semibold"
+                  >
+                    <Icon className="size-[18.5px] shrink-0 text-white/60" strokeWidth={1.75} />
+                    <span className="text-[13.87px] leading-normal whitespace-nowrap text-white/60">
+                      {item.label}
+                    </span>
+                  </div>
+                )}
+
+                {/* Filet concave inférieur quand actif */}
+                {isActive && (
+                  <div className="absolute -bottom-[23px] -right-px w-[24px] h-[25px] pointer-events-none z-20">
+                    <svg width="24" height="25" viewBox="0 0 24 25" fill="none" className="size-full block">
+                      <path d="M0 0H24V25C24 11.7452 13.2548 0 0 0Z" fill="#fffaf0" />
+                    </svg>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </nav>
+      </div>
+
+      {/* Bas de sidebar : Déconnexion */}
+      <div className="px-[37px] pb-[54px]">
+        <button
+          type="button"
+          onClick={handleLogout}
+          className="w-[164px] h-[46.2px] rounded-[10.79px] bg-white hover:bg-stone-50 text-[#0b2c25] font-semibold text-[13.87px] flex items-center gap-[13px] pl-[21px] pr-[14px] transition cursor-pointer shadow-xs"
+          data-node-id="1:1034"
+        >
+          <LogOut className="size-[18.5px] shrink-0" strokeWidth={1.75} />
+          <span>Déconnexion</span>
+        </button>
+      </div>
     </aside>
   );
 };

@@ -28,6 +28,7 @@ import {
   MerchantEditProfilePage,
   MerchantPreferencesPage,
   MerchantChangeEmailPage,
+  MerchantPasswordPage,
   MerchantPendingPage,
 } from './features/account';
 
@@ -133,6 +134,10 @@ export const App: React.FC = () => {
             <Route
               path="/merchant/account/change-email"
               element={<MerchantChangeEmailPage />}
+            />
+            <Route
+              path="/merchant/account/password"
+              element={<MerchantPasswordPage />}
             />
             <Route
               path="/merchant/mode"

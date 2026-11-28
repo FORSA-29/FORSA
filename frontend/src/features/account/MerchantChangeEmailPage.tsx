@@ -1,71 +1,84 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Mail, ArrowLeft, Send, CheckCircle2, Info } from 'lucide-react';
+import {
+  Mail,
+  Lock,
+  Eye,
+  EyeOff,
+  Check,
+  Info,
+} from 'lucide-react';
+import iconeBell from '../../assets/icons/figma/icone-bell.svg';
 
 export const MerchantChangeEmailPage: React.FC = () => {
   const navigate = useNavigate();
 
   const [currentEmail] = useState('maison.gourmande@forsa.dz');
   const [newEmail, setNewEmail] = useState('');
-  const [otpSent, setOtpSent] = useState(false);
-  const [otpCode, setOtpCode] = useState('');
-  const [success, setSuccess] = useState(false);
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+
+  const [linkSent, setLinkSent] = useState(false);
   const [error, setError] = useState('');
 
-  const handleSendLink = (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newEmail || !newEmail.includes('@')) {
       setError('Veuillez saisir une adresse e-mail valide.');
       return;
     }
-    setError('');
-    setOtpSent(true);
-  };
-
-  const handleVerifyOtp = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (otpCode.length < 6) {
-      setError('Le code de vérification doit comporter 6 chiffres.');
+    if (!password) {
+      setError('Veuillez saisir votre mot de passe actuel.');
       return;
     }
     setError('');
-    setSuccess(true);
-    setTimeout(() => {
-      navigate('/merchant/account');
-    }, 1500);
+    setLinkSent(true);
   };
 
   return (
     <div
-      className="max-w-4xl mx-auto pb-16 font-poppins text-[#0B2C25]"
-      data-node-id="1186:22302"
+      className="max-w-[1122px] mx-auto pb-16 font-poppins text-[#0B2C25]"
+      data-node-id="1:14586"
       data-name="Desktop · Mon compte — Modifier l’e-mail"
     >
-      {/* Fil d'ariane & En-tête */}
-      <div className="mb-8">
-        <button
-          type="button"
-          onClick={() => navigate('/merchant/account')}
-          className="inline-flex items-center gap-1.5 text-xs text-[#0b2c25]/70 hover:text-[#0b2c25] mb-2 cursor-pointer transition-colors"
-          data-node-id="1186:22327"
-        >
-          <ArrowLeft className="size-3.5" />
-          <span>Mon espace / Mon compte / Sécurité</span>
-        </button>
+      {/* En-tête Figma (1:14609) */}
+      <header className="flex items-start justify-between mb-8" data-node-id="1:14609">
+        <div data-node-id="1:14610">
+          <p className="text-xs text-[#0b2c25]/80 uppercase tracking-wider mb-1 font-medium" data-node-id="1:14611">
+            Mon espace / Mon compte / Sécurité
+          </p>
+          <h1 className="font-semibold text-[44px] lg:text-[48px] text-[#0b2c25] leading-tight" data-node-id="1:14612">
+            Modifier l’adresse e-mail
+          </h1>
+          <p className="text-lg lg:text-[20px] text-[#0b2c25]/80 mt-1" data-node-id="1:14613">
+            Nous vous enverrons un lien pour confirmer la nouvelle adresse
+          </p>
+        </div>
 
-        <h1 className="font-semibold text-3xl sm:text-4xl text-[#0b2c25]" data-node-id="1186:22328">
-          Modifier l’adresse e-mail
-        </h1>
-        <p className="text-base text-[#0b2c25]/75 mt-1" data-node-id="1186:22329">
-          Nous vous enverrons un lien pour confirmer la nouvelle adresse
-        </p>
-      </div>
+        <div className="flex items-center gap-4 pt-2" data-node-id="1:14614">
+          <button
+            type="button"
+            onClick={() => navigate('/notifications')}
+            className="size-12 rounded-full bg-white border border-[#dbf0dd] flex items-center justify-center text-[#0b2c25] hover:bg-stone-50 cursor-pointer transition-colors shadow-xs"
+            aria-label="Notifications"
+            data-node-id="1:14615"
+          >
+            <img src={iconeBell} alt="" className="size-5" />
+          </button>
+          <div
+            className="size-12 rounded-full bg-[#eef7ec] border border-[#dbf0dd] flex items-center justify-center text-[#17664e] font-semibold text-base shadow-xs"
+            data-node-id="1:14616"
+          >
+            MG
+          </div>
+        </div>
+      </header>
 
-      {success && (
+      {linkSent && (
         <div className="mb-6 p-4 rounded-2xl bg-[#eef7ec] border border-[#dbf0dd] text-[#17664e] flex items-center gap-3 animate-fade-in">
-          <CheckCircle2 className="size-5 shrink-0" />
+          <Check className="size-5 shrink-0" />
           <p className="font-medium text-sm">
-            Votre nouvelle adresse e-mail a été vérifiée et enregistrée avec succès ! Redirection...
+            Un e-mail de confirmation a été envoyé à <strong>{newEmail}</strong>. Veuillez cliquer sur le lien reçu pour valider la modification.
           </p>
         </div>
       )}
@@ -76,176 +89,162 @@ export const MerchantChangeEmailPage: React.FC = () => {
         </div>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
-        {/* Formulaire Principal (2 cols) */}
-        <div className="lg:col-span-2 bg-white border-[1.5px] border-[#dbf0dd] rounded-[24px] p-6 sm:p-7 shadow-xs">
-          <div className="flex items-center gap-3 mb-6 pb-4 border-b border-stone-100">
-            <div className="size-10 rounded-full bg-[#eef7ec] border border-[#dbf0dd] flex items-center justify-center text-[#17664e]">
-              <Mail className="size-5" />
+      {/* Grille des Colonnes (1:14618) */}
+      <form onSubmit={handleSubmit} className="flex flex-col gap-8">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start" data-node-id="1:14618">
+          {/* Colonne Gauche (7 cols) : Adresse e-mail (1:14619) */}
+          <div
+            className="lg:col-span-7 bg-white border-[1.5px] border-[#dbf0dd] rounded-[24px] p-7 shadow-xs flex flex-col gap-5.5"
+            data-node-id="1:14619"
+          >
+            <div className="flex items-center gap-3.5 pb-2" data-node-id="1:14620">
+              <div className="size-10 rounded-full bg-[#eef7ec] border border-[#e8ebdf] flex items-center justify-center text-[#17664e]" data-node-id="1:14621">
+                <Mail className="size-5" />
+              </div>
+              <h2 className="font-medium text-xl text-[#0b2c25]" data-node-id="1:14623">
+                Adresse e-mail
+              </h2>
             </div>
-            <h2 className="font-medium text-xl text-[#0b2c25]" data-node-id="1186:22406">
-              Adresse e-mail
-            </h2>
-          </div>
 
-          {!otpSent ? (
-            <form onSubmit={handleSendLink} className="flex flex-col gap-5">
+            <div className="flex flex-col gap-4.5" data-node-id="1:14624">
               {/* Adresse actuelle */}
-              <div data-node-id="1186:22472">
-                <label className="block text-xs font-semibold uppercase tracking-wider text-[#0b2c25] mb-1.5" data-node-id="1186:22474">
+              <div className="flex flex-col gap-2" data-node-id="1:14625">
+                <label className="text-sm font-medium text-[#0b2c25]" data-node-id="1:14627">
                   Adresse actuelle
                 </label>
-                <div className="bg-[#ebeee1] border border-[#e8ebdf] rounded-xl px-4 py-3 flex items-center justify-between text-sm text-[#0b2c25]" data-node-id="1186:22475">
-                  <span className="font-medium">{currentEmail}</span>
-                  <span className="bg-[#eef7ec] text-[#17664e] rounded-full px-2.5 py-0.5 text-xs font-medium" data-node-id="1186:22487">
+                <div className="bg-[#ebeee1] border border-[#e8ebdf] rounded-[14px] flex items-center px-4 py-3.5 justify-between" data-node-id="1:14628">
+                  <div className="flex items-center gap-3">
+                    <Mail className="size-5 text-[#0b2c25]/60 shrink-0" />
+                    <span className="text-[15px] text-[#0b2c25]" data-node-id="1:14630">
+                      {currentEmail}
+                    </span>
+                  </div>
+                  <span className="bg-[#dbf0dd] text-[#17664e] font-semibold text-xs px-2.5 py-0.5 rounded-full" data-node-id="1:14631">
                     Vérifiée
                   </span>
                 </div>
               </div>
 
-              {/* Nouvelle adresse */}
-              <div data-node-id="1186:22489">
-                <label className="block text-xs font-semibold uppercase tracking-wider text-[#0b2c25] mb-1.5" data-node-id="1186:22490">
-                  Nouvelle adresse e-mail *
+              {/* Nouvelle adresse e-mail */}
+              <div className="flex flex-col gap-2" data-node-id="1:14633">
+                <label className="text-sm font-medium text-[#0b2c25]" data-node-id="1:14634">
+                  Nouvelle adresse e-mail
                 </label>
-                <input
-                  type="email"
-                  required
-                  value={newEmail}
-                  onChange={(e) => setNewEmail(e.target.value)}
-                  placeholder="nouvelle.adresse@exemple.dz"
-                  className="w-full h-12 px-4 rounded-xl border border-[#dbf0dd] focus:border-[#17664e] focus:ring-2 focus:ring-[#17664e]/20 outline-none text-sm transition-all"
-                  data-node-id="1186:22491"
-                />
+                <div className="bg-white border border-[#e8ebdf] rounded-[14px] flex items-center px-4 py-3.5 focus-within:border-[#17664e] focus-within:ring-2 focus-within:ring-[#17664e]/20 transition-all" data-node-id="1:14635">
+                  <Mail className="size-5 text-[#0b2c25]/60 mr-3 shrink-0" />
+                  <input
+                    type="email"
+                    required
+                    value={newEmail}
+                    onChange={(e) => setNewEmail(e.target.value)}
+                    placeholder="nouvelle.adresse@exemple.dz"
+                    className="flex-1 outline-none text-[15px] text-[#0b2c25] bg-transparent"
+                    data-node-id="1:14637"
+                  />
+                </div>
               </div>
 
-              <p className="text-xs text-[#0b2c25]/70 leading-relaxed" data-node-id="1186:22522">
-                Votre adresse actuelle reste active tant que la nouvelle n’est pas confirmée.
-              </p>
-
-              {/* Boutons d'action */}
-              <div className="flex items-center justify-end gap-3 mt-4 pt-4 border-t border-stone-100">
-                <button
-                  type="button"
-                  onClick={() => navigate('/merchant/account')}
-                  className="px-6 py-3 rounded-xl border-[1.5px] border-[#0b2c25] text-[#0b2c25] text-sm font-medium hover:bg-stone-50 cursor-pointer transition-all"
-                >
-                  Annuler
-                </button>
-
-                <button
-                  type="submit"
-                  className="px-6 py-3 rounded-xl bg-[#0b2c25] hover:bg-[#12443a] text-white text-sm font-medium flex items-center gap-2 cursor-pointer transition-all shadow-xs"
-                >
-                  <Send className="size-4" />
-                  <span>Envoyer le code de vérification</span>
-                </button>
-              </div>
-            </form>
-          ) : (
-            <form onSubmit={handleVerifyOtp} className="flex flex-col gap-5">
-              <div className="p-4 rounded-xl bg-[#eef7ec] border border-[#dbf0dd] text-sm text-[#17664e]">
-                Un code de vérification à 6 chiffres a été envoyé à <strong>{newEmail}</strong>.
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-[#0b2c25] mb-1.5">
-                  Code de vérification reçu *
+              {/* Mot de passe actuel */}
+              <div className="flex flex-col gap-2" data-node-id="1:14638">
+                <label className="text-sm font-medium text-[#0b2c25]" data-node-id="1:14639">
+                  Mot de passe actuel
                 </label>
-                <input
-                  type="text"
-                  maxLength={6}
-                  required
-                  value={otpCode}
-                  onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, ''))}
-                  placeholder="123456"
-                  className="w-full h-12 px-4 rounded-xl border border-[#dbf0dd] focus:border-[#17664e] focus:ring-2 focus:ring-[#17664e]/20 outline-none text-center font-mono text-xl tracking-widest transition-all"
-                />
+                <div className="bg-white border border-[#e8ebdf] rounded-[14px] flex items-center px-4 py-3.5 focus-within:border-[#17664e] focus-within:ring-2 focus-within:ring-[#17664e]/20 transition-all" data-node-id="1:14640">
+                  <Lock className="size-5 text-[#0b2c25]/60 mr-3 shrink-0" />
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    required
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="••••••••"
+                    className="flex-1 outline-none text-[15px] text-[#0b2c25] bg-transparent"
+                    data-node-id="1:14642"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="text-[#0b2c25]/60 hover:text-[#0b2c25] cursor-pointer"
+                    aria-label="Afficher le mot de passe"
+                  >
+                    {showPassword ? <EyeOff className="size-5" /> : <Eye className="size-5" />}
+                  </button>
+                </div>
               </div>
 
-              <div className="flex items-center justify-between text-xs text-[#0b2c25]/75">
-                <button
-                  type="button"
-                  onClick={() => setOtpSent(false)}
-                  className="hover:underline cursor-pointer"
-                >
-                  Changer d’adresse
-                </button>
-                <button
-                  type="button"
-                  onClick={() => alert('Code renvoyé avec succès')}
-                  className="text-[#17664e] font-semibold hover:underline cursor-pointer"
-                >
-                  Renvoyer le code
-                </button>
-              </div>
-
-              {/* Boutons d'action */}
-              <div className="flex items-center justify-end gap-3 mt-4 pt-4 border-t border-stone-100">
-                <button
-                  type="button"
-                  onClick={() => setOtpSent(false)}
-                  className="px-6 py-3 rounded-xl border-[1.5px] border-[#0b2c25] text-[#0b2c25] text-sm font-medium hover:bg-stone-50 cursor-pointer transition-all"
-                >
-                  Retour
-                </button>
-
-                <button
-                  type="submit"
-                  className="px-6 py-3 rounded-xl bg-[#0b2c25] hover:bg-[#12443a] text-white text-sm font-medium flex items-center gap-2 cursor-pointer transition-all shadow-xs"
-                >
-                  <CheckCircle2 className="size-4" />
-                  <span>Confirmer la nouvelle adresse</span>
-                </button>
-              </div>
-            </form>
-          )}
-        </div>
-
-        {/* Carte « Comment ça marche ? » (1 col) */}
-        <div
-          className="bg-white border-[1.5px] border-[#dbf0dd] rounded-[24px] p-6 shadow-xs flex flex-col gap-4"
-          data-node-id="1186:22452"
-        >
-          <div className="flex items-center gap-3 pb-3 border-b border-stone-100">
-            <div className="size-9 rounded-full bg-[#eef7ec] border border-[#dbf0dd] flex items-center justify-center text-[#17664e]">
-              <Info className="size-4.5" />
-            </div>
-            <h3 className="font-medium text-lg text-[#0b2c25]" data-node-id="1186:22456">
-              Comment ça marche ?
-            </h3>
-          </div>
-
-          <div className="flex flex-col gap-4 text-xs leading-relaxed" data-node-id="1186:22457">
-            <div className="flex items-start gap-3" data-node-id="1186:22523">
-              <span className="size-6 rounded-full bg-[#eef7ec] border border-[#dbf0dd] text-[#17664e] font-bold flex items-center justify-center shrink-0">
-                1
-              </span>
-              <p className="text-[#0b2c25]/85" data-node-id="1186:22526">
-                Saisissez votre nouvelle adresse e-mail.
-              </p>
-            </div>
-
-            <div className="flex items-start gap-3" data-node-id="1186:22527">
-              <span className="size-6 rounded-full bg-[#eef7ec] border border-[#dbf0dd] text-[#17664e] font-bold flex items-center justify-center shrink-0">
-                2
-              </span>
-              <p className="text-[#0b2c25]/85" data-node-id="1186:22530">
-                Consultez le code de vérification reçu sur votre nouvelle boîte de réception.
-              </p>
-            </div>
-
-            <div className="flex items-start gap-3" data-node-id="1186:22531">
-              <span className="size-6 rounded-full bg-[#eef7ec] border border-[#dbf0dd] text-[#17664e] font-bold flex items-center justify-center shrink-0">
-                3
-              </span>
-              <p className="text-[#0b2c25]/85" data-node-id="1186:22534">
-                La nouvelle adresse devient active immédiatement pour vos notifications et la récupération.
+              <p className="text-xs text-[#0b2c25]/70 mt-1" data-node-id="1:14644">
+                Le repère sur la carte est placé
               </p>
             </div>
           </div>
+
+          {/* Colonne Droite (5 cols) : Comment ça marche ? (1:14645) */}
+          <div
+            className="lg:col-span-5 bg-white border-[1.5px] border-[#dbf0dd] rounded-[24px] p-7 shadow-xs flex flex-col gap-5.5"
+            data-node-id="1:14645"
+          >
+            <div className="flex items-center gap-3.5 pb-2" data-node-id="1:14646">
+              <div className="size-10 rounded-full bg-[#eef7ec] border border-[#e8ebdf] flex items-center justify-center text-[#17664e]" data-node-id="1:14647">
+                <Info className="size-5" />
+              </div>
+              <h2 className="font-medium text-xl text-[#0b2c25]" data-node-id="1:14649">
+                Comment ça marche ?
+              </h2>
+            </div>
+
+            <div className="flex flex-col gap-3.5" data-node-id="1:14650">
+              {/* Étape 1 */}
+              <div className="flex items-start gap-3" data-node-id="1:14651">
+                <div className="size-6 rounded-full bg-[#eef7ec] text-[#17664e] border border-[#dbf0dd] flex items-center justify-center font-semibold text-xs shrink-0 mt-0.5" data-node-id="1:14652">
+                  1
+                </div>
+                <p className="text-xs text-[#0b2c25]/80 leading-relaxed" data-node-id="1:14654">
+                  Saisissez la nouvelle adresse et votre mot de passe.
+                </p>
+              </div>
+
+              {/* Étape 2 */}
+              <div className="flex items-start gap-3" data-node-id="1:14655">
+                <div className="size-6 rounded-full bg-[#eef7ec] text-[#17664e] border border-[#dbf0dd] flex items-center justify-center font-semibold text-xs shrink-0 mt-0.5" data-node-id="1:14656">
+                  2
+                </div>
+                <p className="text-xs text-[#0b2c25]/80 leading-relaxed" data-node-id="1:14658">
+                  Ouvrez le lien reçu sur la nouvelle adresse e-mail.
+                </p>
+              </div>
+
+              {/* Étape 3 */}
+              <div className="flex items-start gap-3" data-node-id="1:14659">
+                <div className="size-6 rounded-full bg-[#eef7ec] text-[#17664e] border border-[#dbf0dd] flex items-center justify-center font-semibold text-xs shrink-0 mt-0.5" data-node-id="1:14660">
+                  3
+                </div>
+                <p className="text-xs text-[#0b2c25]/80 leading-relaxed" data-node-id="1:14662">
+                  Votre adresse est mise à jour. Le lien expire après 24 h.
+                </p>
+              </div>
+            </div>
+          </div>
         </div>
-      </div>
+
+        {/* Actions Figma (1:14663) */}
+        <div className="flex items-center justify-end gap-3.5 pt-2" data-node-id="1:14663">
+          <button
+            type="button"
+            onClick={() => navigate('/merchant/account')}
+            className="h-[54px] px-[26px] bg-white border-[1.5px] border-[#0b2c25] rounded-[14px] text-[15px] font-medium text-[#0b2c25] hover:bg-stone-50 cursor-pointer transition-all"
+            data-node-id="1:14664"
+          >
+            Annuler
+          </button>
+          <button
+            type="submit"
+            className="h-[51px] px-[26px] bg-[#0b2c25] hover:bg-[#12443a] rounded-[14px] text-[15px] font-medium text-white flex items-center gap-2.5 cursor-pointer transition-all shadow-xs"
+            data-node-id="1:14666"
+          >
+            <Check className="size-4.5" />
+            <span>Envoyer le lien de confirmation</span>
+          </button>
+        </div>
+      </form>
     </div>
   );
 };

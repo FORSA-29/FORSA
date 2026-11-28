@@ -1,46 +1,46 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  ArrowLeft,
-  ArrowRight,
-  LogOut,
-  CheckCircle2,
-} from 'lucide-react';
-import {
-  logout,
   getCurrentUser,
   getMyShop,
   updateUserProfile,
   AuthUser,
 } from '../auth/services/authService';
 
-// Official Figma SVGs and images
-import badgeProfil from '../../assets/icons/figma/badge-profil.svg';
-import badgeCommerce from '../../assets/icons/figma/badge-commerce.svg';
-import badgePreferences from '../../assets/icons/figma/badge-preferences.svg';
-import badgeSecurite from '../../assets/icons/figma/badge-securite.svg';
-import badgeAide from '../../assets/icons/figma/badge-aide.svg';
-import merchantStorefrontAvatar from '../../assets/icons/figma/merchant-storefront-avatar.svg';
-import iconeEdit from '../../assets/icons/figma/icone-edit-02.svg';
-import iconeCheckmarkBadge from '../../assets/icons/figma/icone-checkmark-badge-01.svg';
-import iconeMail from '../../assets/icons/figma/icone-mail-01.svg';
-import iconeCall from '../../assets/icons/figma/icone-call.svg';
-import iconeLocation from '../../assets/icons/figma/icone-location-01.svg';
-import iconeSquareLock from '../../assets/icons/figma/icone-square-lock-01.svg';
-import iconeSmartPhone from '../../assets/icons/figma/icone-smart-phone-01.svg';
-import iconeSecurityCheck from '../../assets/icons/figma/icone-security-check.svg';
-import iconeUserCircle from '../../assets/icons/figma/icone-user-circle.svg';
+// Exact Figma Assets
+import badgeProfil from '../../assets/figma/merchant-badge-profil.svg';
+import storefrontCircle from '../../assets/figma/merchant-storefront-circle.svg';
+import vectorCheck from '../../assets/figma/merchant-vector-check.svg';
+import badgeVerified from '../../assets/figma/merchant-badge-verified.svg';
+import iconMail from '../../assets/figma/merchant-icon-mail.svg';
+import iconCall from '../../assets/figma/merchant-icon-call.svg';
+import iconPin from '../../assets/figma/merchant-icon-pin.svg';
+import iconEditPencil from '../../assets/figma/merchant-icon-edit-pencil.svg';
+import badgeCommerce from '../../assets/figma/merchant-badge-commerce.svg';
+import badgePreferences from '../../assets/figma/merchant-badge-preferences.svg';
+import badgeSecurite from '../../assets/figma/merchant-badge-securite.svg';
+import iconCheckCircle from '../../assets/figma/merchant-icon-check-circle.svg';
+import iconLock from '../../assets/figma/merchant-icon-lock.svg';
+import iconMailSec from '../../assets/figma/merchant-icon-mail-sec.svg';
+import badgeAide from '../../assets/figma/merchant-badge-aide.svg';
+import supportIllustration from '../../assets/figma/merchant-support-help.png';
 import iconeBell from '../../assets/icons/figma/icone-bell.svg';
-import illustrationAide from '../../assets/images/figma/825_imgIllustrationAide.png';
 
-// Modals de sécurité et d'édition
-import { ChangeEmailModal } from './ChangeEmailModal';
-import { ChangePhoneModal } from './ChangePhoneModal';
-import { SessionsModal } from './SessionsModal';
-import { PasswordRecoveryModal } from './PasswordRecoveryModal';
-import { ModeSwitchModal } from './ModeSwitchModal';
-import { EditCommerceModal } from './EditCommerceModal';
-import { EditProfileModal } from './EditProfileModal';
+function formatHours(hours: any): string {
+  if (!hours) return '8h00 – 20h00';
+  if (typeof hours === 'string') return hours;
+  if (typeof hours === 'object') {
+    if (typeof hours.open === 'string' && typeof hours.close === 'string') {
+      return `${hours.open} – ${hours.close}`;
+    }
+    for (const day of ['monday', 'tuesday', 'saturday', 'sunday', 'wednesday', 'thursday']) {
+      if (hours[day] && hours[day].open && hours[day].close) {
+        return `${hours[day].open} – ${hours[day].close}`;
+      }
+    }
+  }
+  return '8h00 – 20h00';
+}
 
 export const MerchantAccountPage: React.FC = () => {
   const navigate = useNavigate();
@@ -62,15 +62,6 @@ export const MerchantAccountPage: React.FC = () => {
   const [emailNotifs, setEmailNotifs] = useState(true);
   const [reminderAlerts, setReminderAlerts] = useState(true);
 
-  // Modals
-  const [isEmailModalOpen, setIsEmailModalOpen] = useState(false);
-  const [isPhoneModalOpen, setIsPhoneModalOpen] = useState(false);
-  const [isSessionsModalOpen, setIsSessionsModalOpen] = useState(false);
-  const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
-  const [isModeModalOpen, setIsModeModalOpen] = useState(false);
-  const [isCommerceModalOpen, setIsCommerceModalOpen] = useState(false);
-  const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
-
   // Initialisation avec les données réelles du backend
   useEffect(() => {
     let mounted = true;
@@ -89,7 +80,7 @@ export const MerchantAccountPage: React.FC = () => {
             shopName: shop?.name || user.shop?.name || prev.shopName,
             activityType: shop?.category || user.shop?.category || prev.activityType,
             address: shop?.address || user.shop?.address || prev.address,
-            openingHours: shop?.openingHours || prev.openingHours,
+            openingHours: formatHours(shop?.openingHours) || prev.openingHours,
             isVerified: (shop?.verificationStatus || user.shop?.verificationStatus) !== 'REJECTED',
           }));
 
@@ -99,7 +90,7 @@ export const MerchantAccountPage: React.FC = () => {
           }
         }
       } catch {
-        // En cas de prévisualisation sans backend actif, conserver les valeurs de démonstration conformes à Figma
+        // Fallback démo Figma
       }
     }
 
@@ -115,7 +106,7 @@ export const MerchantAccountPage: React.FC = () => {
     try {
       await updateUserProfile({ pushEnabled: nextVal });
     } catch {
-      // Optimistic update
+      // Optimistic
     }
   };
 
@@ -125,15 +116,7 @@ export const MerchantAccountPage: React.FC = () => {
     try {
       await updateUserProfile({ telegramNotifications: nextVal });
     } catch {
-      // Optimistic update
-    }
-  };
-
-  const handleLogout = async () => {
-    try {
-      await logout();
-    } finally {
-      navigate('/login');
+      // Optimistic
     }
   };
 
@@ -144,198 +127,176 @@ export const MerchantAccountPage: React.FC = () => {
   return (
     <div
       className="max-w-[1148px] mx-auto pb-16 font-poppins text-[#0B2C25]"
-      data-node-id="1150:28079"
+      data-node-id="1:1015"
       data-name="Desktop · MS1 — Mon compte commerçant"
     >
-      {/* Mobile Top Header (1187:22480) */}
-      <div className="md:hidden flex items-center justify-between py-4 mb-4 border-b border-[#dbf0dd]">
-        <button
-          type="button"
-          onClick={() => navigate('/merchant/dashboard')}
-          className="size-10 rounded-full bg-white border border-[#dbf0dd] flex items-center justify-center text-[#0b2c25] hover:bg-stone-50 cursor-pointer shadow-xs"
-          data-node-id="1187:22483"
-          aria-label="Retour"
-        >
-          <ArrowLeft className="size-5" />
-        </button>
-        <h1 className="font-semibold text-lg text-[#0B2C25]">Mon compte</h1>
-        <button
-          type="button"
-          onClick={() => navigate('/notifications')}
-          className="size-10 rounded-full bg-white border border-[#dbf0dd] flex items-center justify-center text-[#0b2c25] hover:bg-stone-50 cursor-pointer shadow-xs"
-          aria-label="Notifications"
-        >
-          <img src={iconeBell} alt="" className="size-5" />
-        </button>
-      </div>
-
-      {/* Desktop En-tête (1150:28120) */}
-      <header className="hidden md:flex items-start justify-between mb-8" data-node-id="1150:28120">
-        <div>
-          <p className="text-xs text-[#0b2c25]/80 uppercase tracking-wider mb-1 font-medium" data-node-id="1171:20916">
+      {/* En-tête Figma (1:1037) */}
+      <header className="flex items-start justify-between mb-8" data-node-id="1:1037">
+        <div data-node-id="1:1038">
+          <p className="text-[11px] text-[#0b2c25] uppercase tracking-wider mb-1 font-normal" data-node-id="1:1039">
             Mon espace / Mon compte
           </p>
-          <h1 className="font-semibold text-[44px] lg:text-[48px] text-[#0b2c25] leading-tight" data-node-id="1150:28122">
+          <h1 className="font-semibold text-[44px] lg:text-[48px] text-[#0b2c25] leading-tight" data-node-id="1:1040">
             Mon compte
           </h1>
-          <p className="text-lg lg:text-[20px] text-[#0b2c25]/80 mt-1" data-node-id="1150:28123">
+          <p className="text-[18px] lg:text-[20px] text-[#0b2c25]/80 mt-1 font-normal" data-node-id="1:1041">
             Gérez vos informations et vos préférences
           </p>
         </div>
 
-        <div className="flex items-center gap-4 pt-2" data-node-id="1150:28124">
+        <div className="flex items-center gap-[14px] pt-4" data-node-id="1:1042">
           <button
             type="button"
             onClick={() => navigate('/notifications')}
-            className="size-12 rounded-full bg-white border border-[#dbf0dd] flex items-center justify-center text-[#0b2c25] hover:bg-stone-50 cursor-pointer transition-colors shadow-xs"
+            className="size-7 flex items-center justify-center cursor-pointer hover:opacity-80 transition-opacity"
             aria-label="Notifications"
-            data-node-id="1150:28125"
+            data-node-id="1:1043"
           >
-            <img src={iconeBell} alt="" className="size-5" />
+            <img src={iconeBell} alt="" className="size-7" />
           </button>
           <div
-            className="size-12 rounded-full bg-[#eef7ec] border border-[#dbf0dd] flex items-center justify-center text-[#0b2c25] font-semibold text-base shadow-xs"
-            data-node-id="1171:20892"
-            title={profile.shopName}
+            className="size-12 rounded-full bg-[#eef7ec] border border-[#dbf0dd] flex items-center justify-center text-[#17664e] font-semibold text-[15px] shadow-xs"
+            data-node-id="1:1044"
           >
             MG
           </div>
         </div>
       </header>
 
-      {/* Grille des Cartes (2 colonnes Figma) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Colonne Gauche (7 colonnes sur 12) */}
-        <div className="lg:col-span-7 flex flex-col gap-6">
-          {/* CARTE 1 : Informations du profil (1150:28128) */}
+      {/* Grille des Cartes (2 colonnes Figma : ~633px et ~491px) */}
+      <div className="flex flex-col xl:flex-row gap-7 items-start w-full">
+        {/* Colonne Gauche (~633px Figma) */}
+        <div className="w-full xl:flex-[1.28] xl:max-w-[633px] min-w-0 flex flex-col gap-6">
+          {/* CARTE 1 : Informations du profil (1:1047) */}
           <section
-            className="bg-white border-[1.5px] border-[#dbf0dd] rounded-[24px] p-6 sm:p-7 shadow-xs relative"
-            data-node-id="1150:28128"
+            className="bg-white border-[#dbf0dd] border-[1.5px] rounded-[24px] p-7 shadow-xs relative"
+            data-node-id="1:1047"
           >
-            <div className="flex items-center justify-between mb-5">
-              <div className="flex items-center gap-3">
-                <img src={badgeProfil} alt="" className="size-10" />
-                <h2 className="font-semibold text-xl text-[#0b2c25]" data-node-id="1150:28129">
-                  Informations du profil
-                </h2>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setIsProfileModalOpen(true)}
-                className="h-8 px-4 rounded-full border border-[#0b2c25] bg-white text-xs font-semibold text-[#0b2c25] flex items-center gap-1.5 hover:bg-stone-50 cursor-pointer shadow-xs active:scale-95 transition-all"
-                data-node-id="1150:28151"
-              >
-                <span>Modifier</span>
-                <img src={iconeEdit} alt="" className="size-3.5" />
-              </button>
+            {/* Header de la carte : Logo profil + Titre (AUCUN bouton Modifier en haut) */}
+            <div className="flex items-center gap-3.5 mb-6">
+              <img src={badgeProfil} alt="" className="size-10" data-node-id="1:1049" />
+              <h2 className="font-semibold text-[20px] text-[#0b2c25]" data-node-id="1:1048">
+                Informations du profil
+              </h2>
             </div>
 
-            <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6 pt-2">
-              {/* Grand avatar circulaire officiel Figma */}
-              <div className="shrink-0" data-node-id="1150:28132">
+            {/* Corps de la carte */}
+            <div className="flex flex-col sm:flex-row items-center sm:items-start gap-4 lg:gap-5 pt-0.5">
+              {/* Logo circulaire Figma */}
+              <div className="size-[100px] sm:size-[115px] lg:size-[125px] shrink-0" data-node-id="1:1051">
                 <img
-                  src={merchantStorefrontAvatar}
+                  src={storefrontCircle}
                   alt="Avatar Commerce"
-                  className="size-28 sm:size-32 object-contain"
+                  className="size-full object-contain"
                 />
               </div>
 
-              <div className="flex-1 text-center sm:text-left">
-                <div className="flex flex-col sm:flex-row sm:items-center gap-2 mb-1.5">
-                  <div className="flex items-center justify-center sm:justify-start gap-2">
-                    <h3 className="font-semibold text-2xl text-[#0b2c25]" data-node-id="1150:28135">
+              {/* Bloc d'informations à droite */}
+              <div className="flex-1 min-w-0 w-full pt-0.5">
+                {/* Ligne 1 : Nom du commerce + Coche verte + Bouton Modifier */}
+                <div className="flex items-center justify-between gap-3 mb-2">
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <h3 className="font-semibold text-[16px] sm:text-[18px] text-[#0b2c25] whitespace-nowrap" data-node-id="1:1054">
                       {profile.shopName}
                     </h3>
-                    <img
-                      src={iconeCheckmarkBadge}
-                      alt="Vérifié"
-                      className="size-5 shrink-0"
-                    />
+                    <img src={vectorCheck} alt="Vérifié" className="size-4 shrink-0" data-node-id="1:1055" />
                   </div>
-                </div>
 
-                <div className="mb-3 flex justify-center sm:justify-start">
-                  <span
-                    className="inline-flex items-center gap-1.5 bg-[#eef7ec] text-[#17664e] border border-[#dbf0dd] rounded-full px-3 py-0.5 text-xs font-medium"
-                    data-node-id="1150:28137"
+                  {/* Bouton Modifier exactement aligné à droite */}
+                  <button
+                    type="button"
+                    onClick={() => navigate('/merchant/account/edit-profile')}
+                    className="h-7 px-2.5 rounded-full border border-[#0b2c25] bg-white text-[11px] font-medium text-[#0b2c25] flex items-center gap-1 hover:bg-stone-50 cursor-pointer transition-all active:scale-95 shadow-2xs shrink-0"
+                    data-node-id="1:1070"
                   >
-                    <CheckCircle2 className="size-3.5 text-[#17664e]" />
-                    Commerçant vérifié
-                  </span>
+                    <span>Modifier</span>
+                    <img src={iconEditPencil} alt="" className="size-2.5" data-node-id="1:1072" />
+                  </button>
                 </div>
 
-                <div className="flex flex-col gap-2 text-sm text-[#0b2c25]/85 mt-2" data-node-id="1150:28141">
-                  <div className="flex items-center gap-2.5 justify-center sm:justify-start">
-                    <img src={iconeMail} alt="" className="size-4 shrink-0" />
-                    <span>{profile.email}</span>
+                {/* Ligne 2 : Pastille Commerçant vérifié */}
+                <div className="mb-4">
+                  <div
+                    className="inline-flex items-center gap-1.5 bg-[#eef7ec] text-[#17664e] border border-[#dbf0dd] rounded-full px-3 py-1 text-xs font-medium"
+                    data-node-id="1:1056"
+                  >
+                    <img src={badgeVerified} alt="" className="size-[13px] shrink-0" data-node-id="1:1057" />
+                    <span data-node-id="1:1059">Commerçant vérifié</span>
                   </div>
-                  <div className="flex items-center gap-2.5 justify-center sm:justify-start">
-                    <img src={iconeCall} alt="" className="size-4 shrink-0" />
-                    <span>{profile.phone}</span>
+                </div>
+
+                {/* Lignes Coordonnées : Email, Tel, Ville (taille lisible 13.5px) */}
+                <div className="flex flex-col gap-2.5 text-[13.5px] text-[#0b2c25]/85" data-node-id="1:1060">
+                  <div className="flex items-center gap-2.5" data-node-id="1:1061">
+                    <img src={iconMail} alt="" className="w-4 h-3 shrink-0" data-node-id="1:1062" />
+                    <span data-node-id="1:1063">{profile.email}</span>
                   </div>
-                  <div className="flex items-center gap-2.5 justify-center sm:justify-start">
-                    <img src={iconeLocation} alt="" className="size-4 shrink-0" />
-                    <span>{profile.city}</span>
+                  <div className="flex items-center gap-2.5" data-node-id="1:1064">
+                    <img src={iconCall} alt="" className="w-3.5 h-4 shrink-0" data-node-id="1:1065" />
+                    <span data-node-id="1:1066">{profile.phone}</span>
+                  </div>
+                  <div className="flex items-center gap-2.5" data-node-id="1:1067">
+                    <img src={iconPin} alt="" className="w-3.5 h-4 shrink-0" data-node-id="1:1068" />
+                    <span data-node-id="1:1069">{profile.city}</span>
                   </div>
                 </div>
               </div>
             </div>
           </section>
 
-          {/* CARTE 2 : Informations du commerce (1150:28154) */}
+          {/* CARTE 2 : Informations du commerce (1:1073) */}
           <section
-            className="bg-white border-[1.5px] border-[#dbf0dd] rounded-[24px] p-6 sm:p-7 shadow-xs"
-            data-node-id="1150:28154"
+            className="bg-white border-[#dbf0dd] border-[1.5px] rounded-[24px] p-7 shadow-xs relative"
+            data-node-id="1:1073"
           >
             <div className="flex items-center justify-between mb-5">
-              <div className="flex items-center gap-3">
-                <img src={badgeCommerce} alt="" className="size-10" />
-                <h2 className="font-semibold text-xl text-[#0b2c25]" data-node-id="1150:28155">
+              <div className="flex items-center gap-3.5">
+                <img src={badgeCommerce} alt="" className="size-10" data-node-id="1:1075" />
+                <h2 className="font-semibold text-[20px] text-[#0b2c25]" data-node-id="1:1074">
                   Informations du commerce
                 </h2>
               </div>
 
               <button
                 type="button"
-                onClick={() => setIsCommerceModalOpen(true)}
-                className="h-8 px-4 rounded-full border border-[#0b2c25] bg-white text-xs font-semibold text-[#0b2c25] flex items-center gap-1.5 hover:bg-stone-50 cursor-pointer shadow-xs active:scale-95 transition-all"
-                data-node-id="1150:28158"
+                onClick={() => navigate('/merchant/shop/edit')}
+                className="h-8 px-3.5 rounded-full border border-[#0b2c25] bg-white text-xs font-medium text-[#0b2c25] flex items-center gap-1.5 hover:bg-stone-50 cursor-pointer transition-all active:scale-95 shadow-2xs"
+                data-node-id="1:1077"
               >
                 <span>Modifier</span>
-                <img src={iconeEdit} alt="" className="size-3.5" />
+                <img src={iconEditPencil} alt="" className="size-3" data-node-id="1:1079" />
               </button>
             </div>
 
-            <div className="flex flex-col gap-3 text-sm" data-node-id="1150:28161">
-              <div className="flex flex-col sm:flex-row sm:items-center py-2 border-b border-stone-100">
-                <span className="font-medium text-[#0b2c25] w-52 text-[15px]">Nom du commerce :</span>
-                <span className="text-[#0b2c25]/85 font-normal">{profile.shopName}</span>
+            <div className="flex flex-col gap-3 pt-1 text-[#0b2c25]" data-node-id="1:1080">
+              <div className="flex items-center text-[15px]" data-node-id="1:1081">
+                <span className="font-medium w-48 text-[#0b2c25]" data-node-id="1:1082">Nom du commerce :</span>
+                <span className="text-[#0b2c25]/85 font-normal" data-node-id="1:1083">{profile.shopName}</span>
               </div>
-              <div className="flex flex-col sm:flex-row sm:items-center py-2 border-b border-stone-100">
-                <span className="font-medium text-[#0b2c25] w-52 text-[15px]">Type d’activité :</span>
-                <span className="text-[#0b2c25]/85 font-normal">{profile.activityType}</span>
+              <div className="flex items-center text-[15px]" data-node-id="1:1084">
+                <span className="font-medium w-48 text-[#0b2c25]" data-node-id="1:1085">Type d’activité :</span>
+                <span className="text-[#0b2c25]/85 font-normal" data-node-id="1:1086">{profile.activityType}</span>
               </div>
-              <div className="flex flex-col sm:flex-row sm:items-center py-2 border-b border-stone-100">
-                <span className="font-medium text-[#0b2c25] w-52 text-[15px]">Adresse :</span>
-                <span className="text-[#0b2c25]/85 font-normal">{profile.address}</span>
+              <div className="flex items-center text-[15px]" data-node-id="1:1087">
+                <span className="font-medium w-48 text-[#0b2c25]" data-node-id="1:1088">Adresse :</span>
+                <span className="text-[#0b2c25]/85 font-normal" data-node-id="1:1089">{profile.address}</span>
               </div>
-              <div className="flex flex-col sm:flex-row sm:items-center py-2">
-                <span className="font-medium text-[#0b2c25] w-52 text-[15px]">Horaire :</span>
-                <span className="text-[#0b2c25]/85 font-normal">{profile.openingHours}</span>
+              <div className="flex items-center text-[15px]" data-node-id="1:1090">
+                <span className="font-medium w-48 text-[#0b2c25]" data-node-id="1:1091">Horaire :</span>
+                <span className="text-[#0b2c25]/85 font-normal" data-node-id="1:1092">{profile.openingHours}</span>
               </div>
             </div>
           </section>
 
-          {/* CARTE 3 : Préférences & Notifications (1150:28167) */}
+          {/* CARTE 3 : Préférences & Notifications (1:1093) */}
           <section
-            className="bg-white border-[1.5px] border-[#dbf0dd] rounded-[24px] p-6 sm:p-7 shadow-xs"
-            data-node-id="1150:28167"
+            className="bg-white border-[#dbf0dd] border-[1.5px] rounded-[24px] p-7 shadow-xs relative"
+            data-node-id="1:1093"
           >
             <div className="flex items-center justify-between mb-5">
-              <div className="flex items-center gap-3">
-                <img src={badgePreferences} alt="" className="size-10" />
-                <h2 className="font-semibold text-xl text-[#0b2c25]" data-node-id="1150:28168">
+              <div className="flex items-center gap-3.5">
+                <img src={badgePreferences} alt="" className="size-10" data-node-id="1:1095" />
+                <h2 className="font-semibold text-[20px] text-[#0b2c25]" data-node-id="1:1094">
                   Préférences &amp; Notifications
                 </h2>
               </div>
@@ -343,53 +304,67 @@ export const MerchantAccountPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => navigate('/merchant/account/preferences')}
-                className="h-8 px-4 rounded-full border border-[#0b2c25] bg-white text-xs font-semibold text-[#0b2c25] flex items-center gap-1.5 hover:bg-stone-50 cursor-pointer shadow-xs active:scale-95 transition-all"
-                data-node-id="1150:28171"
+                className="h-8 px-3.5 rounded-full border border-[#0b2c25] bg-white text-xs font-medium text-[#0b2c25] flex items-center gap-1.5 hover:bg-stone-50 cursor-pointer transition-all active:scale-95 shadow-2xs"
+                data-node-id="1:1097"
               >
                 <span>Modifier</span>
-                <img src={iconeEdit} alt="" className="size-3.5" />
+                <img src={iconEditPencil} alt="" className="size-3" data-node-id="1:1099" />
               </button>
             </div>
 
-            <div className="flex flex-col gap-4">
-              <div className="flex items-center justify-between py-2 border-b border-stone-100">
-                <div className="max-w-[80%]">
-                  <p className="font-medium text-sm text-[#0b2c25]">Recevoir des notifications par e-mail</p>
-                  <p className="text-xs text-[#0b2c25]/65">Restez informé de vos réservations et nouveaux avis.</p>
+            <div className="flex flex-col gap-4 pt-1">
+              {/* Ligne Notifications Email */}
+              <div className="flex items-center justify-between py-1" data-node-id="1:1100">
+                <div data-node-id="1:1101">
+                  <p className="font-medium text-[15px] text-[#0b2c25]" data-node-id="1:1102">
+                    Recevoir des notifications par e-mail
+                  </p>
+                  <p className="text-[13px] text-[#0b2c25]/70 font-normal mt-0.5" data-node-id="1:1103">
+                    Restez informé de vos réservations et nouveaux avis.
+                  </p>
                 </div>
                 <button
                   type="button"
                   onClick={handleToggleEmailNotifs}
-                  className={`w-11 h-6 rounded-full transition-colors relative cursor-pointer p-0.5 ${
+                  className={`w-12 h-6.5 rounded-full transition-colors relative cursor-pointer p-0.5 ${
                     emailNotifs ? 'bg-[#17664e]' : 'bg-stone-300'
                   }`}
+                  data-node-id="1:1104"
                   aria-label="Toggle notifications email"
                 >
                   <div
-                    className={`size-5 rounded-full bg-white shadow-xs transition-transform ${
-                      emailNotifs ? 'translate-x-5' : 'translate-x-0'
+                    className={`size-5.5 rounded-full bg-white shadow-xs transition-transform ${
+                      emailNotifs ? 'translate-x-5.5' : 'translate-x-0'
                     }`}
+                    data-node-id="1:1105"
                   />
                 </button>
               </div>
 
-              <div className="flex items-center justify-between py-2">
-                <div className="max-w-[80%]">
-                  <p className="font-medium text-sm text-[#0b2c25]">Recevoir des alertes de rappel</p>
-                  <p className="text-xs text-[#0b2c25]/65">Rappel sur les dates de retrait de vos réservations.</p>
+              {/* Ligne Alertes Rappel */}
+              <div className="flex items-center justify-between py-1" data-node-id="1:1106">
+                <div data-node-id="1:1107">
+                  <p className="font-medium text-[15px] text-[#0b2c25]" data-node-id="1:1108">
+                    Recevoir des alertes de rappel
+                  </p>
+                  <p className="text-[13px] text-[#0b2c25]/70 font-normal mt-0.5" data-node-id="1:1109">
+                    Rappel sur les dates de retrait de vos réservations.
+                  </p>
                 </div>
                 <button
                   type="button"
                   onClick={handleToggleReminderAlerts}
-                  className={`w-11 h-6 rounded-full transition-colors relative cursor-pointer p-0.5 ${
+                  className={`w-12 h-6.5 rounded-full transition-colors relative cursor-pointer p-0.5 ${
                     reminderAlerts ? 'bg-[#17664e]' : 'bg-stone-300'
                   }`}
-                  aria-label="Toggle alertes de rappel"
+                  data-node-id="1:1110"
+                  aria-label="Toggle alertes rappel"
                 >
                   <div
-                    className={`size-5 rounded-full bg-white shadow-xs transition-transform ${
-                      reminderAlerts ? 'translate-x-5' : 'translate-x-0'
+                    className={`size-5.5 rounded-full bg-white shadow-xs transition-transform ${
+                      reminderAlerts ? 'translate-x-5.5' : 'translate-x-0'
                     }`}
+                    data-node-id="1:1111"
                   />
                 </button>
               </div>
@@ -397,30 +372,30 @@ export const MerchantAccountPage: React.FC = () => {
           </section>
         </div>
 
-        {/* Colonne Droite (5 colonnes sur 12) */}
-        <div className="lg:col-span-5 flex flex-col gap-6">
-          {/* CARTE 4 : Sécurité (1150:28206) */}
+        {/* Colonne Droite (~491px Figma) */}
+        <div className="w-full xl:flex-1 xl:max-w-[491px] min-w-0 flex flex-col gap-6">
+          {/* CARTE 4 : Sécurité (1:1113) */}
           <section
-            className="bg-white border-[1.5px] border-[#dbf0dd] rounded-[24px] p-6 sm:p-7 shadow-xs"
-            data-node-id="1150:28206"
+            className="bg-white border-[#dbf0dd] border-[1.5px] rounded-[24px] p-7 shadow-xs relative"
+            data-node-id="1:1113"
           >
-            <div className="flex items-center gap-3 mb-5">
-              <img src={badgeSecurite} alt="" className="size-10" />
-              <h2 className="font-semibold text-xl text-[#0b2c25]" data-node-id="1150:28207">
+            <div className="flex items-center gap-3.5 mb-6">
+              <img src={badgeSecurite} alt="" className="size-10" data-node-id="1:1115" />
+              <h2 className="font-semibold text-[20px] text-[#0b2c25]" data-node-id="1:1114">
                 Sécurité
               </h2>
             </div>
 
-            <div className="flex flex-col gap-4">
-              {/* Row Mot de passe (1150:28215) */}
-              <div className="flex items-center justify-between py-2.5 border-b border-stone-100">
-                <div className="flex items-start gap-3">
-                  <img src={iconeSquareLock} alt="" className="size-4 mt-0.5 shrink-0" />
-                  <div>
-                    <p className="font-medium text-sm text-[#0b2c25]" data-node-id="1150:28215">
+            <div className="flex flex-col gap-5">
+              {/* Row Mot de passe (1:1118) */}
+              <div className="flex items-center justify-between" data-node-id="1:1118">
+                <div className="flex items-start gap-3" data-node-id="1:1119">
+                  <img src={iconLock} alt="" className="w-3.5 h-4 mt-0.5 shrink-0" data-node-id="1:1120" />
+                  <div data-node-id="1:1121">
+                    <p className="font-semibold text-[15px] text-[#0b2c25]" data-node-id="1:1122">
                       Mot de passe
                     </p>
-                    <p className="text-xs text-[#0b2c25]/70" data-node-id="1150:28216">
+                    <p className="text-[12px] text-[#0b2c25]/70 font-normal whitespace-nowrap mt-0.5" data-node-id="1:1123">
                       Dernière modification : il y a 3 mois
                     </p>
                   </div>
@@ -428,233 +403,83 @@ export const MerchantAccountPage: React.FC = () => {
 
                 <button
                   type="button"
-                  onClick={() => setIsPasswordModalOpen(true)}
-                  className="h-8 px-3.5 rounded-full border border-[#0b2c25] bg-white text-xs font-semibold text-[#0b2c25] flex items-center gap-1.5 hover:bg-stone-50 cursor-pointer shadow-xs active:scale-95 transition-all shrink-0"
-                  data-node-id="1150:28217"
+                  onClick={() => navigate('/merchant/account/password')}
+                  className="h-8 px-3.5 rounded-full border border-[#0b2c25] bg-white text-xs font-medium text-[#0b2c25] flex items-center gap-1.5 hover:bg-stone-50 cursor-pointer transition-all active:scale-95 shadow-2xs shrink-0"
+                  data-node-id="1:1124"
                 >
                   <span>Modifier</span>
-                  <img src={iconeEdit} alt="" className="size-3.5" />
+                  <img src={iconEditPencil} alt="" className="size-3" data-node-id="1:1126" />
                 </button>
               </div>
 
-              {/* Row Adresse e-mail (1150:28224) */}
-              <div className="flex items-center justify-between py-2.5 border-b border-stone-100">
-                <div className="flex items-start gap-3">
-                  <img src={iconeMail} alt="" className="size-4 mt-0.5 shrink-0" />
-                  <div>
-                    <p className="font-medium text-sm text-[#0b2c25]" data-node-id="1150:28224">
+              {/* Row Adresse e-mail (1:1127) */}
+              <div className="flex items-center justify-between" data-node-id="1:1127">
+                <div className="flex items-start gap-3" data-node-id="1:1128">
+                  <img src={iconMailSec} alt="" className="w-4 h-3.5 mt-0.5 shrink-0" data-node-id="1:1129" />
+                  <div data-node-id="1:1130">
+                    <p className="font-semibold text-[15px] text-[#0b2c25]" data-node-id="1:1131">
                       Adresse e-mail
                     </p>
-                    <p className="text-xs text-[#17664e] font-semibold" data-node-id="1150:28225">
-                      Vérifiée ✓
-                    </p>
+                    <div className="flex items-center gap-1.5 mt-0.5">
+                      <p className="text-[12px] text-[#17664e] font-medium" data-node-id="1:1132">
+                        Vérifiée
+                      </p>
+                      <img src={iconCheckCircle} alt="" className="size-3.5" data-node-id="1:1117" />
+                    </div>
                   </div>
                 </div>
 
                 <button
                   type="button"
-                  onClick={() => setIsEmailModalOpen(true)}
-                  className="h-8 px-3.5 rounded-full border border-[#0b2c25] bg-white text-xs font-semibold text-[#0b2c25] flex items-center gap-1.5 hover:bg-stone-50 cursor-pointer shadow-xs active:scale-95 transition-all shrink-0"
-                  data-node-id="1150:28226"
+                  onClick={() => navigate('/merchant/account/change-email')}
+                  className="h-8 px-3.5 rounded-full border border-[#0b2c25] bg-white text-xs font-medium text-[#0b2c25] flex items-center gap-1.5 hover:bg-stone-50 cursor-pointer transition-all active:scale-95 shadow-2xs shrink-0"
+                  data-node-id="1:1133"
                 >
                   <span>Modifier</span>
-                  <img src={iconeEdit} alt="" className="size-3.5" />
-                </button>
-              </div>
-
-              {/* Row Numéro de mobile (Telegram OTP 2-step) */}
-              <div className="flex items-center justify-between py-2.5 border-b border-stone-100">
-                <div className="flex items-start gap-3">
-                  <img src={iconeSmartPhone} alt="" className="size-4 mt-0.5 shrink-0" />
-                  <div>
-                    <p className="font-medium text-sm text-[#0b2c25]">
-                      Numéro de mobile
-                    </p>
-                    <p className="text-xs text-[#17664e] font-semibold">
-                      Sécurisé par Telegram · Vérifié ✓
-                    </p>
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => setIsPhoneModalOpen(true)}
-                  className="h-8 px-3.5 rounded-full border border-[#0b2c25] bg-white text-xs font-semibold text-[#0b2c25] flex items-center gap-1.5 hover:bg-stone-50 cursor-pointer shadow-xs active:scale-95 transition-all shrink-0"
-                >
-                  <span>Modifier</span>
-                  <img src={iconeEdit} alt="" className="size-3.5" />
-                </button>
-              </div>
-
-              {/* Row Sessions actives */}
-              <div className="flex items-center justify-between py-2.5 border-b border-stone-100">
-                <div className="flex items-start gap-3">
-                  <img src={iconeSecurityCheck} alt="" className="size-4 mt-0.5 shrink-0" />
-                  <div>
-                    <p className="font-medium text-sm text-[#0b2c25]">
-                      Sessions actives
-                    </p>
-                    <p className="text-xs text-[#0b2c25]/70">
-                      1 appareil connecté actuellement
-                    </p>
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => setIsSessionsModalOpen(true)}
-                  className="h-8 px-3.5 rounded-full border border-[#0b2c25] bg-white text-xs font-semibold text-[#0b2c25] flex items-center gap-1.5 hover:bg-stone-50 cursor-pointer shadow-xs active:scale-95 transition-all shrink-0"
-                >
-                  <span>Gérer</span>
-                  <img src={iconeEdit} alt="" className="size-3.5" />
-                </button>
-              </div>
-
-              {/* Row Mode de compte */}
-              <div className="flex items-center justify-between py-2.5">
-                <div className="flex items-start gap-3">
-                  <img src={iconeUserCircle} alt="" className="size-4 mt-0.5 shrink-0" />
-                  <div>
-                    <p className="font-medium text-sm text-[#0b2c25]">
-                      Mode de compte
-                    </p>
-                    <p className="text-xs text-[#0b2c25]/70">
-                      Commerçant actif · Passer en mode client
-                    </p>
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => setIsModeModalOpen(true)}
-                  className="h-8 px-3.5 rounded-full border border-[#0b2c25] bg-white text-xs font-semibold text-[#0b2c25] flex items-center gap-1.5 hover:bg-stone-50 cursor-pointer shadow-xs active:scale-95 transition-all shrink-0"
-                >
-                  <span>Changer ⇄</span>
+                  <img src={iconEditPencil} alt="" className="size-3" data-node-id="1:1135" />
                 </button>
               </div>
             </div>
           </section>
 
-          {/* CARTE 5 : Besoin d'aide ? (1150:28229) */}
+          {/* CARTE 5 : Besoin d'aide ? (1:1136) */}
           <section
-            className="bg-[#eef7ec] border border-[#dbf0dd] rounded-[24px] p-6 sm:p-7 shadow-xs relative overflow-hidden min-h-[200px]"
-            data-node-id="1150:28229"
+            className="bg-[#eef7ec] border-[#dbf0dd] border-[1.5px] rounded-[24px] p-6 sm:p-7 shadow-xs relative overflow-hidden min-h-[200px]"
+            data-node-id="1:1136"
           >
-            <div className="relative z-10 max-w-[62%] sm:max-w-[65%]">
+            <div className="relative z-10 max-w-[55%]">
               <div className="flex items-center gap-3 mb-2">
-                <div className="size-9 rounded-full bg-white flex items-center justify-center p-2 shadow-2xs">
-                  <img src={badgeAide} alt="" className="size-5" />
-                </div>
-                <h2 className="font-semibold text-xl text-[#0b2c25]" data-node-id="1150:28230">
+                <img src={badgeAide} alt="" className="size-9" data-node-id="1:1138" />
+                <h2 className="font-semibold text-[18px] sm:text-[20px] text-[#0b2c25] whitespace-nowrap" data-node-id="1:1137">
                   Besoin d’aide ?
                 </h2>
               </div>
 
-              <p className="text-sm text-[#0b2c25]/80 mb-5 pl-1 leading-relaxed" data-node-id="1150:28232">
+              <p className="text-[13px] text-[#0b2c25]/80 mb-4 font-normal leading-relaxed" data-node-id="1:1139">
                 Notre équipe est là pour vous aider.
               </p>
 
               <button
                 type="button"
                 onClick={handleSupport}
-                className="bg-[#0b2c25] hover:bg-[#12443a] text-white rounded-xl px-5 py-2.5 text-sm font-semibold inline-flex items-center gap-2 transition-all cursor-pointer shadow-xs active:scale-95"
-                data-node-id="1150:28233"
+                className="bg-[#0b2c25] hover:bg-[#12443a] text-white rounded-xl px-4 py-2 text-[13px] font-semibold inline-flex items-center gap-1.5 transition-all cursor-pointer shadow-xs active:scale-95 whitespace-nowrap"
+                data-node-id="1:1140"
               >
-                <span>Contacter le support</span>
-                <ArrowRight className="size-4" />
+                <span data-node-id="1:1141">Contacter le support →</span>
               </button>
             </div>
 
-            {/* Illustration Support Client officielle Figma */}
-            <img
-              src={illustrationAide}
-              alt="Assistance FORSA"
-              className="absolute right-0 bottom-0 h-44 sm:h-48 object-contain pointer-events-none select-none"
-            />
+            {/* Illustration Figma 146x134px */}
+            <div className="absolute right-0 bottom-0 pointer-events-none select-none" data-node-id="1:1142">
+              <img
+                src={supportIllustration}
+                alt="Assistance FORSA"
+                className="h-36 sm:h-38 w-auto object-contain"
+              />
+            </div>
           </section>
-
-          {/* Déconnexion Mobile (1187:22480) */}
-          <div className="md:hidden pt-4">
-            <button
-              type="button"
-              onClick={handleLogout}
-              className="w-full flex items-center justify-center gap-2 bg-white border border-[#dbf0dd] text-[#b3261e] font-semibold py-3.5 rounded-2xl cursor-pointer hover:bg-red-50 transition-colors shadow-xs"
-            >
-              <LogOut className="size-5" />
-              <span>Déconnexion</span>
-            </button>
-          </div>
         </div>
       </div>
-
-      {/* Modals connectés au Backend */}
-      <ChangeEmailModal
-        isOpen={isEmailModalOpen}
-        onClose={() => setIsEmailModalOpen(false)}
-        currentEmail={profile.email}
-        onSuccess={(newEmail) => setProfile((p) => ({ ...p, email: newEmail }))}
-      />
-
-      <ChangePhoneModal
-        isOpen={isPhoneModalOpen}
-        onClose={() => setIsPhoneModalOpen(false)}
-        currentPhone={profile.phone}
-        onSuccess={(newPhone) => setProfile((p) => ({ ...p, phone: newPhone }))}
-      />
-
-      <SessionsModal
-        isOpen={isSessionsModalOpen}
-        onClose={() => setIsSessionsModalOpen(false)}
-      />
-
-      <PasswordRecoveryModal
-        isOpen={isPasswordModalOpen}
-        onClose={() => setIsPasswordModalOpen(false)}
-        email={profile.email}
-      />
-
-      <ModeSwitchModal
-        isOpen={isModeModalOpen}
-        onClose={() => setIsModeModalOpen(false)}
-      />
-
-      <EditCommerceModal
-        isOpen={isCommerceModalOpen}
-        onClose={() => setIsCommerceModalOpen(false)}
-        initialData={{
-          name: profile.shopName,
-          category: profile.activityType,
-          address: profile.address,
-          openingHours: profile.openingHours,
-        }}
-        onSuccess={(updated) =>
-          setProfile((p) => ({
-            ...p,
-            shopName: updated.name,
-            activityType: updated.category,
-            address: updated.address,
-            openingHours: updated.openingHours,
-          }))
-        }
-      />
-
-      <EditProfileModal
-        isOpen={isProfileModalOpen}
-        onClose={() => setIsProfileModalOpen(false)}
-        initialData={{
-          fullName: profile.fullName,
-          email: profile.email,
-          phone: profile.phone,
-          address: profile.city,
-        }}
-        onSuccess={(updated) =>
-          setProfile((p) => ({
-            ...p,
-            fullName: updated.fullName,
-            city: updated.address,
-          }))
-        }
-      />
     </div>
   );
 };
