@@ -91,11 +91,11 @@ export const MerchantSidebar: React.FC<MerchantSidebarProps> = ({
 
               return (
                 <div key={item.label} className="relative w-full">
-                  {/* Filet concave supérieur quand actif */}
+                  {/* Filet concave supérieur quand actif (recouvrement 2px anti-sous-pixel) */}
                   {isActive && (
-                    <div className="absolute -top-[24px] right-0 w-[24px] h-[24px] pointer-events-none z-10">
-                      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" className="size-full block">
-                        <path d="M24 0V24H0C13.2548 24 24 13.2548 24 0Z" fill="#fffaf0" />
+                    <div className="absolute -top-[23px] -right-px w-[24px] h-[25px] pointer-events-none z-20">
+                      <svg width="24" height="25" viewBox="0 0 24 25" fill="none" className="size-full block">
+                        <path d="M24 0V25H0V24C13.2548 24 24 13.2548 24 0Z" fill="#fffaf0" />
                       </svg>
                     </div>
                   )}
@@ -104,7 +104,7 @@ export const MerchantSidebar: React.FC<MerchantSidebarProps> = ({
                     to={item.to || '/'}
                     className={`relative flex items-center gap-[9px] h-[60px] pl-[35px] pr-[16px] transition-colors ${
                       isActive
-                        ? 'bg-[#fffaf0] rounded-l-[30px] text-[#0b2c25] z-10'
+                        ? 'bg-[#fffaf0] rounded-l-[30px] text-[#0b2c25] z-10 -mr-px'
                         : 'text-white hover:bg-white/5 rounded-l-[30px]'
                     }`}
                   >
@@ -128,11 +128,11 @@ export const MerchantSidebar: React.FC<MerchantSidebarProps> = ({
                     </span>
                   </NavLink>
 
-                  {/* Filet concave inférieur quand actif */}
+                  {/* Filet concave inférieur quand actif (recouvrement 2px anti-sous-pixel) */}
                   {isActive && (
-                    <div className="absolute -bottom-[24px] right-0 w-[24px] h-[24px] pointer-events-none z-10">
-                      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" className="size-full block">
-                        <path d="M0 0H24V24C24 10.7452 13.2548 0 0 0Z" fill="#fffaf0" />
+                    <div className="absolute -bottom-[23px] -right-px w-[24px] h-[25px] pointer-events-none z-20">
+                      <svg width="24" height="25" viewBox="0 0 24 25" fill="none" className="size-full block">
+                        <path d="M0 0H24V25C24 11.7452 13.2548 0 0 0Z" fill="#fffaf0" />
                       </svg>
                     </div>
                   )}

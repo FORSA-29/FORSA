@@ -32,6 +32,21 @@ export const SettingsPage: React.FC = () => {
   const [showLogoutModal, setShowLogoutModal] = useState(false);
   const [logoutLoading, setLogoutLoading] = useState(false);
 
+  // Décompte dynamique des réservations actives (0 en cours si aucune réservation)
+  const getActiveReservationsCount = () => {
+    try {
+      const stored = localStorage.getItem('forsa_reservations');
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (Array.isArray(parsed)) {
+          return parsed.filter((r: any) => r.status === 'active' || r.status === 'pending' || r.status === 'en_cours').length;
+        }
+      }
+    } catch {}
+    return 0;
+  };
+  const activeReservationsCount = getActiveReservationsCount();
+
   useEffect(() => {
     let mounted = true;
     async function loadData() {
@@ -194,7 +209,7 @@ export const SettingsPage: React.FC = () => {
                   </p>
                 </div>
                 <span className="font-normal text-[12px] text-[#0b2c25]/70" data-node-id="994:20772">
-                  2 en cours
+                  {activeReservationsCount > 0 ? `${activeReservationsCount} en cours` : '0 en cours'}
                 </span>
                 <img src={figmaArrowRight} alt="" className="size-[18px] opacity-70 group-hover:opacity-100 transition" />
               </div>
