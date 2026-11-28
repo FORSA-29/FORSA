@@ -5,6 +5,7 @@ export interface UserLocation {
   lat: number;
   lng: number;
   label: string;
+  radiusKm?: number;
 }
 
 interface LocationContextType {

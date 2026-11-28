@@ -10,13 +10,13 @@ import {
 } from 'lucide-react';
 import { logout } from '../../auth/services/authService';
 
-import figmaHomeIcon from '../../../assets/figma/130d6b5b-511f-4704-b0ac-07cdfea16dcd.svg';
-import figmaMapIcon from '../../../assets/figma/ed27919e-a9fc-4cff-b9e6-623d372a82b0.svg';
-import figmaTicketIcon from '../../../assets/figma/a29e9632-9e75-420f-85ee-e753d97d261d.svg';
-import figmaNotifIcon from '../../../assets/figma/4019b4ae-c286-4b45-84a2-fe1374e26ebc.svg';
-import figmaUserIcon from '../../../assets/figma/96359338-e7b7-4dc9-91f2-c9adc276dbd9.svg';
-import figmaLeafIcon from '../../../assets/figma/bdb66671-e247-4ef5-ae58-f37493cd226c.svg';
-import figmaLogoutIcon from '../../../assets/figma/75474ac1-4024-4472-8e3b-dbdad9705688.svg';
+import figmaHomeIcon from '../../../assets/figma/4b82e5be-86c0-40c7-9e52-97e793808bf5.svg';
+import figmaMapIcon from '../../../assets/figma/21debbb3-ef5c-4a51-bf86-52e33289aced.svg';
+import figmaTicketIcon from '../../../assets/figma/bc9d9495-4b7c-4de4-a3f6-befd0bb44c5e.svg';
+import figmaNotifIcon from '../../../assets/figma/5b4553d3-2480-4d27-906c-3a1654a6c974.svg';
+import figmaUserIcon from '../../../assets/figma/3e209f7a-36eb-4328-8106-fece9eea4b35.svg';
+import figmaLeafIcon from '../../../assets/figma/2f1b04a9-d8a3-46c2-b237-44514279d9aa.svg';
+import figmaLogoutIcon from '../../../assets/figma/26ef9135-d05c-4ecc-ac3c-d97809deaa27.svg';
 
 interface SidebarItem {
   label: string;
@@ -41,8 +41,8 @@ const MERCHANT_ITEMS: SidebarItem[] = [
 const CLIENT_ITEMS: SidebarItem[] = [
   { label: 'Accueil', svgIcon: figmaHomeIcon, to: '/' },
   { label: 'Carte', svgIcon: figmaMapIcon, to: '/map' },
-  { label: 'Mes réservations', svgIcon: figmaTicketIcon, to: '/reservations', badge: 2 },
-  { label: 'Notifications', svgIcon: figmaNotifIcon, to: '/notifications', badge: 3 },
+  { label: 'Mes réservations', svgIcon: figmaTicketIcon, to: '/reservations' },
+  { label: 'Notifications', svgIcon: figmaNotifIcon, to: '/notifications' },
   { label: 'Profil', svgIcon: figmaUserIcon, to: '/profile' },
 ];
 
@@ -71,14 +71,14 @@ export const MerchantSidebar: React.FC<MerchantSidebarProps> = ({
           {/* Logo FORSA */}
           <Link
             to="/"
-            className="block pl-[75px] pt-[68px] font-extrabold text-[18.5px] leading-normal text-white tracking-wide"
-            data-node-id="617:18234"
+            className="block pl-[75px] pt-[71px] font-extrabold text-[18.49px] leading-normal text-white tracking-wide"
+            data-node-id="72:20539"
           >
             FORSA
           </Link>
 
           {/* Navigation */}
-          <nav className="mt-[90px] flex flex-col gap-[10px] pl-[20px]" data-node-id="617:18235">
+          <nav className="mt-[60px] flex flex-col gap-[3px] pl-[20px]" data-node-id="72:20540">
             {CLIENT_ITEMS.map((item) => {
               const isProfileActive =
                 item.label === 'Profil' &&
@@ -93,37 +93,30 @@ export const MerchantSidebar: React.FC<MerchantSidebarProps> = ({
                 <NavLink
                   key={item.label}
                   to={item.to || '/'}
-                  className={`relative flex items-center gap-[14px] h-[56px] pl-[34px] pr-[16px] rounded-l-[29px] transition-colors ${
+                  className={`relative flex items-center gap-[9px] h-[60px] pl-[55px] pr-[16px] transition-colors ${
                     isActive
-                      ? 'bg-[#fffaf0] text-[#0b2c25]'
-                      : 'text-white hover:bg-white/10'
+                      ? 'bg-[#fffaf0] rounded-l-[30px] text-[#0b2c25]'
+                      : 'text-white hover:bg-white/10 rounded-l-[30px]'
                   }`}
                 >
                   {/* Icône SVG officielle Figma */}
-                  <div className="size-[22px] shrink-0 flex items-center justify-center">
+                  <div className="size-[18px] shrink-0 flex items-center justify-center">
                     <img
                       src={item.svgIcon}
                       alt=""
-                      className={`size-[22px] object-contain ${
+                      className={`size-[18px] object-contain ${
                         isActive ? 'brightness-0' : 'brightness-0 invert'
                       }`}
                     />
                   </div>
 
                   <span
-                    className={`font-semibold text-[14px] leading-normal whitespace-nowrap ${
+                    className={`font-semibold text-[13.87px] leading-normal whitespace-nowrap ${
                       isActive ? 'text-[#0b2c25]' : 'text-white'
                     }`}
                   >
                     {item.label}
                   </span>
-
-                  {/* Pastille numérique jaune Figma (Frame 635:16800 / 635:16802) */}
-                  {item.badge !== undefined && (
-                    <div className="ml-auto bg-[#edbd4d] text-[#0b2c25] text-[10px] font-semibold px-[6px] h-[19px] rounded-[10px] flex items-center justify-center shrink-0">
-                      {item.badge}
-                    </div>
-                  )}
                 </NavLink>
               );
             })}
@@ -131,23 +124,23 @@ export const MerchantSidebar: React.FC<MerchantSidebarProps> = ({
         </div>
 
         {/* Bas de sidebar : Impact note & Déconnexion */}
-        <div className="px-[36px] pb-[54px] flex flex-col gap-[28px]" data-node-id="617:18255">
-          {/* Impact note (617:18256) */}
-          <div className="flex items-start gap-[10px]" data-node-id="617:18256">
+        <div className="px-[37px] pb-[54px] flex flex-col gap-[35px]" data-node-id="72:20564">
+          {/* Impact note (72:20565) */}
+          <div className="flex items-start gap-[10px]" data-node-id="72:20565">
             <img src={figmaLeafIcon} alt="" className="size-[24px] shrink-0" />
             <p className="font-normal text-[12px] leading-[1.5] text-[#dbf0dd]">
               Moins de gaspillage, plus de bonnes choses.
             </p>
           </div>
 
-          {/* Bouton Déconnexion (617:18260) */}
+          {/* Bouton Déconnexion (72:20569) */}
           <button
             type="button"
             onClick={handleLogout}
-            className="w-full h-[46px] rounded-[11px] bg-white hover:bg-stone-50 text-[#0b2c25] font-semibold text-[13px] flex items-center justify-center gap-[10px] px-[18px] transition cursor-pointer shadow-xs"
-            data-node-id="617:18260"
+            className="w-[164px] h-[46.2px] rounded-[10.79px] bg-white hover:bg-stone-50 text-[#0b2c25] font-semibold text-[13.87px] flex items-center gap-[13px] pl-[21px] pr-[14px] transition cursor-pointer shadow-xs"
+            data-node-id="72:20569"
           >
-            <img src={figmaLogoutIcon} alt="" className="size-[18px] shrink-0" />
+            <img src={figmaLogoutIcon} alt="" className="size-[18.5px] shrink-0" />
             <span>Déconnexion</span>
           </button>
         </div>

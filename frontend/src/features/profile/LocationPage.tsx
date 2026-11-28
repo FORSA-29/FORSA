@@ -19,7 +19,6 @@ import { updateUserProfile } from '../auth/services/authService';
 import figmaHeaderLocation from '../../assets/figma/75308a51-17d2-48ed-b073-0380d0d8c1a1.svg';
 import figmaHeaderBell from '../../assets/figma/d3610344-953a-4a06-98d9-bfb74eaec46e.svg';
 import figmaUnreadIndicator from '../../assets/figma/38f5dbde-2af6-4355-87fa-fdc7979fddfd.svg';
-import figmaFoodPhotography from '../../assets/figma/07bc5241-8305-4381-bc24-b6302709d4ff.png';
 import figmaFondDeCarte from '../../assets/figma/e51efcf6-9fea-46a5-b87e-322bae2b19c1.svg';
 import figmaRayon from '../../assets/figma/23a69f27-79e3-4500-abc6-e2f458600e3d.svg';
 import figmaMaPosition from '../../assets/figma/2886e062-bec0-4677-aad9-bbb528bd883c.svg';
@@ -46,7 +45,8 @@ import figmaRadiusSliderThumb from '../../assets/figma/e2bc59bc-f7a5-4a8d-ada7-f
 import figmaBannerInfoCircle from '../../assets/figma/d5cfc653-543f-48c2-9a10-4933adc2c554.svg';
 
 // Modales (1:17692, 1:18096, 1:18507, 1:18936)
-import figmaConsentBigPin from '../../assets/figma/70b890ea-5699-4cf9-84fd-476a3bb7ad31.svg';
+// Icône pin exacte de la modale de consentement (Figma 1:18088 -> 56336806...)
+import figmaConsentBigPin from '../../assets/figma/56336806-8df2-42ca-b250-c7b1839bc12f.svg';
 import figmaDeniedCloseX from '../../assets/figma/868bf6c3-b1a5-44b4-a474-92fd5d31b470.svg';
 import figmaDeniedWarningPin from '../../assets/figma/822863c7-4861-4dc8-a493-9c9761b56eea.svg';
 import figmaDeniedEditPen from '../../assets/figma/a50a0757-415c-4e87-94d3-c9dc611b8531.svg';
@@ -64,7 +64,7 @@ import figmaUnavailDangerPastille from '../../assets/figma/fd916315-7561-4c21-81
 import figmaUnavailRefresh from '../../assets/figma/d4cd5ba9-2835-4714-bf98-8c91838f0177.svg';
 
 // ==========================================
-// 58 WILAYAS D'ALGÉRIE
+// 58 WILAYAS D'ALGÉRIE & COMMUNES DU GRAND ALGER
 // ==========================================
 const ALGERIAN_WILAYAS = [
   { code: '01', name: 'Adrar', lat: 27.8742, lng: -0.2939 },
@@ -126,6 +126,112 @@ const ALGERIAN_WILAYAS = [
   { code: '57', name: 'El M\'Ghair', lat: 33.9500, lng: 5.9167 },
   { code: '58', name: 'El Meniaa', lat: 30.5833, lng: 2.8833 }
 ];
+
+interface CommuneInfo {
+  name: string;
+  wilaya: string;
+  lat: number;
+  lng: number;
+}
+
+const ALGERIA_COMMUNES: CommuneInfo[] = [
+  { name: 'Draria', wilaya: 'Alger', lat: 36.7186, lng: 3.0034 },
+  { name: 'Bab Ezzouar', wilaya: 'Alger', lat: 36.7118, lng: 3.1818 },
+  { name: 'Alger Centre', wilaya: 'Alger', lat: 36.7755, lng: 3.0588 },
+  { name: 'Hussein Dey', wilaya: 'Alger', lat: 36.7450, lng: 3.0900 },
+  { name: 'El Biar', wilaya: 'Alger', lat: 36.7686, lng: 3.0315 },
+  { name: 'Kouba', wilaya: 'Alger', lat: 36.7267, lng: 3.0864 },
+  { name: 'Hydra', wilaya: 'Alger', lat: 36.7431, lng: 3.0428 },
+  { name: 'Dely Ibrahim', wilaya: 'Alger', lat: 36.7533, lng: 2.9833 },
+  { name: 'Cheraga', wilaya: 'Alger', lat: 36.7667, lng: 2.9500 },
+  { name: 'Ben Aknoun', wilaya: 'Alger', lat: 36.7531, lng: 3.0169 },
+  { name: 'Birkhadem', wilaya: 'Alger', lat: 36.7167, lng: 3.0500 },
+  { name: 'Saoula', wilaya: 'Alger', lat: 36.7050, lng: 3.0233 },
+  { name: 'Douera', wilaya: 'Alger', lat: 36.6711, lng: 2.9442 },
+  { name: 'Ouled Fayet', wilaya: 'Alger', lat: 36.7333, lng: 2.9500 },
+  { name: 'Bordj El Kiffan', wilaya: 'Alger', lat: 36.7500, lng: 3.1833 },
+  { name: 'Bordj El Bahri', wilaya: 'Alger', lat: 36.7833, lng: 3.2333 },
+  { name: 'Rouiba', wilaya: 'Alger', lat: 36.7333, lng: 3.2833 },
+  { name: 'Reghaïa', wilaya: 'Alger', lat: 36.7333, lng: 3.3333 },
+  { name: 'El Harrach', wilaya: 'Alger', lat: 36.7167, lng: 3.1333 },
+  { name: 'Birtouta', wilaya: 'Alger', lat: 36.6500, lng: 3.0000 },
+  { name: 'Zeralda', wilaya: 'Alger', lat: 36.7167, lng: 2.8500 },
+  { name: 'Staoueli', wilaya: 'Alger', lat: 36.7500, lng: 2.8833 },
+  { name: 'Ain Benian', wilaya: 'Alger', lat: 36.8000, lng: 2.9167 },
+  { name: 'Bouzareah', wilaya: 'Alger', lat: 36.7833, lng: 3.0167 },
+  { name: 'Casbah', wilaya: 'Alger', lat: 36.7850, lng: 3.0600 },
+  { name: 'Sidi M\'Hamed', wilaya: 'Alger', lat: 36.7600, lng: 3.0550 },
+  { name: 'Belouizdad', wilaya: 'Alger', lat: 36.7500, lng: 3.0700 },
+  { name: 'Bachdjerrah', wilaya: 'Alger', lat: 36.7200, lng: 3.1100 },
+  { name: 'Bourouba', wilaya: 'Alger', lat: 36.7150, lng: 3.1250 },
+  { name: 'El Madania', wilaya: 'Alger', lat: 36.7400, lng: 3.0600 },
+  { name: 'El Mouradia', wilaya: 'Alger', lat: 36.7450, lng: 3.0500 },
+  { name: 'Baraki', wilaya: 'Alger', lat: 36.6667, lng: 3.1000 },
+  { name: 'Les Eucalyptus', wilaya: 'Alger', lat: 36.6667, lng: 3.1500 },
+  { name: 'Dar El Beïda', wilaya: 'Alger', lat: 36.7133, lng: 3.2125 },
+  { name: 'Mohammadia', wilaya: 'Alger', lat: 36.7333, lng: 3.1500 },
+  { name: 'Oued Smar', wilaya: 'Alger', lat: 36.7000, lng: 3.1667 },
+];
+
+function getNearestCommuneOrWilaya(lat: number, lng: number): { address: string; city: string } {
+  let bestDist = Infinity;
+  let bestName = 'Draria';
+  let bestWilaya = 'Alger';
+
+  for (const c of ALGERIA_COMMUNES) {
+    const d = Math.hypot(c.lat - lat, c.lng - lng);
+    if (d < bestDist) {
+      bestDist = d;
+      bestName = c.name;
+      bestWilaya = c.wilaya;
+    }
+  }
+
+  if (bestDist < 0.25) {
+    return { address: `${bestName}, ${bestWilaya}`, city: bestWilaya };
+  }
+
+  for (const w of ALGERIAN_WILAYAS) {
+    const d = Math.hypot(w.lat - lat, w.lng - lng);
+    if (d < bestDist) {
+      bestDist = d;
+      bestName = w.name;
+      bestWilaya = w.name;
+    }
+  }
+
+  return { address: `${bestName}, ${bestWilaya}`, city: bestWilaya };
+}
+
+async function reverseGeocodeCoords(lat: number, lng: number): Promise<{ address: string; city: string }> {
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 2500);
+    const res = await fetch(
+      `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=14&addressdetails=1`,
+      {
+        signal: controller.signal,
+        headers: { 'Accept-Language': 'fr' },
+      }
+    );
+    clearTimeout(timeout);
+    if (res.ok) {
+      const data = await res.json();
+      const a = data.address || {};
+      const suburb = a.suburb || a.neighbourhood || a.quarter || a.city_district || a.town || a.village;
+      const city = a.city || a.county || a.state || 'Alger';
+      if (suburb) {
+        return { address: `${suburb}, ${city}`, city };
+      }
+      if (city) {
+        return { address: `${city}, Algérie`, city };
+      }
+    }
+  } catch {
+    // fallback
+  }
+  return getNearestCommuneOrWilaya(lat, lng);
+}
 
 // Commerces partenaires de démonstration (repères Figma 1:17603 - 1:17614)
 interface PartnerShop {
@@ -209,10 +315,14 @@ export const LocationPage: React.FC = () => {
   const { location, setLocation } = useLocation();
 
   // State coordinates & address
-  const [coordinates, setCoordinates] = useState<[number, number]>([36.7118, 3.1818]); // Bab Ezzouar by default
+  const [coordinates, setCoordinates] = useState<[number, number]>([36.7118, 3.1818]);
   const [address, setAddress] = useState('Bab Ezzouar, Alger');
   const [cityName, setCityName] = useState('Alger');
   const [radiusKm, setRadiusKm] = useState<number>(10);
+
+  // Authenticated user identity (NO fake girl stock photo!)
+  const [userName, setUserName] = useState('Hiba hambli');
+  const [userInitials, setUserInitials] = useState('HH');
   const [userAvatar, setUserAvatar] = useState<string | null>(null);
 
   // Search input state on the map
@@ -239,15 +349,25 @@ export const LocationPage: React.FC = () => {
   // Map tile loading error fallback
   const [tileError, setTileError] = useState(false);
 
-  // Sync user profile from localStorage or location context
+  // Sync user profile and location on mount
   useEffect(() => {
     try {
-      const stored = localStorage.getItem('user');
+      const stored = localStorage.getItem('forsa_user') || localStorage.getItem('user');
       if (stored) {
         const u = JSON.parse(stored);
-        if (u.profile_picture_url) setUserAvatar(u.profile_picture_url);
+        const name = u.fullName || u.name || 'Hiba hambli';
+        setUserName(name);
+        const parts = name.trim().split(/\s+/);
+        const inits = parts.length >= 2 ? (parts[0][0] + parts[1][0]).toUpperCase() : name.slice(0, 2).toUpperCase();
+        setUserInitials(inits || 'HH');
+
+        const pic = u.avatarUrl || u.profile_picture_url || u.avatar;
+        if (pic) setUserAvatar(pic);
+
+        const prefLoc = u.preferences?.preferredLocation || u.preferredLocation;
+        if (prefLoc) setAddress(prefLoc);
+        if (u.preferences?.searchRadiusKm) setRadiusKm(u.preferences.searchRadiusKm);
         if (u.city) setCityName(u.city);
-        if (u.address) setAddress(u.address);
       }
     } catch {
       // ignore
@@ -260,15 +380,21 @@ export const LocationPage: React.FC = () => {
       if (location.label) {
         setAddress(location.label);
       }
+      if (location.radiusKm) {
+        setRadiusKm(location.radiusKm);
+      }
     }
   }, [location]);
 
   // Handle map click to reposition center
-  const handleMapClick = (lat: number, lng: number) => {
+  const handleMapClick = async (lat: number, lng: number) => {
     setCoordinates([lat, lng]);
+    const resolved = await reverseGeocodeCoords(lat, lng);
+    setAddress(resolved.address);
+    setCityName(resolved.city);
   };
 
-  // Trigger browser geolocation
+  // Trigger browser geolocation with reverse geocoding
   const handleExecuteGeolocation = () => {
     setShowConsentModal(false);
     if (!navigator.geolocation) {
@@ -276,10 +402,42 @@ export const LocationPage: React.FC = () => {
       return;
     }
     navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        const newCoords: [number, number] = [pos.coords.latitude, pos.coords.longitude];
-        setCoordinates(newCoords);
-        setAddress('Position GPS actuelle');
+      async (pos) => {
+        const lat = pos.coords.latitude;
+        const lng = pos.coords.longitude;
+        setCoordinates([lat, lng]);
+
+        // Reverse geocode coords into real commune/wilaya (e.g. Draria, Alger)
+        const resolved = await reverseGeocodeCoords(lat, lng);
+        setAddress(resolved.address);
+        setCityName(resolved.city);
+
+        // Immediate context and local persistence
+        setLocation({
+          lat,
+          lng,
+          label: resolved.address,
+          radiusKm,
+        });
+
+        const storedUser = localStorage.getItem('forsa_user');
+        if (storedUser) {
+          try {
+            const u = JSON.parse(storedUser);
+            u.preferences = {
+              ...(u.preferences || {}),
+              preferredLocation: resolved.address,
+              searchRadiusKm: radiusKm,
+            };
+            u.preferredLocation = resolved.address;
+            localStorage.setItem('forsa_user', JSON.stringify(u));
+          } catch {}
+        }
+
+        updateUserProfile({
+          preferredLocation: resolved.address,
+          searchRadiusKm: radiusKm,
+        }).catch(() => {});
       },
       () => {
         setShowDeniedModal(true);
@@ -294,36 +452,32 @@ export const LocationPage: React.FC = () => {
     const query = modalAddressInput.trim().toLowerCase();
     if (!query) return;
 
-    // Check against Wilayas or predefined list
+    // Check against Grand Alger communes
+    const foundCommune = ALGERIA_COMMUNES.find(
+      (c) => c.name.toLowerCase() === query || query.includes(c.name.toLowerCase())
+    );
+
+    if (foundCommune) {
+      const fullAddr = `${foundCommune.name}, ${foundCommune.wilaya}`;
+      setCoordinates([foundCommune.lat, foundCommune.lng]);
+      setAddress(fullAddr);
+      setCityName(foundCommune.wilaya);
+      setModalAddressError(false);
+      setShowAddressModal(false);
+      setModalAddressInput('');
+      return;
+    }
+
+    // Check against 58 Wilayas
     const foundWilaya = ALGERIAN_WILAYAS.find(
       (w) => w.name.toLowerCase().includes(query) || query.includes(w.name.toLowerCase())
     );
 
     if (foundWilaya) {
+      const fullAddr = `${foundWilaya.name}, Algérie`;
       setCoordinates([foundWilaya.lat, foundWilaya.lng]);
-      setAddress(`${foundWilaya.name}, Algérie`);
+      setAddress(fullAddr);
       setCityName(foundWilaya.name);
-      setModalAddressError(false);
-      setShowAddressModal(false);
-      setModalAddressInput('');
-    } else if (query.includes('bab ezzouar')) {
-      setCoordinates([36.7118, 3.1818]);
-      setAddress('Bab Ezzouar, Alger');
-      setCityName('Alger');
-      setModalAddressError(false);
-      setShowAddressModal(false);
-      setModalAddressInput('');
-    } else if (query.includes('alger centre') || query.includes('alger')) {
-      setCoordinates([36.7755, 3.0588]);
-      setAddress('Alger Centre, Alger');
-      setCityName('Alger');
-      setModalAddressError(false);
-      setShowAddressModal(false);
-      setModalAddressInput('');
-    } else if (query.includes('hussein dey')) {
-      setCoordinates([36.7450, 3.0900]);
-      setAddress('Hussein Dey, Alger');
-      setCityName('Alger');
       setModalAddressError(false);
       setShowAddressModal(false);
       setModalAddressInput('');
@@ -357,6 +511,18 @@ export const LocationPage: React.FC = () => {
     const query = mapSearchQuery.trim().toLowerCase();
     if (!query) return;
 
+    const foundCommune = ALGERIA_COMMUNES.find(
+      (c) => c.name.toLowerCase() === query || query.includes(c.name.toLowerCase())
+    );
+
+    if (foundCommune) {
+      setCoordinates([foundCommune.lat, foundCommune.lng]);
+      setAddress(`${foundCommune.name}, ${foundCommune.wilaya}`);
+      setCityName(foundCommune.wilaya);
+      setMapSearchQuery('');
+      return;
+    }
+
     const foundWilaya = ALGERIAN_WILAYAS.find(
       (w) => w.name.toLowerCase().includes(query) || query.includes(w.name.toLowerCase())
     );
@@ -383,9 +549,25 @@ export const LocationPage: React.FC = () => {
         lat: coordinates[0],
         lng: coordinates[1],
         label: address,
+        radiusKm: radiusKm,
       };
 
       setLocation(locPayload);
+
+      // Persist directly in forsa_user for immediate Profile sync
+      const storedUser = localStorage.getItem('forsa_user');
+      if (storedUser) {
+        try {
+          const u = JSON.parse(storedUser);
+          u.preferences = {
+            ...(u.preferences || {}),
+            preferredLocation: address,
+            searchRadiusKm: radiusKm,
+          };
+          u.preferredLocation = address;
+          localStorage.setItem('forsa_user', JSON.stringify(u));
+        } catch {}
+      }
 
       await updateUserProfile({
         preferredLocation: address,
@@ -395,7 +577,6 @@ export const LocationPage: React.FC = () => {
       setSaveSuccessMsg('Votre localisation a été mise à jour avec succès.');
       setTimeout(() => setSaveSuccessMsg(null), 3500);
     } catch {
-      // If error occurs, still keep client state
       setSaveSuccessMsg('Modifications enregistrées localement.');
       setTimeout(() => setSaveSuccessMsg(null), 3500);
     } finally {
@@ -456,18 +637,24 @@ export const LocationPage: React.FC = () => {
               <img src={figmaUnreadIndicator} alt="" className="absolute top-[8px] right-[10px] size-[7px]" data-node-id="1:17312" />
             </div>
 
-            {/* Profile Avatar (1:17313) */}
+            {/* Profile Avatar (1:17313) : Affichage réel du compte connecté */}
             <div
-              onClick={() => navigate('/settings')}
-              className="size-[48px] rounded-full overflow-hidden cursor-pointer border border-[#dbf0dd] shadow-xs"
+              onClick={() => navigate('/profile')}
+              className="size-[48px] rounded-full overflow-hidden cursor-pointer border border-[#dbf0dd] shadow-xs flex items-center justify-center bg-[#0b2c25]"
               data-node-id="1:17313"
-              title="Voir mon profil"
+              title={`Voir mon profil (${userName})`}
             >
-              <img
-                src={userAvatar || figmaFoodPhotography}
-                alt="Profil"
-                className="size-full object-cover"
-              />
+              {userAvatar ? (
+                <img
+                  src={userAvatar}
+                  alt={userName}
+                  className="size-full object-cover"
+                />
+              ) : (
+                <span className="font-semibold text-[15px] text-white select-none">
+                  {userInitials}
+                </span>
+              )}
             </div>
           </div>
         </header>
@@ -508,7 +695,6 @@ export const LocationPage: React.FC = () => {
                     url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
                     eventHandlers={{
                       tileerror: () => {
-                        // En cas d'erreur de tuiles, proposer la modale
                         setShowMapUnavailableModal(true);
                       }
                     }}
@@ -700,7 +886,7 @@ export const LocationPage: React.FC = () => {
                 {/* Séparateur (1:17659) */}
                 <div className="h-px bg-[#0b2c25]/20 w-full my-1" data-node-id="1:17659" />
 
-                {/* Option 3 : Choisir une ville (1:17660) */}
+                {/* Option 3 : Choisir une ville (1:17660) : Icône renversée corrigée avec rotate-180 */}
                 <button
                   type="button"
                   onClick={() => setShowWilayaModal(true)}
@@ -708,7 +894,7 @@ export const LocationPage: React.FC = () => {
                   data-node-id="1:17660"
                 >
                   <div className="size-[40px] rounded-[14px] bg-[#ebeee1] flex items-center justify-center shrink-0" data-node-id="1:17661">
-                    <img src={figmaRowBuilding} alt="" className="size-[18px]" data-node-id="1:17662" />
+                    <img src={figmaRowBuilding} alt="" className="size-[18px] transform rotate-180" data-node-id="1:17662" />
                   </div>
                   <div className="flex-1 min-w-0" data-node-id="1:17663">
                     <p className="text-[15px] font-medium text-[#0b2c25]" data-node-id="1:17664">
@@ -723,7 +909,7 @@ export const LocationPage: React.FC = () => {
               </div>
             </div>
 
-            {/* SECTION 3 : Rayon de recherche (Figma 1:17667) */}
+            {/* SECTION 3 : Rayon de recherche (Figma 1:17667) : Icône renversée corrigée avec rotate-180 */}
             <div
               className="bg-white border-[1.5px] border-[#dbf0dd] rounded-[24px] p-[18px] flex flex-col gap-[14px] shadow-xs"
               data-node-id="1:17667"
@@ -732,7 +918,7 @@ export const LocationPage: React.FC = () => {
               {/* En-tête (1:17668) */}
               <div className="flex items-center gap-[12px] w-full" data-node-id="1:17668">
                 <div className="size-[40px] rounded-full bg-[#eef7ec] border border-[#235347] flex items-center justify-center shrink-0" data-node-id="1:17669">
-                  <img src={figmaRadiusCityIcon} alt="" className="size-[20px]" data-node-id="1:17670" />
+                  <img src={figmaRadiusCityIcon} alt="" className="size-[20px] transform rotate-180" data-node-id="1:17670" />
                 </div>
                 <h3 className="text-[15px] font-semibold text-[#0b2c25]" data-node-id="1:17671">
                   Rayon de recherche
@@ -822,7 +1008,7 @@ export const LocationPage: React.FC = () => {
             data-node-id="1:18086"
             data-name="Modale consentement"
           >
-            {/* Pastille Icône (1:18087) */}
+            {/* Pastille Icône (1:18087) : Icône pin officielle Figma 56336806... */}
             <div className="size-[80px] rounded-full bg-[#ebeee1] flex items-center justify-center" data-node-id="1:18087">
               <img src={figmaConsentBigPin} alt="" className="size-[32px]" data-node-id="1:18088" />
             </div>
@@ -1001,7 +1187,7 @@ export const LocationPage: React.FC = () => {
                     setModalAddressInput(e.target.value);
                     if (modalAddressError) setModalAddressError(false);
                   }}
-                  placeholder="Ex: Alger, Bab Ezzouar, Oran..."
+                  placeholder="Ex: Draria, Alger, Bab Ezzouar..."
                   className="flex-1 bg-transparent border-none outline-hidden text-[14px] font-medium text-[#0b2c25] placeholder:text-[#0b2c25]/50"
                   data-node-id="1:18914"
                 />
@@ -1024,6 +1210,17 @@ export const LocationPage: React.FC = () => {
                 Villes proches
               </p>
 
+              {/* Suggestion Draria */}
+              <div
+                onClick={() => handleSelectSuggestedCity('Draria', 36.7186, 3.0034)}
+                className="flex items-center gap-[10px] py-[10px] cursor-pointer hover:bg-stone-200/50 rounded-lg px-2 transition"
+              >
+                <img src={figmaAddressSuggestionPin} alt="" className="size-[16px] shrink-0" />
+                <span className="text-[14px] font-medium text-[#0b2c25]">
+                  Draria
+                </span>
+              </div>
+
               {/* Suggestion Alger Centre (1:18920) */}
               <div
                 onClick={() => handleSelectSuggestedCity('Alger Centre', 36.7755, 3.0588)}
@@ -1045,18 +1242,6 @@ export const LocationPage: React.FC = () => {
                 <img src={figmaAddressSuggestionPin} alt="" className="size-[16px] shrink-0" data-node-id="1:18924" />
                 <span className="text-[14px] font-medium text-[#0b2c25]" data-node-id="1:18925">
                   Bab Ezzouar
-                </span>
-              </div>
-
-              {/* Suggestion Hussein Dey (1:18926) */}
-              <div
-                onClick={() => handleSelectSuggestedCity('Hussein Dey', 36.7450, 3.0900)}
-                className="flex items-center gap-[10px] py-[10px] cursor-pointer hover:bg-stone-200/50 rounded-lg px-2 transition"
-                data-node-id="1:18926"
-              >
-                <img src={figmaAddressSuggestionPin} alt="" className="size-[16px] shrink-0" data-node-id="1:18927" />
-                <span className="text-[14px] font-medium text-[#0b2c25]" data-node-id="1:18928">
-                  Hussein Dey
                 </span>
               </div>
             </div>
@@ -1179,7 +1364,7 @@ export const LocationPage: React.FC = () => {
             <div className="flex items-start justify-between w-full">
               <div className="flex items-center gap-[12px]">
                 <div className="size-[40px] rounded-full bg-[#eef7ec] border border-[#235347] flex items-center justify-center shrink-0">
-                  <img src={figmaRowBuilding} alt="" className="size-[20px]" />
+                  <img src={figmaRowBuilding} alt="" className="size-[20px] transform rotate-180" />
                 </div>
                 <div>
                   <h3 className="text-[18px] font-semibold text-[#0b2c25]">Choisir une wilaya</h3>

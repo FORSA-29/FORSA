@@ -155,7 +155,18 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
     }
   }, [location?.label]);
 
-  const currentRadius = profile?.preferences?.searchRadiusKm || (location as any)?.radius || 10;
+  const currentRadius =
+    location?.radiusKm ||
+    (() => {
+      try {
+        const r = localStorage.getItem('forsa_user_location');
+        if (r) return JSON.parse(r).radiusKm;
+      } catch {}
+      return undefined;
+    })() ||
+    profile?.preferences?.searchRadiusKm ||
+    (location as any)?.radius ||
+    10;
 
   // Avatar Upload & Cropper
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -301,17 +312,17 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
       setPhone(cleanPhone);
       setModalPhoneInput(cleanPhone);
       setAvatarPreview(user.avatarUrl || null);
-      const userLoc = user.preferences?.preferredLocation || user.preferredLocation;
+      const locSaved = localStorage.getItem('forsa_user_location');
+      let localSavedLabel = '';
+      if (locSaved) {
+        try {
+          const parsed = JSON.parse(locSaved);
+          if (parsed.label) localSavedLabel = parsed.label;
+        } catch {}
+      }
+      const userLoc = location?.label || localSavedLabel || user.preferences?.preferredLocation || user.preferredLocation;
       if (userLoc) {
         setPreferredLocation(userLoc);
-      } else {
-        const locSaved = localStorage.getItem('forsa_user_location');
-        if (locSaved) {
-          try {
-            const parsed = JSON.parse(locSaved);
-            if (parsed.label) setPreferredLocation(parsed.label);
-          } catch {}
-        }
       }
     } catch (err: any) {
       setGeneralError(err.message || 'Erreur réseau lors du chargement.');
