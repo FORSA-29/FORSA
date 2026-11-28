@@ -3,6 +3,7 @@ import { config } from './config/env';
 import { consul } from './services/consul.service';
 import { initRabbitMQ, rabbitMQ } from './services/rabbitmq.service';
 import { initAuthEventListeners } from './events/auth-events.listener';
+import { startTelegramBot, stopTelegramBot, initTelegramBotSubscriptions } from './services/telegram.service';
 
 const server = app.listen(config.port, async () => {
   console.log(`[MS1-Accounts] Serveur démarré avec succès sur le port ${config.port} (Env: ${config.nodeEnv})`);
@@ -10,16 +11,21 @@ const server = app.listen(config.port, async () => {
   // Initialisation RabbitMQ (bus d'événements)
   await initRabbitMQ();
 
-  // Initialisation des écouteurs d'événements d'authentification
+  // Initialisation des écouteurs d'événements d'authentification et du bot
   await initAuthEventListeners();
+  await initTelegramBotSubscriptions();
 
   // Enregistrement du service auprès de Consul
   await consul.register();
+
+  // Démarrage du bot Telegram officiel FORSA (Long Polling)
+  await startTelegramBot();
 });
 
 // Arrêt gracieux (Graceful Shutdown)
 const gracefulShutdown = async (signal: string) => {
   console.log(`[MS1-Accounts] Signal ${signal} reçu. Fermeture propre du service...`);
+  stopTelegramBot();
   await consul.deregister();
   await rabbitMQ.close();
   server.close(() => {

@@ -58,8 +58,10 @@ export const config = {
   twilioPhoneNumber: process.env.TWILIO_PHONE_NUMBER || '',
   twilioVerifyServiceSid: process.env.TWILIO_VERIFY_SERVICE_SID || '',
 
-  // Telegram Bot Username (pour générer le deep link https://t.me/<username>?start=<nonce>)
+  // Telegram OTP Bot
+  telegramBotToken: process.env.TELEGRAM_BOT_TOKEN || '',
   telegramBotUsername: process.env.TELEGRAM_BOT_USERNAME || (process.env.NODE_ENV === 'production' ? '' : 'forsa_auth_bot'),
+  telegramBotEnabled: process.env.TELEGRAM_BOT_ENABLED !== 'false',
 
   // Nominatim Geocoding
   nominatimUrl: process.env.NOMINATIM_URL || 'https://nominatim.openstreetmap.org/search',
