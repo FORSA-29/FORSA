@@ -169,12 +169,12 @@ export const MerchantAccountPage: React.FC = () => {
         <div className="w-full xl:flex-[1.28] xl:max-w-[633px] min-w-0 flex flex-col gap-6">
           {/* CARTE 1 : Informations du profil (1:1047) */}
           <section
-            className="bg-white border-[#dbf0dd] border-[1.5px] rounded-[24px] p-7 shadow-xs relative"
+            className="bg-white border-[#dbf0dd] border-[1.5px] rounded-[24px] p-7 shadow-xs relative transition-all duration-200 hover:shadow-md hover:border-[#bce2c0]"
             data-node-id="1:1047"
           >
             {/* Header de la carte : Logo profil + Titre (AUCUN bouton Modifier en haut) */}
             <div className="flex items-center gap-3.5 mb-6">
-              <img src={badgeProfil} alt="" className="size-10" data-node-id="1:1049" />
+              <img src={badgeProfil} alt="" className="size-10 transition-transform duration-200 hover:scale-105" data-node-id="1:1049" />
               <h2 className="font-semibold text-[20px] text-[#0b2c25]" data-node-id="1:1048">
                 Informations du profil
               </h2>
@@ -182,12 +182,12 @@ export const MerchantAccountPage: React.FC = () => {
 
             {/* Corps de la carte */}
             <div className="flex flex-col sm:flex-row items-center sm:items-start gap-4 lg:gap-5 pt-0.5">
-              {/* Logo circulaire Figma */}
-              <div className="size-[100px] sm:size-[115px] lg:size-[125px] shrink-0" data-node-id="1:1051">
+              {/* Logo circulaire Figma avec micro-interaction */}
+              <div className="size-[100px] sm:size-[115px] lg:size-[125px] shrink-0 transition-transform duration-300 hover:scale-[1.03]" data-node-id="1:1051">
                 <img
                   src={storefrontCircle}
                   alt="Avatar Commerce"
-                  className="size-full object-contain"
+                  className="size-full object-contain filter drop-shadow-2xs"
                 />
               </div>
 
@@ -199,25 +199,25 @@ export const MerchantAccountPage: React.FC = () => {
                     <h3 className="font-semibold text-[16px] sm:text-[18px] text-[#0b2c25] whitespace-nowrap" data-node-id="1:1054">
                       {profile.shopName}
                     </h3>
-                    <img src={vectorCheck} alt="Vérifié" className="size-4 shrink-0" data-node-id="1:1055" />
+                    <img src={vectorCheck} alt="Vérifié" className="size-4 shrink-0 transition-transform duration-200 hover:scale-110" data-node-id="1:1055" />
                   </div>
 
-                  {/* Bouton Modifier exactement aligné à droite */}
+                  {/* Bouton Modifier interactif */}
                   <button
                     type="button"
                     onClick={() => navigate('/merchant/account/edit-profile')}
-                    className="h-7 px-2.5 rounded-full border border-[#0b2c25] bg-white text-[11px] font-medium text-[#0b2c25] flex items-center gap-1 hover:bg-stone-50 cursor-pointer transition-all active:scale-95 shadow-2xs shrink-0"
+                    className="h-7 px-2.5 rounded-full border border-[#0b2c25] bg-white text-[11px] font-medium text-[#0b2c25] flex items-center gap-1 hover:bg-[#0b2c25] hover:text-white cursor-pointer transition-all duration-150 active:scale-95 shadow-2xs shrink-0 group/btn"
                     data-node-id="1:1070"
                   >
                     <span>Modifier</span>
-                    <img src={iconEditPencil} alt="" className="size-2.5" data-node-id="1:1072" />
+                    <img src={iconEditPencil} alt="" className="size-2.5 group-hover/btn:brightness-0 group-hover/btn:invert transition-all" data-node-id="1:1072" />
                   </button>
                 </div>
 
                 {/* Ligne 2 : Pastille Commerçant vérifié */}
                 <div className="mb-4">
                   <div
-                    className="inline-flex items-center gap-1.5 bg-[#eef7ec] text-[#17664e] border border-[#dbf0dd] rounded-full px-3 py-1 text-xs font-medium"
+                    className="inline-flex items-center gap-1.5 bg-[#eef7ec] text-[#17664e] border border-[#dbf0dd] rounded-full px-3 py-1 text-xs font-medium shadow-2xs"
                     data-node-id="1:1056"
                   >
                     <img src={badgeVerified} alt="" className="size-[13px] shrink-0" data-node-id="1:1057" />
@@ -225,16 +225,24 @@ export const MerchantAccountPage: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Lignes Coordonnées : Email, Tel, Ville (taille lisible 13.5px) */}
+                {/* Lignes Coordonnées cliquables : Email, Tel, Ville */}
                 <div className="flex flex-col gap-2.5 text-[13.5px] text-[#0b2c25]/85" data-node-id="1:1060">
-                  <div className="flex items-center gap-2.5" data-node-id="1:1061">
-                    <img src={iconMail} alt="" className="w-4 h-3 shrink-0" data-node-id="1:1062" />
-                    <span data-node-id="1:1063">{profile.email}</span>
-                  </div>
-                  <div className="flex items-center gap-2.5" data-node-id="1:1064">
-                    <img src={iconCall} alt="" className="w-3.5 h-4 shrink-0" data-node-id="1:1065" />
-                    <span data-node-id="1:1066">{profile.phone}</span>
-                  </div>
+                  <a
+                    href={`mailto:${profile.email}`}
+                    className="flex items-center gap-2.5 hover:text-[#17664e] transition-colors group/item"
+                    data-node-id="1:1061"
+                  >
+                    <img src={iconMail} alt="" className="w-4 h-3 shrink-0 group-hover/item:scale-110 transition-transform" data-node-id="1:1062" />
+                    <span className="group-hover/item:underline" data-node-id="1:1063">{profile.email}</span>
+                  </a>
+                  <a
+                    href={`tel:${profile.phone}`}
+                    className="flex items-center gap-2.5 hover:text-[#17664e] transition-colors group/item"
+                    data-node-id="1:1064"
+                  >
+                    <img src={iconCall} alt="" className="w-3.5 h-4 shrink-0 group-hover/item:scale-110 transition-transform" data-node-id="1:1065" />
+                    <span className="group-hover/item:underline" data-node-id="1:1066">{profile.phone}</span>
+                  </a>
                   <div className="flex items-center gap-2.5" data-node-id="1:1067">
                     <img src={iconPin} alt="" className="w-3.5 h-4 shrink-0" data-node-id="1:1068" />
                     <span data-node-id="1:1069">{profile.city}</span>
@@ -246,12 +254,12 @@ export const MerchantAccountPage: React.FC = () => {
 
           {/* CARTE 2 : Informations du commerce (1:1073) */}
           <section
-            className="bg-white border-[#dbf0dd] border-[1.5px] rounded-[24px] p-7 shadow-xs relative"
+            className="bg-white border-[#dbf0dd] border-[1.5px] rounded-[24px] p-7 shadow-xs relative transition-all duration-200 hover:shadow-md hover:border-[#bce2c0]"
             data-node-id="1:1073"
           >
             <div className="flex items-center justify-between mb-5">
               <div className="flex items-center gap-3.5">
-                <img src={badgeCommerce} alt="" className="size-10" data-node-id="1:1075" />
+                <img src={badgeCommerce} alt="" className="size-10 transition-transform duration-200 hover:scale-105" data-node-id="1:1075" />
                 <h2 className="font-semibold text-[20px] text-[#0b2c25]" data-node-id="1:1074">
                   Informations du commerce
                 </h2>
@@ -260,22 +268,22 @@ export const MerchantAccountPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => navigate('/merchant/shop/edit')}
-                className="h-8 px-3.5 rounded-full border border-[#0b2c25] bg-white text-xs font-medium text-[#0b2c25] flex items-center gap-1.5 hover:bg-stone-50 cursor-pointer transition-all active:scale-95 shadow-2xs"
+                className="h-8 px-3.5 rounded-full border border-[#0b2c25] bg-white text-xs font-medium text-[#0b2c25] flex items-center gap-1.5 hover:bg-[#0b2c25] hover:text-white cursor-pointer transition-all duration-150 active:scale-95 shadow-2xs group/btn"
                 data-node-id="1:1077"
               >
                 <span>Modifier</span>
-                <img src={iconEditPencil} alt="" className="size-3" data-node-id="1:1079" />
+                <img src={iconEditPencil} alt="" className="size-3 group-hover/btn:brightness-0 group-hover/btn:invert transition-all" data-node-id="1:1079" />
               </button>
             </div>
 
-            <div className="flex flex-col gap-3 pt-1 text-[#0b2c25]" data-node-id="1:1080">
+            <div className="flex flex-col gap-3.5 pt-1 text-[#0b2c25]" data-node-id="1:1080">
               <div className="flex items-center text-[15px]" data-node-id="1:1081">
                 <span className="font-medium w-48 text-[#0b2c25]" data-node-id="1:1082">Nom du commerce :</span>
-                <span className="text-[#0b2c25]/85 font-normal" data-node-id="1:1083">{profile.shopName}</span>
+                <span className="text-[#0b2c25] font-semibold" data-node-id="1:1083">{profile.shopName}</span>
               </div>
               <div className="flex items-center text-[15px]" data-node-id="1:1084">
                 <span className="font-medium w-48 text-[#0b2c25]" data-node-id="1:1085">Type d’activité :</span>
-                <span className="text-[#0b2c25]/85 font-normal" data-node-id="1:1086">{profile.activityType}</span>
+                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-[#eef7ec] text-[#17664e] text-[13px] font-medium" data-node-id="1:1086">{profile.activityType}</span>
               </div>
               <div className="flex items-center text-[15px]" data-node-id="1:1087">
                 <span className="font-medium w-48 text-[#0b2c25]" data-node-id="1:1088">Adresse :</span>
@@ -283,19 +291,22 @@ export const MerchantAccountPage: React.FC = () => {
               </div>
               <div className="flex items-center text-[15px]" data-node-id="1:1090">
                 <span className="font-medium w-48 text-[#0b2c25]" data-node-id="1:1091">Horaire :</span>
-                <span className="text-[#0b2c25]/85 font-normal" data-node-id="1:1092">{profile.openingHours}</span>
+                <span className="inline-flex items-center gap-2 text-[#0b2c25]/90 font-medium" data-node-id="1:1092">
+                  <span className="size-2 rounded-full bg-[#17664e] animate-pulse" />
+                  <span>{profile.openingHours}</span>
+                </span>
               </div>
             </div>
           </section>
 
           {/* CARTE 3 : Préférences & Notifications (1:1093) */}
           <section
-            className="bg-white border-[#dbf0dd] border-[1.5px] rounded-[24px] p-7 shadow-xs relative"
+            className="bg-white border-[#dbf0dd] border-[1.5px] rounded-[24px] p-7 shadow-xs relative transition-all duration-200 hover:shadow-md hover:border-[#bce2c0]"
             data-node-id="1:1093"
           >
             <div className="flex items-center justify-between mb-5">
               <div className="flex items-center gap-3.5">
-                <img src={badgePreferences} alt="" className="size-10" data-node-id="1:1095" />
+                <img src={badgePreferences} alt="" className="size-10 transition-transform duration-200 hover:scale-105" data-node-id="1:1095" />
                 <h2 className="font-semibold text-[20px] text-[#0b2c25]" data-node-id="1:1094">
                   Préférences &amp; Notifications
                 </h2>
@@ -304,17 +315,17 @@ export const MerchantAccountPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => navigate('/merchant/account/preferences')}
-                className="h-8 px-3.5 rounded-full border border-[#0b2c25] bg-white text-xs font-medium text-[#0b2c25] flex items-center gap-1.5 hover:bg-stone-50 cursor-pointer transition-all active:scale-95 shadow-2xs"
+                className="h-8 px-3.5 rounded-full border border-[#0b2c25] bg-white text-xs font-medium text-[#0b2c25] flex items-center gap-1.5 hover:bg-[#0b2c25] hover:text-white cursor-pointer transition-all duration-150 active:scale-95 shadow-2xs group/btn"
                 data-node-id="1:1097"
               >
                 <span>Modifier</span>
-                <img src={iconEditPencil} alt="" className="size-3" data-node-id="1:1099" />
+                <img src={iconEditPencil} alt="" className="size-3 group-hover/btn:brightness-0 group-hover/btn:invert transition-all" data-node-id="1:1099" />
               </button>
             </div>
 
             <div className="flex flex-col gap-4 pt-1">
               {/* Ligne Notifications Email */}
-              <div className="flex items-center justify-between py-1" data-node-id="1:1100">
+              <div className="flex items-center justify-between py-1 hover:bg-[#fffaf0]/60 rounded-xl px-2 -mx-2 transition-colors" data-node-id="1:1100">
                 <div data-node-id="1:1101">
                   <p className="font-medium text-[15px] text-[#0b2c25]" data-node-id="1:1102">
                     Recevoir des notifications par e-mail
@@ -326,14 +337,14 @@ export const MerchantAccountPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={handleToggleEmailNotifs}
-                  className={`w-12 h-6.5 rounded-full transition-colors relative cursor-pointer p-0.5 ${
-                    emailNotifs ? 'bg-[#17664e]' : 'bg-stone-300'
+                  className={`w-12 h-6.5 rounded-full transition-all duration-200 relative cursor-pointer p-0.5 ${
+                    emailNotifs ? 'bg-[#17664e] shadow-[0_0_10px_rgba(23,102,78,0.25)]' : 'bg-stone-300'
                   }`}
                   data-node-id="1:1104"
                   aria-label="Toggle notifications email"
                 >
                   <div
-                    className={`size-5.5 rounded-full bg-white shadow-xs transition-transform ${
+                    className={`size-5.5 rounded-full bg-white shadow-xs transition-transform duration-200 ${
                       emailNotifs ? 'translate-x-5.5' : 'translate-x-0'
                     }`}
                     data-node-id="1:1105"
@@ -342,7 +353,7 @@ export const MerchantAccountPage: React.FC = () => {
               </div>
 
               {/* Ligne Alertes Rappel */}
-              <div className="flex items-center justify-between py-1" data-node-id="1:1106">
+              <div className="flex items-center justify-between py-1 hover:bg-[#fffaf0]/60 rounded-xl px-2 -mx-2 transition-colors" data-node-id="1:1106">
                 <div data-node-id="1:1107">
                   <p className="font-medium text-[15px] text-[#0b2c25]" data-node-id="1:1108">
                     Recevoir des alertes de rappel
@@ -354,14 +365,14 @@ export const MerchantAccountPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={handleToggleReminderAlerts}
-                  className={`w-12 h-6.5 rounded-full transition-colors relative cursor-pointer p-0.5 ${
-                    reminderAlerts ? 'bg-[#17664e]' : 'bg-stone-300'
+                  className={`w-12 h-6.5 rounded-full transition-all duration-200 relative cursor-pointer p-0.5 ${
+                    reminderAlerts ? 'bg-[#17664e] shadow-[0_0_10px_rgba(23,102,78,0.25)]' : 'bg-stone-300'
                   }`}
                   data-node-id="1:1110"
                   aria-label="Toggle alertes rappel"
                 >
                   <div
-                    className={`size-5.5 rounded-full bg-white shadow-xs transition-transform ${
+                    className={`size-5.5 rounded-full bg-white shadow-xs transition-transform duration-200 ${
                       reminderAlerts ? 'translate-x-5.5' : 'translate-x-0'
                     }`}
                     data-node-id="1:1111"
@@ -376,11 +387,11 @@ export const MerchantAccountPage: React.FC = () => {
         <div className="w-full xl:flex-1 xl:max-w-[491px] min-w-0 flex flex-col gap-6">
           {/* CARTE 4 : Sécurité (1:1113) */}
           <section
-            className="bg-white border-[#dbf0dd] border-[1.5px] rounded-[24px] p-7 shadow-xs relative"
+            className="bg-white border-[#dbf0dd] border-[1.5px] rounded-[24px] p-7 shadow-xs relative transition-all duration-200 hover:shadow-md hover:border-[#bce2c0]"
             data-node-id="1:1113"
           >
             <div className="flex items-center gap-3.5 mb-6">
-              <img src={badgeSecurite} alt="" className="size-10" data-node-id="1:1115" />
+              <img src={badgeSecurite} alt="" className="size-10 transition-transform duration-200 hover:scale-105" data-node-id="1:1115" />
               <h2 className="font-semibold text-[20px] text-[#0b2c25]" data-node-id="1:1114">
                 Sécurité
               </h2>
@@ -388,7 +399,7 @@ export const MerchantAccountPage: React.FC = () => {
 
             <div className="flex flex-col gap-5">
               {/* Row Mot de passe (1:1118) */}
-              <div className="flex items-center justify-between" data-node-id="1:1118">
+              <div className="flex items-center justify-between hover:bg-[#fffaf0]/60 rounded-xl px-2 -mx-2 py-1 transition-colors" data-node-id="1:1118">
                 <div className="flex items-start gap-3" data-node-id="1:1119">
                   <img src={iconLock} alt="" className="w-3.5 h-4 mt-0.5 shrink-0" data-node-id="1:1120" />
                   <div data-node-id="1:1121">
@@ -404,16 +415,16 @@ export const MerchantAccountPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => navigate('/merchant/account/password')}
-                  className="h-8 px-3.5 rounded-full border border-[#0b2c25] bg-white text-xs font-medium text-[#0b2c25] flex items-center gap-1.5 hover:bg-stone-50 cursor-pointer transition-all active:scale-95 shadow-2xs shrink-0"
+                  className="h-8 px-3.5 rounded-full border border-[#0b2c25] bg-white text-xs font-medium text-[#0b2c25] flex items-center gap-1.5 hover:bg-[#0b2c25] hover:text-white cursor-pointer transition-all duration-150 active:scale-95 shadow-2xs shrink-0 group/btn"
                   data-node-id="1:1124"
                 >
                   <span>Modifier</span>
-                  <img src={iconEditPencil} alt="" className="size-3" data-node-id="1:1126" />
+                  <img src={iconEditPencil} alt="" className="size-3 group-hover/btn:brightness-0 group-hover/btn:invert transition-all" data-node-id="1:1126" />
                 </button>
               </div>
 
               {/* Row Adresse e-mail (1:1127) */}
-              <div className="flex items-center justify-between" data-node-id="1:1127">
+              <div className="flex items-center justify-between hover:bg-[#fffaf0]/60 rounded-xl px-2 -mx-2 py-1 transition-colors" data-node-id="1:1127">
                 <div className="flex items-start gap-3" data-node-id="1:1128">
                   <img src={iconMailSec} alt="" className="w-4 h-3.5 mt-0.5 shrink-0" data-node-id="1:1129" />
                   <div data-node-id="1:1130">
@@ -421,7 +432,7 @@ export const MerchantAccountPage: React.FC = () => {
                       Adresse e-mail
                     </p>
                     <div className="flex items-center gap-1.5 mt-0.5">
-                      <p className="text-[12px] text-[#17664e] font-medium" data-node-id="1:1132">
+                      <p className="text-[12px] text-[#17664e] font-semibold" data-node-id="1:1132">
                         Vérifiée
                       </p>
                       <img src={iconCheckCircle} alt="" className="size-3.5" data-node-id="1:1117" />
@@ -432,11 +443,11 @@ export const MerchantAccountPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => navigate('/merchant/account/change-email')}
-                  className="h-8 px-3.5 rounded-full border border-[#0b2c25] bg-white text-xs font-medium text-[#0b2c25] flex items-center gap-1.5 hover:bg-stone-50 cursor-pointer transition-all active:scale-95 shadow-2xs shrink-0"
+                  className="h-8 px-3.5 rounded-full border border-[#0b2c25] bg-white text-xs font-medium text-[#0b2c25] flex items-center gap-1.5 hover:bg-[#0b2c25] hover:text-white cursor-pointer transition-all duration-150 active:scale-95 shadow-2xs shrink-0 group/btn"
                   data-node-id="1:1133"
                 >
                   <span>Modifier</span>
-                  <img src={iconEditPencil} alt="" className="size-3" data-node-id="1:1135" />
+                  <img src={iconEditPencil} alt="" className="size-3 group-hover/btn:brightness-0 group-hover/btn:invert transition-all" data-node-id="1:1135" />
                 </button>
               </div>
             </div>
@@ -444,12 +455,12 @@ export const MerchantAccountPage: React.FC = () => {
 
           {/* CARTE 5 : Besoin d'aide ? (1:1136) */}
           <section
-            className="bg-[#eef7ec] border-[#dbf0dd] border-[1.5px] rounded-[24px] p-6 sm:p-7 shadow-xs relative overflow-hidden min-h-[200px]"
+            className="bg-gradient-to-br from-[#eef7ec] via-[#f3faf1] to-[#e4f4e2] border-[#dbf0dd] border-[1.5px] rounded-[24px] p-6 sm:p-7 shadow-xs relative overflow-hidden min-h-[200px] transition-all duration-200 hover:shadow-md hover:border-[#bce2c0]"
             data-node-id="1:1136"
           >
             <div className="relative z-10 max-w-[55%]">
               <div className="flex items-center gap-3 mb-2">
-                <img src={badgeAide} alt="" className="size-9" data-node-id="1:1138" />
+                <img src={badgeAide} alt="" className="size-9 transition-transform duration-200 hover:scale-105" data-node-id="1:1138" />
                 <h2 className="font-semibold text-[18px] sm:text-[20px] text-[#0b2c25] whitespace-nowrap" data-node-id="1:1137">
                   Besoin d’aide ?
                 </h2>
@@ -462,7 +473,7 @@ export const MerchantAccountPage: React.FC = () => {
               <button
                 type="button"
                 onClick={handleSupport}
-                className="bg-[#0b2c25] hover:bg-[#12443a] text-white rounded-xl px-4 py-2 text-[13px] font-semibold inline-flex items-center gap-1.5 transition-all cursor-pointer shadow-xs active:scale-95 whitespace-nowrap"
+                className="bg-[#0b2c25] hover:bg-[#165a48] text-white rounded-xl px-4 py-2 text-[13px] font-semibold inline-flex items-center gap-1.5 hover:gap-2.5 transition-all cursor-pointer shadow-xs active:scale-95 whitespace-nowrap group/support"
                 data-node-id="1:1140"
               >
                 <span data-node-id="1:1141">Contacter le support →</span>
@@ -470,11 +481,11 @@ export const MerchantAccountPage: React.FC = () => {
             </div>
 
             {/* Illustration Figma 146x134px */}
-            <div className="absolute right-0 bottom-0 pointer-events-none select-none" data-node-id="1:1142">
+            <div className="absolute right-0 bottom-0 pointer-events-none select-none transition-transform duration-300 hover:scale-105" data-node-id="1:1142">
               <img
                 src={supportIllustration}
                 alt="Assistance FORSA"
-                className="h-36 sm:h-38 w-auto object-contain"
+                className="h-36 sm:h-38 w-auto object-contain filter drop-shadow-xs"
               />
             </div>
           </section>
