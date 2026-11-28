@@ -330,6 +330,104 @@ export async function loginWithGoogle(idToken: string): Promise<GoogleAuthRespon
 }
 
 /**
+ * POST /api/auth/login
+ * Authentifie l'utilisateur via son adresse e-mail et son mot de passe.
+ */
+export async function loginWithEmailPassword(email: string, password: string): Promise<any> {
+  const res = await fetch('/api/auth/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password }),
+  });
+
+  let data: any = null;
+  try {
+    data = await res.json();
+  } catch {
+    // ignore
+  }
+
+  if (!res.ok) {
+    const errorMsg = data?.error?.message || data?.message || 'Identifiants invalides';
+    const err: any = new Error(errorMsg);
+    err.status = res.status;
+    err.code = data?.error?.code || data?.code;
+    throw err;
+  }
+
+  setAccessToken(data.accessToken);
+  if (data.refreshToken) {
+    setStoredRefreshToken(data.refreshToken);
+  }
+  if (data.user) {
+    setStoredUser(data.user);
+  }
+
+  return data;
+}
+
+/**
+ * POST /api/auth/register
+ * Inscription via adresse e-mail et mot de passe.
+ */
+export async function registerWithEmailPassword(
+  email: string,
+  password: string,
+  fullName: string,
+  role?: 'CUSTOMER' | 'MERCHANT'
+): Promise<any> {
+  const res = await fetch('/api/auth/register', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password, fullName, role }),
+  });
+
+  let data: any = null;
+  try {
+    data = await res.json();
+  } catch {
+    // ignore
+  }
+
+  if (!res.ok) {
+    const errorMsg = data?.error?.message || data?.message || 'Impossible de créer le compte';
+    const err: any = new Error(errorMsg);
+    err.status = res.status;
+    err.code = data?.error?.code || data?.code;
+    throw err;
+  }
+
+  setAccessToken(data.accessToken);
+  if (data.refreshToken) {
+    setStoredRefreshToken(data.refreshToken);
+  }
+  if (data.user) {
+    setStoredUser(data.user);
+  }
+
+  return data;
+}
+
+/**
+ * PUT /api/users/me/password
+ * Mise à jour du mot de passe de l'utilisateur connecté
+ */
+export async function updateUserPassword(payload: { currentPassword?: string; newPassword: string }): Promise<any> {
+  const res = await authFetch('/api/users/me/password', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+
+  if (!res.ok) {
+    const errorData = await res.json().catch(() => ({}));
+    throw new Error(errorData.message || 'Impossible de mettre à jour le mot de passe.');
+  }
+
+  return res.json();
+}
+
+/**
  * POST /api/auth/logout
  */
 export async function logout(): Promise<void> {

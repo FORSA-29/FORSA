@@ -29,9 +29,9 @@ export const MerchantPendingPage: React.FC = () => {
         <div className="flex items-center gap-4 pt-2" data-node-id="1:1170">
           <button
             type="button"
-            onClick={() => navigate('/notifications')}
+            onClick={() => navigate('/merchant/account/preferences')}
             className="size-12 rounded-full bg-white border border-[#dbf0dd] flex items-center justify-center text-[#0b2c25] hover:bg-stone-50 cursor-pointer transition-colors shadow-xs"
-            aria-label="Notifications"
+            aria-label="Préférences & notifications"
             data-node-id="1:1171"
           >
             <img src={iconeBell} alt="" className="size-5" />

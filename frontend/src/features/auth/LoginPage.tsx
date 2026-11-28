@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, Eye, EyeOff, Mail, Lock } from 'lucide-react';
 import {
   Button,
   Field,
@@ -25,6 +25,7 @@ import {
   getTelegramChallengeStatus,
   verifyTelegramAuth,
   loginWithGoogle,
+  loginWithEmailPassword,
   getPostLoginRedirect,
   switchUserMode,
   setStoredUser,
@@ -46,6 +47,11 @@ export const LoginPage: React.FC = () => {
   const [step, setStep] = useState<Step>('PHONE');
 
   // Champs & États
+  const [authMethod, setAuthMethod] = useState<'EMAIL' | 'TELEGRAM'>('EMAIL');
+  const [emailInput, setEmailInput] = useState('');
+  const [passwordInput, setPasswordInput] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+
   const [phoneInput, setPhoneInput] = useState('');
   const [normalizedPhone, setNormalizedPhone] = useState('');
   const [challengeId, setChallengeId] = useState<string | null>(null);
@@ -179,6 +185,39 @@ export const LoginPage: React.FC = () => {
     setRole((prev) => (prev === 'CUSTOMER' ? 'MERCHANT' : 'CUSTOMER'));
     setErrorMessage(null);
     setGoogleErrorLink(null);
+  };
+
+  /**
+   * Connexion via E-mail et Mot de passe
+   */
+  const handleEmailLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMessage(null);
+    setGoogleErrorLink(null);
+
+    const trimmedEmail = emailInput.trim();
+    if (!trimmedEmail) {
+      setErrorMessage('Veuillez saisir votre adresse e-mail.');
+      return;
+    }
+    if (!passwordInput) {
+      setErrorMessage('Veuillez saisir votre mot de passe.');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const data = await loginWithEmailPassword(trimmedEmail, passwordInput);
+      if (data.user?.status === 'SUSPENDED') {
+        navigate('/account/suspended');
+        return;
+      }
+      handleAuthSuccess(data.user);
+    } catch (err: any) {
+      setErrorMessage(err.message || 'Adresse e-mail ou mot de passe incorrect.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   /**
@@ -413,7 +452,13 @@ export const LoginPage: React.FC = () => {
     setErrorMessage(null);
 
     // Mettre à jour activeMode en local pour synchronisation immédiate
-    const targetMode = role === 'MERCHANT' ? 'merchant' : 'customer';
+    const targetMode =
+      role === 'MERCHANT'
+        ? 'merchant'
+        : user.roles?.includes('MERCHANT') && !user.roles?.includes('CUSTOMER')
+        ? 'merchant'
+        : 'customer';
+    const effectiveRole = targetMode === 'merchant' ? 'MERCHANT' : role;
     const updatedUser: AuthUser = {
       ...user,
       activeMode: targetMode,
@@ -421,9 +466,9 @@ export const LoginPage: React.FC = () => {
     setStoredUser(updatedUser);
 
     // Prévenir le backend du changement de mode actif
-    switchUserMode(role).catch(() => {});
+    switchUserMode(effectiveRole).catch(() => {});
 
-    const redirectPath = getPostLoginRedirect(updatedUser, role);
+    const redirectPath = getPostLoginRedirect(updatedUser, effectiveRole);
 
     setTimeout(() => {
       navigate(redirectPath, { replace: true });
@@ -558,39 +603,145 @@ export const LoginPage: React.FC = () => {
               </div>
             )}
 
-            <form onSubmit={handleStartTelegram} className="flex flex-col gap-4 w-full">
-              <div className="flex flex-col gap-[6px] w-full text-left">
-                <label htmlFor="login-phone" className="text-[13px] font-medium text-[#0b2c25]">
-                  Numéro de mobile <span className="text-[#b3261e]">*</span>
-                </label>
-                <div className="bg-[rgba(255,255,255,0.62)] focus-within:bg-[rgba(255,255,255,0.85)] border-[1.2px] border-[rgba(255,255,255,0.9)] focus-within:border-[#17664e] flex gap-[12px] h-[56px] items-center px-[18px] py-[16px] rounded-[14px] w-full transition shadow-xs">
-                  <span className="text-[15px] font-medium text-[#0b2c25] border-r border-[rgba(11,44,37,0.15)] pr-3">
-                    +213
-                  </span>
-                  <input
-                    id="login-phone"
-                    type="tel"
-                    required
-                    placeholder="05 / 06 / 07 XX XX XX XX"
-                    value={phoneInput}
-                    onChange={(e) => setPhoneInput(e.target.value)}
-                    className="flex-1 bg-transparent border-none outline-none text-[#0b2c25] text-[15px] placeholder:text-[rgba(11,44,37,0.5)]"
-                  />
-                </div>
-                <p className="text-[12px] text-[rgba(11,44,37,0.55)]">
-                  Vous recevrez un code de confirmation sur Telegram
-                </p>
-              </div>
-
+            {/* Sélecteur de méthode d'authentification */}
+            <div className="flex bg-[rgba(255,255,255,0.6)] p-1 rounded-2xl border border-[rgba(11,44,37,0.15)] w-full">
               <button
-                type="submit"
-                disabled={loading}
-                className="bg-[#0b2c25] hover:bg-[#17664e] flex gap-[10px] h-[56px] items-center justify-center px-[24px] py-[16px] rounded-[16px] w-full text-white font-medium text-[16px] sm:text-[17px] transition shadow-sm cursor-pointer disabled:opacity-50"
+                type="button"
+                onClick={() => {
+                  setAuthMethod('EMAIL');
+                  setErrorMessage(null);
+                }}
+                className={`flex-1 py-2 px-3 rounded-xl text-[13px] sm:text-[14px] font-semibold transition cursor-pointer flex items-center justify-center gap-2 ${
+                  authMethod === 'EMAIL'
+                    ? 'bg-[#0b2c25] text-white shadow-xs'
+                    : 'text-[#0b2c25]/70 hover:text-[#0b2c25]'
+                }`}
               >
-                <span>{loading ? 'Chargement...' : 'Continuer avec Telegram'}</span>
-                <ArrowRight className="size-5 text-white stroke-[2.2] shrink-0" />
+                <Mail className="size-4 shrink-0" />
+                <span>E-mail</span>
               </button>
-            </form>
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthMethod('TELEGRAM');
+                  setErrorMessage(null);
+                }}
+                className={`flex-1 py-2 px-3 rounded-xl text-[13px] sm:text-[14px] font-semibold transition cursor-pointer flex items-center justify-center gap-2 ${
+                  authMethod === 'TELEGRAM'
+                    ? 'bg-[#0b2c25] text-white shadow-xs'
+                    : 'text-[#0b2c25]/70 hover:text-[#0b2c25]'
+                }`}
+              >
+                <img
+                  src={figmaSmartPhone}
+                  alt=""
+                  className={`size-4 shrink-0 ${authMethod === 'TELEGRAM' ? 'brightness-0 invert' : ''}`}
+                />
+                <span>Mobile & Telegram</span>
+              </button>
+            </div>
+
+            {/* Formulaire E-mail ou Téléphone selon la méthode sélectionnée */}
+            {authMethod === 'EMAIL' ? (
+              <form onSubmit={handleEmailLogin} className="flex flex-col gap-4 w-full">
+                <div className="flex flex-col gap-[6px] w-full text-left">
+                  <label htmlFor="login-email" className="text-[13px] font-medium text-[#0b2c25]">
+                    Adresse e-mail <span className="text-[#b3261e]">*</span>
+                  </label>
+                  <div className="bg-[rgba(255,255,255,0.62)] focus-within:bg-[rgba(255,255,255,0.85)] border-[1.2px] border-[rgba(255,255,255,0.9)] focus-within:border-[#17664e] flex gap-[12px] h-[56px] items-center px-[18px] py-[16px] rounded-[14px] w-full transition shadow-xs">
+                    <Mail className="size-5 text-[#0b2c25]/40 shrink-0" />
+                    <input
+                      id="login-email"
+                      type="email"
+                      required
+                      autoComplete="email"
+                      placeholder="nom@exemple.com"
+                      value={emailInput}
+                      onChange={(e) => setEmailInput(e.target.value)}
+                      className="flex-1 bg-transparent border-none outline-none text-[#0b2c25] text-[15px] placeholder:text-[rgba(11,44,37,0.5)]"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex flex-col gap-[6px] w-full text-left">
+                  <div className="flex items-center justify-between">
+                    <label htmlFor="login-password" className="text-[13px] font-medium text-[#0b2c25]">
+                      Mot de passe <span className="text-[#b3261e]">*</span>
+                    </label>
+                    <Link
+                      to="/forgot-password"
+                      className="text-[12px] font-medium text-[#17664e] hover:underline"
+                    >
+                      Mot de passe oublié ?
+                    </Link>
+                  </div>
+                  <div className="bg-[rgba(255,255,255,0.62)] focus-within:bg-[rgba(255,255,255,0.85)] border-[1.2px] border-[rgba(255,255,255,0.9)] focus-within:border-[#17664e] flex gap-[12px] h-[56px] items-center px-[18px] py-[16px] rounded-[14px] w-full transition shadow-xs">
+                    <Lock className="size-5 text-[#0b2c25]/40 shrink-0" />
+                    <input
+                      id="login-password"
+                      type={showPassword ? 'text' : 'password'}
+                      required
+                      autoComplete="current-password"
+                      placeholder="••••••••"
+                      value={passwordInput}
+                      onChange={(e) => setPasswordInput(e.target.value)}
+                      className="flex-1 bg-transparent border-none outline-none text-[#0b2c25] text-[15px] placeholder:text-[rgba(11,44,37,0.5)]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      className="text-[#0b2c25]/50 hover:text-[#0b2c25] p-1 transition cursor-pointer"
+                      title={showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
+                    >
+                      {showPassword ? <EyeOff className="size-4.5" /> : <Eye className="size-4.5" />}
+                    </button>
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="bg-[#0b2c25] hover:bg-[#17664e] flex gap-[10px] h-[56px] items-center justify-center px-[24px] py-[16px] rounded-[16px] w-full text-white font-medium text-[16px] sm:text-[17px] transition shadow-sm cursor-pointer disabled:opacity-50"
+                >
+                  <span>{loading ? 'Connexion en cours...' : 'Se connecter'}</span>
+                  <ArrowRight className="size-5 text-white stroke-[2.2] shrink-0" />
+                </button>
+              </form>
+            ) : (
+              <form onSubmit={handleStartTelegram} className="flex flex-col gap-4 w-full">
+                <div className="flex flex-col gap-[6px] w-full text-left">
+                  <label htmlFor="login-phone" className="text-[13px] font-medium text-[#0b2c25]">
+                    Numéro de mobile <span className="text-[#b3261e]">*</span>
+                  </label>
+                  <div className="bg-[rgba(255,255,255,0.62)] focus-within:bg-[rgba(255,255,255,0.85)] border-[1.2px] border-[rgba(255,255,255,0.9)] focus-within:border-[#17664e] flex gap-[12px] h-[56px] items-center px-[18px] py-[16px] rounded-[14px] w-full transition shadow-xs">
+                    <span className="text-[15px] font-medium text-[#0b2c25] border-r border-[rgba(11,44,37,0.15)] pr-3">
+                      +213
+                    </span>
+                    <input
+                      id="login-phone"
+                      type="tel"
+                      required
+                      placeholder="05 / 06 / 07 XX XX XX XX"
+                      value={phoneInput}
+                      onChange={(e) => setPhoneInput(e.target.value)}
+                      className="flex-1 bg-transparent border-none outline-none text-[#0b2c25] text-[15px] placeholder:text-[rgba(11,44,37,0.5)]"
+                    />
+                  </div>
+                  <p className="text-[12px] text-[rgba(11,44,37,0.55)]">
+                    Vous recevrez un code de confirmation sur Telegram
+                  </p>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="bg-[#0b2c25] hover:bg-[#17664e] flex gap-[10px] h-[56px] items-center justify-center px-[24px] py-[16px] rounded-[16px] w-full text-white font-medium text-[16px] sm:text-[17px] transition shadow-sm cursor-pointer disabled:opacity-50"
+                >
+                  <span>{loading ? 'Chargement...' : 'Continuer avec Telegram'}</span>
+                  <ArrowRight className="size-5 text-white stroke-[2.2] shrink-0" />
+                </button>
+              </form>
+            )}
 
             {role === 'MERCHANT' && (
               <div className="bg-[rgba(255,255,255,0.5)] border border-[rgba(255,255,255,0.8)] flex gap-[10px] items-center px-[14px] py-[12px] rounded-[14px] w-full text-[13px] text-[rgba(11,44,37,0.75)] leading-normal">

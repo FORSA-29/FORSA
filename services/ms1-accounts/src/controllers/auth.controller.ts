@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import crypto from 'crypto';
+import bcrypt from 'bcrypt';
 import { z } from 'zod';
 import {
   BadRequestError,
@@ -71,6 +72,194 @@ const switchModeSchema = z.object({
 });
 
 export class AuthController {
+  /**
+   * POST /auth/login
+   * Connexion sécurisée par E-mail et Mot de passe
+   */
+  public static async login(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const loginSchema = z.object({
+        email: z.string().email('Format email invalide'),
+        password: z.string().min(1, 'Le mot de passe est requis'),
+      });
+
+      const parsed = loginSchema.parse(req.body);
+      const email = parsed.email.toLowerCase().trim();
+
+      const user = await prisma.user.findFirst({
+        where: { email: { equals: email, mode: 'insensitive' } },
+        include: { shop: true, preferences: true },
+      });
+
+      if (!user) {
+        throw new UnauthorizedError('Adresse e-mail ou mot de passe incorrect.');
+      }
+
+      if (user.status === 'SUSPENDED' || user.status === 'DELETED') {
+        throw new ForbiddenError('Ce compte a été suspendu ou supprimé.');
+      }
+
+      if (!user.passwordHash) {
+        throw new UnauthorizedError(
+          'Aucun mot de passe configuré pour ce compte. Veuillez vous connecter via Telegram ou définir votre mot de passe.'
+        );
+      }
+
+      const isMatch = await bcrypt.compare(parsed.password, user.passwordHash);
+      if (!isMatch) {
+        throw new UnauthorizedError('Adresse e-mail ou mot de passe incorrect.');
+      }
+
+      const session = await createSession(user, req);
+
+      await logAudit({
+        userId: user.id,
+        action: 'AUTH_LOGIN',
+        ipAddress: req.ip,
+        userAgent: req.headers['user-agent'],
+        metadata: { email, method: 'password' },
+      });
+
+      res.status(200).json({
+        user: {
+          id: user.id,
+          phone: user.phoneE164,
+          phoneE164: user.phoneE164,
+          roles: user.roles,
+          activeMode: user.activeMode,
+          status: user.status,
+          email: user.email,
+          emailVerified: Boolean(user.emailVerifiedAt),
+          email_verified: Boolean(user.emailVerifiedAt),
+          fullName: user.fullName,
+          avatarUrl: user.avatarUrl,
+          shop: user.shop,
+          preferences: user.preferences,
+        },
+        accessToken: session.accessToken,
+        refreshToken: session.refreshToken,
+        expiresIn: session.expiresIn,
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  /**
+   * POST /auth/register
+   * Inscription par E-mail et Mot de passe
+   */
+  public static async register(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const registerSchema = z.object({
+        email: z.string().email('Format email invalide'),
+        password: z.string().min(6, 'Le mot de passe doit contenir au moins 6 caractères'),
+        fullName: z.string().min(2, 'Le nom complet est requis'),
+        role: z.enum(['CUSTOMER', 'MERCHANT']).optional(),
+      });
+
+      const parsed = registerSchema.parse(req.body);
+      const email = parsed.email.toLowerCase().trim();
+
+      const existing = await prisma.user.findFirst({
+        where: { email: { equals: email, mode: 'insensitive' } },
+        include: { shop: true, preferences: true },
+      });
+
+      if (existing) {
+        if (existing.passwordHash) {
+          throw new ConflictError('Un compte existe déjà avec cette adresse e-mail.');
+        } else {
+          // L'utilisateur existait (ex: créé via Telegram) sans mot de passe : mise à jour
+          const hash = await bcrypt.hash(parsed.password, 10);
+          const updated = await prisma.user.update({
+            where: { id: existing.id },
+            data: {
+              passwordHash: hash,
+              fullName: parsed.fullName || existing.fullName,
+            },
+            include: { shop: true, preferences: true },
+          });
+
+          const session = await createSession(updated, req);
+          res.status(200).json({
+            user: {
+              id: updated.id,
+              phone: updated.phoneE164,
+              phoneE164: updated.phoneE164,
+              roles: updated.roles,
+              activeMode: updated.activeMode,
+              email: updated.email,
+              fullName: updated.fullName,
+              avatarUrl: updated.avatarUrl,
+              shop: updated.shop,
+              preferences: updated.preferences,
+            },
+            accessToken: session.accessToken,
+            refreshToken: session.refreshToken,
+            expiresIn: session.expiresIn,
+          });
+          return;
+        }
+      }
+
+      const hash = await bcrypt.hash(parsed.password, 10);
+      const requestedRole = parsed.role === 'MERCHANT' ? Role.MERCHANT : Role.CUSTOMER;
+      const initialRoles = requestedRole === Role.MERCHANT ? [Role.CUSTOMER, Role.MERCHANT] : [Role.CUSTOMER];
+      const initialMode = requestedRole === Role.MERCHANT ? 'merchant' : 'customer';
+
+      const user = await prisma.user.create({
+        data: {
+          email,
+          passwordHash: hash,
+          fullName: parsed.fullName,
+          roles: initialRoles,
+          activeMode: initialMode,
+          status: 'ACTIVE',
+          preferences: {
+            create: {
+              searchRadiusKm: 10,
+              pushEnabled: true,
+              telegramNotifications: false,
+            },
+          },
+        },
+        include: { shop: true, preferences: true },
+      });
+
+      const session = await createSession(user, req);
+
+      await logAudit({
+        userId: user.id,
+        action: 'AUTH_REGISTER',
+        ipAddress: req.ip,
+        userAgent: req.headers['user-agent'],
+        metadata: { email, method: 'password' },
+      });
+
+      res.status(201).json({
+        user: {
+          id: user.id,
+          phone: user.phoneE164,
+          phoneE164: user.phoneE164,
+          roles: user.roles,
+          activeMode: user.activeMode,
+          status: user.status,
+          email: user.email,
+          fullName: user.fullName,
+          avatarUrl: user.avatarUrl,
+          shop: user.shop,
+          preferences: user.preferences,
+        },
+        accessToken: session.accessToken,
+        refreshToken: session.refreshToken,
+        expiresIn: session.expiresIn,
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+
   /**
    * POST /auth/telegram/start
    * - Vérifie et normalise le numéro en E.164

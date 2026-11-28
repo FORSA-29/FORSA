@@ -147,9 +147,9 @@ export const MerchantAccountPage: React.FC = () => {
         <div className="flex items-center gap-[14px] pt-4" data-node-id="1:1042">
           <button
             type="button"
-            onClick={() => navigate('/notifications')}
+            onClick={() => navigate('/merchant/account/preferences')}
             className="size-7 flex items-center justify-center cursor-pointer hover:opacity-80 transition-opacity"
-            aria-label="Notifications"
+            aria-label="Préférences & notifications"
             data-node-id="1:1043"
           >
             <img src={iconeBell} alt="" className="size-7" />

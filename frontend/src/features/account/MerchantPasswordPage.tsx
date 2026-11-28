@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { updateUserPassword } from '../auth/services/authService';
 import {
   Lock,
   Eye,
@@ -23,6 +24,7 @@ export const MerchantPasswordPage: React.FC = () => {
 
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
+  const [loading, setLoading] = useState(false);
 
   // Validation rules
   const hasMinLength = newPassword.length >= 8;
@@ -42,7 +44,7 @@ export const MerchantPasswordPage: React.FC = () => {
     strengthColor = 'text-amber-600';
   }
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
 
@@ -59,10 +61,18 @@ export const MerchantPasswordPage: React.FC = () => {
       return;
     }
 
-    setSuccess(true);
-    setTimeout(() => {
-      navigate('/merchant/account');
-    }, 1500);
+    setLoading(true);
+    try {
+      await updateUserPassword({ currentPassword, newPassword });
+      setSuccess(true);
+      setTimeout(() => {
+        navigate('/merchant/account');
+      }, 1500);
+    } catch (err: any) {
+      setError(err.message || 'Impossible de mettre à jour le mot de passe.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -88,9 +98,9 @@ export const MerchantPasswordPage: React.FC = () => {
         <div className="flex items-center gap-4 pt-2" data-node-id="1:14521">
           <button
             type="button"
-            onClick={() => navigate('/notifications')}
+            onClick={() => navigate('/merchant/account/preferences')}
             className="size-12 rounded-full bg-white border border-[#dbf0dd] flex items-center justify-center text-[#0b2c25] hover:bg-stone-50 cursor-pointer transition-colors shadow-xs"
-            aria-label="Notifications"
+            aria-label="Préférences & notifications"
             data-node-id="1:14522"
           >
             <img src={iconeBell} alt="" className="size-5" />

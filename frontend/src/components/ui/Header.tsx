@@ -1,7 +1,9 @@
 import React from 'react';
+import { useNavigate } from 'react-router-dom';
 import { cn } from './cn';
 import { Icon } from './Icon';
 import { Avatar } from './Avatar';
+import { getStoredUser } from '../../features/auth/services/authService';
 
 export interface HeaderProps {
   /** Liste des segments du fil d'Ariane (Desktop uniquement) */
@@ -45,6 +47,19 @@ export const Header: React.FC<HeaderProps> = ({
   onNotificationClick,
   className,
 }) => {
+  const navigate = useNavigate();
+
+  const handleBellClick =
+    onNotificationClick ||
+    (() => {
+      const user = getStoredUser();
+      if (user?.activeMode === 'merchant') {
+        navigate('/merchant/account/preferences');
+      } else {
+        navigate('/notifications');
+      }
+    });
+
   return (
     <header className={cn('w-full', className)}>
       {/* Version Desktop (md+) */}
@@ -77,7 +92,7 @@ export const Header: React.FC<HeaderProps> = ({
             {hasNotifications && (
               <button
                 type="button"
-                onClick={onNotificationClick}
+                onClick={handleBellClick}
                 aria-label="Notifications"
                 className="w-11 h-11 flex items-center justify-center rounded-full hover:bg-black/5 transition-colors cursor-pointer"
               >

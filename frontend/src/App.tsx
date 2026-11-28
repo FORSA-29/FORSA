@@ -132,6 +132,10 @@ export const App: React.FC = () => {
               element={<MerchantPreferencesPage />}
             />
             <Route
+              path="/merchant/notifications"
+              element={<Navigate to="/merchant/account/preferences" replace />}
+            />
+            <Route
               path="/merchant/account/change-email"
               element={<MerchantChangeEmailPage />}
             />

@@ -71,6 +71,7 @@ model User {
   activeMode      String            @default("customer") @map("active_mode")
   status                 UserStatus        @default(ACTIVE)
   email                  String?           @unique
+  passwordHash           String?           @map("password_hash")
   emailVerifiedAt        DateTime?         @map("email_verified_at")
   pendingPhone           String?           @map("pending_phone")
   pendingPhoneActivateAt DateTime?         @map("pending_phone_activate_at")

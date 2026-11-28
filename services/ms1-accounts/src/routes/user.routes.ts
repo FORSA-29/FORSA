@@ -9,6 +9,7 @@ export const userRouter = Router();
 // Profil
 userRouter.get('/me', authenticate, UserController.getMe);
 userRouter.put('/me', authenticate, UserController.updateMe);
+userRouter.put('/me/password', authenticate, UserController.updatePassword);
 userRouter.post('/me/switch-mode', authenticate, UserController.switchMode);
 
 // Changement de numéro (spec §3 & Lot 2B)

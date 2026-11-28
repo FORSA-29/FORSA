@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import path from 'path';
+import bcrypt from 'bcrypt';
 import { z } from 'zod';
 import fs from 'fs';
 import crypto from 'crypto';
@@ -267,6 +268,43 @@ export class UserController {
       if (err.code === 'P2002') {
         throw new ConflictError('Cette adresse e-mail est déjà utilisée par un autre compte.');
       }
+      next(err);
+    }
+  }
+
+  /**
+   * PUT /api/users/me/password
+   * Modification du mot de passe
+   */
+  public static async updatePassword(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const userId = req.user?.sub;
+      if (!userId) throw new UnauthorizedError();
+
+      const schema = z.object({
+        currentPassword: z.string().optional(),
+        newPassword: z.string().min(6, 'Le mot de passe doit comporter au moins 6 caractères'),
+      });
+      const parsed = schema.parse(req.body);
+
+      const user = await prisma.user.findUnique({ where: { id: userId } });
+      if (!user) throw new NotFoundError('Utilisateur non trouvé.');
+
+      if (user.passwordHash && parsed.currentPassword) {
+        const isMatch = await bcrypt.compare(parsed.currentPassword, user.passwordHash);
+        if (!isMatch) {
+          throw new UnauthorizedError('Mot de passe actuel incorrect.');
+        }
+      }
+
+      const newHash = await bcrypt.hash(parsed.newPassword, 10);
+      await prisma.user.update({
+        where: { id: userId },
+        data: { passwordHash: newHash },
+      });
+
+      res.status(200).json({ success: true, message: 'Mot de passe mis à jour avec succès.' });
+    } catch (err) {
       next(err);
     }
   }

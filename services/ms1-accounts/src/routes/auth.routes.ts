@@ -9,6 +9,10 @@ export const authRouter = Router();
 
 const authMiddleware = requireAuth(jwtService.getPublicKey());
 
+// ─── Authentification E-mail & Mot de passe ──────────────────────────────────
+authRouter.post('/login', startRateLimiter, AuthController.login);
+authRouter.post('/register', startRateLimiter, AuthController.register);
+
 // ─── Authentification Telegram (spec §3 & §6) ─────────────────────────────────
 authRouter.post('/telegram/start', startRateLimiter, AuthController.telegramStart);
 authRouter.get('/telegram/challenges/:id', AuthController.telegramChallengeStatus);

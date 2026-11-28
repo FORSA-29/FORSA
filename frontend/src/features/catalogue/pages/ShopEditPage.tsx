@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { Check } from 'lucide-react';
 import { authFetch, getStoredUser } from '../../auth/services/authService';
 import {
   Header,
@@ -236,13 +237,13 @@ export const ShopEditPage: React.FC = () => {
   const isNameValid = form.name.trim().length >= 2;
   const isAddressValid = form.address.trim().length >= 5;
   const isPhoneValid = form.phone.trim().length >= 8;
-  const areRequiredFieldsValid = isNameValid && isAddressValid && isPhoneValid;
+  const areRequiredFieldsValid = hasExistingShop || (isNameValid && isAddressValid && isPhoneValid);
 
   // Règles d'activation du bouton Enregistrer (Part B.4 : actif en 'idle')
   const isSaveEnabled =
     !isSubmitting &&
     geoStatus !== 'searching' &&
-    geoStatus !== 'notFound' &&
+    (hasExistingShop || geoStatus !== 'notFound') &&
     areRequiredFieldsValid;
 
   // Réinitialisation du formulaire (Annuler)
@@ -407,9 +408,10 @@ export const ShopEditPage: React.FC = () => {
         breadcrumb={['Mon espace', 'Ma boutique']}
         title="Ma boutique"
         subtitle="Présentez votre commerce et sa localisation à vos clients"
-        mobileSubtitle="Modifiez les informations de votre commerce"
+        mobileSubtitle="Informations de votre commerce"
         onBack={() => navigate('/merchant/dashboard')}
         hasNotifications
+        onNotificationClick={() => navigate('/merchant/account/preferences')}
         userAvatar={{
           name: currentUser?.fullName || form.name || '?',
           src: currentUser?.avatarUrl,
@@ -429,7 +431,7 @@ export const ShopEditPage: React.FC = () => {
         <Banner
           variant="success"
           title="Votre boutique a été mise à jour."
-          description="Les clients voient déjà vos nouvelles informations."
+          description="Les clients voient déjà vos nouveaux horaires."
         />
       )}
 
@@ -451,15 +453,29 @@ export const ShopEditPage: React.FC = () => {
               title="Informations du commerce"
             >
               <div className="space-y-[18px]">
+                {/* Notice d'information confirmée par l'admin */}
+                <div className="bg-[#eef7ec] border border-[#dbf0dd] rounded-[16px] p-4 flex items-start gap-3">
+                  <div className="size-6 rounded-full bg-[#17664e] text-white flex items-center justify-center shrink-0 mt-0.5 shadow-2xs">
+                    <Check className="size-3.5 stroke-[3]" />
+                  </div>
+                  <div className="flex-1 text-left">
+                    <p className="text-[13px] font-semibold text-[#0b2c25]">
+                      Informations validées par l'administration FORSA
+                    </p>
+                    <p className="text-[12px] text-[#0b2c25]/75 mt-0.5 leading-relaxed">
+                      Ces informations légales et votre adresse ont été confirmées par l'administration. Elles sont consultables mais ne peuvent pas être modifiées directement. Pour toute modification légale, veuillez contacter le support.
+                    </p>
+                  </div>
+                </div>
+
                 {/* 1. Nom du commerce */}
                 <Field
                   label="Nom du commerce"
                   leftIcon={<Icon name="building" size={20} />}
                   value={form.name}
-                  onChange={(e) => handleFieldChange('name', e.target.value)}
                   placeholder="Ex. : Boulangerie du Centre"
-                  error={fieldErrors.name}
-                  required
+                  disabled
+                  helperText="Nom officiel vérifié et validé par l'administration"
                 />
 
                 {/* 2. Catégorie & N° de registre de commerce */}
@@ -468,18 +484,16 @@ export const ShopEditPage: React.FC = () => {
                     as="select"
                     label="Catégorie"
                     value={form.category}
-                    onChange={(e) => handleFieldChange('category', e.target.value)}
                     options={categoryOptions}
-                    error={fieldErrors.category}
+                    disabled
                   />
 
                   <Field
                     label="N° de registre de commerce"
                     leftIcon={<Icon name="file" size={20} />}
                     value={form.registryNumber}
-                    onChange={(e) => handleFieldChange('registryNumber', e.target.value)}
                     placeholder="Ex. : 16/00-0123456 B 21"
-                    error={fieldErrors.registryNumber}
+                    disabled
                   />
                 </div>
 
@@ -488,10 +502,8 @@ export const ShopEditPage: React.FC = () => {
                   label="Téléphone du commerce"
                   leftIcon={<Icon name="phone" size={20} />}
                   value={form.phone}
-                  onChange={(e) => handleFieldChange('phone', e.target.value)}
                   placeholder="Ex. : +213 555 12 34 56"
-                  error={fieldErrors.phone}
-                  required
+                  disabled
                 />
 
                 {/* 4. Adresse du commerce */}
@@ -499,45 +511,33 @@ export const ShopEditPage: React.FC = () => {
                   label="Adresse du commerce"
                   leftIcon={<Icon name="pin" size={20} />}
                   value={form.address}
-                  onChange={(e) => onAddressInputChange(e.target.value)}
-                  onBlur={handleBlur}
-                  onKeyDown={handleKeyDown}
                   placeholder="Ex. : 10 Rue Didouche Mourad, Alger"
-                  helperText={
-                    derivedState !== 'addressNotFound'
-                      ? 'Le repère sur la carte est placé automatiquement à partir de cette adresse.'
-                      : undefined
-                  }
-                  error={
-                    derivedState === 'addressNotFound'
-                      ? 'Adresse introuvable. Vérifiez la rue et la ville, ou précisez la commune.'
-                      : fieldErrors.address
-                  }
-                  aria-invalid={derivedState === 'addressNotFound' || Boolean(fieldErrors.address)}
-                  aria-describedby={
-                    derivedState === 'addressNotFound'
-                      ? 'address-error'
-                      : 'address-helper'
-                  }
-                  required
+                  helperText="Le repère sur la carte est fixé à partir de cette adresse validée."
+                  disabled
                 />
 
-                {/* 5. Horaires (Ouverture & Fermeture) */}
-                <div className="grid grid-cols-2 gap-[16px]">
-                  <Field
-                    label="Ouverture"
-                    leftIcon={<Icon name="clock" size={20} />}
-                    value={form.openTime}
-                    onChange={(e) => handleFieldChange('openTime', e.target.value)}
-                    placeholder="08:00"
-                  />
-                  <Field
-                    label="Fermeture"
-                    leftIcon={<Icon name="clock" size={20} />}
-                    value={form.closeTime}
-                    onChange={(e) => handleFieldChange('closeTime', e.target.value)}
-                    placeholder="20:00"
-                  />
+                {/* 5. Horaires (Ouverture & Fermeture) - Modifiables par le commerçant */}
+                <div className="pt-2 border-t border-[rgba(11,44,37,0.1)]">
+                  <div className="mb-3">
+                    <span className="text-[14px] font-semibold text-[#0b2c25]">Horaires d'ouverture</span>
+                    <p className="text-[12px] text-[#0b2c25]/70">Vous pouvez ajuster les horaires de disponibilité de votre commerce.</p>
+                  </div>
+                  <div className="grid grid-cols-2 gap-[16px]">
+                    <Field
+                      label="Ouverture"
+                      leftIcon={<Icon name="clock" size={20} />}
+                      value={form.openTime}
+                      onChange={(e) => handleFieldChange('openTime', e.target.value)}
+                      placeholder="08:00"
+                    />
+                    <Field
+                      label="Fermeture"
+                      leftIcon={<Icon name="clock" size={20} />}
+                      value={form.closeTime}
+                      onChange={(e) => handleFieldChange('closeTime', e.target.value)}
+                      placeholder="20:00"
+                    />
+                  </div>
                 </div>
               </div>
             </Card>
