@@ -50,6 +50,9 @@ describe('Lot 2A — Authentification Telegram & Sécurité (Unit Tests)', () =>
     (jwtService.generateAccessToken as jest.Mock).mockReturnValue('mock-jwt-access-token');
     (jwtService.hashToken as jest.Mock).mockImplementation((t: string) => `hashed_${t}`);
     (prisma.auditLog.create as jest.Mock).mockResolvedValue({});
+    (prisma.refreshToken.create as jest.Mock).mockResolvedValue({});
+    (prisma.refreshToken.updateMany as jest.Mock).mockResolvedValue({ count: 0 });
+    (prisma.authChallenge.update as jest.Mock).mockResolvedValue({});
   });
 
   // ─── 1. Normalisation E.164 ───────────────────────────────────────────────
