@@ -9,4 +9,3 @@ export * from './EditPhotoPage';
 export * from './ChangeEmailPage';
 export * from './ChangePhonePage';
 export * from './LocationPage';
-export * from './NotificationsPage';

@@ -1,9 +1,9 @@
 // frontend/src/features/catalogue/components/LocationModal.tsx
 import React, { useState, useEffect, useRef } from 'react';
-import { useLocation } from '../context/LocationContext';
+import { useLocation } from '../../context/LocationContext';
 import { MapPin, Navigation, Search, X, Check } from 'lucide-react';
 import L from 'leaflet';
-import { updateUserProfile } from '../../auth/services/authService';
+import { updateUserProfile } from '../../features/auth/services/authService';
 
 const ALGERIAN_WILAYAS = [
   { code: '01', name: 'Adrar', lat: 27.8742, lng: -0.2939 },

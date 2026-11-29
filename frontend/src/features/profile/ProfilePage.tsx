@@ -3,7 +3,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import { UserProfile } from './types';
-import { useLocation } from '../catalogue/context/LocationContext';
+import { useLocation } from '../../context/LocationContext';
 import { useUserProfile, updateSharedUser } from './useUserProfile';
 import {
   ResponsiveDialog,

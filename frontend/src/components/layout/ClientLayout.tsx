@@ -14,12 +14,12 @@ export const ClientLayout: React.FC = () => {
 
       {/* Mobile header */}
       <header className="sticky top-0 z-40 flex items-center justify-between bg-[#0B2C25] px-5 py-4 text-white md:hidden">
-        <Link to="/" className="text-xl font-extrabold tracking-wide">
+        <Link to="/welcome" className="text-xl font-extrabold tracking-wide">
           FORSA
         </Link>
 
         <div className="flex items-center gap-5">
-          <Link to="/map" aria-label="Carte">
+          <Link to="/location" aria-label="Localisation">
             <MapPin size={21} />
           </Link>
 

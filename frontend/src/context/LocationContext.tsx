@@ -1,4 +1,3 @@
-// frontend/src/features/catalogue/context/LocationContext.tsx
 import React, { createContext, useContext, useState, useEffect } from 'react';
 
 export interface UserLocation {

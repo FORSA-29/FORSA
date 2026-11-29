@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Check } from 'lucide-react';
-import { authFetch, getStoredUser } from '../../auth/services/authService';
+import { authFetch, getStoredUser } from '../auth/services/authService';
 import {
   Header,
   Card,
@@ -11,10 +11,10 @@ import {
   Chip,
   MapBox,
   Icon,
-} from '../../../components/ui';
-import { useShopGeocode, Coordinates } from '../../shop/useShopGeocode';
-import { SHOP_CATEGORIES } from '../../shop/shopCategories';
-import { buildShopPayload } from '../../shop/buildShopPayload';
+} from '../../components/ui';
+import { useShopGeocode, Coordinates } from './useShopGeocode';
+import { SHOP_CATEGORIES } from './shopCategories';
+import { buildShopPayload } from './buildShopPayload';
 
 export type DerivedUiState = 'addressNotFound' | 'mapUnavailable' | 'saved' | 'nominal';
 

@@ -9,7 +9,7 @@ import { MapContainer, TileLayer, Marker, Circle, useMap, useMapEvents } from 'r
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 
-import { useLocation, UserLocation } from '../catalogue/context/LocationContext';
+import { useLocation, UserLocation } from '../../context/LocationContext';
 import { updateUserProfile } from '../auth/services/authService';
 import { useUserProfile, updateSharedUser } from './useUserProfile';
 

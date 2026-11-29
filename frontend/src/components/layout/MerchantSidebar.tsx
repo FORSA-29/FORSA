@@ -8,15 +8,15 @@ import {
   User,
   LogOut,
 } from 'lucide-react';
-import { logout } from '../../auth/services/authService';
+import { logout } from '../../features/auth/services/authService';
 
-import figmaHomeIcon from '../../../assets/figma/9e225c0b-6f87-4cb1-876e-9ea6af6f371e.svg';
-import figmaMapIcon from '../../../assets/figma/ddf326c2-b2dd-4123-a59a-3b82fac59a37.svg';
-import figmaTicketIcon from '../../../assets/figma/f0618755-608f-4874-a5c7-e017f510e768.svg';
-import figmaNotifIcon from '../../../assets/figma/a7a4461d-7dcd-4c2f-9cac-c0d6f9f7b534.svg';
-import figmaUserIcon from '../../../assets/figma/f9c4915d-f279-49a6-8045-cf83c226b9bc.svg';
-import figmaLeafIcon from '../../../assets/figma/fddc3609-4d24-437e-b327-f1036246a5b6.svg';
-import figmaLogoutIcon from '../../../assets/figma/b29d6bc4-ca93-4183-b306-8010498adafb.svg';
+import figmaHomeIcon from '../../assets/figma/9e225c0b-6f87-4cb1-876e-9ea6af6f371e.svg';
+import figmaMapIcon from '../../assets/figma/ddf326c2-b2dd-4123-a59a-3b82fac59a37.svg';
+import figmaTicketIcon from '../../assets/figma/f0618755-608f-4874-a5c7-e017f510e768.svg';
+import figmaNotifIcon from '../../assets/figma/a7a4461d-7dcd-4c2f-9cac-c0d6f9f7b534.svg';
+import figmaUserIcon from '../../assets/figma/f9c4915d-f279-49a6-8045-cf83c226b9bc.svg';
+import figmaLeafIcon from '../../assets/figma/fddc3609-4d24-437e-b327-f1036246a5b6.svg';
+import figmaLogoutIcon from '../../assets/figma/b29d6bc4-ca93-4183-b306-8010498adafb.svg';
 
 interface SidebarItem {
   label: string;
@@ -31,18 +31,18 @@ interface MerchantSidebarProps {
 }
 
 const MERCHANT_ITEMS: SidebarItem[] = [
-  { label: 'Tableau de bord', icon: LayoutGrid, to: '/merchant/dashboard' },
+  { label: 'Tableau de bord', icon: LayoutGrid, to: '/merchant/account' },
   { label: 'Réservations', icon: CalendarCheck },
-  { label: 'Ajouter une offre', icon: Plus, to: '/merchant/create-offer' },
+  { label: 'Ajouter une offre', icon: Plus },
   { label: 'Avis', icon: Star },
   { label: 'Compte', icon: User, to: '/merchant/account' },
 ];
 
 const CLIENT_ITEMS: SidebarItem[] = [
-  { label: 'Accueil', svgIcon: figmaHomeIcon, to: '/' },
-  { label: 'Carte', svgIcon: figmaMapIcon, to: '/map' },
-  { label: 'Mes réservations', svgIcon: figmaTicketIcon, to: '/reservations' },
-  { label: 'Notifications', svgIcon: figmaNotifIcon, to: '/notifications' },
+  { label: 'Accueil', svgIcon: figmaHomeIcon, to: '/welcome' },
+  { label: 'Carte', svgIcon: figmaMapIcon },
+  { label: 'Mes réservations', svgIcon: figmaTicketIcon },
+  { label: 'Notifications', svgIcon: figmaNotifIcon },
   { label: 'Profil', svgIcon: figmaUserIcon, to: '/profile' },
 ];
 
@@ -176,7 +176,7 @@ export const MerchantSidebar: React.FC<MerchantSidebarProps> = ({
     >
       <div>
         <Link
-          to="/merchant/dashboard"
+          to="/merchant/account"
           className="block pl-[75px] pt-[71px] font-extrabold text-[18.49px] leading-normal text-white tracking-wide"
           data-node-id="1:1017"
         >

@@ -6,21 +6,11 @@ import {
   Navigate,
 } from 'react-router-dom';
 
-import { LocationProvider } from './features/catalogue/context/LocationContext';
+import { LocationProvider } from './context/LocationContext';
+import { MerchantLayout, ClientLayout } from './components/layout';
 
-import { MerchantLayout } from './features/catalogue/components/MerchantLayout';
-import { ClientLayout } from './features/catalogue/components/ClientLayout';
-
-import { HomePage } from './features/catalogue/pages/HomePage';
-import { ExploreOffersPage } from './features/catalogue/pages/ExploreOffersPage';
-import { OfferDetailsPage } from './features/catalogue/pages/OfferDetailsPage';
-import { ShopsMapViewPage } from './features/catalogue/pages/ShopsMapViewPage';
-
-import { MerchantDashboardPage } from './features/catalogue/pages/MerchantDashboardPage';
-import { MyOffersPage } from './features/catalogue/pages/MyOffersPage';
-import { CreateOfferPage } from './features/catalogue/pages/CreateOfferPage';
-import { EditOfferPage } from './features/catalogue/pages/EditOfferPage';
-import { ShopEditPage } from './features/catalogue/pages/ShopEditPage';
+// Shop & Commerce MS1
+import { ShopEditPage } from './features/shop';
 
 // Hub Commerçant & Paramètres MS1 (Espace 3)
 import {
@@ -40,7 +30,6 @@ import {
   ChangeEmailPage,
   ChangePhonePage,
   LocationPage,
-  NotificationsPage,
 } from './features/profile';
 
 import {
@@ -85,27 +74,15 @@ export const App: React.FC = () => {
     <LocationProvider>
       <BrowserRouter>
         <Routes>
-          {/* MERCHANT LAYOUT (MS2 & MS1 - Espace 3) */}
+          {/* MERCHANT LAYOUT (MS1 - Espace 3) */}
           <Route element={<MerchantLayout />}>
             <Route
               path="/merchant"
-              element={<Navigate to="/merchant/dashboard" replace />}
+              element={<Navigate to="/merchant/account" replace />}
             />
             <Route
               path="/merchant/dashboard"
-              element={<MerchantDashboardPage />}
-            />
-            <Route
-              path="/merchant/my-offers"
-              element={<MyOffersPage />}
-            />
-            <Route
-              path="/merchant/create-offer"
-              element={<CreateOfferPage />}
-            />
-            <Route
-              path="/merchant/edit-offer/:id"
-              element={<EditOfferPage />}
+              element={<Navigate to="/merchant/account" replace />}
             />
             <Route
               path="/merchant/shop"
@@ -153,22 +130,8 @@ export const App: React.FC = () => {
             />
           </Route>
 
-          {/* CLIENT LAYOUT (MS2 & MS1 - Espace 2) */}
+          {/* CLIENT LAYOUT (MS1 - Espace 2) */}
           <Route element={<ClientLayout />}>
-            <Route path="/" element={<HomePage />} />
-            <Route path="/explore" element={<ExploreOffersPage />} />
-            <Route path="/offers/:id" element={<OfferDetailsPage />} />
-            <Route path="/map" element={<ShopsMapViewPage />} />
-            <Route
-              path="/reservations"
-              element={
-                <div className="p-8 max-w-4xl mx-auto">
-                  <h1 className="text-2xl font-bold text-[#0B2C25]">Mes réservations</h1>
-                  <p className="text-stone-500 mt-2">Vous n'avez aucune réservation en cours pour le moment.</p>
-                </div>
-              }
-            />
-            <Route path="/notifications" element={<NotificationsPage />} />
             <Route path="/location" element={<LocationPage />} />
             <Route path="/profile" element={<ProfilePage />} />
             <Route path="/profile/edit" element={<EditProfilePage />} />
@@ -186,6 +149,7 @@ export const App: React.FC = () => {
           </Route>
 
           {/* AUTHENTICATION SUITE MS1 (Espace 1 - Screens 01 à 23) */}
+          <Route path="/" element={<Navigate to="/welcome" replace />} />
           <Route path="/welcome" element={<WelcomePage />} />
           <Route path="/role" element={<RoleChoicePage />} />
           <Route path="/role-select" element={<RoleChoicePage />} />
@@ -231,6 +195,13 @@ export const App: React.FC = () => {
               }
             />
           )}
+
+          {/* REDIRECTIONS SÉCURISÉES POUR PAGES HORS-MS1 (MS2, MS3, MS5) */}
+          <Route path="/notifications" element={<Navigate to="/profile" replace />} />
+          <Route path="/explore" element={<Navigate to="/welcome" replace />} />
+          <Route path="/map" element={<Navigate to="/welcome" replace />} />
+          <Route path="/offers/*" element={<Navigate to="/welcome" replace />} />
+          <Route path="/reservations" element={<Navigate to="/profile" replace />} />
 
           {/* FALLBACK */}
           <Route path="*" element={<Navigate to="/" replace />} />
