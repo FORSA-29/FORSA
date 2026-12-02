@@ -95,6 +95,10 @@ export const ChangePhoneModal: React.FC<ChangePhoneModalProps> = ({
           onSuccess(newPhone);
           handleClose();
         }, 1500);
+      } else if (res.status === 'FAILED') {
+        setError('Le numéro partagé sur Telegram ne correspond pas au numéro saisi (ou ce compte Telegram est déjà lié). Veuillez recommencer.');
+      } else if (res.status === 'EXPIRED') {
+        setError('Le délai de confirmation Telegram a expiré. Veuillez recommencer.');
       } else {
         setError('Liaison Telegram non encore confirmée. Veuillez ouvrir le lien et appuyer sur Démarrer.');
       }

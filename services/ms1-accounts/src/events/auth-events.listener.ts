@@ -206,4 +206,54 @@ export async function initAuthEventListeners(): Promise<void> {
       console.error('[AuthEventListener] Erreur traitement telegram.contact.received:', err.message);
     }
   }, 'q.ms1-accounts.telegram.contact.received');
+
+  // Rejet de contact côté MS5 (numéro non concordant, format invalide ou fraude contact tiers)
+  await eventBus.subscribe(
+    'telegram.contact.rejected',
+    async (event) => {
+      const payload = (event.payload || event.data) as {
+        challengeId?: string;
+        reason?: string;
+        telegramUserId?: string;
+        chatId?: string;
+      };
+
+      if (!payload?.challengeId) return;
+
+      try {
+        const challenge = await prisma.authChallenge.findUnique({
+          where: { id: payload.challengeId },
+        });
+
+        if (!challenge || challenge.status !== ChallengeStatus.PENDING) {
+          return;
+        }
+
+        await prisma.authChallenge.update({
+          where: { id: challenge.id },
+          data: { status: ChallengeStatus.FAILED },
+        });
+
+        await prisma.auditLog.create({
+          data: {
+            userId: challenge.userId,
+            action: 'TELEGRAM_CONTACT_REJECTED',
+            metadata: {
+              challengeId: challenge.id,
+              purpose: challenge.purpose,
+              reason: payload.reason || 'PHONE_MISMATCH',
+              attemptedTelegramUserId: payload.telegramUserId || null,
+            },
+          },
+        }).catch(() => {});
+
+        console.warn(
+          `[AuthEventListener] Défi ${challenge.id} marqué FAILED (rejet Telegram: ${payload.reason || 'PHONE_MISMATCH'})`
+        );
+      } catch (err: any) {
+        console.error('[AuthEventListener] Erreur traitement telegram.contact.rejected:', err.message);
+      }
+    },
+    'q.ms1-accounts.telegram.contact.rejected'
+  );
 }

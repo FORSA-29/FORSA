@@ -358,6 +358,38 @@ describe('Lot 2B — Changement de numéro, Profil & Horaires Boutique', () => {
         })
       );
     });
+
+    it('doit marquer le défi FAILED lors de la réception de telegram.contact.rejected (numéro non concordant)', async () => {
+      await initAuthEventListeners();
+      const rejectedHandler = eventHandlers['telegram.contact.rejected'];
+      expect(rejectedHandler).toBeDefined();
+
+      const challengeId = 'chal-rejected-mismatch';
+      (prisma.authChallenge.findUnique as jest.Mock).mockResolvedValue({
+        id: challengeId,
+        purpose: ChallengePurpose.CHANGE_PHONE,
+        userId: 'user-123',
+        status: ChallengeStatus.PENDING,
+      });
+
+      await rejectedHandler({
+        eventId: 'evt-rejected-1',
+        name: 'telegram.contact.rejected',
+        type: 'telegram.contact.rejected',
+        occurredAt: new Date().toISOString(),
+        data: {
+          challengeId,
+          reason: 'PHONE_MISMATCH',
+          telegramUserId: 'tg-999',
+          chatId: 'chat-999',
+        },
+      });
+
+      expect(prisma.authChallenge.update).toHaveBeenCalledWith({
+        where: { id: challengeId },
+        data: { status: ChallengeStatus.FAILED },
+      });
+    });
   });
 
   // ─── 4. HORAIRES BOUTIQUE (openingHours JSON) ──────────────────────────────────

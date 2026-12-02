@@ -443,7 +443,10 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
           }, 1500);
         } else if (res.status === 'FAILED') {
           if (phoneChangePollRef.current) clearInterval(phoneChangePollRef.current);
-          setPhoneChangeError('La confirmation Telegram a échoué (contact non concordant ou compte déjà lié).');
+          setPhoneChangeError('Le numéro partagé sur Telegram ne correspond pas au numéro saisi (ou ce compte Telegram est déjà lié). Veuillez recommencer.');
+        } else if (res.status === 'EXPIRED') {
+          if (phoneChangePollRef.current) clearInterval(phoneChangePollRef.current);
+          setPhoneChangeError('Le délai de confirmation Telegram a expiré. Veuillez recommencer.');
         }
       } catch {
         // Ignorer les erreurs réseau temporaires
@@ -2142,38 +2145,49 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
                       </p>
                     </div>
 
-                    {phoneChangeError && (
-                      <div className="flex items-center gap-2 p-3 rounded-xl bg-ui-error-bg border border-ui-error/30 text-ui-error text-xs font-medium w-full text-left">
-                        <img src={figmaAlertCircle} alt="" className="size-4 shrink-0" />
-                        <span>{phoneChangeError}</span>
+                    {phoneChangeError ? (
+                      <div className="w-full flex flex-col items-center gap-3">
+                        <div className="flex items-center gap-2 p-3 rounded-xl bg-ui-error-bg border border-ui-error/30 text-ui-error text-xs font-medium w-full text-left">
+                          <img src={figmaAlertCircle} alt="" className="size-4 shrink-0" />
+                          <span>{phoneChangeError}</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={handleOpenChangePhoneModal}
+                          className="w-full h-11 bg-[#0b2c25] hover:bg-[#17664e] text-white text-xs font-bold rounded-[12px] transition shadow-sm cursor-pointer"
+                        >
+                          Recommencer avec le bon numéro
+                        </button>
                       </div>
-                    )}
+                    ) : (
+                      <>
+                        {phoneChangeDeepLink && (
+                          <a
+                            href={phoneChangeDeepLink}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="w-full h-11 bg-[#229ED9] hover:bg-[#1E88BE] text-white text-xs font-semibold rounded-[12px] flex items-center justify-center gap-2 shadow-sm transition"
+                          >
+                            <span>Ouvrir dans Telegram</span>
+                          </a>
+                        )}
 
-                    {phoneChangeDeepLink && (
-                      <a
-                        href={phoneChangeDeepLink}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="w-full h-11 bg-[#229ED9] hover:bg-[#1E88BE] text-white text-xs font-semibold rounded-[12px] flex items-center justify-center gap-2 shadow-sm transition"
-                      >
-                        <span>Ouvrir dans Telegram</span>
-                      </a>
-                    )}
+                        {phoneChangeDeepLink && (
+                          <div className="bg-white/90 p-3 rounded-2xl border border-black/10 shadow-sm flex flex-col items-center gap-1.5">
+                            <QRCodeSVG value={phoneChangeDeepLink} size={140} level="M" />
+                            <span className="text-[11px] text-[#0b2c25]/60">Scannez pour valider la liaison</span>
+                          </div>
+                        )}
 
-                    {phoneChangeDeepLink && (
-                      <div className="bg-white/90 p-3 rounded-2xl border border-black/10 shadow-sm flex flex-col items-center gap-1.5">
-                        <QRCodeSVG value={phoneChangeDeepLink} size={140} level="M" />
-                        <span className="text-[11px] text-[#0b2c25]/60">Scannez pour valider la liaison</span>
-                      </div>
+                        <div className="inline-flex items-center gap-2 text-xs font-medium text-[#0b2c25]/80 bg-[#f4f7f2] px-3.5 py-1.5 rounded-full border border-[#dbf0dd]">
+                          <span className="relative flex h-2 w-2">
+                            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#17664E] opacity-75" />
+                            <span className="relative inline-flex rounded-full h-2 w-2 bg-[#17664E]" />
+                          </span>
+                          <span>En attente de partage de contact dans Telegram...</span>
+                        </div>
+                      </>
                     )}
-
-                    <div className="inline-flex items-center gap-2 text-xs font-medium text-[#0b2c25]/80 bg-[#f4f7f2] px-3.5 py-1.5 rounded-full border border-[#dbf0dd]">
-                      <span className="relative flex h-2 w-2">
-                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#17664E] opacity-75" />
-                        <span className="relative inline-flex rounded-full h-2 w-2 bg-[#17664E]" />
-                      </span>
-                      <span>En attente de partage de contact dans Telegram...</span>
-                    </div>
 
                     <button
                       type="button"
