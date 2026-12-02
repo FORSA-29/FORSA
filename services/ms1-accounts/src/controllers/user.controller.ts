@@ -428,6 +428,14 @@ export class UserController {
         normalizedNewPhone
       );
 
+      // Publier le défi créé à destination de MS5 (condensat SHA-256 uniquement)
+      await eventBus.publish('telegram.challenge.created', {
+        challengeId: step2Challenge.challengeId,
+        nonceHash: step2Challenge.nonceHash,
+        phone: normalizedNewPhone,
+        expiresAt: step2Challenge.expiresAt,
+      }).catch((e) => console.warn('[EventBus] Erreur publish telegram.challenge.created:', e.message));
+
       res.status(200).json({
         status: 'AWAITING_TELEGRAM_LINK',
         step2ChallengeId: step2Challenge.challengeId,

@@ -11,14 +11,16 @@ const server = app.listen(config.port, async () => {
   // Initialisation RabbitMQ (bus d'événements)
   await initRabbitMQ();
 
-  // Initialisation des écouteurs d'événements d'authentification et du bot
+  // Initialisation des écouteurs d'événements d'authentification
   await initAuthEventListeners();
-  await initTelegramBotSubscriptions();
+  if (config.telegramBotEnabled) {
+    await initTelegramBotSubscriptions();
+  }
 
   // Enregistrement du service auprès de Consul
   await consul.register();
 
-  // Démarrage du bot Telegram officiel FORSA (Long Polling)
+  // Démarrage du bot Telegram officiel FORSA (Long Polling) si activé sur MS1
   await startTelegramBot();
 });
 
