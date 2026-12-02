@@ -20,6 +20,7 @@ export interface OfferNeedsVerificationPayload {
   offerId: string;
   shopId?: string;
   merchantId?: string;
+  verificationEventId?: string;
   title?: string;
   typedExpiryDate?: string;
   productExpiryDate?: string;
@@ -103,6 +104,7 @@ export async function handleOfferNeedsVerification(
   if (!(await markProcessedIfNew(event.eventId, event.type))) return;
 
   const shopId = payload.shopId || payload.merchantId || 'unknown-shop';
+  const verificationEventId = payload.verificationEventId ?? event.eventId ?? null;
   const rawTypedDate = payload.typedExpiryDate || payload.productExpiryDate || '';
   const typedDate = normalizeTypedDate(rawTypedDate);
   const photoUrl = payload.photoUrl ?? payload.datePhotoUrl ?? '';
@@ -111,6 +113,7 @@ export async function handleOfferNeedsVerification(
     where: { offerId: payload.offerId },
     update: {
       shopId,
+      verificationEventId,
       title: payload.title,
       typedDate,
       photoUrl,
@@ -120,6 +123,7 @@ export async function handleOfferNeedsVerification(
     create: {
       offerId: payload.offerId,
       shopId,
+      verificationEventId,
       title: payload.title,
       typedDate,
       photoUrl,
@@ -148,6 +152,7 @@ export async function handleOfferNeedsVerification(
   const eventBody = {
     offerId: payload.offerId,
     shopId,
+    verificationEventId,
     result: outcome.result,
     confidence: outcome.confidence,
     extractedDate: outcome.extractedDate,
@@ -155,7 +160,11 @@ export async function handleOfferNeedsVerification(
   };
 
   if (outcome.result === 'MATCH') {
-    await publishTrustEvent('offer.date_verified', { ...eventBody, verified: true });
+    await publishTrustEvent('offer.date_verified', {
+      ...eventBody,
+      verified: true,
+      verifiedDate: outcome.extractedDate ?? outcome.typedDate,
+    });
   } else if (outcome.result === 'UNCERTAIN') {
     await publishTrustEvent('offer.manual_review', eventBody);
   } else {

@@ -12,6 +12,7 @@ import { prisma } from '../config/prisma';
 import { config } from '../config/env';
 import { publishTrustEvent } from '../messaging/rabbitmq.service';
 import { suspendMerchant } from '../services/moderation.service';
+import { toAlgiersDateString } from '../services/ocr.service';
 
 const rejectMerchantSchema = z.object({
   reason: z.string().trim().min(5, 'Le motif de rejet doit contenir au moins 5 caractères.'),
@@ -732,77 +733,16 @@ export class AdminController {
         );
       }
 
-      const offerId = req.params.id;
-      const existing = await prisma.dateCheck.findFirst({
-        where: { OR: [{ offerId }, { id: offerId }] },
+      const updated = await applyDateCheckDecision({
+        idOrOfferId: req.params.id,
+        approved: parsed.data.action === 'APPROVE',
+        adminId,
+        note: parsed.data.reason,
+        logAction: parsed.data.action === 'APPROVE' ? 'OFFER_APPROVED' : 'OFFER_REJECTED',
+        logTargetType: 'OFFER',
       });
 
-      const approved = parsed.data.action === 'APPROVE';
-      const todayStr = new Date().toISOString().slice(0, 10);
-
-      if (
-        approved &&
-        existing &&
-        (existing.result === 'EXPIRED_DATE' ||
-          (existing.typedDate && existing.typedDate < todayStr) ||
-          (existing.extractedDate && existing.extractedDate < todayStr))
-      ) {
-        throw new ConflictError(
-          'Impossible d’approuver une offre dont la date de péremption est déjà expirée.'
-        );
-      }
-
-      const now = new Date();
-      let updated = existing;
-      if (existing) {
-        updated = await prisma.dateCheck.update({
-          where: { id: existing.id },
-          data: {
-            status: approved ? 'APPROVED' : 'REJECTED',
-            result: approved ? 'MATCH' : 'MISMATCH',
-            decidedBy: adminId,
-            decisionNote: parsed.data.reason,
-            decidedAt: now,
-          },
-        });
-      }
-
-      await prisma.moderationLog.create({
-        data: {
-          actorId: adminId,
-          actorRole: 'ADMIN',
-          action: approved ? 'OFFER_APPROVED' : 'OFFER_REJECTED',
-          targetType: 'OFFER',
-          targetId: existing?.offerId ?? offerId,
-          reason: parsed.data.reason,
-        },
-      });
-
-      if (approved) {
-        await publishTrustEvent('offer.date_verified', {
-          offerId: existing?.offerId ?? offerId,
-          shopId: existing?.shopId ?? 'unknown',
-          result: 'MATCH',
-          confidence: existing?.confidence ?? 1,
-          extractedDate: existing?.extractedDate ?? existing?.typedDate ?? null,
-          typedDate: existing?.typedDate ?? '',
-          verified: true,
-        });
-      } else {
-        await publishTrustEvent('offer.date_verified.rejected', {
-          offerId: existing?.offerId ?? offerId,
-          shopId: existing?.shopId ?? 'unknown',
-          result: 'MISMATCH',
-          confidence: existing?.confidence ?? 1,
-          extractedDate: existing?.extractedDate ?? null,
-          typedDate: existing?.typedDate ?? '',
-          verified: false,
-          rejectionReason:
-            parsed.data.reason || 'Offre refusée par la modération administrateur.',
-        });
-      }
-
-      res.json({ offer: updated ?? { offerId, status: approved ? 'APPROVED' : 'REJECTED' } });
+      res.json({ offer: updated });
     } catch (err) {
       next(err);
     }
@@ -929,81 +869,108 @@ export class AdminController {
         );
       }
 
-      const idOrOfferId = req.params.id;
-      const existing = await prisma.dateCheck.findFirst({
-        where: {
-          OR: [{ id: idOrOfferId }, { offerId: idOrOfferId }],
-        },
+      const updated = await applyDateCheckDecision({
+        idOrOfferId: req.params.id,
+        approved: parsed.data.decision === 'APPROVE',
+        adminId,
+        note: parsed.data.note,
+        logAction: parsed.data.decision === 'APPROVE' ? 'OCR_APPROVED' : 'OCR_REJECTED',
+        logTargetType: 'DATE_CHECK',
       });
-
-      if (!existing) {
-        throw new NotFoundError('Vérification de date OCR introuvable.');
-      }
-
-      const approved = parsed.data.decision === 'APPROVE';
-      const todayStr = new Date().toISOString().slice(0, 10);
-
-      // Guard: manual approval of an expired date MUST return 409 Conflict
-      if (
-        approved &&
-        (existing.result === 'EXPIRED_DATE' ||
-          (existing.typedDate && existing.typedDate < todayStr) ||
-          (existing.extractedDate && existing.extractedDate < todayStr))
-      ) {
-        throw new ConflictError(
-          'Impossible d’approuver manuellement une offre dont la date de péremption est expirée.'
-        );
-      }
-
-      const now = new Date();
-      const updated = await prisma.dateCheck.update({
-        where: { id: existing.id },
-        data: {
-          status: approved ? 'APPROVED' : 'REJECTED',
-          result: approved ? 'MATCH' : 'MISMATCH',
-          decidedBy: adminId,
-          decisionNote: parsed.data.note,
-          decidedAt: now,
-        },
-      });
-
-      await prisma.moderationLog.create({
-        data: {
-          actorId: adminId,
-          actorRole: 'ADMIN',
-          action: approved ? 'OCR_APPROVED' : 'OCR_REJECTED',
-          targetType: 'DATE_CHECK',
-          targetId: existing.offerId,
-          reason: parsed.data.note,
-        },
-      });
-
-      const eventPayload = {
-        offerId: existing.offerId,
-        shopId: existing.shopId,
-        result: updated.result,
-        confidence: updated.confidence ?? 1,
-        extractedDate: updated.extractedDate ?? updated.typedDate,
-        typedDate: updated.typedDate,
-      };
-
-      if (approved) {
-        await publishTrustEvent('offer.date_verified', {
-          ...eventPayload,
-          verified: true,
-        });
-      } else {
-        await publishTrustEvent('offer.date_verified.rejected', {
-          ...eventPayload,
-          verified: false,
-          rejectionReason:
-            parsed.data.note || 'Date de péremption refusée par la modération.',
-        });
-      }
 
       res.json({ dateCheck: updated });
     } catch (err) {
       next(err);
     }
   }
+}
+
+async function applyDateCheckDecision(params: {
+  idOrOfferId: string;
+  approved: boolean;
+  adminId: string;
+  note?: string;
+  logAction: string;
+  logTargetType: string;
+}) {
+  const existing = await prisma.dateCheck.findFirst({
+    where: {
+      OR: [{ id: params.idOrOfferId }, { offerId: params.idOrOfferId }],
+    },
+  });
+
+  if (!existing) {
+    throw new NotFoundError('Vérification de date OCR introuvable.');
+  }
+
+  if (existing.status !== 'MANUAL_REVIEW' && existing.status !== 'PENDING') {
+    throw new ConflictError(
+      `Décision déjà enregistrée pour cette vérification (${existing.status}).`
+    );
+  }
+
+  const todayStr = toAlgiersDateString();
+
+  // Guard: manual approval of an expired date MUST return 409 Conflict
+  if (
+    params.approved &&
+    (existing.result === 'EXPIRED_DATE' ||
+      (existing.typedDate && existing.typedDate < todayStr) ||
+      (existing.extractedDate && existing.extractedDate < todayStr))
+  ) {
+    throw new ConflictError(
+      'Impossible d’approuver manuellement une offre dont la date de péremption est expirée.'
+    );
+  }
+
+  const now = new Date();
+  const updated = await prisma.dateCheck.update({
+    where: { id: existing.id },
+    data: {
+      status: params.approved ? 'APPROVED' : 'REJECTED',
+      result: params.approved ? 'MATCH' : 'MISMATCH',
+      decidedBy: params.adminId,
+      decisionNote: params.note,
+      decidedAt: now,
+    },
+  });
+
+  await prisma.moderationLog.create({
+    data: {
+      actorId: params.adminId,
+      actorRole: 'ADMIN',
+      action: params.logAction,
+      targetType: params.logTargetType,
+      targetId: existing.offerId,
+      reason: params.note,
+    },
+  });
+
+  const verifiedDate = updated.extractedDate ?? updated.typedDate;
+  const eventPayload = {
+    offerId: existing.offerId,
+    shopId: existing.shopId,
+    verificationEventId: existing.verificationEventId ?? null,
+    result: updated.result,
+    confidence: updated.confidence ?? 1,
+    extractedDate: updated.extractedDate ?? updated.typedDate,
+    typedDate: updated.typedDate,
+  };
+
+  if (params.approved) {
+    await publishTrustEvent('offer.date_verified', {
+      ...eventPayload,
+      verified: true,
+      verifiedDate,
+    });
+  } else {
+    await publishTrustEvent('offer.date_verified.rejected', {
+      ...eventPayload,
+      verified: false,
+      rejectionReason:
+        params.note || 'Date de péremption refusée par la modération.',
+    });
+  }
+
+  return updated;
 }

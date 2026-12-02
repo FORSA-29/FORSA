@@ -315,6 +315,7 @@ describe('MS4 Trust & Moderation API Integration', () => {
       id: 'dc-99',
       offerId: 'offer-99',
       shopId: 'shop-1',
+      verificationEventId: 'verif-evt-99',
       typedDate: '2027-12-20',
       photoUrl: '/media/date.jpg',
       confidence: 0.52,
@@ -485,7 +486,25 @@ describe('MS4 Trust & Moderation API Integration', () => {
       .send({ decision: 'APPROVE', note: 'Date lisible manuellement : 20/12/2027' });
     expect(ocrApprove.status).toBe(200);
     expect(ocrApprove.body.dateCheck.status).toBe('APPROVED');
-    expect(publishedEvents.some((e) => e.routingKey === 'offer.date_verified')).toBe(true);
+    const verifiedEvt = publishedEvents.find((e) => e.routingKey === 'offer.date_verified');
+    expect(verifiedEvt).toBeDefined();
+    expect(verifiedEvt?.payload.verificationEventId).toBe('verif-evt-99');
+    expect(verifiedEvt?.payload.verifiedDate).toBe('2027-12-20');
+    expect(verifiedEvt?.payload.verified).toBe(true);
+
+    // Double decision on already-decided DateCheck -> 409
+    const doubleDecision = await request(app)
+      .post('/api/admin/date-checks/dc-99/decide')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ decision: 'REJECT', note: 'Tentative double décision' });
+    expect(doubleDecision.status).toBe(409);
+
+    // moderateOffer on unknown offer -> 404 (never publishes shopId: 'unknown')
+    const unknownOffer = await request(app)
+      .post('/api/admin/offers/non-existent-offer/moderate')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ action: 'APPROVE' });
+    expect(unknownOffer.status).toBe(404);
 
     const usersRes = await request(app)
       .get('/api/admin/users')

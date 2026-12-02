@@ -49,12 +49,35 @@ function formatIsoDate(year: number, month: number, day: number): string {
   return `${year}-${mm}-${dd}`;
 }
 
+/**
+ * Formats a Date as YYYY-MM-DD in the Africa/Algiers timezone (UTC+1).
+ */
+export function toAlgiersDateString(date: Date = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Africa/Algiers',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(date);
+}
+
 export function normalizeTypedDate(input: string): string {
   const trimmed = (input || '').trim();
-  const isoMatch = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})/);
-  if (isoMatch) {
-    return `${isoMatch[1]}-${isoMatch[2]}-${isoMatch[3]}`;
+  if (!trimmed) return '';
+
+  // Pure YYYY-MM-DD date has no timezone offset to shift
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+    return trimmed;
   }
+
+  // Full ISO timestamp with time/timezone -> convert to Africa/Algiers calendar day
+  if (/^\d{4}-\d{2}-\d{2}[T\s]\d{2}:\d{2}/.test(trimmed)) {
+    const parsed = new Date(trimmed);
+    if (!Number.isNaN(parsed.getTime())) {
+      return toAlgiersDateString(parsed);
+    }
+  }
+
   const extracted = extractDateFromText(trimmed);
   return extracted || trimmed;
 }
@@ -136,7 +159,7 @@ export function evaluateExpiryDate(params: {
 }): DateEvaluationOutcome {
   const threshold = params.threshold ?? config.ocrConfidenceThreshold;
   const normalizedTyped = normalizeTypedDate(params.typedDate);
-  const todayStr = (params.today ?? new Date()).toISOString().slice(0, 10);
+  const todayStr = toAlgiersDateString(params.today ?? new Date());
 
   if (!params.extractedDate || params.confidence < threshold) {
     return {

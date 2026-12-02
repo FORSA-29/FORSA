@@ -135,22 +135,23 @@ model ModerationLog {
 }
 
 model DateCheck {
-  id            String          @id @default(uuid())
-  offerId       String          @unique
-  shopId        String
-  title         String?
-  typedDate     String
-  photoUrl      String
-  extractedDate String?
-  rawOcrText    String?
-  confidence    Float?
-  result        DateCheckResult @default(PENDING)
-  status        DateCheckStatus @default(PENDING)
-  decidedBy     String?
-  decisionNote  String?
-  decidedAt     DateTime?
-  createdAt     DateTime        @default(now())
-  updatedAt     DateTime        @updatedAt
+  id                  String          @id @default(uuid())
+  offerId             String          @unique
+  shopId              String
+  verificationEventId String?
+  title               String?
+  typedDate           String
+  photoUrl            String
+  extractedDate       String?
+  rawOcrText          String?
+  confidence          Float?
+  result              DateCheckResult @default(PENDING)
+  status              DateCheckStatus @default(PENDING)
+  decidedBy           String?
+  decisionNote        String?
+  decidedAt           DateTime?
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @updatedAt
 
   @@index([status])
   @@index([shopId])

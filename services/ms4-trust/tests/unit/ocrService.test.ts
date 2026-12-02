@@ -2,6 +2,7 @@ import {
   extractDateFromText,
   evaluateExpiryDate,
   normalizeTypedDate,
+  toAlgiersDateString,
 } from '../../src/services/ocr.service';
 
 describe('MS4 OCR Date Extraction & Evaluation', () => {
@@ -16,8 +17,11 @@ describe('MS4 OCR Date Extraction & Evaluation', () => {
     expect(extractDateFromText('DLC 05/2027')).toBe('2027-05-31');
   });
 
-  test('normalizes ISO datetime typed expiry dates', () => {
-    expect(normalizeTypedDate('2026-12-25T18:00:00.000Z')).toBe('2026-12-25');
+  test('normalizes ISO datetime typed expiry dates in Africa/Algiers timezone (UTC+1)', () => {
+    // 23:30 UTC on Dec 1 is already 00:30 Dec 2 in Africa/Algiers (UTC+1)
+    expect(normalizeTypedDate('2026-12-01T23:30:00.000Z')).toBe('2026-12-02');
+    expect(toAlgiersDateString(new Date('2026-12-01T23:30:00.000Z'))).toBe('2026-12-02');
+    expect(normalizeTypedDate('2026-12-25')).toBe('2026-12-25');
   });
 
   test('returns MATCH when extracted date equals typed date and confidence >= 0.70', () => {
