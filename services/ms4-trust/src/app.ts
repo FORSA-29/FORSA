@@ -1,7 +1,14 @@
 import express, { Express } from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
-import { errorHandler, loggerMiddleware, ForbiddenError } from '@forsa/common';
+import multer from 'multer';
+import {
+  ApiError,
+  BadRequestError,
+  errorHandler,
+  loggerMiddleware,
+  ForbiddenError,
+} from '@forsa/common';
 import { config } from './config/env';
 import { reviewRouter } from './routes/review.routes';
 import { reportRouter } from './routes/report.routes';
@@ -47,6 +54,36 @@ export function createApp(): Express {
   app.use('/api/reviews', reviewRouter);
   app.use('/api/reports', reportRouter);
   app.use('/api/admin', adminRouter);
+
+  // Map Multer upload errors to structured 4xx ApiErrors before generic errorHandler
+  app.use(
+    (
+      err: unknown,
+      _req: express.Request,
+      _res: express.Response,
+      next: express.NextFunction
+    ) => {
+      if (err instanceof multer.MulterError) {
+        if (err.code === 'LIMIT_FILE_SIZE') {
+          next(
+            new ApiError(
+              413,
+              'FILE_TOO_LARGE',
+              'La taille du fichier dépasse la limite autorisée (5 Mo maximum).'
+            )
+          );
+          return;
+        }
+        next(
+          new BadRequestError(
+            `Erreur lors du téléversement du fichier (${err.code}).`
+          )
+        );
+        return;
+      }
+      next(err);
+    }
+  );
 
   app.use(errorHandler);
 

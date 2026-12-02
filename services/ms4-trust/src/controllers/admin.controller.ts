@@ -741,54 +741,58 @@ export class AdminController {
         throw new ConflictError('Cette boutique n’est pas actuellement suspendue.');
       }
 
-      const updated = await prisma.verificationRequest.update({
-        where: { shopId: existing.shopId },
-        data: {
-          status: existing.status === 'SUSPENDED' ? 'APPROVED' : existing.status,
-          suspendedAt: null,
-          suspensionReason: null,
-          decidedBy: adminId,
-          decidedAt: now,
-        },
-      });
+      const updated = await prisma.$transaction(async (tx) => {
+        const reactivatedMerchant = await tx.verificationRequest.update({
+          where: { shopId: existing.shopId },
+          data: {
+            status: existing.status === 'SUSPENDED' ? 'APPROVED' : existing.status,
+            suspendedAt: null,
+            suspensionReason: null,
+            decidedBy: adminId,
+            decidedAt: now,
+          },
+        });
 
-      // Archive existing OPEN reports so the 5-report counter restarts after reactivation
-      await prisma.report.updateMany({
-        where: { shopId: existing.shopId, status: 'OPEN' },
-        data: {
-          status: 'ARCHIVED',
-          resolvedBy: adminId,
-          resolvedAt: now,
-          resolutionNote: 'Archivé automatiquement suite à la réactivation de la boutique.',
-        },
-      });
+        // Archive existing OPEN reports so the 5-report counter restarts after reactivation
+        await tx.report.updateMany({
+          where: { shopId: existing.shopId, status: 'OPEN' },
+          data: {
+            status: 'ARCHIVED',
+            resolvedBy: adminId,
+            resolvedAt: now,
+            resolutionNote: 'Archivé automatiquement suite à la réactivation de la boutique.',
+          },
+        });
 
-      await prisma.sanction.updateMany({
-        where: { targetId: existing.shopId, active: true },
-        data: { active: false, liftedBy: adminId, liftedAt: now },
-      });
+        await tx.sanction.updateMany({
+          where: { targetId: existing.shopId, active: true },
+          data: { active: false, liftedBy: adminId, liftedAt: now },
+        });
 
-      await prisma.sanction.create({
-        data: {
-          targetType: 'SHOP',
-          targetId: existing.shopId,
-          userId: existing.userId,
-          type: 'REACTIVATION',
-          reason: 'ADMIN_REACTIVATION',
-          automatic: false,
-          issuedBy: adminId,
-          active: false,
-        },
-      });
+        await tx.sanction.create({
+          data: {
+            targetType: 'SHOP',
+            targetId: existing.shopId,
+            userId: existing.userId,
+            type: 'REACTIVATION',
+            reason: 'ADMIN_REACTIVATION',
+            automatic: false,
+            issuedBy: adminId,
+            active: false,
+          },
+        });
 
-      await prisma.moderationLog.create({
-        data: {
-          actorId: adminId,
-          actorRole: 'ADMIN',
-          action: 'MERCHANT_REACTIVATED',
-          targetType: 'SHOP',
-          targetId: existing.shopId,
-        },
+        await tx.moderationLog.create({
+          data: {
+            actorId: adminId,
+            actorRole: 'ADMIN',
+            action: 'MERCHANT_REACTIVATED',
+            targetType: 'SHOP',
+            targetId: existing.shopId,
+          },
+        });
+
+        return reactivatedMerchant;
       });
 
       await publishTrustEvent('merchant.reactivated', {

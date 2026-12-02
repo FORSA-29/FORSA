@@ -33,6 +33,14 @@ jest.mock('../../src/messaging/rabbitmq.service', () => ({
 
 let txMutex = Promise.resolve();
 
+function cloneMap<K, V>(m: Map<K, V>): Map<K, V> {
+  const copy = new Map<K, V>();
+  for (const [k, v] of m.entries()) {
+    copy.set(k, { ...(v as any) });
+  }
+  return copy;
+}
+
 jest.mock('../../src/config/prisma', () => {
   const mockPrisma: any = {
     $executeRaw: jest.fn(async () => 1),
@@ -43,8 +51,31 @@ jest.mock('../../src/config/prisma', () => {
         release = res;
       });
       await prev;
+
+      const snapshot = {
+        verificationRequests: cloneMap(store.verificationRequests),
+        reports: store.reports.map((r) => ({ ...r })),
+        sanctions: store.sanctions.map((s) => ({ ...s })),
+        moderationLogs: store.moderationLogs.map((l) => ({ ...l })),
+        dateChecks: cloneMap(store.dateChecks),
+        reviews: store.reviews.map((r) => ({ ...r })),
+        eligibleReservations: cloneMap(store.eligibleReservations),
+        shopRatings: cloneMap(store.shopRatings),
+      };
+
       try {
         return await fn(mockPrisma);
+      } catch (err) {
+        // Restore store snapshot on transaction rollback
+        store.verificationRequests = snapshot.verificationRequests;
+        store.reports.splice(0, store.reports.length, ...snapshot.reports);
+        store.sanctions.splice(0, store.sanctions.length, ...snapshot.sanctions);
+        store.moderationLogs.splice(0, store.moderationLogs.length, ...snapshot.moderationLogs);
+        store.dateChecks = snapshot.dateChecks;
+        store.reviews.splice(0, store.reviews.length, ...snapshot.reviews);
+        store.eligibleReservations = snapshot.eligibleReservations;
+        store.shopRatings = snapshot.shopRatings;
+        throw err;
       } finally {
         release();
       }
@@ -580,6 +611,17 @@ describe('MS4 Trust & Moderation API Integration', () => {
     expect(approved.status).toBe(200);
     expect(approved.body.merchant.status).toBe('APPROVED');
 
+    const approvedEvent = publishedEvents.find((e) => e.routingKey === 'merchant.approved');
+    expect(approvedEvent).toBeDefined();
+    expect(approvedEvent?.payload).toEqual({
+      shopId: 'shop-1',
+      userId: 'merchant-1',
+      merchantId: 'merchant-1',
+      adminId: 'admin-1',
+      decidedAt: expect.any(String),
+    });
+    expect(Number.isNaN(Date.parse(approvedEvent?.payload.decidedAt))).toBe(false);
+
     const details = await request(app)
       .get('/api/admin/merchants/shop-1')
       .set('Authorization', `Bearer ${adminToken}`);
@@ -868,7 +910,7 @@ describe('MS4 Trust & Moderation API Integration', () => {
       });
     expect(spoofedMagic.status).toBe(400);
 
-    // Oversize file (>5MB) -> rejected
+    // Oversize file (>5MB) -> must return 413 FILE_TOO_LARGE (never 500)
     const oversize = await request(app)
       .post('/api/reports')
       .set('Authorization', `Bearer ${customerToken}`)
@@ -879,11 +921,145 @@ describe('MS4 Trust & Moderation API Integration', () => {
         filename: 'huge.png',
         contentType: 'image/png',
       });
-    expect([400, 413, 500]).toContain(oversize.status);
+    expect(oversize.status).toBe(413);
+    expect(oversize.status).not.toBe(500);
+    expect(oversize.body.error.code).toBe('FILE_TOO_LARGE');
 
     // Verify ZERO orphan files were left behind in uploadDir
     const afterFiles = fs.readdirSync(config.uploadDir);
     const createdOrphans = afterFiles.filter((f) => !beforeFiles.has(f));
     expect(createdOrphans).toHaveLength(0);
+  });
+
+  test('Merchant rejection returns 200 with merchant.rejected payload and enforces 409 on invalid states', async () => {
+    const adminToken = signToken({ sub: 'admin-1', email: 'admin@forsa.dz', role: 'ADMIN' });
+
+    // Happy path: reject PENDING merchant -> 200 + merchant.rejected payload
+    const rejectRes = await request(app)
+      .post('/api/admin/merchants/shop-1/reject')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ reason: 'Registre du commerce expiré' });
+    expect(rejectRes.status).toBe(200);
+    expect(rejectRes.body.merchant.status).toBe('REJECTED');
+    expect(rejectRes.body.merchant.rejectionReason).toBe('Registre du commerce expiré');
+
+    const rejectedEvt = publishedEvents.find((e) => e.routingKey === 'merchant.rejected');
+    expect(rejectedEvt).toBeDefined();
+    expect(rejectedEvt?.payload).toEqual({
+      shopId: 'shop-1',
+      userId: 'merchant-1',
+      merchantId: 'merchant-1',
+      adminId: 'admin-1',
+      reason: 'Registre du commerce expiré',
+      decidedAt: expect.any(String),
+    });
+    expect(Number.isNaN(Date.parse(rejectedEvt?.payload.decidedAt))).toBe(false);
+
+    // Rejecting an already REJECTED merchant -> 409
+    const rejectAgain = await request(app)
+      .post('/api/admin/merchants/shop-1/reject')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ reason: 'Nouveau motif invalide' });
+    expect(rejectAgain.status).toBe(409);
+
+    // Rejecting an APPROVED merchant -> 409
+    store.verificationRequests.set('shop-approved', {
+      id: 'vr-app',
+      shopId: 'shop-approved',
+      userId: 'merchant-app',
+      shopName: 'Shop Approuvé',
+      status: 'APPROVED',
+      suspendedAt: null,
+      documents: [],
+    });
+    const rejectApproved = await request(app)
+      .post('/api/admin/merchants/shop-approved/reject')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ reason: 'Tentative rejet après approbation' });
+    expect(rejectApproved.status).toBe(409);
+
+    // Rejecting a SUSPENDED merchant -> 409
+    store.verificationRequests.set('shop-susp', {
+      id: 'vr-susp',
+      shopId: 'shop-susp',
+      userId: 'merchant-susp',
+      shopName: 'Shop Suspendu',
+      status: 'PENDING',
+      suspendedAt: new Date(),
+      suspensionReason: 'THRESHOLD_EXCEEDED_5_REPORTS',
+      documents: [],
+    });
+    const rejectSuspended = await request(app)
+      .post('/api/admin/merchants/shop-susp/reject')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ reason: 'Tentative rejet pendant suspension' });
+    expect(rejectSuspended.status).toBe(409);
+    expect(publishedEvents.filter((e) => e.routingKey === 'merchant.rejected')).toHaveLength(1);
+  });
+
+  test('reactivateAccount rolls back all 5 DB operations if transaction fails mid-way and preserves rejectionReason', async () => {
+    const adminToken = signToken({ sub: 'admin-1', email: 'admin@forsa.dz', role: 'ADMIN' });
+    const { prisma } = require('../../src/config/prisma');
+
+    const suspendedAt = new Date('2026-12-01T10:00:00.000Z');
+    store.verificationRequests.set('shop-tx', {
+      id: 'vr-tx',
+      shopId: 'shop-tx',
+      userId: 'merchant-tx',
+      shopName: 'Boutique Atomique',
+      status: 'APPROVED',
+      rejectionReason: 'Ancien motif conservé',
+      suspendedAt,
+      suspensionReason: 'THRESHOLD_EXCEEDED_5_REPORTS',
+      documents: [],
+    });
+    store.reports.push({
+      id: 'rep-tx-1',
+      shopId: 'shop-tx',
+      reporterId: 'cust-1',
+      reason: 'EXPIRED_PRODUCT',
+      description: 'Signalement ouvert',
+      status: 'OPEN',
+      createdAt: new Date(),
+    });
+    store.sanctions.push({
+      id: 'sanc-tx-1',
+      targetType: 'SHOP',
+      targetId: 'shop-tx',
+      userId: 'merchant-tx',
+      type: 'MERCHANT_SUSPENSION',
+      reason: 'THRESHOLD_EXCEEDED_5_REPORTS',
+      active: true,
+      createdAt: new Date(),
+    });
+
+    // Simulate failure at step 4 (sanction.create) after steps 1-3 executed
+    prisma.sanction.create.mockImplementationOnce(async () => {
+      throw new Error('Simulated DB crash on sanction.create');
+    });
+
+    const failedReactivate = await request(app)
+      .post('/api/admin/accounts/shop-tx/reactivate')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(failedReactivate.status).toBe(500);
+
+    // All prior steps (1-3) MUST have rolled back cleanly
+    expect(store.verificationRequests.get('shop-tx').suspendedAt).toEqual(suspendedAt);
+    expect(store.verificationRequests.get('shop-tx').rejectionReason).toBe('Ancien motif conservé');
+    expect(store.reports.find((r) => r.id === 'rep-tx-1').status).toBe('OPEN');
+    expect(store.sanctions.find((s) => s.id === 'sanc-tx-1').active).toBe(true);
+    expect(store.moderationLogs).toHaveLength(0);
+    expect(publishedEvents.some((e) => e.routingKey === 'merchant.reactivated')).toBe(false);
+
+    // Now retry without DB failure -> succeeds atomically and preserves rejectionReason
+    const okReactivate = await request(app)
+      .post('/api/admin/accounts/shop-tx/reactivate')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(okReactivate.status).toBe(200);
+    expect(store.verificationRequests.get('shop-tx').suspendedAt).toBeNull();
+    expect(store.verificationRequests.get('shop-tx').rejectionReason).toBe('Ancien motif conservé');
+    expect(store.reports.find((r) => r.id === 'rep-tx-1').status).toBe('ARCHIVED');
+    expect(store.sanctions.find((s) => s.id === 'sanc-tx-1').active).toBe(false);
+    expect(publishedEvents.some((e) => e.routingKey === 'merchant.reactivated')).toBe(true);
   });
 });
