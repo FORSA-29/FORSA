@@ -11,6 +11,8 @@ import {
 import {
   getCurrentUser,
   getStoredUser,
+  setStoredUser,
+  switchUserMode,
   logout,
   getShopVerification,
   ShopInfo,
@@ -150,9 +152,17 @@ export const MerchantStatusPage: React.FC = () => {
                 <div className="flex flex-col gap-3 w-full">
                   <Button
                     variant="primary"
-                    onClick={() => navigate('/')}
+                    onClick={async () => {
+                      localStorage.setItem('forsa_active_mode', 'customer');
+                      const stored = getStoredUser();
+                      if (stored) {
+                        setStoredUser({ ...stored, activeMode: 'customer' });
+                      }
+                      await switchUserMode('CUSTOMER').catch(() => {});
+                      navigate('/profile');
+                    }}
                   >
-                    Explorer l'application FORSA
+                    Explorer en tant que client
                   </Button>
 
                   <Link

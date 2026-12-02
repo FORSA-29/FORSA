@@ -8,6 +8,7 @@ import {
 
 import { LocationProvider } from './context/LocationContext';
 import { MerchantLayout, ClientLayout } from './components/layout';
+import { getAccessToken, getStoredUser } from './features/auth/services/authService';
 
 // Shop & Commerce MS1
 import { ShopEditPage } from './features/shop';
@@ -68,6 +69,32 @@ import {
 const DevUiGallery = import.meta.env.DEV
   ? React.lazy(() => import('./dev/DevUiGallery'))
   : null;
+
+const RootRedirect: React.FC = () => {
+  const token = getAccessToken();
+  const user = getStoredUser();
+
+  if (!token || !user) {
+    return <Navigate to="/welcome" replace />;
+  }
+
+  if (user.status === 'SUSPENDED') {
+    return <Navigate to="/account/suspended" replace />;
+  }
+
+  const storedMode = localStorage.getItem('forsa_active_mode');
+  const effectiveMode = storedMode || user.activeMode || 'customer';
+
+  if (effectiveMode === 'merchant' && user.roles?.includes('MERCHANT')) {
+    return user.shop?.verificationStatus === 'APPROVED' ? (
+      <Navigate to="/merchant/account" replace />
+    ) : (
+      <Navigate to="/merchant/status" replace />
+    );
+  }
+
+  return <Navigate to="/profile" replace />;
+};
 
 export const App: React.FC = () => {
   return (
@@ -149,7 +176,7 @@ export const App: React.FC = () => {
           </Route>
 
           {/* AUTHENTICATION SUITE MS1 (Espace 1 - Screens 01 à 23) */}
-          <Route path="/" element={<Navigate to="/welcome" replace />} />
+          <Route path="/" element={<RootRedirect />} />
           <Route path="/welcome" element={<WelcomePage />} />
           <Route path="/role" element={<RoleChoicePage />} />
           <Route path="/role-select" element={<RoleChoicePage />} />

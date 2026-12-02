@@ -53,9 +53,14 @@ export const ModeSwitchPage: React.FC = () => {
     return localStorage.getItem('forsa_active_mode') || 'customer';
   });
   const isCurrentlyMerchant = activeMode === 'merchant';
-  const shopStatus = (user as any)?.shop?.status || (user as any)?.shopStatus || null;
-  const isShopApproved = shopStatus === 'APPROVED' || roles.includes('MERCHANT');
-  const hasPendingShop = shopStatus === 'PENDING' && !roles.includes('MERCHANT');
+  const shopStatus =
+    user?.shop?.verificationStatus ||
+    (user as any)?.shop?.status ||
+    (user as any)?.shopStatus ||
+    null;
+  const isShopApproved = shopStatus === 'APPROVED';
+  const hasPendingOrRejectedShop =
+    Boolean(user?.shop) && !isShopApproved;
 
   const shared = useUserProfile();
   const displayName = user?.fullName || shared.displayName;
@@ -64,12 +69,15 @@ export const ModeSwitchPage: React.FC = () => {
 
   const handleRequestSwitch = (role: 'CUSTOMER' | 'MERCHANT') => {
     setError(null);
-    if (role === 'MERCHANT' && !isShopApproved && !roles.includes('MERCHANT')) {
-      if (hasPendingShop) {
+    if (role === 'MERCHANT') {
+      if (hasPendingOrRejectedShop || (roles.includes('MERCHANT') && !isShopApproved)) {
+        navigate('/merchant/status');
         return;
       }
-      navigate('/register/merchant/shop');
-      return;
+      if (!isShopApproved && !roles.includes('MERCHANT')) {
+        navigate('/register/merchant/shop');
+        return;
+      }
     }
     setTargetRole(role);
     setShowConfirmModal(true);
@@ -261,10 +269,18 @@ export const ModeSwitchPage: React.FC = () => {
                     Vous utilisez actuellement cet espace
                   </p>
                 </div>
-              ) : hasPendingShop ? (
-                <div className="bg-[#fef9c3] border border-[#fde047] text-[#854d0e] px-[18px] py-[12px] rounded-[14px] text-[13px] font-medium flex items-center gap-2">
-                  <span>Boutique en attente de validation</span>
-                </div>
+              ) : hasPendingOrRejectedShop ? (
+                <button
+                  type="button"
+                  onClick={() => navigate('/merchant/status')}
+                  className="bg-[#fef9c3] hover:bg-[#fef08a] border border-[#fde047] text-[#854d0e] px-[18px] py-[12px] rounded-[14px] text-[13px] font-medium flex items-center gap-2 cursor-pointer transition-colors"
+                >
+                  <span>
+                    {shopStatus === 'REJECTED'
+                      ? 'Dossier refusé · Voir les détails'
+                      : 'Boutique en attente de validation · Voir le suivi'}
+                  </span>
+                </button>
               ) : (
                 <button
                   type="button"

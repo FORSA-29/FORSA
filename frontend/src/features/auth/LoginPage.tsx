@@ -451,18 +451,14 @@ export const LoginPage: React.FC = () => {
     setIsSuccess(true);
     setErrorMessage(null);
 
-    // Mettre à jour activeMode en local pour synchronisation immédiate
-    const targetMode =
-      role === 'MERCHANT'
-        ? 'merchant'
-        : user.roles?.includes('MERCHANT') && !user.roles?.includes('CUSTOMER')
-        ? 'merchant'
-        : 'customer';
-    const effectiveRole = targetMode === 'merchant' ? 'MERCHANT' : role;
+    // Respecter l'espace choisi par l'utilisateur lors de la connexion
+    const targetMode: 'customer' | 'merchant' = role === 'MERCHANT' ? 'merchant' : 'customer';
+    const effectiveRole: 'CUSTOMER' | 'MERCHANT' = targetMode === 'merchant' ? 'MERCHANT' : 'CUSTOMER';
     const updatedUser: AuthUser = {
       ...user,
       activeMode: targetMode,
     };
+    localStorage.setItem('forsa_active_mode', targetMode);
     setStoredUser(updatedUser);
 
     // Prévenir le backend du changement de mode actif

@@ -200,6 +200,9 @@ export function logoutLocally(): void {
   setAccessToken(null);
   setStoredRefreshToken(null);
   setStoredUser(null);
+  try {
+    localStorage.removeItem('forsa_active_mode');
+  } catch {}
 }
 
 /**
