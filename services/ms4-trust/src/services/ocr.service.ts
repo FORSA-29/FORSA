@@ -1,7 +1,7 @@
 import fs from 'fs/promises';
 import path from 'path';
 import axios from 'axios';
-import Tesseract from 'tesseract.js';
+import { createWorker, Worker } from 'tesseract.js';
 import { logger } from '@forsa/common';
 import { config } from '../config/env';
 
@@ -30,6 +30,30 @@ const MONTH_MAP: Record<string, number> = {
   nov: 11, novembre: 11, november: 11,
   dec: 12, decembre: 12, décembre: 12, december: 12,
 };
+
+let sharedWorkerPromise: Promise<Worker> | null = null;
+
+async function getOcrWorker(): Promise<Worker> {
+  if (!sharedWorkerPromise) {
+    sharedWorkerPromise = createWorker('fra+eng').catch((err) => {
+      sharedWorkerPromise = null;
+      throw err;
+    });
+  }
+  return sharedWorkerPromise;
+}
+
+export async function terminateOcrWorker(): Promise<void> {
+  if (!sharedWorkerPromise) return;
+  try {
+    const worker = await sharedWorkerPromise;
+    await worker.terminate();
+  } catch {
+    // ignore cleanup error
+  } finally {
+    sharedWorkerPromise = null;
+  }
+}
 
 function isValidCalendarDate(year: number, month: number, day: number): boolean {
   if (month < 1 || month > 12 || day < 1 || day > 31 || year < 2000 || year > 2100) {
@@ -65,12 +89,10 @@ export function normalizeTypedDate(input: string): string {
   const trimmed = (input || '').trim();
   if (!trimmed) return '';
 
-  // Pure YYYY-MM-DD date has no timezone offset to shift
   if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
     return trimmed;
   }
 
-  // Full ISO timestamp with time/timezone -> convert to Africa/Algiers calendar day
   if (/^\d{4}-\d{2}-\d{2}[T\s]\d{2}:\d{2}/.test(trimmed)) {
     const parsed = new Date(trimmed);
     if (!Number.isNaN(parsed.getTime())) {
@@ -101,7 +123,6 @@ export function extractDateFromText(rawText: string): string | null {
   ];
 
   for (const segment of prioritized) {
-    // 1. YYYY-MM-DD or YYYY/MM/DD or YYYY.MM.DD
     const ymd = segment.match(/\b(20\d{2})[\/\-.](\d{1,2})[\/\-.](\d{1,2})\b/);
     if (ymd) {
       const y = Number(ymd[1]);
@@ -110,7 +131,6 @@ export function extractDateFromText(rawText: string): string | null {
       if (isValidCalendarDate(y, m, d)) return formatIsoDate(y, m, d);
     }
 
-    // 2. DD/MM/YYYY or DD-MM-YYYY or DD.MM.YYYY or DD/MM/YY
     const dmy = segment.match(/\b(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})\b/);
     if (dmy) {
       const d = Number(dmy[1]);
@@ -120,7 +140,6 @@ export function extractDateFromText(rawText: string): string | null {
       if (isValidCalendarDate(y, m, d)) return formatIsoDate(y, m, d);
     }
 
-    // 3. DD MONTH YYYY (e.g., 25 NOV 2026 / 25 novembre 2026)
     const dMonthY = segment
       .toLowerCase()
       .match(/\b(\d{1,2})\s+([a-zàâäéèêëïîôöùûüç]+)\s+(20\d{2}|\d{2})\b/i);
@@ -132,7 +151,6 @@ export function extractDateFromText(rawText: string): string | null {
       if (m && isValidCalendarDate(y, m, d)) return formatIsoDate(y, m, d);
     }
 
-    // 4. MM/YYYY or MM-YYYY (interpret as end of month)
     const my = segment.match(/\b(\d{1,2})[\/\-.](20\d{2})\b/);
     if (my) {
       const m = Number(my[1]);
@@ -202,28 +220,65 @@ export function evaluateExpiryDate(params: {
   };
 }
 
-async function fetchImageBuffer(photoUrl: string): Promise<Buffer> {
-  if (/^https?:\/\//i.test(photoUrl)) {
-    const res = await axios.get<ArrayBuffer>(photoUrl, {
+/**
+ * Resolves and fetches an offer date image safely (prevents SSRF and path traversal).
+ * - External URLs are restricted strictly to the MS2_BASE_URL origin (no redirects).
+ * - /media/... paths are resolved against MS2_BASE_URL.
+ * - Relative local filenames are restricted strictly inside config.uploadDir.
+ */
+export async function fetchImageBuffer(photoUrl: string): Promise<Buffer> {
+  const trimmed = (photoUrl || '').trim();
+  if (!trimmed) {
+    throw new Error('URL de photo vide.');
+  }
+
+  const allowedBase = new URL(config.ms2BaseUrl);
+
+  if (/^https?:\/\//i.test(trimmed)) {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== allowedBase.protocol || parsed.host !== allowedBase.host) {
+      throw new Error(
+        `Origine photo non autorisée (SSRF bloquée) : ${parsed.origin}`
+      );
+    }
+    const res = await axios.get<ArrayBuffer>(parsed.toString(), {
       responseType: 'arraybuffer',
       timeout: 8000,
+      maxRedirects: 0,
     });
     return Buffer.from(res.data);
   }
 
-  // Try local path first, otherwise resolve relative URL against MS2
-  const localCandidate = path.resolve(photoUrl.replace(/^\//, ''));
-  try {
-    return await fs.readFile(localCandidate);
-  } catch {
-    const base = config.ms2BaseUrl.replace(/\/$/, '');
-    const rel = photoUrl.startsWith('/') ? photoUrl : `/${photoUrl}`;
-    const res = await axios.get<ArrayBuffer>(`${base}${rel}`, {
+  if (trimmed.includes('..') || trimmed.includes('\\')) {
+    throw new Error('Chemin de fichier non autorisé.');
+  }
+
+  // MS2 public media path (/media/...) -> fetch over HTTP from MS2_BASE_URL
+  if (trimmed.startsWith('/media/')) {
+    const target = new URL(trimmed, allowedBase);
+    if (target.host !== allowedBase.host) {
+      throw new Error(`Origine photo non autorisée : ${target.origin}`);
+    }
+    const res = await axios.get<ArrayBuffer>(target.toString(), {
       responseType: 'arraybuffer',
       timeout: 8000,
+      maxRedirects: 0,
     });
     return Buffer.from(res.data);
   }
+
+  // Reject arbitrary absolute filesystem paths (/etc/passwd, C:\...)
+  if (path.isAbsolute(trimmed) || trimmed.startsWith('/')) {
+    throw new Error('Chemin absolu refusé pour la lecture locale.');
+  }
+
+  const baseDir = path.resolve(config.uploadDir);
+  const resolved = path.resolve(baseDir, trimmed);
+  if (!resolved.startsWith(baseDir + path.sep)) {
+    throw new Error('Chemin hors du répertoire uploads autorisé.');
+  }
+
+  return fs.readFile(resolved);
 }
 
 export class OcrService {
@@ -249,7 +304,8 @@ export class OcrService {
 
     try {
       const imageBuffer = await fetchImageBuffer(params.photoUrl);
-      const result = await Tesseract.recognize(imageBuffer, 'fra+eng');
+      const worker = await getOcrWorker();
+      const result = await worker.recognize(imageBuffer);
       const rawOcrText = result.data.text || '';
       const confidence = Math.max(0, Math.min(1, (result.data.confidence || 0) / 100));
       const extractedDate = extractDateFromText(rawOcrText);

@@ -5,6 +5,7 @@ import { resolvePublicKey } from './middleware/auth.middleware';
 import { consulRegistry } from './services/consul.service';
 import { rabbitMQService } from './messaging/rabbitmq.service';
 import { startTrustConsumers } from './messaging/handlers';
+import { terminateOcrWorker } from './services/ocr.service';
 
 const app = createApp();
 
@@ -13,12 +14,10 @@ const server = app.listen(config.port, async () => {
     `[MS4-Trust] Serveur démarré sur le port ${config.port} (Env: ${config.nodeEnv})`
   );
 
-  // Pre-warm RS256 public key if MS1 is reachable
   await resolvePublicKey().catch(() => {
     logger.warn('[MS4-Trust] Clé publique MS1 non encore disponible — chargement paresseux actif.');
   });
 
-  // Connect RabbitMQ & start consumers without crashing HTTP if broker is booting
   try {
     await rabbitMQService.connect();
     await startTrustConsumers();
@@ -35,6 +34,7 @@ const gracefulShutdown = async (signal: string) => {
   logger.info(`[MS4-Trust] Signal ${signal} reçu. Fermeture propre...`);
   await consulRegistry.deregister();
   await rabbitMQService.close();
+  await terminateOcrWorker();
   server.close(() => {
     logger.info('[MS4-Trust] Serveur HTTP arrêté.');
     process.exit(0);

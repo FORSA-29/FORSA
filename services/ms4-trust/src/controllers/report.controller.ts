@@ -12,6 +12,7 @@ import {
 import { prisma } from '../config/prisma';
 import { config } from '../config/env';
 import { publishTrustEvent } from '../messaging/rabbitmq.service';
+import { persistValidatedEvidence } from '../middleware/upload.middleware';
 import {
   MerchantSuspendedEventPayload,
   suspendMerchantInTx,
@@ -43,10 +44,12 @@ export class ReportController {
     res: Response,
     next: NextFunction
   ): Promise<void> {
+    let savedFilePath: string | null = null;
     try {
       const reporterId = req.user?.sub;
       if (!reporterId) throw new UnauthorizedError();
 
+      // 1. Validate request body BEFORE persisting any uploaded file
       const parsed = createReportSchema.safeParse(req.body);
       if (!parsed.success) {
         throw new BadRequestError(
@@ -57,7 +60,7 @@ export class ReportController {
 
       const { shopId, offerId, reservationId, reason, description } = parsed.data;
 
-      // Verify customer actually completed a pickup at this shop (decisions.md §3)
+      // 2. Verify customer pickup eligibility BEFORE persisting any uploaded file
       const eligible = await prisma.eligibleReservation.findFirst({
         where: {
           customerId: reporterId,
@@ -74,18 +77,20 @@ export class ReportController {
         );
       }
 
-      const photoUrl = req.file
-        ? `/api/reports/evidence/${req.file.filename}`
-        : null;
+      // 3. Validate magic bytes and persist file with generated safe filename
+      let photoUrl: string | null = null;
+      if (req.file?.buffer) {
+        const persisted = await persistValidatedEvidence(req.file.buffer);
+        savedFilePath = persisted.filePath;
+        photoUrl = `/api/reports/evidence/${persisted.filename}`;
+      }
 
       let pendingSuspensionEvent: MerchantSuspendedEventPayload | null = null;
 
       const { report, distinctReportsCount, merchantAutoSuspended } =
         await prisma.$transaction(async (tx) => {
-          // Serialize per-shop report creation + threshold suspension across concurrent requests
           await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${shopId}))`;
 
-          // Enforce at most 1 active OPEN report per customer per shop
           const existingOpen = await tx.report.findFirst({
             where: {
               reporterId,
@@ -115,7 +120,6 @@ export class ReportController {
             },
           });
 
-          // Count only OPEN reports from DISTINCT reporters since the last reactivation
           const lastReactivation = await tx.sanction.findFirst({
             where: { targetId: shopId, type: 'REACTIVATION' },
             orderBy: { createdAt: 'desc' },
@@ -155,7 +159,6 @@ export class ReportController {
           };
         });
 
-      // Publish RabbitMQ event only AFTER the transaction commits
       if (pendingSuspensionEvent) {
         await publishTrustEvent('merchant.suspended', pendingSuspensionEvent);
       }
@@ -167,6 +170,10 @@ export class ReportController {
         merchantAutoSuspended,
       });
     } catch (err) {
+      // Remove orphan file if transaction or downstream validation failed
+      if (savedFilePath) {
+        await fs.promises.unlink(savedFilePath).catch(() => {});
+      }
       next(err);
     }
   }
@@ -198,10 +205,15 @@ export class ReportController {
   ): Promise<void> {
     try {
       const safeName = path.basename(req.params.filename);
-      const filePath = path.join(config.uploadDir, safeName);
-      if (!fs.existsSync(filePath)) {
+      const filePath = path.resolve(config.uploadDir, safeName);
+      if (
+        !filePath.startsWith(path.resolve(config.uploadDir) + path.sep) ||
+        !fs.existsSync(filePath)
+      ) {
         throw new NotFoundError('Preuve introuvable.');
       }
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Content-Disposition', `attachment; filename="${safeName}"`);
       res.sendFile(filePath);
     } catch (err) {
       next(err);

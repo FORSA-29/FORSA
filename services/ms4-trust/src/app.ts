@@ -1,7 +1,7 @@
 import express, { Express } from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
-import { errorHandler, loggerMiddleware } from '@forsa/common';
+import { errorHandler, loggerMiddleware, ForbiddenError } from '@forsa/common';
 import { config } from './config/env';
 import { reviewRouter } from './routes/review.routes';
 import { reportRouter } from './routes/report.routes';
@@ -12,7 +12,26 @@ export function createApp(): Express {
   const app = express();
 
   app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
-  app.use(cors({ origin: config.corsOrigin }));
+  app.use(
+    cors({
+      origin: (origin, callback) => {
+        // Allow server-to-server / curl / same-origin requests with no Origin header
+        if (!origin) {
+          callback(null, true);
+          return;
+        }
+        if (
+          (!config.isProduction && config.frontendOrigins.includes('*')) ||
+          config.frontendOrigins.includes(origin)
+        ) {
+          callback(null, true);
+          return;
+        }
+        callback(new ForbiddenError(`Origine CORS non autorisée : ${origin}`));
+      },
+      credentials: true,
+    })
+  );
   app.use(express.json());
   app.use(loggerMiddleware);
 

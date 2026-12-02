@@ -41,6 +41,24 @@ const moderateReviewSchema = z.object({
   reason: z.string().trim().max(500).optional(),
 });
 
+function parsePagination(query: Request['query']) {
+  const page = Math.max(1, Number.parseInt(String(query.page || '1'), 10) || 1);
+  const limit = Math.min(
+    100,
+    Math.max(1, Number.parseInt(String(query.limit || '20'), 10) || 20)
+  );
+  return { page, limit, skip: (page - 1) * limit };
+}
+
+function buildPaginationMeta(page: number, limit: number, total: number) {
+  return {
+    page,
+    limit,
+    total,
+    totalPages: Math.max(1, Math.ceil(total / limit)),
+  };
+}
+
 export class AdminController {
   public static async getDashboard(
     _req: Request,
@@ -106,6 +124,7 @@ export class AdminController {
     next: NextFunction
   ): Promise<void> {
     try {
+      const { page, limit, skip } = parsePagination(req.query);
       const rawStatus = String(req.query.status || 'all').toUpperCase();
       let where: any = {};
       if (rawStatus === 'SUSPENDED') {
@@ -114,10 +133,15 @@ export class AdminController {
         where = { status: rawStatus as any, suspendedAt: null };
       }
 
-      const merchants = await prisma.verificationRequest.findMany({
-        where,
-        orderBy: { createdAt: 'desc' },
-      });
+      const [merchants, total] = await Promise.all([
+        prisma.verificationRequest.findMany({
+          where,
+          orderBy: { createdAt: 'desc' },
+          skip,
+          take: limit,
+        }),
+        prisma.verificationRequest.count({ where }),
+      ]);
 
       const reportCounts = await prisma.report.groupBy({
         by: ['shopId'],
@@ -133,6 +157,7 @@ export class AdminController {
           distinctReportsCount: countMap.get(m.shopId) ?? 0,
           suspensionThreshold: config.reportSuspensionThreshold,
         })),
+        pagination: buildPaginationMeta(page, limit, total),
       });
     } catch (err) {
       next(err);
@@ -401,6 +426,7 @@ export class AdminController {
     next: NextFunction
   ): Promise<void> {
     try {
+      const { page, limit, skip } = parsePagination(req.query);
       const rawStatus = String(req.query.status || 'all').toUpperCase();
       const validStatuses = ['OPEN', 'RESOLVED', 'DISMISSED', 'ARCHIVED'];
       const shopId = req.query.shopId ? String(req.query.shopId) : undefined;
@@ -413,16 +439,21 @@ export class AdminController {
         where.shopId = shopId;
       }
 
-      const reports = await prisma.report.findMany({
-        where,
-        orderBy: { createdAt: 'desc' },
-      });
+      const [reports, total] = await Promise.all([
+        prisma.report.findMany({
+          where,
+          orderBy: { createdAt: 'desc' },
+          skip,
+          take: limit,
+        }),
+        prisma.report.count({ where }),
+      ]);
 
       const shopIds = [...new Set(reports.map((r) => r.shopId))];
       const [counts, merchants] = await Promise.all([
         prisma.report.groupBy({
           by: ['shopId'],
-          where: { shopId: { in: shopIds } },
+          where: { shopId: { in: shopIds }, status: 'OPEN' },
           _count: { id: true },
         }),
         prisma.verificationRequest.findMany({
@@ -439,9 +470,10 @@ export class AdminController {
           ...r,
           shopName: shopMap.get(r.shopId)?.shopName ?? r.shopId,
           shopStatus: shopMap.get(r.shopId)?.status ?? 'UNKNOWN',
-          distinctReportsCount: countMap.get(r.shopId) ?? 1,
+          distinctReportsCount: countMap.get(r.shopId) ?? 0,
           suspensionThreshold: config.reportSuspensionThreshold,
         })),
+        pagination: buildPaginationMeta(page, limit, total),
       });
     } catch (err) {
       next(err);
@@ -510,11 +542,12 @@ export class AdminController {
   }
 
   public static async listUsers(
-    _req: Request,
+    req: Request,
     res: Response,
     next: NextFunction
   ): Promise<void> {
     try {
+      const { page, limit, skip } = parsePagination(req.query);
       const [merchants, reservations, sanctions] = await Promise.all([
         prisma.verificationRequest.findMany({ orderBy: { createdAt: 'desc' } }),
         prisma.eligibleReservation.findMany({ orderBy: { createdAt: 'desc' } }),
@@ -553,7 +586,11 @@ export class AdminController {
         }
       }
 
-      res.json({ users: [...usersMap.values()] });
+      const allUsers = [...usersMap.values()];
+      res.json({
+        users: allUsers.slice(skip, skip + limit),
+        pagination: buildPaginationMeta(page, limit, allUsers.length),
+      });
     } catch (err) {
       next(err);
     }
@@ -769,16 +806,25 @@ export class AdminController {
   }
 
   public static async listOffersForModeration(
-    _req: Request,
+    req: Request,
     res: Response,
     next: NextFunction
   ): Promise<void> {
     try {
-      const dateChecks = await prisma.dateCheck.findMany({
-        orderBy: { createdAt: 'desc' },
-      });
+      const { page, limit, skip } = parsePagination(req.query);
+      const [dateChecks, total] = await Promise.all([
+        prisma.dateCheck.findMany({
+          orderBy: { createdAt: 'desc' },
+          skip,
+          take: limit,
+        }),
+        prisma.dateCheck.count(),
+      ]);
 
-      res.json({ offers: dateChecks });
+      res.json({
+        offers: dateChecks,
+        pagination: buildPaginationMeta(page, limit, total),
+      });
     } catch (err) {
       next(err);
     }
@@ -822,13 +868,23 @@ export class AdminController {
     next: NextFunction
   ): Promise<void> {
     try {
+      const { page, limit, skip } = parsePagination(req.query);
       const shopId = req.query.shopId ? String(req.query.shopId) : undefined;
-      const reviews = await prisma.review.findMany({
-        where: shopId ? { shopId } : {},
-        orderBy: { createdAt: 'desc' },
-      });
+      const where = shopId ? { shopId } : {};
+      const [reviews, total] = await Promise.all([
+        prisma.review.findMany({
+          where,
+          orderBy: { createdAt: 'desc' },
+          skip,
+          take: limit,
+        }),
+        prisma.review.count({ where }),
+      ]);
 
-      res.json({ reviews });
+      res.json({
+        reviews,
+        pagination: buildPaginationMeta(page, limit, total),
+      });
     } catch (err) {
       next(err);
     }
@@ -900,6 +956,7 @@ export class AdminController {
     next: NextFunction
   ): Promise<void> {
     try {
+      const { page, limit, skip } = parsePagination(req.query);
       const rawStatus = String(req.query.status || 'manual').toLowerCase();
       let statusFilter: any = undefined;
 
@@ -909,12 +966,21 @@ export class AdminController {
       else if (rawStatus === 'rejected') statusFilter = 'REJECTED';
       else if (rawStatus === 'auto') statusFilter = 'AUTO_DECIDED';
 
-      const dateChecks = await prisma.dateCheck.findMany({
-        where: statusFilter ? { status: statusFilter } : {},
-        orderBy: { createdAt: 'desc' },
-      });
+      const where = statusFilter ? { status: statusFilter } : {};
+      const [dateChecks, total] = await Promise.all([
+        prisma.dateCheck.findMany({
+          where,
+          orderBy: { createdAt: 'desc' },
+          skip,
+          take: limit,
+        }),
+        prisma.dateCheck.count({ where }),
+      ]);
 
-      res.json({ dateChecks });
+      res.json({
+        dateChecks,
+        pagination: buildPaginationMeta(page, limit, total),
+      });
     } catch (err) {
       next(err);
     }

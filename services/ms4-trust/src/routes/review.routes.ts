@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { authenticate, requireRole } from '../middleware/auth.middleware';
+import { reviewRateLimiter } from '../middleware/rateLimit.middleware';
 import { ReviewController } from '../controllers/review.controller';
 
 export const reviewRouter = Router();
@@ -13,4 +14,10 @@ reviewRouter.get(
   ReviewController.getMyShopReviews
 );
 reviewRouter.get('/eligibility', authenticate, ReviewController.checkEligibility);
-reviewRouter.post('/', authenticate, requireRole('CUSTOMER'), ReviewController.createReview);
+reviewRouter.post(
+  '/',
+  reviewRateLimiter,
+  authenticate,
+  requireRole('CUSTOMER'),
+  ReviewController.createReview
+);
