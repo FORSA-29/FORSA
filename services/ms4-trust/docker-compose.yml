@@ -1,0 +1,50 @@
+services:
+  ms4-postgres:
+    image: postgres:16-alpine
+    container_name: forsa-ms4-postgres
+    restart: always
+    environment:
+      POSTGRES_USER: forsa_user
+      POSTGRES_PASSWORD: forsa_secret_ms4
+      POSTGRES_DB: forsa_trust
+    ports:
+      - "5435:5432"
+    volumes:
+      - ms4_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U forsa_user -d forsa_trust"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  ms4-trust:
+    build:
+      context: ../..
+      dockerfile: services/ms4-trust/Dockerfile
+    container_name: forsa-ms4-trust
+    restart: unless-stopped
+    depends_on:
+      ms4-postgres:
+        condition: service_healthy
+    ports:
+      - "3004:3004"
+    environment:
+      PORT: 3004
+      NODE_ENV: production
+      SERVICE_NAME: ms4-trust
+      DATABASE_URL: postgresql://forsa_user:forsa_secret_ms4@ms4-postgres:5432/forsa_trust?schema=public
+      RABBITMQ_URL: amqp://forsa_user:forsa_password@10.0.0.10:5672
+      CONSUL_HOST: 10.0.0.10
+      CONSUL_PORT: 8500
+      SERVICE_HOST: 10.0.0.14
+      MS1_PUBLIC_KEY_URL: http://10.0.0.11:3001/api/auth/public-key
+      MS1_BASE_URL: http://10.0.0.11:3001
+      MS2_BASE_URL: http://10.0.0.12:3002
+      INTERNAL_API_KEY: forsa_internal_secret_key_2026
+      UPLOAD_DIR: /app/uploads/reports
+    volumes:
+      - ms4_reports_data:/app/uploads/reports
+
+volumes:
+  ms4_postgres_data:
+  ms4_reports_data:

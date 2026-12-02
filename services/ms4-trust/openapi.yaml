@@ -1,0 +1,296 @@
+openapi: 3.0.3
+info:
+  title: FORSA MS4 — Trust, Moderation & OCR API
+  version: 1.0.0
+  description: Microservice de confiance, modération, signalements (seuil 5), avis vérifiés et vérification OCR des dates de péremption.
+servers:
+  - url: http://localhost:3004
+    description: Local MS4 server
+paths:
+  /health:
+    get:
+      summary: Healthcheck Consul & Docker
+      responses:
+        '200':
+          description: Service healthy
+  /api/reviews:
+    get:
+      summary: Lister les avis d'une boutique
+      parameters:
+        - in: query
+          name: shopId
+          required: true
+          schema: { type: string }
+        - in: query
+          name: page
+          schema: { type: integer, default: 1 }
+        - in: query
+          name: limit
+          schema: { type: integer, default: 10 }
+      responses:
+        '200':
+          description: Liste paginée + note moyenne
+    post:
+      summary: Publier un avis vérifié (retrait effectué requis)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [shopId, rating]
+              properties:
+                shopId: { type: string }
+                offerId: { type: string }
+                reservationId: { type: string }
+                rating: { type: integer, minimum: 1, maximum: 5 }
+                comment: { type: string }
+      responses:
+        '201':
+          description: Avis publié et note boutique recalculée
+        '403':
+          description: Aucun retrait validé trouvé
+  /api/reviews/mine:
+    get:
+      summary: Lister les avis publiés par le client connecté
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Avis du client
+  /api/reviews/merchant/mine:
+    get:
+      summary: Lister les avis reçus par la boutique du commerçant connecté
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Avis reçus + répartition par étoiles
+  /api/reviews/eligibility:
+    get:
+      summary: Vérifier si l'utilisateur peut noter ou signaler la boutique
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: query
+          name: shopId
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Statut d'éligibilité
+  /api/reports:
+    post:
+      summary: Signaler une anomalie chez un commerçant (seuil auto-suspension = 5)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [shopId, reason, description]
+              properties:
+                shopId: { type: string }
+                offerId: { type: string }
+                reservationId: { type: string }
+                reason:
+                  type: string
+                  enum: [EXPIRED_PRODUCT, SPOILED_FOOD, SHOP_CLOSED, WRONG_QUANTITY, HYGIENE_ISSUE, MISLEADING_OFFER, OTHER]
+                description: { type: string }
+                photo: { type: string, format: binary }
+      responses:
+        '201':
+          description: Signalement enregistré (déclenche merchant.suspended au 5e client distinct)
+  /api/reports/mine:
+    get:
+      summary: Lister mes signalements
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Liste des signalements du client
+  /api/admin/dashboard:
+    get:
+      summary: KPIs et journal de modération (ADMIN)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Dashboard modération
+  /api/admin/merchants:
+    get:
+      summary: Lister les dossiers commerçants (ADMIN)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: query
+          name: status
+          schema: { type: string, enum: [pending, approved, rejected, suspended, all] }
+      responses:
+        '200':
+          description: Dossiers de vérification
+  /api/admin/merchants/{id}:
+    get:
+      summary: Détail complet d'un commerçant (dossier, note, signalements, sanctions, logs) (ADMIN)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Détail du commerçant
+  /api/admin/merchants/{id}/documents:
+    get:
+      summary: Consulter les 3 justificatifs légaux d'une boutique (ADMIN)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Liste des documents légaux
+  /api/admin/merchants/{id}/approve:
+    post:
+      summary: Approuver un commerçant (ADMIN)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Commerçant approuvé
+  /api/admin/merchants/{id}/reject:
+    post:
+      summary: Rejeter un commerçant avec motif (ADMIN)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Commerçant rejeté
+  /api/admin/offers:
+    get:
+      summary: Lister les offres en modération / contrôle date (ADMIN)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Offres soumises à modération
+  /api/admin/offers/{id}/moderate:
+    post:
+      summary: Approuver ou refuser une offre (409 si date expirée) (ADMIN)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Décision enregistrée
+        '409':
+          description: Date de péremption déjà expirée
+  /api/admin/users:
+    get:
+      summary: Lister les utilisateurs / comptes synchronisés et sanctions actives (ADMIN)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Liste des comptes
+  /api/admin/reports:
+    get:
+      summary: Lister tous les signalements (ADMIN)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Signalements
+  /api/admin/reports/{id}/resolve:
+    post:
+      summary: Résoudre ou classer un signalement (ADMIN)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Signalement mis à jour
+  /api/admin/reviews:
+    get:
+      summary: Lister les avis pour modération (ADMIN)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Liste des avis
+  /api/admin/reviews/{id}:
+    delete:
+      summary: Supprimer un avis inapproprié et recalculer la note boutique (ADMIN)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Avis supprimé
+  /api/admin/accounts/{id}/suspend:
+    post:
+      summary: Suspendre manuellement un commerçant/compte (ADMIN)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Compte suspendu
+  /api/admin/accounts/{id}/reactivate:
+    post:
+      summary: Réactiver un commerçant ou compte suspendu (ADMIN)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Compte réactivé
+  /api/admin/date-checks:
+    get:
+      summary: File de vérification OCR des dates de péremption (ADMIN)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: query
+          name: status
+          schema: { type: string, enum: [manual, pending, approved, rejected, auto, all] }
+      responses:
+        '200':
+          description: Vérifications OCR
+  /api/admin/date-checks/{id}/decide:
+    post:
+      summary: Valider ou refuser manuellement une date OCR incertaine (409 si date expirée) (ADMIN)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Décision enregistrée et événement publié
+        '409':
+          description: Impossible d'approuver une date déjà expirée
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

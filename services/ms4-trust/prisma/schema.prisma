@@ -1,0 +1,208 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum VerificationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  SUSPENDED
+}
+
+enum ReportReason {
+  EXPIRED_PRODUCT
+  SPOILED_FOOD
+  SHOP_CLOSED
+  WRONG_QUANTITY
+  HYGIENE_ISSUE
+  MISLEADING_OFFER
+  OTHER
+}
+
+enum ReportStatus {
+  OPEN
+  RESOLVED
+  DISMISSED
+}
+
+enum SanctionType {
+  MERCHANT_SUSPENSION
+  ACCOUNT_SUSPENSION
+  REACTIVATION
+}
+
+enum DateCheckResult {
+  PENDING
+  MATCH
+  MISMATCH
+  UNCERTAIN
+  EXPIRED_DATE
+}
+
+enum DateCheckStatus {
+  PENDING
+  AUTO_DECIDED
+  MANUAL_REVIEW
+  APPROVED
+  REJECTED
+}
+
+model VerificationRequest {
+  id              String             @id @default(uuid())
+  shopId          String             @unique
+  userId          String
+  shopName        String
+  address         String?
+  latitude        Float?
+  longitude       Float?
+  phone           String?
+  documents       Json               @default("[]")
+  documentsCount  Int                @default(0)
+  status          VerificationStatus @default(PENDING)
+  rejectionReason String?
+  decidedBy       String?
+  decidedAt       DateTime?
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+
+  @@index([status])
+  @@index([userId])
+  @@map("verification_requests")
+}
+
+model Report {
+  id             String       @id @default(uuid())
+  shopId         String
+  offerId        String?
+  reservationId  String?
+  reporterId     String
+  reporterEmail  String?
+  reporterName   String?
+  reason         ReportReason
+  description    String
+  photoUrl       String?
+  status         ReportStatus @default(OPEN)
+  resolutionNote String?
+  resolvedBy     String?
+  resolvedAt     DateTime?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@unique([reporterId, shopId])
+  @@index([shopId, status])
+  @@index([reporterId])
+  @@map("reports")
+}
+
+model Sanction {
+  id          String       @id @default(uuid())
+  targetType  String       // "SHOP" | "ACCOUNT"
+  targetId    String       // shopId or userId
+  userId      String?
+  type        SanctionType
+  reason      String
+  automatic   Boolean      @default(false)
+  reportCount Int?
+  issuedBy    String       // adminId or "SYSTEM"
+  active      Boolean      @default(true)
+  liftedBy    String?
+  liftedAt    DateTime?
+  createdAt   DateTime     @default(now())
+
+  @@index([targetId, active])
+  @@map("sanctions")
+}
+
+model ModerationLog {
+  id         String   @id @default(uuid())
+  actorId    String   // admin userId or "SYSTEM"
+  actorRole  String   @default("ADMIN")
+  action     String   // MERCHANT_APPROVED, MERCHANT_REJECTED, MERCHANT_SUSPENDED, MERCHANT_REACTIVATED, REPORT_RESOLVED, OCR_APPROVED, OCR_REJECTED
+  targetType String   // SHOP, REPORT, DATE_CHECK, ACCOUNT
+  targetId   String
+  reason     String?
+  metadata   Json?
+  createdAt  DateTime @default(now())
+
+  @@index([targetType, targetId])
+  @@index([createdAt])
+  @@map("moderation_logs")
+}
+
+model DateCheck {
+  id            String          @id @default(uuid())
+  offerId       String          @unique
+  shopId        String
+  title         String?
+  typedDate     String
+  photoUrl      String
+  extractedDate String?
+  rawOcrText    String?
+  confidence    Float?
+  result        DateCheckResult @default(PENDING)
+  status        DateCheckStatus @default(PENDING)
+  decidedBy     String?
+  decisionNote  String?
+  decidedAt     DateTime?
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  @@index([status])
+  @@index([shopId])
+  @@map("date_checks")
+}
+
+model Review {
+  id            String   @id @default(uuid())
+  reservationId String   @unique
+  customerId    String
+  customerName  String?
+  shopId        String
+  offerId       String?
+  rating        Int
+  comment       String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([shopId, createdAt])
+  @@index([customerId])
+  @@map("reviews")
+}
+
+model EligibleReservation {
+  reservationId String    @id
+  customerId    String
+  customerEmail String?
+  customerName  String?
+  shopId        String
+  offerId       String
+  pickedUp      Boolean   @default(false)
+  completedAt   DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([customerId, shopId, pickedUp])
+  @@map("eligible_reservations")
+}
+
+model ShopRating {
+  shopId        String   @id
+  averageRating Float    @default(0)
+  totalReviews  Int      @default(0)
+  updatedAt     DateTime @updatedAt
+
+  @@map("shop_ratings")
+}
+
+model ProcessedEvent {
+  eventId     String   @id
+  eventType   String
+  processedAt DateTime @default(now())
+
+  @@map("processed_events")
+}
