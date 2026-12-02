@@ -58,9 +58,11 @@ export class AdminController {
         recentLogs,
         reportGroups,
       ] = await Promise.all([
-        prisma.verificationRequest.count({ where: { status: 'PENDING' } }),
-        prisma.verificationRequest.count({ where: { status: 'APPROVED' } }),
-        prisma.verificationRequest.count({ where: { status: 'SUSPENDED' } }),
+        prisma.verificationRequest.count({ where: { status: 'PENDING', suspendedAt: null } }),
+        prisma.verificationRequest.count({ where: { status: 'APPROVED', suspendedAt: null } }),
+        prisma.verificationRequest.count({
+          where: { OR: [{ suspendedAt: { not: null } }, { status: 'SUSPENDED' }] },
+        }),
         prisma.report.count({ where: { status: 'OPEN' } }),
         prisma.dateCheck.count({ where: { status: 'MANUAL_REVIEW' } }),
         prisma.review.count(),
@@ -70,6 +72,7 @@ export class AdminController {
         }),
         prisma.report.groupBy({
           by: ['shopId'],
+          where: { status: 'OPEN' },
           _count: { id: true },
           orderBy: { _count: { id: 'desc' } },
           take: 10,
@@ -104,10 +107,12 @@ export class AdminController {
   ): Promise<void> {
     try {
       const rawStatus = String(req.query.status || 'all').toUpperCase();
-      const validStatuses = ['PENDING', 'APPROVED', 'REJECTED', 'SUSPENDED'];
-      const where = validStatuses.includes(rawStatus)
-        ? { status: rawStatus as any }
-        : {};
+      let where: any = {};
+      if (rawStatus === 'SUSPENDED') {
+        where = { OR: [{ suspendedAt: { not: null } }, { status: 'SUSPENDED' }] };
+      } else if (['PENDING', 'APPROVED', 'REJECTED'].includes(rawStatus)) {
+        where = { status: rawStatus as any, suspendedAt: null };
+      }
 
       const merchants = await prisma.verificationRequest.findMany({
         where,
@@ -116,7 +121,7 @@ export class AdminController {
 
       const reportCounts = await prisma.report.groupBy({
         by: ['shopId'],
-        where: { shopId: { in: merchants.map((m) => m.shopId) } },
+        where: { shopId: { in: merchants.map((m) => m.shopId) }, status: 'OPEN' },
         _count: { id: true },
       });
       const countMap = new Map(reportCounts.map((r) => [r.shopId, r._count.id]));
@@ -124,6 +129,7 @@ export class AdminController {
       res.json({
         merchants: merchants.map((m) => ({
           ...m,
+          isSuspended: Boolean(m.suspendedAt || m.status === 'SUSPENDED'),
           distinctReportsCount: countMap.get(m.shopId) ?? 0,
           suspensionThreshold: config.reportSuspensionThreshold,
         })),
@@ -279,6 +285,12 @@ export class AdminController {
         throw new NotFoundError('Dossier commerçant introuvable.');
       }
 
+      if (existing.suspendedAt || existing.status !== 'PENDING') {
+        throw new ConflictError(
+          'Seul un dossier en attente (PENDING) non suspendu peut être approuvé.'
+        );
+      }
+
       const now = new Date();
       const updated = await prisma.verificationRequest.update({
         where: { shopId },
@@ -340,6 +352,12 @@ export class AdminController {
         throw new NotFoundError('Dossier commerçant introuvable.');
       }
 
+      if (existing.suspendedAt || existing.status !== 'PENDING') {
+        throw new ConflictError(
+          'Seul un dossier en attente (PENDING) non suspendu peut être rejeté.'
+        );
+      }
+
       const now = new Date();
       const updated = await prisma.verificationRequest.update({
         where: { shopId },
@@ -384,7 +402,7 @@ export class AdminController {
   ): Promise<void> {
     try {
       const rawStatus = String(req.query.status || 'all').toUpperCase();
-      const validStatuses = ['OPEN', 'RESOLVED', 'DISMISSED'];
+      const validStatuses = ['OPEN', 'RESOLVED', 'DISMISSED', 'ARCHIVED'];
       const shopId = req.query.shopId ? String(req.query.shopId) : undefined;
 
       const where: any = {};
@@ -455,6 +473,12 @@ export class AdminController {
         throw new NotFoundError('Signalement introuvable.');
       }
 
+      if (report.status !== 'OPEN') {
+        throw new ConflictError(
+          `Ce signalement a déjà été traité (statut actuel : ${report.status}).`
+        );
+      }
+
       const updated = await prisma.report.update({
         where: { id: report.id },
         data: {
@@ -501,13 +525,15 @@ export class AdminController {
       const usersMap = new Map<string, any>();
 
       for (const m of merchants) {
+        const isSuspended = Boolean(m.suspendedAt || m.status === 'SUSPENDED');
         usersMap.set(m.userId, {
           userId: m.userId,
           role: 'MERCHANT',
           shopId: m.shopId,
           name: m.shopName,
           email: null,
-          status: m.status,
+          status: isSuspended ? 'SUSPENDED' : m.status,
+          suspendedAt: m.suspendedAt ?? null,
           activeSanction: activeSanctionMap.get(m.shopId) ?? activeSanctionMap.get(m.userId) ?? null,
         });
       }
@@ -631,6 +657,13 @@ export class AdminController {
 
       const now = new Date();
       if (!existing) {
+        const activeSanction = await prisma.sanction.findFirst({
+          where: { targetId, active: true },
+        });
+        if (!activeSanction) {
+          throw new ConflictError('Ce compte utilisateur n’est pas actuellement suspendu.');
+        }
+
         await prisma.sanction.updateMany({
           where: { targetId, active: true },
           data: { active: false, liftedBy: adminId, liftedAt: now },
@@ -648,13 +681,29 @@ export class AdminController {
         return;
       }
 
+      if (!existing.suspendedAt && existing.status !== 'SUSPENDED') {
+        throw new ConflictError('Cette boutique n’est pas actuellement suspendue.');
+      }
+
       const updated = await prisma.verificationRequest.update({
         where: { shopId: existing.shopId },
         data: {
-          status: 'APPROVED',
-          rejectionReason: null,
+          status: existing.status === 'SUSPENDED' ? 'APPROVED' : existing.status,
+          suspendedAt: null,
+          suspensionReason: null,
           decidedBy: adminId,
           decidedAt: now,
+        },
+      });
+
+      // Archive existing OPEN reports so the 5-report counter restarts after reactivation
+      await prisma.report.updateMany({
+        where: { shopId: existing.shopId, status: 'OPEN' },
+        data: {
+          status: 'ARCHIVED',
+          resolvedBy: adminId,
+          resolvedAt: now,
+          resolutionNote: 'Archivé automatiquement suite à la réactivation de la boutique.',
         },
       });
 

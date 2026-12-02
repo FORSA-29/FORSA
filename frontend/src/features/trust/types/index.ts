@@ -9,7 +9,7 @@ export type ReportReason =
   | 'MISLEADING_OFFER'
   | 'OTHER';
 
-export type ReportStatus = 'OPEN' | 'RESOLVED' | 'DISMISSED';
+export type ReportStatus = 'OPEN' | 'RESOLVED' | 'DISMISSED' | 'ARCHIVED';
 
 export type DateCheckResult = 'PENDING' | 'MATCH' | 'MISMATCH' | 'UNCERTAIN' | 'EXPIRED_DATE';
 export type DateCheckStatus = 'PENDING' | 'AUTO_DECIDED' | 'MANUAL_REVIEW' | 'APPROVED' | 'REJECTED';
@@ -64,6 +64,9 @@ export interface MerchantDossier {
   documentsCount: number;
   status: VerificationStatus;
   rejectionReason?: string | null;
+  suspendedAt?: string | null;
+  suspensionReason?: string | null;
+  isSuspended?: boolean;
   distinctReportsCount: number;
   suspensionThreshold: number;
   createdAt: string;

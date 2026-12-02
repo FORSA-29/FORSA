@@ -204,8 +204,30 @@ jest.mock('../../src/config/prisma', () => ({
         store.reports[idx] = { ...store.reports[idx], ...data, updatedAt: new Date() };
         return store.reports[idx];
       }),
+      updateMany: jest.fn(async ({ where, data }: any) => {
+        let count = 0;
+        for (const r of store.reports) {
+          if (
+            (!where?.shopId || r.shopId === where.shopId) &&
+            (!where?.status || r.status === where.status)
+          ) {
+            Object.assign(r, data);
+            count++;
+          }
+        }
+        return { count };
+      }),
     },
     sanction: {
+      findFirst: jest.fn(async ({ where }: any = {}) => {
+        return (
+          store.sanctions.find((s) => {
+            if (where?.targetId && s.targetId !== where.targetId) return false;
+            if (where?.active !== undefined && s.active !== where.active) return false;
+            return true;
+          }) ?? null
+        );
+      }),
       findMany: jest.fn(async ({ where }: any = {}) => {
         return store.sanctions.filter((s) => {
           if (where?.targetId && s.targetId !== where.targetId) return false;
@@ -438,7 +460,41 @@ describe('MS4 Trust & Moderation API Integration', () => {
     expect(fifthRes.status).toBe(201);
     expect(fifthRes.body.distinctReportsCount).toBe(5);
     expect(fifthRes.body.merchantAutoSuspended).toBe(true);
-    expect(store.verificationRequests.get('shop-1').status).toBe('SUSPENDED');
+    expect(store.verificationRequests.get('shop-1').suspendedAt).toBeTruthy();
+    expect(store.verificationRequests.get('shop-1').suspensionReason).toBe(
+      'THRESHOLD_EXCEEDED_5_REPORTS'
+    );
+    // Verification status must NOT be overwritten with SUSPENDED, nor rejectionReason
+    expect(store.verificationRequests.get('shop-1').status).toBe('PENDING');
+    expect(store.verificationRequests.get('shop-1').rejectionReason).toBeUndefined();
+
+    // Admin must NOT un-suspend by approving -> 409 Conflict
+    const adminToken = signToken({ sub: 'admin-1', email: 'admin@forsa.dz', role: 'ADMIN' });
+    const approveSuspended = await request(app)
+      .post('/api/admin/merchants/shop-1/approve')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(approveSuspended.status).toBe(409);
+
+    // Reactivating suspended shop clears suspendedAt and archives OPEN reports
+    const reactivateRes = await request(app)
+      .post('/api/admin/accounts/shop-1/reactivate')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(reactivateRes.status).toBe(200);
+    expect(store.verificationRequests.get('shop-1').suspendedAt).toBeNull();
+    expect(store.reports.every((r) => r.status === 'ARCHIVED')).toBe(true);
+
+    // Reactivating non-suspended shop -> 409 Conflict
+    const reactivateAgain = await request(app)
+      .post('/api/admin/accounts/shop-1/reactivate')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(reactivateAgain.status).toBe(409);
+
+    // Resolving an already-archived report -> 409 Conflict
+    const resolveArchived = await request(app)
+      .post(`/api/admin/reports/${store.reports[0].id}/resolve`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ status: 'RESOLVED' });
+    expect(resolveArchived.status).toBe(409);
 
     const suspendedEvent = publishedEvents.find((e) => e.routingKey === 'merchant.suspended');
     expect(suspendedEvent).toBeDefined();

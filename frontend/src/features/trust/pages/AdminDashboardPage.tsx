@@ -328,7 +328,11 @@ export const AdminDashboardPage: React.FC = () => {
                         <h3 className="text-base font-bold text-[#0B2C25]">
                           {m.shopName}
                         </h3>
-                        <StatusBadge status={m.status} />
+                        <StatusBadge
+                          status={
+                            m.isSuspended || m.suspendedAt ? 'SUSPENDED' : m.status
+                          }
+                        />
                         <span className="text-xs px-2.5 py-0.5 rounded-full bg-gray-100 text-[#0B2C25]/75">
                           Signalements : {m.distinctReportsCount}/{m.suspensionThreshold}
                         </span>
@@ -357,7 +361,7 @@ export const AdminDashboardPage: React.FC = () => {
                         Justificatifs ({m.documentsCount})
                       </button>
 
-                      {m.status === 'PENDING' && (
+                      {m.status === 'PENDING' && !m.suspendedAt && (
                         <>
                           <button
                             type="button"
@@ -378,23 +382,23 @@ export const AdminDashboardPage: React.FC = () => {
                         </>
                       )}
 
-                      {(m.status === 'APPROVED' || m.status === 'SUSPENDED') && (
+                      {(m.status === 'APPROVED' || m.suspendedAt || m.status === 'SUSPENDED') && (
                         <button
                           type="button"
                           onClick={() =>
                             void handleSuspendOrReactivate(
                               m.shopId,
-                              m.status === 'SUSPENDED',
+                              Boolean(m.suspendedAt || m.status === 'SUSPENDED'),
                               m.shopName
                             )
                           }
                           className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold ${
-                            m.status === 'SUSPENDED'
+                            m.suspendedAt || m.status === 'SUSPENDED'
                               ? 'bg-[#84B140] text-white'
                               : 'bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100'
                           }`}
                         >
-                          {m.status === 'SUSPENDED' ? (
+                          {m.suspendedAt || m.status === 'SUSPENDED' ? (
                             <>
                               <RotateCcw className="w-3.5 h-3.5" />
                               Réactiver

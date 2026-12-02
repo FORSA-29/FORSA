@@ -28,6 +28,7 @@ enum ReportStatus {
   OPEN
   RESOLVED
   DISMISSED
+  ARCHIVED
 }
 
 enum SanctionType {
@@ -53,24 +54,27 @@ enum DateCheckStatus {
 }
 
 model VerificationRequest {
-  id              String             @id @default(uuid())
-  shopId          String             @unique
-  userId          String
-  shopName        String
-  address         String?
-  latitude        Float?
-  longitude       Float?
-  phone           String?
-  documents       Json               @default("[]")
-  documentsCount  Int                @default(0)
-  status          VerificationStatus @default(PENDING)
-  rejectionReason String?
-  decidedBy       String?
-  decidedAt       DateTime?
-  createdAt       DateTime           @default(now())
-  updatedAt       DateTime           @updatedAt
+  id               String             @id @default(uuid())
+  shopId           String             @unique
+  userId           String
+  shopName         String
+  address          String?
+  latitude         Float?
+  longitude        Float?
+  phone            String?
+  documents        Json               @default("[]")
+  documentsCount   Int                @default(0)
+  status           VerificationStatus @default(PENDING)
+  rejectionReason  String?
+  suspendedAt      DateTime?
+  suspensionReason String?
+  decidedBy        String?
+  decidedAt        DateTime?
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
 
   @@index([status])
+  @@index([suspendedAt])
   @@index([userId])
   @@map("verification_requests")
 }

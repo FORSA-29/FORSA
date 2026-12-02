@@ -28,12 +28,12 @@ export async function suspendMerchant(
     where: { shopId: input.shopId },
   });
 
-  if (existing?.status === 'SUSPENDED') {
+  if (existing?.suspendedAt || existing?.status === 'SUSPENDED') {
     return {
       alreadySuspended: true,
       shopId: input.shopId,
       userId: existing.userId,
-      suspendedAt: (existing.decidedAt ?? new Date()).toISOString(),
+      suspendedAt: (existing.suspendedAt ?? existing.decidedAt ?? new Date()).toISOString(),
     };
   }
 
@@ -43,8 +43,8 @@ export async function suspendMerchant(
   const updated = await prisma.verificationRequest.upsert({
     where: { shopId: input.shopId },
     update: {
-      status: 'SUSPENDED',
-      rejectionReason: input.reason,
+      suspendedAt: now,
+      suspensionReason: input.reason,
       decidedBy: input.actorId,
       decidedAt: now,
     },
@@ -52,8 +52,9 @@ export async function suspendMerchant(
       shopId: input.shopId,
       userId,
       shopName: 'Boutique suspendue',
-      status: 'SUSPENDED',
-      rejectionReason: input.reason,
+      status: 'APPROVED',
+      suspendedAt: now,
+      suspensionReason: input.reason,
       decidedBy: input.actorId,
       decidedAt: now,
     },
