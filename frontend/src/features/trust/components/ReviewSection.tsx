@@ -211,11 +211,11 @@ export const ReviewSection: React.FC<ReviewSectionProps> = ({
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5">
                   <div className="w-8 h-8 rounded-full bg-[#0B2C25] text-white text-xs font-bold flex items-center justify-center">
-                    {(rev.customerName || 'C').charAt(0).toUpperCase()}
+                    {(rev.displayName || rev.customerName || 'C').charAt(0).toUpperCase()}
                   </div>
                   <div>
                     <p className="text-sm font-semibold text-[#0B2C25]">
-                      {rev.customerName || 'Client FORSA'}
+                      {rev.displayName || rev.customerName || 'Client FORSA'}
                     </p>
                     <p className="text-[11px] text-[#78847F]">
                       {new Date(rev.createdAt).toLocaleDateString('fr-FR')} · Achat vérifié

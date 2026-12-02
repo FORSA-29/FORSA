@@ -87,7 +87,7 @@ export const MerchantReviewsPage: React.FC = () => {
                     >
                       <div className="flex items-center justify-between">
                         <span className="font-semibold text-sm">
-                          {rev.customerName || 'Client FORSA'}
+                          {rev.displayName || rev.customerName || 'Client FORSA'}
                         </span>
                         <span className="text-xs font-bold text-amber-600">
                           {rev.rating} / 5 ★

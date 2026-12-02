@@ -18,6 +18,18 @@ const createReviewSchema = z.object({
   comment: z.string().trim().max(1000, 'Commentaire limité à 1000 caractères.').optional(),
 });
 
+export function maskDisplayName(fullName?: string | null): string {
+  const cleaned = (fullName || '').trim().replace(/\s+/g, ' ');
+  if (!cleaned) return 'Client FORSA';
+  const parts = cleaned.split(' ');
+  if (parts.length >= 2) {
+    const first = parts[0];
+    const lastInitial = parts[parts.length - 1].charAt(0).toUpperCase();
+    return `${first} ${lastInitial}.`;
+  }
+  return `${parts[0].charAt(0).toUpperCase()}.`;
+}
+
 export class ReviewController {
   public static async createReview(
     req: Request,
@@ -72,36 +84,57 @@ export class ReviewController {
         );
       }
 
-      const review = await prisma.review.create({
-        data: {
-          reservationId: targetReservation.reservationId,
-          customerId,
-          customerName:
-            targetReservation.customerName ||
-            (req.user as any)?.fullName ||
-            req.user?.email?.split('@')[0] ||
-            'Client FORSA',
-          shopId,
-          offerId: offerId || targetReservation.offerId,
-          rating,
-          comment: comment || null,
-        },
-      });
+      let review: any;
+      let averageRating = rating;
+      let totalReviews = 1;
 
-      const aggregate = await prisma.review.aggregate({
-        where: { shopId },
-        _avg: { rating: true },
-        _count: { id: true },
-      });
+      try {
+        const txResult = await prisma.$transaction(async (tx) => {
+          const created = await tx.review.create({
+            data: {
+              reservationId: targetReservation.reservationId,
+              customerId,
+              customerName:
+                targetReservation.customerName ||
+                (req.user as any)?.fullName ||
+                req.user?.email?.split('@')[0] ||
+                'Client FORSA',
+              shopId,
+              offerId: offerId || targetReservation.offerId,
+              rating,
+              comment: comment || null,
+            },
+          });
 
-      const averageRating = Number((aggregate._avg.rating ?? rating).toFixed(2));
-      const totalReviews = aggregate._count.id;
+          const aggregate = await tx.review.aggregate({
+            where: { shopId },
+            _avg: { rating: true },
+            _count: { id: true },
+          });
 
-      await prisma.shopRating.upsert({
-        where: { shopId },
-        update: { averageRating, totalReviews },
-        create: { shopId, averageRating, totalReviews },
-      });
+          const avg = Number((aggregate._avg.rating ?? rating).toFixed(2));
+          const count = aggregate._count.id;
+
+          await tx.shopRating.upsert({
+            where: { shopId },
+            update: { averageRating: avg, totalReviews: count },
+            create: { shopId, averageRating: avg, totalReviews: count },
+          });
+
+          return { created, avg, count };
+        });
+
+        review = txResult.created;
+        averageRating = txResult.avg;
+        totalReviews = txResult.count;
+      } catch (err: any) {
+        if (err?.code === 'P2002') {
+          throw new ConflictError(
+            'Un avis a déjà été publié pour cette réservation.'
+          );
+        }
+        throw err;
+      }
 
       await publishTrustEvent('review.created', {
         reviewId: review.id,
@@ -119,7 +152,13 @@ export class ReviewController {
       });
 
       res.status(201).json({
-        review,
+        review: {
+          id: review.id,
+          rating: review.rating,
+          comment: review.comment,
+          createdAt: review.createdAt,
+          displayName: maskDisplayName(review.customerName),
+        },
         summary: { shopId, averageRating, totalReviews },
       });
     } catch (err) {
@@ -156,7 +195,13 @@ export class ReviewController {
       ]);
 
       res.json({
-        reviews,
+        reviews: reviews.map((r) => ({
+          id: r.id,
+          rating: r.rating,
+          comment: r.comment,
+          createdAt: r.createdAt,
+          displayName: maskDisplayName(r.customerName),
+        })),
         summary: {
           shopId,
           averageRating: ratingSummary?.averageRating ?? 0,
@@ -203,13 +248,24 @@ export class ReviewController {
       const userId = req.user?.sub;
       if (!userId) throw new UnauthorizedError();
 
-      let shopId = req.user?.shopId || (req.query.shopId ? String(req.query.shopId) : '');
-      if (!shopId) {
+      let ownShopId = req.user?.shopId || '';
+      if (!ownShopId) {
         const dossier = await prisma.verificationRequest.findFirst({
           where: { userId },
           select: { shopId: true },
         });
-        shopId = dossier?.shopId || '';
+        ownShopId = dossier?.shopId || '';
+      }
+
+      const requestedShopId = req.query.shopId ? String(req.query.shopId).trim() : '';
+      let shopId = ownShopId;
+
+      if (req.user?.role === 'ADMIN' && requestedShopId) {
+        shopId = requestedShopId;
+      } else if (requestedShopId && ownShopId && requestedShopId !== ownShopId) {
+        throw new ForbiddenError(
+          'Vous ne pouvez consulter que les avis de votre propre boutique.'
+        );
       }
 
       if (!shopId) {
@@ -231,7 +287,13 @@ export class ReviewController {
 
       res.json({
         shopId,
-        reviews,
+        reviews: reviews.map((r) => ({
+          id: r.id,
+          rating: r.rating,
+          comment: r.comment,
+          createdAt: r.createdAt,
+          displayName: maskDisplayName(r.customerName),
+        })),
         summary: {
           shopId,
           averageRating: ratingSummary?.averageRating ?? 0,

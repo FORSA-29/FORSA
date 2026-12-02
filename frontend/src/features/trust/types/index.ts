@@ -16,10 +16,11 @@ export type DateCheckStatus = 'PENDING' | 'AUTO_DECIDED' | 'MANUAL_REVIEW' | 'AP
 
 export interface ReviewItem {
   id: string;
-  reservationId: string;
-  customerId: string;
+  reservationId?: string;
+  customerId?: string;
   customerName?: string | null;
-  shopId: string;
+  displayName?: string;
+  shopId?: string;
   offerId?: string | null;
   rating: number;
   comment?: string | null;

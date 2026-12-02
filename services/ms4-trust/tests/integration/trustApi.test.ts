@@ -412,6 +412,7 @@ describe('MS4 Trust & Moderation API Integration', () => {
     store.eligibleReservations.set('res-1', {
       reservationId: 'res-1',
       customerId: 'cust-1',
+      customerName: 'Lydia Mokrani',
       shopId: 'shop-1',
       offerId: 'offer-1',
       pickedUp: true,
@@ -423,9 +424,20 @@ describe('MS4 Trust & Moderation API Integration', () => {
       .send({ shopId: 'shop-1', rating: 4, comment: 'Très frais et bon accueil' });
 
     expect(created.status).toBe(201);
+    expect(created.body.review.displayName).toBe('Lydia M.');
+    expect(created.body.review.customerId).toBeUndefined();
+    expect(created.body.review.customerName).toBeUndefined();
     expect(created.body.summary.averageRating).toBe(4);
     expect(created.body.summary.totalReviews).toBe(1);
     expect(publishedEvents.some((e) => e.routingKey === 'shop.rating_updated')).toBe(true);
+
+    // Public reviews response must never contain customerId or full customerName
+    const publicRes = await request(app).get('/api/reviews?shopId=shop-1');
+    expect(publicRes.status).toBe(200);
+    expect(publicRes.body.reviews).toHaveLength(1);
+    expect(publicRes.body.reviews[0].displayName).toBe('Lydia M.');
+    expect(publicRes.body.reviews[0].customerId).toBeUndefined();
+    expect(publicRes.body.reviews[0].customerName).toBeUndefined();
 
     const mineRes = await request(app)
       .get('/api/reviews/mine')
@@ -439,6 +451,12 @@ describe('MS4 Trust & Moderation API Integration', () => {
     expect(merchantRes.status).toBe(200);
     expect(merchantRes.body.reviews).toHaveLength(1);
     expect(merchantRes.body.summary.averageRating).toBe(4);
+
+    // Merchant cannot inspect another shop via ?shopId= override -> 403
+    const otherShopRes = await request(app)
+      .get('/api/reviews/merchant/mine?shopId=other-shop')
+      .set('Authorization', `Bearer ${merchantToken}`);
+    expect(otherShopRes.status).toBe(403);
   });
 
   test('Auto-suspends merchant on 5th distinct customer report and prevents duplicate counting', async () => {
