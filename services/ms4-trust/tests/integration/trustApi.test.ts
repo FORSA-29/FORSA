@@ -1,0 +1,513 @@
+import crypto from 'crypto';
+import jwt from 'jsonwebtoken';
+import request from 'supertest';
+
+const store = {
+  verificationRequests: new Map<string, any>(),
+  reports: [] as any[],
+  sanctions: [] as any[],
+  moderationLogs: [] as any[],
+  dateChecks: new Map<string, any>(),
+  reviews: [] as any[],
+  eligibleReservations: new Map<string, any>(),
+  shopRatings: new Map<string, any>(),
+};
+
+const publishedEvents: Array<{ routingKey: string; payload: any }> = [];
+
+jest.mock('../../src/messaging/rabbitmq.service', () => ({
+  rabbitMQService: {
+    isConnected: () => true,
+    connect: jest.fn(),
+    publish: jest.fn(async (routingKey: string, payload: any) => {
+      publishedEvents.push({ routingKey, payload });
+    }),
+    close: jest.fn(),
+  },
+  publishTrustEvent: jest.fn(async (routingKey: string, payload: any) => {
+    publishedEvents.push({ routingKey, payload });
+  }),
+}));
+
+jest.mock('../../src/config/prisma', () => ({
+  prisma: {
+    verificationRequest: {
+      findUnique: jest.fn(async ({ where }: any) => {
+        if (where.shopId) return store.verificationRequests.get(where.shopId) ?? null;
+        return null;
+      }),
+      findFirst: jest.fn(async ({ where }: any) => {
+        const list = [...store.verificationRequests.values()];
+        if (where?.userId) {
+          return list.find((m) => m.userId === where.userId) ?? null;
+        }
+        if (where?.OR) {
+          return (
+            list.find((m) =>
+              where.OR.some(
+                (cond: any) =>
+                  (cond.shopId && m.shopId === cond.shopId) ||
+                  (cond.userId && m.userId === cond.userId)
+              )
+            ) ?? null
+          );
+        }
+        return null;
+      }),
+      findMany: jest.fn(async ({ where }: any = {}) => {
+        const list = [...store.verificationRequests.values()];
+        if (where?.status) return list.filter((m) => m.status === where.status);
+        return list;
+      }),
+      count: jest.fn(async ({ where }: any = {}) => {
+        const list = [...store.verificationRequests.values()];
+        if (where?.status) return list.filter((m) => m.status === where.status).length;
+        return list.length;
+      }),
+      upsert: jest.fn(async ({ where, update, create }: any) => {
+        const existing = store.verificationRequests.get(where.shopId);
+        const record = existing
+          ? { ...existing, ...update, updatedAt: new Date() }
+          : { id: `vr-${where.shopId}`, ...create, createdAt: new Date(), updatedAt: new Date() };
+        store.verificationRequests.set(where.shopId, record);
+        return record;
+      }),
+      update: jest.fn(async ({ where, data }: any) => {
+        const existing = store.verificationRequests.get(where.shopId);
+        const updated = { ...existing, ...data, updatedAt: new Date() };
+        store.verificationRequests.set(where.shopId, updated);
+        return updated;
+      }),
+    },
+    eligibleReservation: {
+      findMany: jest.fn(async ({ where }: any = {}) => {
+        return [...store.eligibleReservations.values()].filter((r) => {
+          if (where?.customerId && r.customerId !== where.customerId) return false;
+          if (where?.shopId && r.shopId !== where.shopId) return false;
+          if (where?.pickedUp !== undefined && r.pickedUp !== where.pickedUp) return false;
+          if (where?.reservationId && r.reservationId !== where.reservationId) return false;
+          return true;
+        });
+      }),
+      findFirst: jest.fn(async ({ where }: any) => {
+        return (
+          [...store.eligibleReservations.values()].find((r) => {
+            if (where.customerId && r.customerId !== where.customerId) return false;
+            if (where.shopId && r.shopId !== where.shopId) return false;
+            if (where.pickedUp !== undefined && r.pickedUp !== where.pickedUp) return false;
+            if (where.reservationId && r.reservationId !== where.reservationId) return false;
+            return true;
+          }) ?? null
+        );
+      }),
+    },
+    review: {
+      findUnique: jest.fn(async ({ where }: any) => {
+        return store.reviews.find((r) => r.id === where.id) ?? null;
+      }),
+      findMany: jest.fn(async ({ where }: any = {}) => {
+        return store.reviews.filter((r) => {
+          if (where?.shopId && r.shopId !== where.shopId) return false;
+          if (where?.customerId && r.customerId !== where.customerId) return false;
+          if (where?.reservationId?.in && !where.reservationId.in.includes(r.reservationId)) {
+            return false;
+          }
+          return true;
+        });
+      }),
+      count: jest.fn(async ({ where }: any = {}) => {
+        return store.reviews.filter((r) => (!where?.shopId ? true : r.shopId === where.shopId)).length;
+      }),
+      create: jest.fn(async ({ data }: any) => {
+        const record = {
+          id: `rev-${store.reviews.length + 1}`,
+          ...data,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        };
+        store.reviews.push(record);
+        return record;
+      }),
+      delete: jest.fn(async ({ where }: any) => {
+        const idx = store.reviews.findIndex((r) => r.id === where.id);
+        const [removed] = store.reviews.splice(idx, 1);
+        return removed;
+      }),
+      aggregate: jest.fn(async ({ where }: any) => {
+        const matching = store.reviews.filter((r) => r.shopId === where.shopId);
+        const sum = matching.reduce((acc, r) => acc + r.rating, 0);
+        return {
+          _avg: { rating: matching.length ? sum / matching.length : 0 },
+          _count: { id: matching.length },
+        };
+      }),
+    },
+    shopRating: {
+      findUnique: jest.fn(async ({ where }: any) => store.shopRatings.get(where.shopId) ?? null),
+      upsert: jest.fn(async ({ where, update, create }: any) => {
+        const existing = store.shopRatings.get(where.shopId);
+        const rec = existing ? { ...existing, ...update } : create;
+        store.shopRatings.set(where.shopId, rec);
+        return rec;
+      }),
+    },
+    report: {
+      findUnique: jest.fn(async ({ where }: any) => {
+        if (where.reporterId_shopId) {
+          return (
+            store.reports.find(
+              (r) =>
+                r.reporterId === where.reporterId_shopId.reporterId &&
+                r.shopId === where.reporterId_shopId.shopId
+            ) ?? null
+          );
+        }
+        return store.reports.find((r) => r.id === where.id) ?? null;
+      }),
+      findMany: jest.fn(async ({ where }: any = {}) => {
+        return store.reports.filter((r) => {
+          if (where?.reporterId && r.reporterId !== where.reporterId) return false;
+          if (where?.shopId && r.shopId !== where.shopId) return false;
+          if (where?.status && r.status !== where.status) return false;
+          return true;
+        });
+      }),
+      count: jest.fn(async ({ where }: any = {}) => {
+        return store.reports.filter((r) => {
+          if (where?.shopId && r.shopId !== where.shopId) return false;
+          if (where?.status && r.status !== where.status) return false;
+          return true;
+        }).length;
+      }),
+      groupBy: jest.fn(async () => {
+        const counts = new Map<string, number>();
+        for (const r of store.reports) {
+          counts.set(r.shopId, (counts.get(r.shopId) ?? 0) + 1);
+        }
+        return [...counts.entries()].map(([shopId, count]) => ({
+          shopId,
+          _count: { id: count },
+        }));
+      }),
+      create: jest.fn(async ({ data }: any) => {
+        const record = {
+          id: `rep-${store.reports.length + 1}`,
+          ...data,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        };
+        store.reports.push(record);
+        return record;
+      }),
+      update: jest.fn(async ({ where, data }: any) => {
+        const idx = store.reports.findIndex((r) => r.id === where.id);
+        store.reports[idx] = { ...store.reports[idx], ...data, updatedAt: new Date() };
+        return store.reports[idx];
+      }),
+    },
+    sanction: {
+      findMany: jest.fn(async ({ where }: any = {}) => {
+        return store.sanctions.filter((s) => {
+          if (where?.targetId && s.targetId !== where.targetId) return false;
+          if (where?.active !== undefined && s.active !== where.active) return false;
+          return true;
+        });
+      }),
+      create: jest.fn(async ({ data }: any) => {
+        const record = { id: `sanc-${store.sanctions.length + 1}`, ...data, createdAt: new Date() };
+        store.sanctions.push(record);
+        return record;
+      }),
+      updateMany: jest.fn(async ({ where, data }: any) => {
+        for (const s of store.sanctions) {
+          if (s.targetId === where.targetId && s.active === where.active) {
+            Object.assign(s, data);
+          }
+        }
+        return { count: 1 };
+      }),
+    },
+    moderationLog: {
+      create: jest.fn(async ({ data }: any) => {
+        const record = { id: `log-${store.moderationLogs.length + 1}`, ...data, createdAt: new Date() };
+        store.moderationLogs.push(record);
+        return record;
+      }),
+      findMany: jest.fn(async ({ where }: any = {}) => {
+        if (where?.targetId) {
+          return store.moderationLogs.filter((l) => l.targetId === where.targetId);
+        }
+        return store.moderationLogs;
+      }),
+    },
+    dateCheck: {
+      count: jest.fn(async ({ where }: any = {}) => {
+        const list = [...store.dateChecks.values()];
+        return where?.status ? list.filter((d) => d.status === where.status).length : list.length;
+      }),
+      findMany: jest.fn(async ({ where }: any = {}) => {
+        const list = [...store.dateChecks.values()];
+        return where?.status ? list.filter((d) => d.status === where.status) : list;
+      }),
+      findFirst: jest.fn(async ({ where }: any) => {
+        const list = [...store.dateChecks.values()];
+        return (
+          list.find((d) =>
+            where.OR.some(
+              (c: any) => (c.id && d.id === c.id) || (c.offerId && d.offerId === c.offerId)
+            )
+          ) ?? null
+        );
+      }),
+      update: jest.fn(async ({ where, data }: any) => {
+        const existing = [...store.dateChecks.values()].find((d) => d.id === where.id);
+        const updated = { ...existing, ...data, updatedAt: new Date() };
+        store.dateChecks.set(updated.offerId, updated);
+        return updated;
+      }),
+    },
+  },
+}));
+
+import { createApp } from '../../src/app';
+import { setCachedPublicKey } from '../../src/middleware/auth.middleware';
+
+const { privateKey, publicKey } = crypto.generateKeyPairSync('rsa', {
+  modulusLength: 2048,
+  publicKeyEncoding: { type: 'spki', format: 'pem' },
+  privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+});
+
+function signToken(payload: {
+  sub: string;
+  email: string;
+  role: 'CUSTOMER' | 'MERCHANT' | 'ADMIN';
+  shopId?: string;
+}) {
+  return jwt.sign(payload, privateKey, { algorithm: 'RS256', expiresIn: '15m' });
+}
+
+describe('MS4 Trust & Moderation API Integration', () => {
+  const app = createApp();
+
+  beforeEach(() => {
+    setCachedPublicKey(publicKey);
+    store.verificationRequests.clear();
+    store.reports.length = 0;
+    store.sanctions.length = 0;
+    store.moderationLogs.length = 0;
+    store.dateChecks.clear();
+    store.reviews.length = 0;
+    store.eligibleReservations.clear();
+    store.shopRatings.clear();
+    publishedEvents.length = 0;
+
+    store.verificationRequests.set('shop-1', {
+      id: 'vr-1',
+      shopId: 'shop-1',
+      userId: 'merchant-1',
+      shopName: 'Boulangerie Test',
+      status: 'PENDING',
+      documents: [],
+    });
+
+    store.dateChecks.set('offer-99', {
+      id: 'dc-99',
+      offerId: 'offer-99',
+      shopId: 'shop-1',
+      typedDate: '2027-12-20',
+      photoUrl: '/media/date.jpg',
+      confidence: 0.52,
+      result: 'UNCERTAIN',
+      status: 'MANUAL_REVIEW',
+    });
+
+    store.dateChecks.set('offer-expired', {
+      id: 'dc-expired',
+      offerId: 'offer-expired',
+      shopId: 'shop-1',
+      typedDate: '2024-01-10',
+      extractedDate: '2024-01-10',
+      photoUrl: '/media/expired.jpg',
+      confidence: 0.92,
+      result: 'EXPIRED_DATE',
+      status: 'MANUAL_REVIEW',
+    });
+  });
+
+  test('GET /health returns UP', async () => {
+    const res = await request(app).get('/health');
+    expect(res.status).toBe(200);
+    expect(res.body.status).toBe('UP');
+    expect(res.body.service).toBe('ms4-trust');
+  });
+
+  test('POST /api/reviews requires pickup eligibility, lists mine & merchant reviews, and emits shop.rating_updated', async () => {
+    const customerToken = signToken({ sub: 'cust-1', email: 'c1@forsa.dz', role: 'CUSTOMER' });
+    const merchantToken = signToken({
+      sub: 'merchant-1',
+      email: 'm1@forsa.dz',
+      role: 'MERCHANT',
+      shopId: 'shop-1',
+    });
+
+    const denied = await request(app)
+      .post('/api/reviews')
+      .set('Authorization', `Bearer ${customerToken}`)
+      .send({ shopId: 'shop-1', rating: 5, comment: 'Top' });
+    expect(denied.status).toBe(403);
+
+    store.eligibleReservations.set('res-1', {
+      reservationId: 'res-1',
+      customerId: 'cust-1',
+      shopId: 'shop-1',
+      offerId: 'offer-1',
+      pickedUp: true,
+    });
+
+    const created = await request(app)
+      .post('/api/reviews')
+      .set('Authorization', `Bearer ${customerToken}`)
+      .send({ shopId: 'shop-1', rating: 4, comment: 'Très frais et bon accueil' });
+
+    expect(created.status).toBe(201);
+    expect(created.body.summary.averageRating).toBe(4);
+    expect(created.body.summary.totalReviews).toBe(1);
+    expect(publishedEvents.some((e) => e.routingKey === 'shop.rating_updated')).toBe(true);
+
+    const mineRes = await request(app)
+      .get('/api/reviews/mine')
+      .set('Authorization', `Bearer ${customerToken}`);
+    expect(mineRes.status).toBe(200);
+    expect(mineRes.body.reviews).toHaveLength(1);
+
+    const merchantRes = await request(app)
+      .get('/api/reviews/merchant/mine')
+      .set('Authorization', `Bearer ${merchantToken}`);
+    expect(merchantRes.status).toBe(200);
+    expect(merchantRes.body.reviews).toHaveLength(1);
+    expect(merchantRes.body.summary.averageRating).toBe(4);
+  });
+
+  test('Auto-suspends merchant on 5th distinct customer report and prevents duplicate counting', async () => {
+    for (let i = 1; i <= 5; i++) {
+      store.eligibleReservations.set(`res-${i}`, {
+        reservationId: `res-${i}`,
+        customerId: `cust-${i}`,
+        shopId: 'shop-1',
+        offerId: 'offer-1',
+        pickedUp: true,
+      });
+    }
+
+    for (let i = 1; i <= 4; i++) {
+      const token = signToken({ sub: `cust-${i}`, email: `c${i}@forsa.dz`, role: 'CUSTOMER' });
+      const res = await request(app)
+        .post('/api/reports')
+        .set('Authorization', `Bearer ${token}`)
+        .send({
+          shopId: 'shop-1',
+          reason: 'EXPIRED_PRODUCT',
+          description: 'Produit périmé constaté lors du retrait.',
+        });
+      expect(res.status).toBe(201);
+      expect(res.body.merchantAutoSuspended).toBe(false);
+    }
+
+    const dupRes = await request(app)
+      .post('/api/reports')
+      .set('Authorization', `Bearer ${signToken({ sub: 'cust-1', email: 'c1@forsa.dz', role: 'CUSTOMER' })}`)
+      .send({
+        shopId: 'shop-1',
+        reason: 'SHOP_CLOSED',
+        description: 'Tentative de doublon pour gonfler le compteur.',
+      });
+    expect(dupRes.status).toBe(409);
+    expect(publishedEvents.filter((e) => e.routingKey === 'merchant.suspended')).toHaveLength(0);
+
+    const fifthRes = await request(app)
+      .post('/api/reports')
+      .set('Authorization', `Bearer ${signToken({ sub: 'cust-5', email: 'c5@forsa.dz', role: 'CUSTOMER' })}`)
+      .send({
+        shopId: 'shop-1',
+        reason: 'SPOILED_FOOD',
+        description: 'Cinquième signalement client vérifié.',
+      });
+
+    expect(fifthRes.status).toBe(201);
+    expect(fifthRes.body.distinctReportsCount).toBe(5);
+    expect(fifthRes.body.merchantAutoSuspended).toBe(true);
+    expect(store.verificationRequests.get('shop-1').status).toBe('SUSPENDED');
+
+    const suspendedEvent = publishedEvents.find((e) => e.routingKey === 'merchant.suspended');
+    expect(suspendedEvent).toBeDefined();
+    expect(suspendedEvent?.payload.reason).toBe('THRESHOLD_EXCEEDED_5_REPORTS');
+    expect(suspendedEvent?.payload.totalReports).toBe(5);
+  });
+
+  test('Manual approval of an expired date returns 409 Conflict', async () => {
+    const adminToken = signToken({ sub: 'admin-1', email: 'admin@forsa.dz', role: 'ADMIN' });
+
+    const res = await request(app)
+      .post('/api/admin/date-checks/dc-expired/decide')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ decision: 'APPROVE', note: 'Tentative validation date expirée' });
+
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('CONFLICT');
+    expect(publishedEvents.some((e) => e.routingKey === 'offer.date_verified')).toBe(false);
+  });
+
+  test('Admin routes enforce ADMIN role and handle merchant details, review moderation, users, and OCR decision', async () => {
+    const customerToken = signToken({ sub: 'cust-1', email: 'c1@forsa.dz', role: 'CUSTOMER' });
+    const adminToken = signToken({ sub: 'admin-1', email: 'admin@forsa.dz', role: 'ADMIN' });
+
+    const forbidden = await request(app)
+      .get('/api/admin/dashboard')
+      .set('Authorization', `Bearer ${customerToken}`);
+    expect(forbidden.status).toBe(403);
+
+    const approved = await request(app)
+      .post('/api/admin/merchants/shop-1/approve')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(approved.status).toBe(200);
+    expect(approved.body.merchant.status).toBe('APPROVED');
+
+    const details = await request(app)
+      .get('/api/admin/merchants/shop-1')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(details.status).toBe(200);
+    expect(details.body.merchant.shopId).toBe('shop-1');
+
+    const ocrApprove = await request(app)
+      .post('/api/admin/date-checks/dc-99/decide')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ decision: 'APPROVE', note: 'Date lisible manuellement : 20/12/2027' });
+    expect(ocrApprove.status).toBe(200);
+    expect(ocrApprove.body.dateCheck.status).toBe('APPROVED');
+    expect(publishedEvents.some((e) => e.routingKey === 'offer.date_verified')).toBe(true);
+
+    const usersRes = await request(app)
+      .get('/api/admin/users')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(usersRes.status).toBe(200);
+    expect(usersRes.body.users.length).toBeGreaterThanOrEqual(1);
+
+    // Seed a review and moderate/delete it
+    store.reviews.push({
+      id: 'rev-bad',
+      reservationId: 'res-x',
+      customerId: 'cust-1',
+      shopId: 'shop-1',
+      rating: 1,
+      comment: 'Spam inapproprié',
+      createdAt: new Date(),
+    });
+    const delReview = await request(app)
+      .delete('/api/admin/reviews/rev-bad')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ reason: 'Propos inappropriés' });
+    expect(delReview.status).toBe(200);
+    expect(delReview.body.deleted).toBe(true);
+  });
+});
