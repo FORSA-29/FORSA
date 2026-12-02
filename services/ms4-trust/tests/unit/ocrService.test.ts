@@ -1,6 +1,7 @@
 import {
   extractDateFromText,
   evaluateExpiryDate,
+  fetchImageBuffer,
   normalizeTypedDate,
   toAlgiersDateString,
 } from '../../src/services/ocr.service';
@@ -75,5 +76,13 @@ describe('MS4 OCR Date Extraction & Evaluation', () => {
     });
     expect(unreadable.result).toBe('UNCERTAIN');
     expect(unreadable.status).toBe('MANUAL_REVIEW');
+  });
+
+  test('fetchImageBuffer blocks SSRF hosts and path traversal', async () => {
+    await expect(fetchImageBuffer('http://169.254.169.254/latest/meta-data')).rejects.toThrow(
+      /SSRF|non autorisée/i
+    );
+    await expect(fetchImageBuffer('../../etc/passwd')).rejects.toThrow(/non autorisé/i);
+    await expect(fetchImageBuffer('/etc/passwd')).rejects.toThrow(/absolu/i);
   });
 });

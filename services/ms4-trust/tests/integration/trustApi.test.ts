@@ -1,4 +1,6 @@
 import crypto from 'crypto';
+import fs from 'fs';
+import path from 'path';
 import jwt from 'jsonwebtoken';
 import request from 'supertest';
 
@@ -321,6 +323,7 @@ jest.mock('../../src/config/prisma', () => {
 });
 
 import { createApp } from '../../src/app';
+import { config } from '../../src/config/env';
 import { setCachedPublicKey } from '../../src/middleware/auth.middleware';
 
 const { privateKey, publicKey } = crypto.generateKeyPairSync('rsa', {
@@ -644,5 +647,243 @@ describe('MS4 Trust & Moderation API Integration', () => {
       .set('Authorization', `Bearer ${adminToken}`);
     expect(reactUser.status).toBe(200);
     expect(publishedEvents.some((e) => e.routingKey === 'user.reactivated')).toBe(true);
+  });
+
+  test('Auth middleware rejects missing token (401), expired token (401), wrong signing key (401), and wrong role (403)', async () => {
+    const noToken = await request(app).get('/api/admin/dashboard');
+    expect(noToken.status).toBe(401);
+
+    const expiredToken = jwt.sign(
+      { sub: 'admin-1', email: 'admin@forsa.dz', role: 'ADMIN' },
+      privateKey,
+      { algorithm: 'RS256', expiresIn: '-10s' }
+    );
+    const expiredRes = await request(app)
+      .get('/api/admin/dashboard')
+      .set('Authorization', `Bearer ${expiredToken}`);
+    expect(expiredRes.status).toBe(401);
+
+    const { privateKey: roguePrivateKey } = crypto.generateKeyPairSync('rsa', {
+      modulusLength: 2048,
+      publicKeyEncoding: { type: 'spki', format: 'pem' },
+      privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+    });
+    const wrongKeyToken = jwt.sign(
+      { sub: 'admin-1', email: 'admin@forsa.dz', role: 'ADMIN' },
+      roguePrivateKey,
+      { algorithm: 'RS256', expiresIn: '15m' }
+    );
+    const wrongKeyRes = await request(app)
+      .get('/api/admin/dashboard')
+      .set('Authorization', `Bearer ${wrongKeyToken}`);
+    expect(wrongKeyRes.status).toBe(401);
+
+    const merchantToken = signToken({ sub: 'm-1', email: 'm@forsa.dz', role: 'MERCHANT' });
+    const wrongRoleRes = await request(app)
+      .get('/api/admin/dashboard')
+      .set('Authorization', `Bearer ${merchantToken}`);
+    expect(wrongRoleRes.status).toBe(403);
+  });
+
+  test('Reviews validate rating 1-5 (400), prevent duplicate reservation (409), and recompute average on admin delete', async () => {
+    const customerToken = signToken({ sub: 'cust-1', email: 'c1@forsa.dz', role: 'CUSTOMER' });
+    const customer2Token = signToken({ sub: 'cust-2', email: 'c2@forsa.dz', role: 'CUSTOMER' });
+    const adminToken = signToken({ sub: 'admin-1', email: 'admin@forsa.dz', role: 'ADMIN' });
+
+    store.eligibleReservations.set('res-1', {
+      reservationId: 'res-1',
+      customerId: 'cust-1',
+      customerName: 'Karim Benali',
+      shopId: 'shop-1',
+      offerId: 'offer-1',
+      pickedUp: true,
+    });
+    store.eligibleReservations.set('res-2', {
+      reservationId: 'res-2',
+      customerId: 'cust-2',
+      customerName: 'Amira Said',
+      shopId: 'shop-1',
+      offerId: 'offer-1',
+      pickedUp: true,
+    });
+
+    const badRating = await request(app)
+      .post('/api/reviews')
+      .set('Authorization', `Bearer ${customerToken}`)
+      .send({ shopId: 'shop-1', rating: 6, comment: 'Invalide' });
+    expect(badRating.status).toBe(400);
+
+    const r1 = await request(app)
+      .post('/api/reviews')
+      .set('Authorization', `Bearer ${customerToken}`)
+      .send({ shopId: 'shop-1', rating: 5, comment: 'Parfait' });
+    expect(r1.status).toBe(201);
+
+    // Duplicate review for same customer/reservation -> 409
+    const dup = await request(app)
+      .post('/api/reviews')
+      .set('Authorization', `Bearer ${customerToken}`)
+      .send({ shopId: 'shop-1', rating: 4 });
+    expect(dup.status).toBe(409);
+
+    const r2 = await request(app)
+      .post('/api/reviews')
+      .set('Authorization', `Bearer ${customer2Token}`)
+      .send({ shopId: 'shop-1', rating: 1, comment: 'Problème qualité' });
+    expect(r2.status).toBe(201);
+    expect(r2.body.summary.averageRating).toBe(3);
+
+    // Delete the 1-star review -> average recomputed back to 5
+    const del = await request(app)
+      .delete(`/api/admin/reviews/${r2.body.review.id}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ reason: 'Modération' });
+    expect(del.status).toBe(200);
+    expect(del.body.summary.averageRating).toBe(5);
+    expect(del.body.summary.totalReviews).toBe(1);
+  });
+
+  test('Reports ignore dismissed reports, reset after reactivation, and serialize concurrent 5th reports to 1 suspension', async () => {
+    const adminToken = signToken({ sub: 'admin-1', email: 'admin@forsa.dz', role: 'ADMIN' });
+    for (let i = 1; i <= 7; i++) {
+      store.eligibleReservations.set(`res-${i}`, {
+        reservationId: `res-${i}`,
+        customerId: `cust-${i}`,
+        shopId: 'shop-1',
+        offerId: 'offer-1',
+        pickedUp: true,
+      });
+    }
+
+    // Ineligible reporter (no pickup) -> 403
+    const ineligibleRes = await request(app)
+      .post('/api/reports')
+      .set('Authorization', `Bearer ${signToken({ sub: 'cust-no-pickup', email: 'x@forsa.dz', role: 'CUSTOMER' })}`)
+      .send({ shopId: 'shop-1', reason: 'SHOP_CLOSED', description: 'Boutique fermée lors de ma visite.' });
+    expect(ineligibleRes.status).toBe(403);
+
+    // 4 reports created, 1 dismissed -> only 3 OPEN remain
+    for (let i = 1; i <= 4; i++) {
+      await request(app)
+        .post('/api/reports')
+        .set('Authorization', `Bearer ${signToken({ sub: `cust-${i}`, email: `c${i}@forsa.dz`, role: 'CUSTOMER' })}`)
+        .send({ shopId: 'shop-1', reason: 'WRONG_QUANTITY', description: 'Quantité insuffisante constatée.' });
+    }
+
+    const dismissRes = await request(app)
+      .post(`/api/admin/reports/${store.reports[0].id}/resolve`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ status: 'DISMISSED', resolutionNote: 'Signalement non fondé' });
+    expect(dismissRes.status).toBe(200);
+
+    // 5th distinct reporter arrives -> only 4 OPEN reports total -> NOT suspended
+    const fourthOpen = await request(app)
+      .post('/api/reports')
+      .set('Authorization', `Bearer ${signToken({ sub: 'cust-5', email: 'c5@forsa.dz', role: 'CUSTOMER' })}`)
+      .send({ shopId: 'shop-1', reason: 'HYGIENE_ISSUE', description: 'Emballage endommagé à la remise.' });
+    expect(fourthOpen.status).toBe(201);
+    expect(fourthOpen.body.distinctReportsCount).toBe(4);
+    expect(fourthOpen.body.merchantAutoSuspended).toBe(false);
+
+    // Two concurrent 5th reports (cust-6 and cust-7) -> serialized, ONLY ONE merchant.suspended emitted
+    const [res6, res7] = await Promise.all([
+      request(app)
+        .post('/api/reports')
+        .set('Authorization', `Bearer ${signToken({ sub: 'cust-6', email: 'c6@forsa.dz', role: 'CUSTOMER' })}`)
+        .send({ shopId: 'shop-1', reason: 'EXPIRED_PRODUCT', description: 'Date dépassée sur produit emballé.' }),
+      request(app)
+        .post('/api/reports')
+        .set('Authorization', `Bearer ${signToken({ sub: 'cust-7', email: 'c7@forsa.dz', role: 'CUSTOMER' })}`)
+        .send({ shopId: 'shop-1', reason: 'SPOILED_FOOD', description: 'Produit impropre à la consommation.' }),
+    ]);
+    expect(res6.status).toBe(201);
+    expect(res7.status).toBe(201);
+    expect(publishedEvents.filter((e) => e.routingKey === 'merchant.suspended')).toHaveLength(1);
+
+    // Reactivate -> archives OPEN reports -> new report restarts count at 1
+    const reactRes = await request(app)
+      .post('/api/admin/accounts/shop-1/reactivate')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(reactRes.status).toBe(200);
+
+    const postReact = await request(app)
+      .post('/api/reports')
+      .set('Authorization', `Bearer ${signToken({ sub: 'cust-2', email: 'c2@forsa.dz', role: 'CUSTOMER' })}`)
+      .send({ shopId: 'shop-1', reason: 'SHOP_CLOSED', description: 'Nouveau signalement après réactivation.' });
+    expect(postReact.status).toBe(201);
+    expect(postReact.body.distinctReportsCount).toBe(1);
+    expect(postReact.body.merchantAutoSuspended).toBe(false);
+  });
+
+  test('Upload middleware rejects invalid types, magic-byte spoofing, oversize, and leaves zero orphan files on failure', async () => {
+    const beforeFiles = new Set(fs.readdirSync(config.uploadDir));
+    const customerToken = signToken({ sub: 'cust-up', email: 'up@forsa.dz', role: 'CUSTOMER' });
+    const validPngBuffer = Buffer.from([
+      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d,
+    ]);
+
+    // Wrong file extension / mimetype -> 400
+    const badType = await request(app)
+      .post('/api/reports')
+      .set('Authorization', `Bearer ${customerToken}`)
+      .field('shopId', 'shop-1')
+      .field('reason', 'OTHER')
+      .field('description', 'Description suffisamment longue pour valider.')
+      .attach('photo', Buffer.from('not-an-image'), {
+        filename: 'payload.txt',
+        contentType: 'text/plain',
+      });
+    expect(badType.status).toBe(400);
+
+    // Valid PNG for INELIGIBLE user -> 403 and NO orphan file saved
+    const ineligibleUpload = await request(app)
+      .post('/api/reports')
+      .set('Authorization', `Bearer ${customerToken}`)
+      .field('shopId', 'shop-1')
+      .field('reason', 'OTHER')
+      .field('description', 'Description suffisamment longue pour valider.')
+      .attach('photo', validPngBuffer, {
+        filename: 'evidence.png',
+        contentType: 'image/png',
+      });
+    expect(ineligibleUpload.status).toBe(403);
+
+    // Make eligible, then upload spoofed .png with invalid magic bytes -> 400
+    store.eligibleReservations.set('res-up', {
+      reservationId: 'res-up',
+      customerId: 'cust-up',
+      shopId: 'shop-1',
+      offerId: 'offer-1',
+      pickedUp: true,
+    });
+    const spoofedMagic = await request(app)
+      .post('/api/reports')
+      .set('Authorization', `Bearer ${customerToken}`)
+      .field('shopId', 'shop-1')
+      .field('reason', 'OTHER')
+      .field('description', 'Description suffisamment longue pour valider.')
+      .attach('photo', Buffer.from('MZ-fake-executable-bytes'), {
+        filename: 'malware.png',
+        contentType: 'image/png',
+      });
+    expect(spoofedMagic.status).toBe(400);
+
+    // Oversize file (>5MB) -> rejected
+    const oversize = await request(app)
+      .post('/api/reports')
+      .set('Authorization', `Bearer ${customerToken}`)
+      .field('shopId', 'shop-1')
+      .field('reason', 'OTHER')
+      .field('description', 'Description suffisamment longue pour valider.')
+      .attach('photo', Buffer.alloc(5 * 1024 * 1024 + 64, 0xff), {
+        filename: 'huge.png',
+        contentType: 'image/png',
+      });
+    expect([400, 413, 500]).toContain(oversize.status);
+
+    // Verify ZERO orphan files were left behind in uploadDir
+    const afterFiles = fs.readdirSync(config.uploadDir);
+    const createdOrphans = afterFiles.filter((f) => !beforeFiles.has(f));
+    expect(createdOrphans).toHaveLength(0);
   });
 });
