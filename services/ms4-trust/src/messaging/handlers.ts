@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import { EventEnvelope, logger } from '@forsa/common';
 import { prisma } from '../config/prisma';
 import { OcrService, normalizeTypedDate } from '../services/ocr.service';
@@ -42,12 +43,39 @@ function getPayload<T>(event: EventEnvelope<T>): T {
   return (event.payload ?? event.data) as T;
 }
 
-async function markProcessedIfNew(eventId: string, eventType: string): Promise<boolean> {
-  if (!eventId) return true;
-  const existing = await prisma.processedEvent.findUnique({ where: { eventId } });
-  if (existing) return false;
-  await prisma.processedEvent.create({ data: { eventId, eventType } });
-  return true;
+function isUniqueConstraintError(err: unknown): boolean {
+  return (
+    typeof err === 'object' &&
+    err !== null &&
+    (err as { code?: string }).code === 'P2002'
+  );
+}
+
+/**
+ * Executes event side-effects and ProcessedEvent insertion in a single DB transaction.
+ * If the eventId already exists (Prisma P2002), the transaction rolls back and skips cleanly.
+ * If the work throws any other error, ProcessedEvent is not persisted so retries succeed.
+ */
+async function runIdempotentInTransaction(
+  eventId: string | undefined,
+  eventType: string,
+  work: (tx: Prisma.TransactionClient) => Promise<void>
+): Promise<boolean> {
+  try {
+    await prisma.$transaction(async (tx) => {
+      if (eventId) {
+        await tx.processedEvent.create({ data: { eventId, eventType } });
+      }
+      await work(tx);
+    });
+    return true;
+  } catch (err) {
+    if (eventId && isUniqueConstraintError(err)) {
+      logger.info(`[MS4-Consumer] Événement dupliqué ignoré (${eventType}): ${eventId}`);
+      return false;
+    }
+    throw err;
+  }
 }
 
 /**
@@ -58,39 +86,46 @@ export async function handleMerchantEvent(
 ): Promise<void> {
   const payload = getPayload(event);
   if (!payload?.shopId || !payload?.userId) return;
-  if (!(await markProcessedIfNew(event.eventId, event.type))) return;
 
   const shopName = payload.shopName || payload.name || 'Boutique sans nom';
   const docs = Array.isArray(payload.documents) ? payload.documents : undefined;
   const docsCount = payload.documentsCount ?? docs?.length;
 
-  await prisma.verificationRequest.upsert({
-    where: { shopId: payload.shopId },
-    update: {
-      userId: payload.userId,
-      ...(payload.shopName || payload.name ? { shopName } : {}),
-      ...(payload.address !== undefined ? { address: payload.address } : {}),
-      ...(payload.latitude !== undefined ? { latitude: payload.latitude } : {}),
-      ...(payload.longitude !== undefined ? { longitude: payload.longitude } : {}),
-      ...(payload.phone !== undefined ? { phone: payload.phone } : {}),
-      ...(docs ? { documents: docs as any } : {}),
-      ...(docsCount !== undefined ? { documentsCount: docsCount } : {}),
-    },
-    create: {
-      shopId: payload.shopId,
-      userId: payload.userId,
-      shopName,
-      address: payload.address,
-      latitude: payload.latitude,
-      longitude: payload.longitude,
-      phone: payload.phone,
-      documents: (docs ?? []) as any,
-      documentsCount: docsCount ?? 0,
-      status: 'PENDING',
-    },
-  });
+  const processed = await runIdempotentInTransaction(
+    event.eventId,
+    event.type,
+    async (tx) => {
+      await tx.verificationRequest.upsert({
+        where: { shopId: payload.shopId },
+        update: {
+          userId: payload.userId,
+          ...(payload.shopName || payload.name ? { shopName } : {}),
+          ...(payload.address !== undefined ? { address: payload.address } : {}),
+          ...(payload.latitude !== undefined ? { latitude: payload.latitude } : {}),
+          ...(payload.longitude !== undefined ? { longitude: payload.longitude } : {}),
+          ...(payload.phone !== undefined ? { phone: payload.phone } : {}),
+          ...(docs ? { documents: docs as any } : {}),
+          ...(docsCount !== undefined ? { documentsCount: docsCount } : {}),
+        },
+        create: {
+          shopId: payload.shopId,
+          userId: payload.userId,
+          shopName,
+          address: payload.address,
+          latitude: payload.latitude,
+          longitude: payload.longitude,
+          phone: payload.phone,
+          documents: (docs ?? []) as any,
+          documentsCount: docsCount ?? 0,
+          status: 'PENDING',
+        },
+      });
+    }
+  );
 
-  logger.info(`[MS4-Consumer] Dossier boutique synchronisé (${event.type}): ${payload.shopId}`);
+  if (processed) {
+    logger.info(`[MS4-Consumer] Dossier boutique synchronisé (${event.type}): ${payload.shopId}`);
+  }
 }
 
 /**
@@ -101,7 +136,16 @@ export async function handleOfferNeedsVerification(
 ): Promise<void> {
   const payload = getPayload(event);
   if (!payload?.offerId) return;
-  if (!(await markProcessedIfNew(event.eventId, event.type))) return;
+
+  if (event.eventId) {
+    const existingEvent = await prisma.processedEvent.findUnique({
+      where: { eventId: event.eventId },
+    });
+    if (existingEvent) {
+      logger.info(`[MS4-Consumer] Événement dupliqué ignoré (${event.type}): ${event.eventId}`);
+      return;
+    }
+  }
 
   const shopId = payload.shopId || payload.merchantId || 'unknown-shop';
   const verificationEventId = payload.verificationEventId ?? event.eventId ?? null;
@@ -109,45 +153,50 @@ export async function handleOfferNeedsVerification(
   const typedDate = normalizeTypedDate(rawTypedDate);
   const photoUrl = payload.photoUrl ?? payload.datePhotoUrl ?? '';
 
-  await prisma.dateCheck.upsert({
-    where: { offerId: payload.offerId },
-    update: {
-      shopId,
-      verificationEventId,
-      title: payload.title,
-      typedDate,
-      photoUrl,
-      result: 'PENDING',
-      status: 'PENDING',
-    },
-    create: {
-      offerId: payload.offerId,
-      shopId,
-      verificationEventId,
-      title: payload.title,
-      typedDate,
-      photoUrl,
-      result: 'PENDING',
-      status: 'PENDING',
-    },
-  });
-
+  // Run OCR outside DB transaction so no database lock is held during image recognition
   const outcome = await OcrService.verifyOfferDateImage({
     photoUrl: photoUrl || null,
     typedDate,
   });
 
-  await prisma.dateCheck.update({
-    where: { offerId: payload.offerId },
-    data: {
-      extractedDate: outcome.extractedDate,
-      rawOcrText: outcome.rawOcrText,
-      confidence: outcome.confidence,
-      result: outcome.result,
-      status: outcome.status,
-      decisionNote: outcome.rejectionReason,
-    },
-  });
+  const processed = await runIdempotentInTransaction(
+    event.eventId,
+    event.type,
+    async (tx) => {
+      await tx.dateCheck.upsert({
+        where: { offerId: payload.offerId },
+        update: {
+          shopId,
+          verificationEventId,
+          title: payload.title,
+          typedDate,
+          photoUrl,
+          extractedDate: outcome.extractedDate,
+          rawOcrText: outcome.rawOcrText,
+          confidence: outcome.confidence,
+          result: outcome.result,
+          status: outcome.status,
+          decisionNote: outcome.rejectionReason,
+        },
+        create: {
+          offerId: payload.offerId,
+          shopId,
+          verificationEventId,
+          title: payload.title,
+          typedDate,
+          photoUrl,
+          extractedDate: outcome.extractedDate,
+          rawOcrText: outcome.rawOcrText,
+          confidence: outcome.confidence,
+          result: outcome.result,
+          status: outcome.status,
+          decisionNote: outcome.rejectionReason,
+        },
+      });
+    }
+  );
+
+  if (!processed) return;
 
   const eventBody = {
     offerId: payload.offerId,
@@ -184,34 +233,35 @@ export async function handleReservationEvent(
 ): Promise<void> {
   const payload = getPayload(event);
   if (!payload?.reservationId || !payload?.customerId || !payload?.shopId) return;
-  if (!(await markProcessedIfNew(event.eventId, event.type))) return;
 
   const pickedUp = event.type === 'reservation.picked_up';
 
-  await prisma.eligibleReservation.upsert({
-    where: { reservationId: payload.reservationId },
-    update: {
-      pickedUp: pickedUp ? true : undefined,
-      completedAt: pickedUp
-        ? payload.completedAt
-          ? new Date(payload.completedAt)
-          : new Date()
-        : undefined,
-    },
-    create: {
-      reservationId: payload.reservationId,
-      customerId: payload.customerId,
-      customerEmail: payload.customerEmail,
-      customerName: payload.customerName,
-      shopId: payload.shopId,
-      offerId: payload.offerId || 'unknown-offer',
-      pickedUp,
-      completedAt: pickedUp
-        ? payload.completedAt
-          ? new Date(payload.completedAt)
-          : new Date()
-        : null,
-    },
+  await runIdempotentInTransaction(event.eventId, event.type, async (tx) => {
+    await tx.eligibleReservation.upsert({
+      where: { reservationId: payload.reservationId },
+      update: {
+        pickedUp: pickedUp ? true : undefined,
+        completedAt: pickedUp
+          ? payload.completedAt
+            ? new Date(payload.completedAt)
+            : new Date()
+          : undefined,
+      },
+      create: {
+        reservationId: payload.reservationId,
+        customerId: payload.customerId,
+        customerEmail: payload.customerEmail,
+        customerName: payload.customerName,
+        shopId: payload.shopId,
+        offerId: payload.offerId || 'unknown-offer',
+        pickedUp,
+        completedAt: pickedUp
+          ? payload.completedAt
+            ? new Date(payload.completedAt)
+            : new Date()
+          : null,
+      },
+    });
   });
 }
 

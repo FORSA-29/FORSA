@@ -19,8 +19,11 @@ class Ms4RabbitMQService {
 
   public async publish<T>(routingKey: string, payload: T): Promise<void> {
     if (!this.client || !this.connected) {
-      logger.warn(`[MS4-RabbitMQ] Broker non connecté — événement ignoré: ${routingKey}`);
-      return;
+      const err = new Error(
+        `[MS4-RabbitMQ] Broker non connecté — impossible de publier ${routingKey}`
+      );
+      logger.error(err.message);
+      throw err;
     }
     await this.client.publish<T>(routingKey, payload);
   }
@@ -70,10 +73,34 @@ class Ms4RabbitMQService {
 
 export const rabbitMQService = new Ms4RabbitMQService();
 
-export async function publishTrustEvent<T>(routingKey: string, payload: T): Promise<void> {
-  try {
-    await rabbitMQService.publish(routingKey, payload);
-  } catch (err: any) {
-    logger.error(`[MS4-RabbitMQ] Erreur lors de la publication ${routingKey}:`, err?.message || err);
+export async function publishTrustEvent<T>(
+  routingKey: string,
+  payload: T,
+  maxAttempts = 3
+): Promise<void> {
+  let lastError: unknown;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      if (!rabbitMQService.isConnected()) {
+        await rabbitMQService.connect();
+      }
+      await rabbitMQService.publish(routingKey, payload);
+      return;
+    } catch (err: any) {
+      lastError = err;
+      logger.error(
+        `[MS4-RabbitMQ] Échec publication ${routingKey} (tentative ${attempt}/${maxAttempts}):`,
+        err?.message || err
+      );
+      if (attempt < maxAttempts) {
+        await new Promise((r) => setTimeout(r, attempt * 200));
+      }
+    }
   }
+
+  logger.error(
+    `[MS4-RabbitMQ] Abandon définitif après ${maxAttempts} tentatives pour ${routingKey}:`,
+    (lastError as any)?.message || lastError
+  );
 }
