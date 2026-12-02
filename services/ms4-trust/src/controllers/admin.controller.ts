@@ -584,29 +584,39 @@ export class AdminController {
       });
 
       if (!byShopOrUser) {
-        // Customer or non-shop account suspension
-        await prisma.sanction.create({
-          data: {
-            targetType: 'ACCOUNT',
-            targetId,
-            userId: targetId,
-            type: 'ACCOUNT_SUSPENSION',
-            reason: parsed.data.reason,
-            automatic: false,
-            issuedBy: adminId,
-            active: true,
-          },
+        const now = new Date();
+        await prisma.$transaction(async (tx) => {
+          await tx.sanction.create({
+            data: {
+              targetType: 'ACCOUNT',
+              targetId,
+              userId: targetId,
+              type: 'ACCOUNT_SUSPENSION',
+              reason: parsed.data.reason,
+              automatic: false,
+              issuedBy: adminId,
+              active: true,
+            },
+          });
+          await tx.moderationLog.create({
+            data: {
+              actorId: adminId,
+              actorRole: 'ADMIN',
+              action: 'ACCOUNT_SUSPENDED',
+              targetType: 'ACCOUNT',
+              targetId,
+              reason: parsed.data.reason,
+            },
+          });
         });
-        await prisma.moderationLog.create({
-          data: {
-            actorId: adminId,
-            actorRole: 'ADMIN',
-            action: 'ACCOUNT_SUSPENDED',
-            targetType: 'ACCOUNT',
-            targetId,
-            reason: parsed.data.reason,
-          },
+
+        await publishTrustEvent('user.suspended', {
+          userId: targetId,
+          adminId,
+          reason: parsed.data.reason,
+          suspendedAt: now.toISOString(),
         });
+
         res.json({
           message: 'Compte utilisateur suspendu.',
           targetId,
@@ -616,7 +626,7 @@ export class AdminController {
       }
 
       const totalReports = await prisma.report.count({
-        where: { shopId: byShopOrUser.shopId },
+        where: { shopId: byShopOrUser.shopId, status: 'OPEN' },
       });
 
       const result = await suspendMerchant({
@@ -664,19 +674,28 @@ export class AdminController {
           throw new ConflictError('Ce compte utilisateur n’est pas actuellement suspendu.');
         }
 
-        await prisma.sanction.updateMany({
-          where: { targetId, active: true },
-          data: { active: false, liftedBy: adminId, liftedAt: now },
+        await prisma.$transaction(async (tx) => {
+          await tx.sanction.updateMany({
+            where: { targetId, active: true },
+            data: { active: false, liftedBy: adminId, liftedAt: now },
+          });
+          await tx.moderationLog.create({
+            data: {
+              actorId: adminId,
+              actorRole: 'ADMIN',
+              action: 'ACCOUNT_REACTIVATED',
+              targetType: 'ACCOUNT',
+              targetId,
+            },
+          });
         });
-        await prisma.moderationLog.create({
-          data: {
-            actorId: adminId,
-            actorRole: 'ADMIN',
-            action: 'ACCOUNT_REACTIVATED',
-            targetType: 'ACCOUNT',
-            targetId,
-          },
+
+        await publishTrustEvent('user.reactivated', {
+          userId: targetId,
+          adminId,
+          reactivatedAt: now.toISOString(),
         });
+
         res.json({ message: 'Compte réactivé.', targetId });
         return;
       }

@@ -97,7 +97,7 @@ model Report {
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
 
-  @@unique([reporterId, shopId])
+  @@index([reporterId, shopId, status])
   @@index([shopId, status])
   @@index([reporterId])
   @@map("reports")

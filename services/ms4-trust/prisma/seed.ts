@@ -115,14 +115,10 @@ async function main() {
   for (let i = 0; i < 4; i++) {
     const c = demoCustomers[i];
     await prisma.report.upsert({
-      where: {
-        reporterId_shopId: {
-          reporterId: c.id,
-          shopId: 'shop-demo-threshold',
-        },
-      },
+      where: { id: `rep-demo-${i + 1}` },
       update: {},
       create: {
+        id: `rep-demo-${i + 1}`,
         shopId: 'shop-demo-threshold',
         offerId: 'offer-demo-threshold',
         reservationId: `res-demo-${i + 1}`,

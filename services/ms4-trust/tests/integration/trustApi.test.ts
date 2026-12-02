@@ -29,8 +29,24 @@ jest.mock('../../src/messaging/rabbitmq.service', () => ({
   }),
 }));
 
-jest.mock('../../src/config/prisma', () => ({
-  prisma: {
+let txMutex = Promise.resolve();
+
+jest.mock('../../src/config/prisma', () => {
+  const mockPrisma: any = {
+    $executeRaw: jest.fn(async () => 1),
+    $transaction: jest.fn(async (fn: any) => {
+      const prev = txMutex;
+      let release!: () => void;
+      txMutex = new Promise<void>((res) => {
+        release = res;
+      });
+      await prev;
+      try {
+        return await fn(mockPrisma);
+      } finally {
+        release();
+      }
+    }),
     verificationRequest: {
       findUnique: jest.fn(async ({ where }: any) => {
         if (where.shopId) return store.verificationRequests.get(where.shopId) ?? null;
@@ -152,16 +168,17 @@ jest.mock('../../src/config/prisma', () => ({
       }),
     },
     report: {
+      findFirst: jest.fn(async ({ where }: any = {}) => {
+        return (
+          store.reports.find((r) => {
+            if (where?.reporterId && r.reporterId !== where.reporterId) return false;
+            if (where?.shopId && r.shopId !== where.shopId) return false;
+            if (where?.status && r.status !== where.status) return false;
+            return true;
+          }) ?? null
+        );
+      }),
       findUnique: jest.fn(async ({ where }: any) => {
-        if (where.reporterId_shopId) {
-          return (
-            store.reports.find(
-              (r) =>
-                r.reporterId === where.reporterId_shopId.reporterId &&
-                r.shopId === where.reporterId_shopId.shopId
-            ) ?? null
-          );
-        }
         return store.reports.find((r) => r.id === where.id) ?? null;
       }),
       findMany: jest.fn(async ({ where }: any = {}) => {
@@ -179,13 +196,21 @@ jest.mock('../../src/config/prisma', () => ({
           return true;
         }).length;
       }),
-      groupBy: jest.fn(async () => {
+      groupBy: jest.fn(async ({ by, where }: any = {}) => {
+        const filtered = store.reports.filter((r) => {
+          if (where?.shopId?.in && !where.shopId.in.includes(r.shopId)) return false;
+          if (typeof where?.shopId === 'string' && r.shopId !== where.shopId) return false;
+          if (where?.status && r.status !== where.status) return false;
+          if (where?.createdAt?.gt && !(r.createdAt > where.createdAt.gt)) return false;
+          return true;
+        });
+        const keyField = by?.[0] ?? 'shopId';
         const counts = new Map<string, number>();
-        for (const r of store.reports) {
-          counts.set(r.shopId, (counts.get(r.shopId) ?? 0) + 1);
+        for (const r of filtered) {
+          counts.set(r[keyField], (counts.get(r[keyField]) ?? 0) + 1);
         }
-        return [...counts.entries()].map(([shopId, count]) => ({
-          shopId,
+        return [...counts.entries()].map(([k, count]) => ({
+          [keyField]: k,
           _count: { id: count },
         }));
       }),
@@ -219,14 +244,17 @@ jest.mock('../../src/config/prisma', () => ({
       }),
     },
     sanction: {
-      findFirst: jest.fn(async ({ where }: any = {}) => {
-        return (
-          store.sanctions.find((s) => {
-            if (where?.targetId && s.targetId !== where.targetId) return false;
-            if (where?.active !== undefined && s.active !== where.active) return false;
-            return true;
-          }) ?? null
-        );
+      findFirst: jest.fn(async ({ where, orderBy }: any = {}) => {
+        const matches = store.sanctions.filter((s) => {
+          if (where?.targetId && s.targetId !== where.targetId) return false;
+          if (where?.type && s.type !== where.type) return false;
+          if (where?.active !== undefined && s.active !== where.active) return false;
+          return true;
+        });
+        if (orderBy?.createdAt === 'desc') {
+          return matches[matches.length - 1] ?? null;
+        }
+        return matches[0] ?? null;
       }),
       findMany: jest.fn(async ({ where }: any = {}) => {
         return store.sanctions.filter((s) => {
@@ -288,8 +316,9 @@ jest.mock('../../src/config/prisma', () => ({
         return updated;
       }),
     },
-  },
-}));
+  };
+  return { prisma: mockPrisma };
+});
 
 import { createApp } from '../../src/app';
 import { setCachedPublicKey } from '../../src/middleware/auth.middleware';
@@ -584,5 +613,18 @@ describe('MS4 Trust & Moderation API Integration', () => {
       .send({ reason: 'Propos inappropriés' });
     expect(delReview.status).toBe(200);
     expect(delReview.body.deleted).toBe(true);
+    // Non-shop user suspension & reactivation emits user.suspended / user.reactivated
+    const suspUser = await request(app)
+      .post('/api/admin/accounts/cust-99/suspend')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ reason: 'Abus répétés' });
+    expect(suspUser.status).toBe(200);
+    expect(publishedEvents.some((e) => e.routingKey === 'user.suspended')).toBe(true);
+
+    const reactUser = await request(app)
+      .post('/api/admin/accounts/cust-99/reactivate')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(reactUser.status).toBe(200);
+    expect(publishedEvents.some((e) => e.routingKey === 'user.reactivated')).toBe(true);
   });
 });

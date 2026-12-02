@@ -11,7 +11,11 @@ import {
 } from '@forsa/common';
 import { prisma } from '../config/prisma';
 import { config } from '../config/env';
-import { suspendMerchant } from '../services/moderation.service';
+import { publishTrustEvent } from '../messaging/rabbitmq.service';
+import {
+  MerchantSuspendedEventPayload,
+  suspendMerchantInTx,
+} from '../services/moderation.service';
 
 const createReportSchema = z.object({
   shopId: z.string().min(1, 'shopId est requis.'),
@@ -70,57 +74,90 @@ export class ReportController {
         );
       }
 
-      // Enforce 1 report per distinct customer per shop so threshold counts distinct buyers
-      const existing = await prisma.report.findUnique({
-        where: {
-          reporterId_shopId: {
-            reporterId,
-            shopId,
-          },
-        },
-      });
-
-      if (existing) {
-        throw new ConflictError(
-          'Vous avez déjà enregistré un signalement pour cette boutique.'
-        );
-      }
-
       const photoUrl = req.file
         ? `/api/reports/evidence/${req.file.filename}`
         : null;
 
-      const report = await prisma.report.create({
-        data: {
-          shopId,
-          offerId: offerId || eligible.offerId,
-          reservationId: reservationId || eligible.reservationId,
-          reporterId,
-          reporterEmail: req.user?.email || eligible.customerEmail,
-          reporterName: (req.user as any)?.fullName || eligible.customerName,
-          reason,
-          description,
-          photoUrl,
-          status: 'OPEN',
-        },
-      });
+      let pendingSuspensionEvent: MerchantSuspendedEventPayload | null = null;
 
-      // Count distinct customer reports for this shop
-      const distinctReportsCount = await prisma.report.count({
-        where: { shopId },
-      });
+      const { report, distinctReportsCount, merchantAutoSuspended } =
+        await prisma.$transaction(async (tx) => {
+          // Serialize per-shop report creation + threshold suspension across concurrent requests
+          await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${shopId}))`;
 
-      let merchantAutoSuspended = false;
-      if (distinctReportsCount >= config.reportSuspensionThreshold) {
-        const suspension = await suspendMerchant({
-          shopId,
-          reason: 'THRESHOLD_EXCEEDED_5_REPORTS',
-          actorId: 'SYSTEM',
-          actorRole: 'SYSTEM',
-          automatic: true,
-          totalReports: distinctReportsCount,
+          // Enforce at most 1 active OPEN report per customer per shop
+          const existingOpen = await tx.report.findFirst({
+            where: {
+              reporterId,
+              shopId,
+              status: 'OPEN',
+            },
+          });
+
+          if (existingOpen) {
+            throw new ConflictError(
+              'Vous avez déjà un signalement en cours pour cette boutique.'
+            );
+          }
+
+          const createdReport = await tx.report.create({
+            data: {
+              shopId,
+              offerId: offerId || eligible.offerId,
+              reservationId: reservationId || eligible.reservationId,
+              reporterId,
+              reporterEmail: req.user?.email || eligible.customerEmail,
+              reporterName: (req.user as any)?.fullName || eligible.customerName,
+              reason,
+              description,
+              photoUrl,
+              status: 'OPEN',
+            },
+          });
+
+          // Count only OPEN reports from DISTINCT reporters since the last reactivation
+          const lastReactivation = await tx.sanction.findFirst({
+            where: { targetId: shopId, type: 'REACTIVATION' },
+            orderBy: { createdAt: 'desc' },
+          });
+
+          const distinctReporters = await tx.report.groupBy({
+            by: ['reporterId'],
+            where: {
+              shopId,
+              status: 'OPEN',
+              ...(lastReactivation
+                ? { createdAt: { gt: lastReactivation.createdAt } }
+                : {}),
+            },
+          });
+
+          const distinctCount = distinctReporters.length;
+          let autoSuspended = false;
+
+          if (distinctCount >= config.reportSuspensionThreshold) {
+            const suspension = await suspendMerchantInTx(tx, {
+              shopId,
+              reason: 'THRESHOLD_EXCEEDED_5_REPORTS',
+              actorId: 'SYSTEM',
+              actorRole: 'SYSTEM',
+              automatic: true,
+              totalReports: distinctCount,
+            });
+            autoSuspended = !suspension.alreadySuspended;
+            pendingSuspensionEvent = suspension.eventPayload;
+          }
+
+          return {
+            report: createdReport,
+            distinctReportsCount: distinctCount,
+            merchantAutoSuspended: autoSuspended,
+          };
         });
-        merchantAutoSuspended = !suspension.alreadySuspended;
+
+      // Publish RabbitMQ event only AFTER the transaction commits
+      if (pendingSuspensionEvent) {
+        await publishTrustEvent('merchant.suspended', pendingSuspensionEvent);
       }
 
       res.status(201).json({

@@ -267,8 +267,8 @@ export class ReviewController {
           where: { customerId, shopId },
           select: { reservationId: true },
         }),
-        prisma.report.findUnique({
-          where: { reporterId_shopId: { reporterId: customerId, shopId } },
+        prisma.report.findFirst({
+          where: { reporterId: customerId, shopId, status: 'OPEN' },
           select: { id: true, status: true },
         }),
       ]);
