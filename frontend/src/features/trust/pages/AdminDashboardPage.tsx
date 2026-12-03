@@ -48,6 +48,8 @@ export const AdminDashboardPage: React.FC = () => {
 
   const [docModalShop, setDocModalShop] = useState<MerchantDossier | null>(null);
   const [shopDocs, setShopDocs] = useState<ShopDocumentItem[]>([]);
+  const [downloadingDoc, setDownloadingDoc] = useState<string | null>(null);
+  const [docError, setDocError] = useState<string | null>(null);
   const [detailModalData, setDetailModalData] = useState<MerchantDetailsData | null>(null);
   const [rejectShop, setRejectShop] = useState<MerchantDossier | null>(null);
   const [rejectReason, setRejectReason] = useState('');
@@ -89,8 +91,34 @@ export const AdminDashboardPage: React.FC = () => {
 
   const handleOpenDocs = async (merchant: MerchantDossier) => {
     setDocModalShop(merchant);
+    setDocError(null);
     const res = await TrustApi.getMerchantDocuments(merchant.shopId);
     setShopDocs(res.documents);
+  };
+
+  const handleDownloadDocument = async (doc: ShopDocumentItem) => {
+    if (!docModalShop || !doc.filename) return;
+    const key = doc.id || doc.filename;
+    setDownloadingDoc(key);
+    setDocError(null);
+    try {
+      const { blob, filename } = await TrustApi.downloadMerchantDocument(
+        docModalShop.shopId,
+        doc.filename
+      );
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename || doc.originalName || doc.filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (err: any) {
+      setDocError(err?.message || 'Erreur lors du téléchargement du document.');
+    } finally {
+      setDownloadingDoc(null);
+    }
   };
 
   const handleOpenDetails = async (shopId: string) => {
@@ -843,7 +871,10 @@ export const AdminDashboardPage: React.FC = () => {
           <div className="w-full max-w-xl rounded-3xl bg-[#FFFAF0] p-6 shadow-2xl space-y-4 relative">
             <button
               type="button"
-              onClick={() => setDocModalShop(null)}
+              onClick={() => {
+                setDocModalShop(null);
+                setDocError(null);
+              }}
               className="absolute right-5 top-5 p-1 rounded-full hover:bg-black/5"
             >
               <X className="w-5 h-5" />
@@ -854,6 +885,9 @@ export const AdminDashboardPage: React.FC = () => {
                 Pièces justificatives — {docModalShop.shopName}
               </h3>
             </div>
+            {docError && (
+              <p className="text-xs font-medium text-red-600">{docError}</p>
+            )}
             {shopDocs.length === 0 ? (
               <p className="text-sm text-[#78847F]">
                 Aucun document téléversé pour le moment.
@@ -872,17 +906,16 @@ export const AdminDashboardPage: React.FC = () => {
                       </p>
                     </div>
                     {doc.filename && (
-                      <a
-                        href={TrustApi.getMerchantDocumentDownloadUrl(
-                          docModalShop.shopId,
-                          doc.filename
-                        )}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="px-3 py-1.5 rounded-xl bg-[#0B2C25] text-white text-xs font-semibold"
+                      <button
+                        type="button"
+                        onClick={() => void handleDownloadDocument(doc)}
+                        disabled={downloadingDoc === (doc.id || doc.filename)}
+                        className="px-3 py-1.5 rounded-xl bg-[#0B2C25] text-white text-xs font-semibold disabled:opacity-60 disabled:cursor-wait"
                       >
-                        Ouvrir
-                      </a>
+                        {downloadingDoc === (doc.id || doc.filename)
+                          ? 'Chargement…'
+                          : 'Télécharger'}
+                      </button>
                     )}
                   </div>
                 ))}

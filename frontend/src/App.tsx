@@ -23,6 +23,11 @@ import { MyOffersPage } from './features/catalogue/pages/MyOffersPage';
 import { CreateOfferPage } from './features/catalogue/pages/CreateOfferPage';
 import { EditOfferPage } from './features/catalogue/pages/EditOfferPage';
 import { LoginPage } from './features/auth/LoginPage';
+import {
+  AdminDashboardPage,
+  AdminLoginPage,
+  RequireAdmin,
+} from './features/trust';
 
 export const App: React.FC = () => {
   return (
@@ -68,6 +73,17 @@ export const App: React.FC = () => {
 
           {/* AUTHENTICATION */}
           <Route path="/login" element={<LoginPage />} />
+
+          {/* ADMINISTRATION */}
+          <Route path="/admin/login" element={<AdminLoginPage />} />
+          <Route
+            path="/admin"
+            element={
+              <RequireAdmin>
+                <AdminDashboardPage />
+              </RequireAdmin>
+            }
+          />
 
           {/* FALLBACK */}
           <Route path="*" element={<Navigate to="/" replace />} />

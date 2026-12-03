@@ -339,8 +339,44 @@ export const TrustApi = {
     }
   },
 
-  getMerchantDocumentDownloadUrl(shopId: string, filename: string): string {
-    return `${TRUST_API_BASE}/api/admin/merchants/${encodeURIComponent(shopId)}/documents/${encodeURIComponent(filename)}`;
+  async downloadMerchantDocument(
+    shopId: string,
+    filename: string
+  ): Promise<{ blob: Blob; filename: string }> {
+    const token = getAuthToken();
+    const headers: Record<string, string> = {};
+    if (token) {
+      headers.Authorization = `Bearer ${token}`;
+    }
+
+    const res = await fetch(
+      `${TRUST_API_BASE}/api/admin/merchants/${encodeURIComponent(shopId)}/documents/${encodeURIComponent(filename)}`,
+      { headers }
+    );
+
+    if (!res.ok) {
+      let errMsg = `Erreur HTTP ${res.status}`;
+      try {
+        const payload = await res.json();
+        errMsg = payload?.error?.message || errMsg;
+      } catch {
+        // ignore non-JSON body
+      }
+      throw new Error(errMsg);
+    }
+
+    const disposition = res.headers.get('Content-Disposition') || '';
+    const match = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(disposition);
+    let resolvedName = filename;
+    if (match?.[1]) {
+      try {
+        resolvedName = decodeURIComponent(match[1]);
+      } catch {
+        resolvedName = match[1];
+      }
+    }
+
+    return { blob: await res.blob(), filename: resolvedName };
   },
 
   async approveMerchant(shopId: string): Promise<{ merchant: MerchantDossier }> {

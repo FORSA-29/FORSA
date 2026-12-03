@@ -1,6 +1,14 @@
 export { AdminDashboardPage } from './pages/AdminDashboardPage';
+export { AdminLoginPage } from './pages/AdminLoginPage';
 export { MyTrustActivityPage } from './pages/MyTrustActivityPage';
 export { MerchantReviewsPage } from './pages/MerchantReviewsPage';
+export { RequireAdmin } from './components/RequireAdmin';
+export {
+  loginAdmin,
+  logoutAdmin,
+  getAdminSession,
+} from './services/adminAuth';
+export type { AdminSession, AdminTokenPayload } from './services/adminAuth';
 export { ReviewSection } from './components/ReviewSection';
 export { ReportModal } from './components/ReportModal';
 export { TrustApi } from './services/trustApi';
