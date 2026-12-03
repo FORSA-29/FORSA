@@ -43,6 +43,7 @@ export const AdminDashboardPage: React.FC = () => {
   const [adminReviews, setAdminReviews] = useState<ReviewItem[]>([]);
   const [dateChecks, setDateChecks] = useState<DateCheckItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [actionMsg, setActionMsg] = useState<string | null>(null);
   const [actionErr, setActionErr] = useState<string | null>(null);
 
@@ -56,6 +57,7 @@ export const AdminDashboardPage: React.FC = () => {
 
   const loadAll = async () => {
     setLoading(true);
+    setLoadError(null);
     try {
       const [dashRes, merchRes, offersRes, usersRes, repRes, revRes, ocrRes] =
         await Promise.all([
@@ -74,6 +76,17 @@ export const AdminDashboardPage: React.FC = () => {
       setReports(repRes.reports);
       setAdminReviews(revRes.reviews);
       setDateChecks(ocrRes.dateChecks);
+    } catch (err: any) {
+      setLoadError(
+        err?.message || 'Impossible de charger les données d’administration.'
+      );
+      setDashboard(null);
+      setMerchants([]);
+      setOffers([]);
+      setUsers([]);
+      setReports([]);
+      setAdminReviews([]);
+      setDateChecks([]);
     } finally {
       setLoading(false);
     }
@@ -286,6 +299,14 @@ export const AdminDashboardPage: React.FC = () => {
         {actionErr && (
           <div className="rounded-2xl bg-red-50 border border-red-200 px-4 py-3 text-sm font-medium text-red-700">
             {actionErr}
+          </div>
+        )}
+        {loadError && (
+          <div
+            role="alert"
+            className="rounded-2xl bg-red-50 border border-red-200 px-4 py-3 text-sm font-medium text-red-700"
+          >
+            Impossible de charger les données d’administration : {loadError}
           </div>
         )}
 

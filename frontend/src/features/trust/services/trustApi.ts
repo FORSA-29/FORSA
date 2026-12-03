@@ -129,23 +129,6 @@ const mockReports: ReportItem[] = [
   },
 ];
 
-const mockDateChecks: DateCheckItem[] = [
-  {
-    id: 'dc-1',
-    offerId: 'offer-ocr-manual-1',
-    shopId: 's-1',
-    title: 'Lot Yaourts Nature x6',
-    typedDate: '2026-12-10',
-    photoUrl: 'https://images.unsplash.com/photo-1563636619-e9143da7973b?auto=format&fit=crop&w=600&q=80',
-    extractedDate: '2026-12-18',
-    rawOcrText: 'EXP 1?/12/2026',
-    confidence: 0.54,
-    result: 'UNCERTAIN',
-    status: 'MANUAL_REVIEW',
-    createdAt: new Date().toISOString(),
-  },
-];
-
 const mockReviews: ReviewItem[] = [
   {
     id: 'rev-1',
@@ -282,37 +265,11 @@ export const TrustApi = {
   },
 
   async getAdminDashboard(): Promise<AdminDashboardData> {
-    try {
-      return await requestJson('/api/admin/dashboard');
-    } catch {
-      return {
-        kpis: {
-          pendingMerchants: mockMerchants.filter((m) => m.status === 'PENDING').length,
-          approvedMerchants: mockMerchants.filter((m) => m.status === 'APPROVED').length,
-          suspendedMerchants: mockMerchants.filter((m) => m.status === 'SUSPENDED').length,
-          openReports: mockReports.filter((r) => r.status === 'OPEN').length,
-          manualDateChecks: mockDateChecks.filter((d) => d.status === 'MANUAL_REVIEW').length,
-          totalReviews: mockReviews.length,
-          suspensionThreshold: 5,
-        },
-        shopReportCounts: [{ shopId: 'shop-demo-threshold', distinctReportsCount: 4 }],
-        recentLogs: [],
-      };
-    }
+    return requestJson('/api/admin/dashboard');
   },
 
   async listAdminMerchants(status = 'all'): Promise<{ merchants: MerchantDossier[] }> {
-    try {
-      return await requestJson(`/api/admin/merchants?status=${encodeURIComponent(status)}`);
-    } catch {
-      const normalized = status.toUpperCase();
-      return {
-        merchants:
-          normalized === 'ALL'
-            ? mockMerchants
-            : mockMerchants.filter((m) => m.status === normalized),
-      };
-    }
+    return requestJson(`/api/admin/merchants?status=${encodeURIComponent(status)}`);
   },
 
   async getMerchantDetails(shopId: string): Promise<MerchantDetailsData> {
@@ -393,11 +350,7 @@ export const TrustApi = {
   },
 
   async listAdminOffers(): Promise<{ offers: DateCheckItem[] }> {
-    try {
-      return await requestJson('/api/admin/offers');
-    } catch {
-      return { offers: mockDateChecks };
-    }
+    return requestJson('/api/admin/offers');
   },
 
   async moderateOffer(
@@ -412,28 +365,11 @@ export const TrustApi = {
   },
 
   async listAdminUsers(): Promise<{ users: ManagedUserItem[] }> {
-    try {
-      return await requestJson('/api/admin/users');
-    } catch {
-      return {
-        users: mockMerchants.map((m) => ({
-          userId: m.userId,
-          role: 'MERCHANT',
-          shopId: m.shopId,
-          name: m.shopName,
-          status: m.status,
-          activeSanction: null,
-        })),
-      };
-    }
+    return requestJson('/api/admin/users');
   },
 
   async listAdminReports(status = 'all'): Promise<{ reports: ReportItem[] }> {
-    try {
-      return await requestJson(`/api/admin/reports?status=${encodeURIComponent(status)}`);
-    } catch {
-      return { reports: mockReports };
-    }
+    return requestJson(`/api/admin/reports?status=${encodeURIComponent(status)}`);
   },
 
   async resolveReport(
@@ -448,11 +384,7 @@ export const TrustApi = {
   },
 
   async listAdminReviews(): Promise<{ reviews: ReviewItem[] }> {
-    try {
-      return await requestJson('/api/admin/reviews');
-    } catch {
-      return { reviews: mockReviews };
-    }
+    return requestJson('/api/admin/reviews');
   },
 
   async deleteAdminReview(reviewId: string, reason?: string): Promise<void> {
@@ -476,11 +408,7 @@ export const TrustApi = {
   },
 
   async listDateChecks(status = 'manual'): Promise<{ dateChecks: DateCheckItem[] }> {
-    try {
-      return await requestJson(`/api/admin/date-checks?status=${encodeURIComponent(status)}`);
-    } catch {
-      return { dateChecks: mockDateChecks };
-    }
+    return requestJson(`/api/admin/date-checks?status=${encodeURIComponent(status)}`);
   },
 
   async decideDateCheck(
