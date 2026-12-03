@@ -148,7 +148,7 @@ export async function handleOfferNeedsVerification(
   }
 
   const shopId = payload.shopId || payload.merchantId || 'unknown-shop';
-  const verificationEventId = payload.verificationEventId ?? event.eventId ?? null;
+  const verificationEventId = payload.verificationEventId ?? null;
   const rawTypedDate = payload.typedExpiryDate || payload.productExpiryDate || '';
   const typedDate = normalizeTypedDate(rawTypedDate);
   const photoUrl = payload.photoUrl ?? payload.datePhotoUrl ?? '';
