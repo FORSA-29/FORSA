@@ -9,11 +9,15 @@
     "dev": "tsx watch src/index.ts",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
+    "prisma:seed": "prisma db seed",
     "prisma:studio": "prisma studio",
     "keys:generate": "node scripts/generate-keys.js",
     "test": "jest --config jest.config.json",
     "test:unit": "jest --config jest.config.json tests/unit",
     "test:integration": "jest --config jest.config.json tests/integration"
+  },
+  "prisma": {
+    "seed": "tsx prisma/seed.ts"
   },
   "dependencies": {
     "@forsa/common": "*",

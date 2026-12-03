@@ -162,7 +162,8 @@ export async function initRabbitMQ(): Promise<void> {
           where: whereClause,
           data: {
             verificationStatus: 'REJECTED',
-            suspensionReason: payload.reason || 'Dossier rejeté par la modération',
+            rejectReason: payload.reason || 'Dossier rejeté par la modération',
+            suspensionReason: null,
           },
         });
 
