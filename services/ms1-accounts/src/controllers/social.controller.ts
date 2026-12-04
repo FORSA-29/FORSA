@@ -3,6 +3,7 @@ import { OAuth2Client } from 'google-auth-library';
 import { prisma } from '../config/prisma';
 import { devDb, isPostgresAlive } from '../services/dev-db.service';
 import { createSession } from '../services/session.service';
+import { publishUserRegistered } from '../events/user-events';
 import { config } from '../config/env';
 import {
   ApiError,
@@ -160,6 +161,14 @@ export class SocialController {
         }
 
         const session = await createSession(newUser);
+
+        await publishUserRegistered({
+          userId: newUser.id,
+          email: newUser.email,
+          role: role === 'MERCHANT' ? 'MERCHANT' : 'CUSTOMER',
+          fullName: newUser.fullName,
+        });
+
         return res.status(201).json({
           ...session,
           user: {

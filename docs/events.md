@@ -24,16 +24,15 @@ interface EventEnvelope<T> {
 ## 2. Événements émis par MS1 (Accounts & Shops — Hambli Hiba)
 
 ### `user.registered`
-* **Rôle :** Contrat cible d'inscription client/commerçant (dans l'implémentation actuelle de MS1, la vérification d'e-mail passe par l'événement `email.send` avec `template: "verify"` et un code OTP à 6 chiffres — pas par un lien `verificationToken`).
+* **Rôle :** Émis lors de la création d'un nouveau compte client ou commerçant pour permettre aux services consommateurs (ex. MS5) d'enregistrer l'utilisateur et son adresse e-mail. *(Note : la vérification d'e-mail par code OTP à 6 chiffres est envoyée via l'événement `email.send` avec `template: "verify"`, et non via un lien `verificationToken`.)*
 * **Consommateurs :** MS5 (Notifications)
 * **Payload :**
 ```json
 {
   "userId": "uuid",
   "email": "client@example.com",
-  "fullName": "Karim Benali",
   "role": "CUSTOMER",
-  "verificationToken": "token-hash-12345"
+  "fullName": "Karim Benali"
 }
 ```
 

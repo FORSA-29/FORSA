@@ -30,6 +30,7 @@ import { jwtService, TokenPayload } from '../services/jwt.service';
 import { logAudit } from '../services/audit.service';
 import { RecoveryService } from '../services/recovery.service';
 import { EmailVerificationService } from '../services/email-verification.service';
+import { publishUserRegistered } from '../events/user-events';
 import { Role, ChallengePurpose } from '@prisma/client';
 
 const startSchema = z.object({
@@ -235,6 +236,13 @@ export class AuthController {
         ipAddress: req.ip,
         userAgent: req.headers['user-agent'],
         metadata: { email, method: 'password' },
+      });
+
+      await publishUserRegistered({
+        userId: user.id,
+        email: user.email,
+        role: requestedRole,
+        fullName: user.fullName,
       });
 
       res.status(201).json({
@@ -501,6 +509,13 @@ export class AuthController {
         if (normalizedEmail) {
           await EmailVerificationService.initiateEmailVerification(user.id, normalizedEmail);
         }
+
+        await publishUserRegistered({
+          userId: user.id,
+          email: user.email,
+          role: requestedRole,
+          fullName: user.fullName,
+        });
       }
 
       // 3. Création de la session (JWT RS256 15min + Refresh 7d)
