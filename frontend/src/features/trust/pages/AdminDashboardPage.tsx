@@ -51,7 +51,10 @@ export const AdminDashboardPage: React.FC = () => {
   const [shopDocs, setShopDocs] = useState<ShopDocumentItem[]>([]);
   const [downloadingDoc, setDownloadingDoc] = useState<string | null>(null);
   const [docError, setDocError] = useState<string | null>(null);
+  const [docsLoading, setDocsLoading] = useState(false);
   const [detailModalData, setDetailModalData] = useState<MerchantDetailsData | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [detailError, setDetailError] = useState<string | null>(null);
   const [rejectShop, setRejectShop] = useState<MerchantDossier | null>(null);
   const [rejectReason, setRejectReason] = useState('');
 
@@ -105,8 +108,16 @@ export const AdminDashboardPage: React.FC = () => {
   const handleOpenDocs = async (merchant: MerchantDossier) => {
     setDocModalShop(merchant);
     setDocError(null);
-    const res = await TrustApi.getMerchantDocuments(merchant.shopId);
-    setShopDocs(res.documents);
+    setShopDocs([]);
+    setDocsLoading(true);
+    try {
+      const res = await TrustApi.getMerchantDocuments(merchant.shopId);
+      setShopDocs(res.documents);
+    } catch (err: any) {
+      setDocError(err?.message || 'Impossible de charger les documents du commerçant.');
+    } finally {
+      setDocsLoading(false);
+    }
   };
 
   const handleDownloadDocument = async (doc: ShopDocumentItem) => {
@@ -135,8 +146,17 @@ export const AdminDashboardPage: React.FC = () => {
   };
 
   const handleOpenDetails = async (shopId: string) => {
-    const data = await TrustApi.getMerchantDetails(shopId);
-    setDetailModalData(data);
+    setDetailModalData(null);
+    setDetailError(null);
+    setDetailLoading(true);
+    try {
+      const data = await TrustApi.getMerchantDetails(shopId);
+      setDetailModalData(data);
+    } catch (err: any) {
+      setDetailError(err?.message || 'Impossible de charger les détails du commerçant.');
+    } finally {
+      setDetailLoading(false);
+    }
   };
 
   const handleApproveMerchant = async (shopId: string) => {
@@ -359,6 +379,12 @@ export const AdminDashboardPage: React.FC = () => {
               </div>
             </div>
 
+            {detailLoading && (
+              <p role="status" className="text-sm text-[#78847F]">
+                Chargement des détails du commerçant…
+              </p>
+            )}
+
             {loading ? (
               <p className="text-sm text-[#78847F]">Chargement...</p>
             ) : merchants.length === 0 ? (
@@ -396,7 +422,8 @@ export const AdminDashboardPage: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => void handleOpenDetails(m.shopId)}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#0B2C25]/20 text-xs font-semibold hover:bg-gray-50"
+                        disabled={detailLoading}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#0B2C25]/20 text-xs font-semibold hover:bg-gray-50 disabled:opacity-60 disabled:cursor-wait"
                       >
                         <Info className="w-3.5 h-3.5" />
                         Détails
@@ -404,7 +431,8 @@ export const AdminDashboardPage: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => void handleOpenDocs(m)}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#0B2C25]/20 text-xs font-semibold hover:bg-gray-50"
+                        disabled={docsLoading}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#0B2C25]/20 text-xs font-semibold hover:bg-gray-50 disabled:opacity-60 disabled:cursor-wait"
                       >
                         <Eye className="w-3.5 h-3.5" />
                         Justificatifs ({m.documentsCount})
@@ -834,6 +862,28 @@ export const AdminDashboardPage: React.FC = () => {
         )}
       </main>
 
+      {/* MODAL: MERCHANT DETAILS ERROR */}
+      {detailError && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div
+            role="alert"
+            className="w-full max-w-md rounded-3xl bg-[#FFFAF0] p-6 shadow-2xl space-y-4"
+          >
+            <h3 className="text-lg font-bold">Détails indisponibles</h3>
+            <p className="text-sm text-red-600">{detailError}</p>
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() => setDetailError(null)}
+                className="px-4 py-2 rounded-xl bg-[#0B2C25] text-white text-xs font-semibold"
+              >
+                Fermer
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* MODAL: MERCHANT DETAILS */}
       {detailModalData && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
@@ -895,6 +945,7 @@ export const AdminDashboardPage: React.FC = () => {
               onClick={() => {
                 setDocModalShop(null);
                 setDocError(null);
+                setShopDocs([]);
               }}
               className="absolute right-5 top-5 p-1 rounded-full hover:bg-black/5"
             >
@@ -907,9 +958,13 @@ export const AdminDashboardPage: React.FC = () => {
               </h3>
             </div>
             {docError && (
-              <p className="text-xs font-medium text-red-600">{docError}</p>
+              <p role="alert" className="text-xs font-medium text-red-600">{docError}</p>
             )}
-            {shopDocs.length === 0 ? (
+            {docsLoading ? (
+              <p role="status" className="text-sm text-[#78847F]">
+                Chargement des documents…
+              </p>
+            ) : docError ? null : shopDocs.length === 0 ? (
               <p className="text-sm text-[#78847F]">
                 Aucun document téléversé pour le moment.
               </p>

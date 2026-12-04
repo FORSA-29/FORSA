@@ -58,60 +58,6 @@ async function requestJson<T>(
   return res.json() as Promise<T>;
 }
 
-const mockMerchants: MerchantDossier[] = [
-  {
-    id: 'vr-1',
-    shopId: 'shop-pending-1',
-    userId: 'merchant-user-1',
-    shopName: 'Pâtisserie Fleur d’Oranger',
-    address: '18 Rue Ben M’hidi, Boumerdès',
-    latitude: 36.7592,
-    longitude: 3.4741,
-    phone: '+213550112233',
-    documentsCount: 3,
-    documents: [
-      {
-        type: 'COMMERCIAL_REGISTER',
-        filename: 'rc-fleur.pdf',
-        originalName: 'Registre_Commerce_Fleur.pdf',
-        fileUrl: '/api/shops/shop-pending-1/documents/rc-fleur.pdf',
-      },
-      {
-        type: 'TAX_ID',
-        filename: 'nif-fleur.pdf',
-        originalName: 'NIF_Fleur.pdf',
-        fileUrl: '/api/shops/shop-pending-1/documents/nif-fleur.pdf',
-      },
-      {
-        type: 'STOREFRONT',
-        filename: 'facade-fleur.jpg',
-        originalName: 'Devanture_Fleur.jpg',
-        fileUrl: '/api/shops/shop-pending-1/documents/facade-fleur.jpg',
-      },
-    ],
-    status: 'PENDING',
-    distinctReportsCount: 0,
-    suspensionThreshold: 5,
-    createdAt: new Date().toISOString(),
-  },
-  {
-    id: 'vr-2',
-    shopId: 'shop-demo-threshold',
-    userId: 'merchant-demo-threshold',
-    shopName: 'Épicerie El Amal (Démo Seuil 5)',
-    address: '5 Avenue de l’Indépendance, Boumerdès',
-    latitude: 36.761,
-    longitude: 3.479,
-    phone: '+213559998877',
-    documentsCount: 3,
-    documents: [],
-    status: 'APPROVED',
-    distinctReportsCount: 4,
-    suspensionThreshold: 5,
-    createdAt: new Date().toISOString(),
-  },
-];
-
 const mockReports: ReportItem[] = [
   {
     id: 'rep-1',
@@ -273,27 +219,11 @@ export const TrustApi = {
   },
 
   async getMerchantDetails(shopId: string): Promise<MerchantDetailsData> {
-    try {
-      return await requestJson(`/api/admin/merchants/${encodeURIComponent(shopId)}`);
-    } catch {
-      const merchant = mockMerchants.find((m) => m.shopId === shopId) || mockMerchants[0];
-      return {
-        merchant,
-        rating: { shopId: merchant.shopId, averageRating: 4.5, totalReviews: 1 },
-        reports: mockReports.filter((r) => r.shopId === merchant.shopId),
-        sanctions: [],
-        logs: [],
-      };
-    }
+    return requestJson(`/api/admin/merchants/${encodeURIComponent(shopId)}`);
   },
 
   async getMerchantDocuments(shopId: string): Promise<{ documents: ShopDocumentItem[] }> {
-    try {
-      return await requestJson(`/api/admin/merchants/${encodeURIComponent(shopId)}/documents`);
-    } catch {
-      const m = mockMerchants.find((item) => item.shopId === shopId);
-      return { documents: m?.documents ?? [] };
-    }
+    return requestJson(`/api/admin/merchants/${encodeURIComponent(shopId)}/documents`);
   },
 
   async downloadMerchantDocument(
