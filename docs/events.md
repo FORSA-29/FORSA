@@ -24,7 +24,7 @@ interface EventEnvelope<T> {
 ## 2. Événements émis par MS1 (Accounts & Shops — Hambli Hiba)
 
 ### `user.registered`
-* **Rôle :** Informe MS5 pour l'envoi de l'e-mail de confirmation et la création du compte.
+* **Rôle :** Contrat cible d'inscription client/commerçant (dans l'implémentation actuelle de MS1, la vérification d'e-mail passe par l'événement `email.send` avec `template: "verify"` et un code OTP à 6 chiffres — pas par un lien `verificationToken`).
 * **Consommateurs :** MS5 (Notifications)
 * **Payload :**
 ```json
@@ -338,31 +338,94 @@ interface EventEnvelope<T> {
 
 ---
 
-## 6. Événements Telegram & Notifications (MS1 <-> MS5)
+## 6. Événements E-mail, Telegram & Notifications (MS1 <-> MS5)
 
-### `telegram.send.otp`
-* **Rôle :** Demande à MS5 d'envoyer un code OTP à un utilisateur Telegram via le bot.
-* **Émetteur :** MS1 (Accounts & Auth)
+### `email.send`
+* **Rôle :** Demande à MS5 d'envoyer un e-mail transactionnel (vérification d'adresse par **code OTP à 6 chiffres**, récupération de téléphone par code OTP à 6 chiffres, ou alerte de changement de numéro). *Note : le flux réel de vérification e-mail utilise un code OTP à 6 chiffres saisi sur `POST /api/auth/email/verify` (TTL 10 min, 5 tentatives max), et non un lien cliquable.*
+* **Émetteur :** MS1 (`EmailVerificationService`, `RecoveryService`)
+* **Consommateurs :** MS5 (Notifications)
+* **Payload (`template: "verify"` — vérification e-mail OTP 6 chiffres) :**
+```json
+{
+  "eventId": "evt-email-verify-1733340000000-uuid-user",
+  "to": "client@example.com",
+  "template": "verify",
+  "locale": "fr",
+  "data": {
+    "code": "482910"
+  },
+  "code": "482910"
+}
+```
+* **Autres templates émis sur `email.send` par MS1 (`RecoveryService`) :**
+  * `template: "recovery"` (code OTP 6 chiffres pour récupération de compte/téléphone, TTL 15 min) : `{ eventId, to, template: "recovery", locale, data: { code }, code }`
+  * `template: "phone-change-pending"` (délai de sécurité commerçant approuvé) : `{ eventId, to, template: "phone-change-pending", delayHours, data: { delayHours } }`
+  * `template: "phone-changed"` (confirmation d'activation du nouveau numéro) : `{ eventId, to, template: "phone-changed", data: {} }`
+
+### `telegram.challenge.created`
+* **Rôle :** Notifie MS5 qu'un défi Telegram (connexion, changement de numéro ou récupération) a été créé par MS1. Seul le condensat SHA-256 `nonceHash` transite sur le bus (jamais le nonce brut).
+* **Émetteur :** MS1 (`AuthController.telegramStart`, `UserController.changePhoneVerify`, `RecoveryService.startRebindPhone`)
 * **Consommateurs :** MS5 (Notifications / Telegram Bot)
 * **Payload :**
 ```json
 {
-  "telegramId": "123456789",
+  "challengeId": "uuid-challenge",
+  "nonceHash": "sha256-hex-64-chars",
   "phone": "+213555123456",
+  "expiresAt": "2026-11-21T12:10:00.000Z"
+}
+```
+
+### `telegram.send.otp`
+* **Rôle :** Demande à MS5 d'envoyer un code OTP à 6 chiffres via le bot Telegram à un utilisateur déjà lié (`telegramChatId` connu).
+* **Émetteur :** MS1 (`AuthController.telegramStart`, `UserController.changePhoneStart`, `auth-events.listener`)
+* **Consommateurs :** MS5 (Notifications / Telegram Bot ; fallback local `TelegramService` MS1 si activé)
+* **Payload :**
+```json
+{
+  "chatId": "123456789",
   "code": "123456",
-  "ttlSeconds": 300
+  "expiresAt": "2026-11-21T12:05:00.000Z",
+  "challengeId": "uuid-challenge"
+}
+```
+
+### `telegram.send.message`
+* **Rôle :** Demande à MS5 d'envoyer un message texte libre via le bot Telegram (confirmation ou refus lors d'un changement/récupération de numéro).
+* **Émetteur :** MS1 (`auth-events.listener`)
+* **Consommateurs :** MS5 (Notifications / Telegram Bot ; fallback local `TelegramService` MS1 si activé)
+* **Payload :**
+```json
+{
+  "chatId": "123456789",
+  "text": "✅ *Votre numéro a été mis à jour avec succès !*"
 }
 ```
 
 ### `telegram.contact.received`
-* **Rôle :** Transmet à MS1 les coordonnées vérifiées (numéro de téléphone + ID Telegram) partagées par l'utilisateur avec le bot Telegram.
-* **Émetteur :** MS5 (Telegram Bot)
-* **Consommateurs :** MS1 (Accounts & Auth)
+* **Rôle :** Transmet à MS1 le contact vérifié (numéro de téléphone + identifiants Telegram) partagé par l'utilisateur avec le bot Telegram pour un défi en cours.
+* **Émetteur :** MS5 (Telegram Bot) *(ou fallback local `TelegramService` MS1)*
+* **Consommateurs :** MS1 (Accounts & Auth — file partagée `q.ms1-accounts.telegram.contact.received`)
 * **Payload :**
 ```json
 {
-  "telegramId": "123456789",
-  "phoneNumber": "+213555123456",
-  "authNonce": "uuid-nonce"
+  "challengeId": "uuid-challenge",
+  "phone": "+213555123456",
+  "telegramUserId": "123456789",
+  "chatId": "123456789"
+}
+```
+
+### `telegram.contact.rejected`
+* **Rôle :** Informe MS1 qu'un partage de contact Telegram a été rejeté par MS5 (numéro non concordant, format invalide ou contact d'un tiers) afin de passer le défi en `FAILED` et journaliser l'incident.
+* **Émetteur :** MS5 (Telegram Bot)
+* **Consommateurs :** MS1 (Accounts & Auth — file partagée `q.ms1-accounts.telegram.contact.rejected`)
+* **Payload :**
+```json
+{
+  "challengeId": "uuid-challenge",
+  "reason": "PHONE_MISMATCH",
+  "telegramUserId": "123456789",
+  "chatId": "123456789"
 }
 ```

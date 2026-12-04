@@ -11,14 +11,14 @@ if (!databaseUrl) {
   if (isProduction) {
     throw new Error('[MS1-Env] DATABASE_URL est obligatoire en environnement de production');
   }
-  databaseUrl = 'postgresql://forsa_user:forsa_secret_ms1@localhost:5432/forsa_ms1_accounts?schema=public';
+  databaseUrl = 'postgresql://forsa_user:CHANGE_ME_DB_PASSWORD@localhost:5432/forsa_ms1_accounts?schema=public';
 }
 
 function getRequiredEnv(key: string): string {
   const value = process.env[key];
   if (!value) {
     if (process.env.NODE_ENV === 'test') {
-      return '0860c84a8ea7aaca109f98b5b30ce65a262d67425aad0f474290c3f3e86822f9';
+      return 'test-internal-api-key-not-for-prod';
     }
     throw new Error(`[MS1-Env] Variable d'environnement obligatoire manquante : ${key}`);
   }
