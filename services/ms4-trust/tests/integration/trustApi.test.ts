@@ -289,12 +289,16 @@ jest.mock('../../src/config/prisma', () => {
         }
         return matches[0] ?? null;
       }),
-      findMany: jest.fn(async ({ where }: any = {}) => {
-        return store.sanctions.filter((s) => {
+      findMany: jest.fn(async ({ where, orderBy }: any = {}) => {
+        const matches = store.sanctions.filter((s) => {
           if (where?.targetId && s.targetId !== where.targetId) return false;
           if (where?.active !== undefined && s.active !== where.active) return false;
           return true;
         });
+        if (orderBy?.createdAt === 'desc') {
+          return [...matches].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+        }
+        return matches;
       }),
       create: jest.fn(async ({ data }: any) => {
         const record = { id: `sanc-${store.sanctions.length + 1}`, ...data, createdAt: new Date() };
@@ -689,6 +693,95 @@ describe('MS4 Trust & Moderation API Integration', () => {
       .set('Authorization', `Bearer ${adminToken}`);
     expect(reactUser.status).toBe(200);
     expect(publishedEvents.some((e) => e.routingKey === 'user.reactivated')).toBe(true);
+  });
+
+  test('Merchant detail counts distinct OPEN reporters since the latest reactivation only', async () => {
+    const adminToken = signToken({ sub: 'admin-count', email: 'admin-count@forsa.dz', role: 'ADMIN' });
+    const daysAgo = (days: number) => new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+    const latestReactivationAt = daysAgo(5);
+
+    store.verificationRequests.set('shop-count', {
+      id: 'vr-count',
+      shopId: 'shop-count',
+      userId: 'merchant-count',
+      shopName: 'Boutique Comptage',
+      status: 'APPROVED',
+      documents: [],
+    });
+
+    store.sanctions.push(
+      {
+        id: 'sanc-old-react',
+        targetId: 'shop-count',
+        type: 'REACTIVATION',
+        createdAt: daysAgo(12),
+        active: false,
+      },
+      {
+        id: 'sanc-new-react',
+        targetId: 'shop-count',
+        type: 'REACTIVATION',
+        createdAt: latestReactivationAt,
+        active: false,
+      }
+    );
+
+    store.reports.push(
+      // Before the latest reactivation: 2 unique OPEN reporters (cust-a, cust-b), excluded
+      { id: 'rep-count-1', shopId: 'shop-count', reporterId: 'cust-a', status: 'OPEN', createdAt: daysAgo(10) },
+      { id: 'rep-count-2', shopId: 'shop-count', reporterId: 'cust-b', status: 'OPEN', createdAt: daysAgo(9) },
+      { id: 'rep-count-5', shopId: 'shop-count', reporterId: 'cust-a', status: 'OPEN', createdAt: daysAgo(6) },
+      // Exactly at the latest reactivation: excluded because the comparison is strict (>)
+      { id: 'rep-count-11', shopId: 'shop-count', reporterId: 'cust-g', status: 'OPEN', createdAt: latestReactivationAt },
+      // After the latest reactivation: 3 unique OPEN reporters (cust-a, cust-e, cust-f)
+      { id: 'rep-count-7', shopId: 'shop-count', reporterId: 'cust-e', status: 'OPEN', createdAt: daysAgo(4) },
+      { id: 'rep-count-6', shopId: 'shop-count', reporterId: 'cust-a', status: 'OPEN', createdAt: daysAgo(3) },
+      { id: 'rep-count-8', shopId: 'shop-count', reporterId: 'cust-a', status: 'OPEN', createdAt: daysAgo(2) },
+      { id: 'rep-count-12', shopId: 'shop-count', reporterId: 'cust-f', status: 'OPEN', createdAt: daysAgo(1) },
+      // Non-OPEN reports are never counted, even after reactivation
+      { id: 'rep-count-3', shopId: 'shop-count', reporterId: 'cust-c', status: 'RESOLVED', createdAt: daysAgo(8) },
+      { id: 'rep-count-9', shopId: 'shop-count', reporterId: 'cust-c', status: 'RESOLVED', createdAt: daysAgo(0.5) },
+      { id: 'rep-count-4', shopId: 'shop-count', reporterId: 'cust-d', status: 'DISMISSED', createdAt: daysAgo(7) },
+      { id: 'rep-count-10', shopId: 'shop-count', reporterId: 'cust-d', status: 'DISMISSED', createdAt: daysAgo(0) }
+    );
+
+    const res = await request(app)
+      .get('/api/admin/merchants/shop-count')
+      .set('Authorization', `Bearer ${adminToken}`);
+
+    expect(res.status).toBe(200);
+    // 3 after the latest reactivation (not 2 before, and not 4 if '>' became '>=')
+    expect(res.body.merchant.distinctReportsCount).toBe(3);
+  });
+
+  test('Merchant detail counts all unique OPEN reporters when no reactivation exists', async () => {
+    const adminToken = signToken({ sub: 'admin-count', email: 'admin-count@forsa.dz', role: 'ADMIN' });
+    const daysAgo = (days: number) => new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+
+    store.verificationRequests.set('shop-count-fresh', {
+      id: 'vr-count-fresh',
+      shopId: 'shop-count-fresh',
+      userId: 'merchant-count-fresh',
+      shopName: 'Boutique Sans Réactivation',
+      status: 'APPROVED',
+      documents: [],
+    });
+
+    store.reports.push(
+      { id: 'rep-fresh-1', shopId: 'shop-count-fresh', reporterId: 'cust-h', status: 'OPEN', createdAt: daysAgo(10) },
+      { id: 'rep-fresh-2', shopId: 'shop-count-fresh', reporterId: 'cust-h', status: 'OPEN', createdAt: daysAgo(9) },
+      { id: 'rep-fresh-3', shopId: 'shop-count-fresh', reporterId: 'cust-i', status: 'OPEN', createdAt: daysAgo(8) },
+      { id: 'rep-fresh-4', shopId: 'shop-count-fresh', reporterId: 'cust-j', status: 'RESOLVED', createdAt: daysAgo(7) },
+      { id: 'rep-fresh-5', shopId: 'shop-count-fresh', reporterId: 'cust-k', status: 'DISMISSED', createdAt: daysAgo(6) }
+    );
+
+    const res = await request(app)
+      .get('/api/admin/merchants/shop-count-fresh')
+      .set('Authorization', `Bearer ${adminToken}`);
+
+    expect(res.status).toBe(200);
+    // No reactivation: every unique OPEN reporter counts (cust-h once, cust-i)
+    expect(res.body.merchant.distinctReportsCount).toBe(2);
   });
 
   test('Auth middleware rejects missing token (401), expired token (401), wrong signing key (401), and wrong role (403)', async () => {

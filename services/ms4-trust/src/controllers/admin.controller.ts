@@ -196,10 +196,21 @@ export class AdminController {
         }),
       ]);
 
+      const latestReactivation = sanctions.find((sanction) => sanction.type === 'REACTIVATION');
+      const distinctReportsCount = new Set(
+        reports
+          .filter(
+            (report) =>
+              report.status === 'OPEN' &&
+              (!latestReactivation || report.createdAt > latestReactivation.createdAt)
+          )
+          .map((report) => report.reporterId)
+      ).size;
+
       res.json({
         merchant: {
           ...merchant,
-          distinctReportsCount: reports.length,
+          distinctReportsCount,
           suspensionThreshold: config.reportSuspensionThreshold,
         },
         rating: rating ?? { shopId, averageRating: 0, totalReviews: 0 },
