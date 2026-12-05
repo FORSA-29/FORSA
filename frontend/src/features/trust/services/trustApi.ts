@@ -58,90 +58,24 @@ async function requestJson<T>(
   return res.json() as Promise<T>;
 }
 
-const mockReports: ReportItem[] = [
-  {
-    id: 'rep-1',
-    shopId: 'shop-demo-threshold',
-    shopName: 'Épicerie El Amal (Démo Seuil 5)',
-    shopStatus: 'APPROVED',
-    reporterId: 'cust-1',
-    reporterName: 'Karim Benali',
-    reason: 'EXPIRED_PRODUCT',
-    description: 'Yaourts trouvés avec date dépassée de 2 jours lors du retrait.',
-    status: 'OPEN',
-    distinctReportsCount: 4,
-    suspensionThreshold: 5,
-    createdAt: new Date().toISOString(),
-  },
-];
-
-const mockReviews: ReviewItem[] = [
-  {
-    id: 'rev-1',
-    reservationId: 'res-s1-seed',
-    customerId: 'cust-demo-1',
-    customerName: 'Karim Benali',
-    shopId: 's-1',
-    rating: 5,
-    comment: 'Viennoiseries encore tièdes et accueil très chaleureux !',
-    createdAt: new Date().toISOString(),
-  },
-];
-
 export const TrustApi = {
   async getShopReviews(shopId: string): Promise<{
     reviews: ReviewItem[];
     summary: ReviewSummary;
   }> {
-    try {
-      return await requestJson(`/api/reviews?shopId=${encodeURIComponent(shopId)}`);
-    } catch {
-      const filtered = mockReviews.filter((r) => r.shopId === shopId || shopId === 's-1');
-      const avg =
-        filtered.length > 0
-          ? Number((filtered.reduce((a, b) => a + b.rating, 0) / filtered.length).toFixed(2))
-          : 0;
-      return {
-        reviews: filtered,
-        summary: { shopId, averageRating: avg, totalReviews: filtered.length },
-      };
-    }
+    return requestJson(`/api/reviews?shopId=${encodeURIComponent(shopId)}`);
   },
 
   async getMyReviews(): Promise<{ reviews: ReviewItem[] }> {
-    try {
-      return await requestJson('/api/reviews/mine');
-    } catch {
-      return { reviews: mockReviews };
-    }
+    return requestJson('/api/reviews/mine');
   },
 
   async getMyReports(): Promise<{ reports: ReportItem[] }> {
-    try {
-      return await requestJson('/api/reports/mine');
-    } catch {
-      return { reports: mockReports };
-    }
+    return requestJson('/api/reports/mine');
   },
 
   async getMerchantReceivedReviews(): Promise<MerchantReviewsData> {
-    try {
-      return await requestJson('/api/reviews/merchant/mine');
-    } catch {
-      const avg =
-        mockReviews.length > 0
-          ? Number((mockReviews.reduce((a, b) => a + b.rating, 0) / mockReviews.length).toFixed(2))
-          : 0;
-      return {
-        shopId: 's-1',
-        reviews: mockReviews,
-        summary: { shopId: 's-1', averageRating: avg, totalReviews: mockReviews.length },
-        breakdown: [5, 4, 3, 2, 1].map((stars) => ({
-          stars,
-          count: mockReviews.filter((r) => r.rating === stars).length,
-        })),
-      };
-    }
+    return requestJson('/api/reviews/merchant/mine');
   },
 
   async checkEligibility(shopId: string): Promise<EligibilityState> {
@@ -155,20 +89,9 @@ export const TrustApi = {
         eligibleReservationIds: [],
       };
     }
-    try {
-      return await requestJson(
-        `/api/reviews/eligibility?shopId=${encodeURIComponent(shopId)}`
-      );
-    } catch {
-      return {
-        shopId,
-        hasPickedUp: false,
-        canReview: false,
-        canReport: false,
-        alreadyReported: false,
-        eligibleReservationIds: [],
-      };
-    }
+    return requestJson(
+      `/api/reviews/eligibility?shopId=${encodeURIComponent(shopId)}`
+    );
   },
 
   async createReview(payload: {

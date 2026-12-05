@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Star, AlertTriangle, ShieldCheck } from 'lucide-react';
 import { TrustApi } from '../services/trustApi';
 import { ReportItem, ReviewItem } from '../types';
@@ -7,23 +7,31 @@ export const MyTrustActivityPage: React.FC = () => {
   const [reviews, setReviews] = useState<ReviewItem[]>([]);
   const [reports, setReports] = useState<ReportItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      const [revRes, repRes] = await Promise.all([
+        TrustApi.getMyReviews(),
+        TrustApi.getMyReports(),
+      ]);
+      setReviews(revRes.reviews);
+      setReports(repRes.reports);
+      setError(null);
+    } catch (err: any) {
+      setReviews([]);
+      setReports([]);
+      setError(
+        err?.message || 'Impossible de charger votre historique pour le moment.'
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    const load = async () => {
-      setLoading(true);
-      try {
-        const [revRes, repRes] = await Promise.all([
-          TrustApi.getMyReviews(),
-          TrustApi.getMyReports(),
-        ]);
-        setReviews(revRes.reviews);
-        setReports(repRes.reports);
-      } finally {
-        setLoading(false);
-      }
-    };
     void load();
-  }, []);
+  }, [load]);
 
   return (
     <div className="min-h-screen bg-[#FFFAF0] text-[#0B2C25] py-8 px-4 sm:px-6">
@@ -37,7 +45,29 @@ export const MyTrustActivityPage: React.FC = () => {
         </div>
 
         {loading ? (
-          <p className="text-sm text-[#78847F]">Chargement de votre historique...</p>
+          <p role="status" className="text-sm text-[#78847F]">
+            Chargement de votre historique...
+          </p>
+        ) : error ? (
+          <div
+            role="alert"
+            className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl bg-red-50 border border-red-200 p-4"
+          >
+            <p className="text-sm text-red-700">
+              Impossible de charger votre historique : {error}
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setLoading(true);
+                setError(null);
+                void load();
+              }}
+              className="px-4 py-2 rounded-xl border border-red-300 text-xs font-semibold text-red-700 hover:bg-red-100 transition shrink-0"
+            >
+              Réessayer
+            </button>
+          </div>
         ) : (
           <div className="grid lg:grid-cols-2 gap-6">
             {/* My Reviews */}

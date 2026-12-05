@@ -3,6 +3,7 @@ export { AdminLoginPage } from './pages/AdminLoginPage';
 export { MyTrustActivityPage } from './pages/MyTrustActivityPage';
 export { MerchantReviewsPage } from './pages/MerchantReviewsPage';
 export { RequireAdmin } from './components/RequireAdmin';
+export { RequireRole } from './components/RequireRole';
 export {
   loginAdmin,
   logoutAdmin,

@@ -26,7 +26,10 @@ import { LoginPage } from './features/auth/LoginPage';
 import {
   AdminDashboardPage,
   AdminLoginPage,
+  MerchantReviewsPage,
+  MyTrustActivityPage,
   RequireAdmin,
+  RequireRole,
 } from './features/trust';
 
 export const App: React.FC = () => {
@@ -61,6 +64,15 @@ export const App: React.FC = () => {
               path="/merchant/edit-offer/:id"
               element={<EditOfferPage />}
             />
+
+            <Route
+              path="/merchant/reviews"
+              element={
+                <RequireRole allowedRoles={['MERCHANT']}>
+                  <MerchantReviewsPage />
+                </RequireRole>
+              }
+            />
           </Route>
 
           {/* CLIENT LAYOUT */}
@@ -69,6 +81,15 @@ export const App: React.FC = () => {
             <Route path="/explore" element={<ExploreOffersPage />} />
             <Route path="/offers/:id" element={<OfferDetailsPage />} />
             <Route path="/map" element={<ShopsMapViewPage />} />
+
+            <Route
+              path="/my-trust"
+              element={
+                <RequireRole allowedRoles={['CUSTOMER']}>
+                  <MyTrustActivityPage />
+                </RequireRole>
+              }
+            />
           </Route>
 
           {/* AUTHENTICATION */}

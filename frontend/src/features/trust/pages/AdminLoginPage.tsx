@@ -38,9 +38,6 @@ export const AdminLoginPage: React.FC = () => {
             <ShieldCheck className="w-5 h-5" />
           </span>
           <div>
-            <p className="text-xs uppercase tracking-widest text-[#84B140] font-semibold">
-              FORSA · MS4
-            </p>
             <h1 className="text-xl font-bold">Connexion administrateur</h1>
           </div>
         </div>

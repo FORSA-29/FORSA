@@ -13,8 +13,10 @@ import {
   Calendar,
   Store,
   Share2,
+  AlertTriangle,
 } from 'lucide-react';
 import { useLocation } from '../context/LocationContext';
+import { ReviewSection, ReportModal } from '../../trust';
 
 export const OfferDetailsPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -24,6 +26,7 @@ export const OfferDetailsPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [activePhotoIdx, setActivePhotoIdx] = useState(0);
   const [reservationNotice, setReservationNotice] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
 
   useEffect(() => {
     if (!id) return;
@@ -296,6 +299,15 @@ export const OfferDetailsPage: React.FC = () => {
             >
               <span>Voir sur la carte interactive &rarr;</span>
             </Link>
+
+            <button
+              type="button"
+              onClick={() => setReportOpen(true)}
+              className="inline-flex items-center gap-1.5 border-t border-gray-100 pt-3 text-xs font-bold text-rose-600 hover:text-rose-700"
+            >
+              <AlertTriangle className="w-3.5 h-3.5" />
+              <span>Signaler une anomalie</span>
+            </button>
           </div>
         </div>
       </div>
@@ -307,6 +319,22 @@ export const OfferDetailsPage: React.FC = () => {
           {offer.description}
         </div>
       </div>
+
+      <ReviewSection
+        shopId={offer.shopId}
+        offerId={offer.id}
+        shopName={offer.shop?.name}
+      />
+
+      {reportOpen && (
+        <ReportModal
+          isOpen={reportOpen}
+          onClose={() => setReportOpen(false)}
+          shopId={offer.shopId}
+          offerId={offer.id}
+          shopName={offer.shop?.name}
+        />
+      )}
     </div>
   );
 };

@@ -8,6 +8,7 @@ export interface AdminTokenPayload {
   email?: string;
   fullName?: string;
   role?: string;
+  roles?: string[];
   exp?: number;
   iat?: number;
   shopId?: string;
@@ -25,8 +26,19 @@ interface LoginResponse {
     email?: string;
     fullName?: string;
     role?: string;
+    roles?: string[];
   };
   accessToken?: string;
+}
+
+function hasAdminRole(
+  identity: { role?: string; roles?: string[] } | null | undefined
+): boolean {
+  if (!identity) return false;
+  return (
+    identity.role === 'ADMIN' ||
+    (Array.isArray(identity.roles) && identity.roles.includes('ADMIN'))
+  );
 }
 
 function decodeBase64Url(input: string): string {
@@ -63,7 +75,7 @@ export function getAdminSession(): AdminSession | null {
   if (!token) return null;
 
   const payload = decodeJwtPayload(token);
-  if (!payload || payload.role !== 'ADMIN') return null;
+  if (!payload || !hasAdminRole(payload)) return null;
   if (typeof payload.exp !== 'number' || payload.exp * 1000 <= Date.now()) {
     return null;
   }
@@ -105,7 +117,7 @@ export async function loginAdmin(
 
   const data = (await res.json()) as LoginResponse;
 
-  if (data.user?.role !== 'ADMIN') {
+  if (!hasAdminRole(data.user)) {
     throw new Error('Accès réservé aux comptes administrateurs.');
   }
 
@@ -114,7 +126,7 @@ export async function loginAdmin(
   }
 
   const payload = decodeJwtPayload(data.accessToken);
-  if (!payload || payload.role !== 'ADMIN') {
+  if (!payload || !hasAdminRole(payload)) {
     throw new Error('Le jeton retourné n’est pas un jeton administrateur.');
   }
   if (typeof payload.exp !== 'number' || payload.exp * 1000 <= Date.now()) {

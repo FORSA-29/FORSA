@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Star, ShieldCheck, MessageSquarePlus, Lock } from 'lucide-react';
 import { TrustApi, getAuthToken } from '../services/trustApi';
@@ -28,23 +28,39 @@ export const ReviewSection: React.FC<ReviewSectionProps> = ({
   const [comment, setComment] = useState<string>('');
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loading, setLoading] = useState<boolean>(true);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
   const isAuthenticated = Boolean(getAuthToken());
 
-  const loadData = async () => {
-    const [reviewsRes, eligRes] = await Promise.all([
-      TrustApi.getShopReviews(shopId),
-      TrustApi.checkEligibility(shopId),
-    ]);
-    setReviews(reviewsRes.reviews);
-    setSummary(reviewsRes.summary);
-    setEligibility(eligRes);
-  };
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    setLoadError(null);
+    setSuccessMsg(null);
+    try {
+      const [reviewsRes, eligRes] = await Promise.all([
+        TrustApi.getShopReviews(shopId),
+        TrustApi.checkEligibility(shopId),
+      ]);
+      setReviews(reviewsRes.reviews);
+      setSummary(reviewsRes.summary);
+      setEligibility(eligRes);
+    } catch (err: any) {
+      setReviews([]);
+      setSummary({ shopId, averageRating: 0, totalReviews: 0 });
+      setEligibility(null);
+      setLoadError(
+        err?.message || 'Impossible de charger les avis pour le moment.'
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [shopId]);
 
   useEffect(() => {
     void loadData();
-  }, [shopId]);
+  }, [loadData]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -96,20 +112,62 @@ export const ReviewSection: React.FC<ReviewSectionProps> = ({
           <div className="flex items-center gap-1 text-amber-500">
             <Star className="w-5 h-5 fill-amber-400 text-amber-400" />
             <span className="text-2xl font-extrabold text-[#0B2C25]">
-              {summary.averageRating.toFixed(1)}
+              {loading ? '—' : summary.averageRating.toFixed(1)}
             </span>
           </div>
           <div className="text-xs text-[#78847F]">
-            <span className="font-semibold text-[#0B2C25]">
-              {summary.totalReviews}
-            </span>{' '}
-            avis vérifié{summary.totalReviews > 1 ? 's' : ''}
+            {loading ? (
+              'Chargement des avis...'
+            ) : (
+              <>
+                <span className="font-semibold text-[#0B2C25]">
+                  {summary.totalReviews}
+                </span>{' '}
+                avis vérifié{summary.totalReviews > 1 ? 's' : ''}
+              </>
+            )}
           </div>
         </div>
       </div>
 
+      {loadError && (
+        <div
+          role="alert"
+          className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl bg-red-50 border border-red-200 p-4"
+        >
+          <p className="text-sm text-red-700">
+            Impossible de charger les avis : {loadError}
+          </p>
+          <button
+            type="button"
+            onClick={() => void loadData()}
+            className="px-4 py-2 rounded-xl border border-red-300 text-xs font-semibold text-red-700 hover:bg-red-100 transition shrink-0"
+          >
+            Réessayer
+          </button>
+        </div>
+      )}
+
+      {loading && (
+        <div
+          role="status"
+          className="rounded-2xl bg-[#FFFAF0] border border-[#0B2C25]/10 p-4 text-sm text-[#78847F]"
+        >
+          Chargement des avis...
+        </div>
+      )}
+
+      {successMsg && !loading && !loadError && (
+        <div
+          role="status"
+          className="rounded-2xl bg-[#17664E]/10 border border-[#17664E]/20 p-4 text-sm font-medium text-[#17664E]"
+        >
+          {successMsg}
+        </div>
+      )}
+
       {/* Review Submission Form */}
-      {!isAuthenticated ? (
+      {loading || loadError ? null : !isAuthenticated ? (
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 rounded-2xl bg-[#FFFAF0] border border-[#0B2C25]/10 p-4">
           <div className="flex items-center gap-3 text-sm text-[#0B2C25]/80">
             <Lock className="w-4 h-4 text-[#17664E] shrink-0" />
@@ -176,9 +234,6 @@ export const ReviewSection: React.FC<ReviewSectionProps> = ({
           {error && (
             <p className="text-xs font-medium text-red-600">{error}</p>
           )}
-          {successMsg && (
-            <p className="text-xs font-medium text-[#17664E]">{successMsg}</p>
-          )}
 
           <button
             type="submit"
@@ -197,7 +252,7 @@ export const ReviewSection: React.FC<ReviewSectionProps> = ({
       )}
 
       {/* Reviews List */}
-      {reviews.length === 0 ? (
+      {loading || loadError ? null : reviews.length === 0 ? (
         <p className="text-sm text-[#78847F] text-center py-6">
           Aucun avis publié pour cette boutique pour le moment.
         </p>

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Star, MessageSquare } from 'lucide-react';
 import { TrustApi } from '../services/trustApi';
 import { MerchantReviewsData } from '../types';
@@ -6,19 +6,26 @@ import { MerchantReviewsData } from '../types';
 export const MerchantReviewsPage: React.FC = () => {
   const [data, setData] = useState<MerchantReviewsData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      const res = await TrustApi.getMerchantReceivedReviews();
+      setData(res);
+      setError(null);
+    } catch (err: any) {
+      setData(null);
+      setError(
+        err?.message || 'Impossible de charger les avis reçus pour le moment.'
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    const load = async () => {
-      setLoading(true);
-      try {
-        const res = await TrustApi.getMerchantReceivedReviews();
-        setData(res);
-      } finally {
-        setLoading(false);
-      }
-    };
     void load();
-  }, []);
+  }, [load]);
 
   return (
     <div className="min-h-screen bg-[#FFFAF0] text-[#0B2C25] py-8 px-4 sm:px-6">
@@ -30,9 +37,31 @@ export const MerchantReviewsPage: React.FC = () => {
           <h1 className="text-2xl font-bold mt-1">Avis clients reçus</h1>
         </div>
 
-        {loading || !data ? (
-          <p className="text-sm text-[#78847F]">Chargement des avis reçus...</p>
-        ) : (
+        {loading ? (
+          <p role="status" className="text-sm text-[#78847F]">
+            Chargement des avis reçus...
+          </p>
+        ) : error ? (
+          <div
+            role="alert"
+            className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl bg-red-50 border border-red-200 p-4"
+          >
+            <p className="text-sm text-red-700">
+              Impossible de charger les avis reçus : {error}
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setLoading(true);
+                setError(null);
+                void load();
+              }}
+              className="px-4 py-2 rounded-xl border border-red-300 text-xs font-semibold text-red-700 hover:bg-red-100 transition shrink-0"
+            >
+              Réessayer
+            </button>
+          </div>
+        ) : data ? (
           <>
             <section className="grid sm:grid-cols-3 gap-4">
               <div className="rounded-2xl bg-white border border-[#0B2C25]/10 p-5 flex flex-col justify-center items-center text-center">
@@ -105,7 +134,7 @@ export const MerchantReviewsPage: React.FC = () => {
               )}
             </section>
           </>
-        )}
+        ) : null}
       </div>
     </div>
   );
