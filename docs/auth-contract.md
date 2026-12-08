@@ -88,7 +88,7 @@ Claims :
 | `sub` | string | UUID utilisateur |
 | `roles` | string[] | `CUSTOMER`, `MERCHANT`, `ADMIN` |
 | `mode` | string | Mode actif : `customer` ou `merchant` |
-| `role` | string | Rôle principal (`roles[0]`) — **ne pas** l'utiliser seul |
+| `role` | string | Rôle principal (`roles[0]`) — **ne suit pas le mode actif** ; ne pas l'utiliser pour autoriser une action marchand |
 | `shopStatus` | string \| null | `PENDING`, `APPROVED`, `REJECTED`, `SUSPENDED` (majuscules) |
 | `shopId` | string \| null | UUID boutique |
 | `merchantId` | string \| null | UUID utilisateur commerçant |
@@ -108,6 +108,26 @@ const isApprovedMerchant =
 Ne **pas** utiliser `payload.role` ni `payload.mode` seuls : un commerçant dont
 le mode actif est `customer` a `role = "CUSTOMER"` et `mode = "customer"`, mais
 reste autorisé s'il a le rôle `MERCHANT` et une boutique `APPROVED`.
+
+### Mode actif vs rôle
+
+`role` vaut **toujours** `roles[0]` (ordre de création du compte) : pour un
+compte seedé `roles = ["CUSTOMER", "MERCHANT"]`, `role` reste `"CUSTOMER"`
+même après un `switch-mode` vers `merchant`. Le mode actif est uniquement
+dans `mode`.
+
+Règle MS3 recommandée pour les actions marchand :
+
+```ts
+const isMerchantMode = payload.mode === 'merchant';
+const canActAsMerchant =
+  isMerchantMode &&
+  payload.roles.includes('MERCHANT') &&
+  payload.shopStatus === 'APPROVED';
+```
+
+Si seul le droit (et non le mode courant) est testé, utiliser
+`roles.includes('MERCHANT') && payload.shopStatus === 'APPROVED'`.
 
 Le statut est en **MAJUSCULES**. Les services JavaScript doivent comparer
 `'APPROVED'` (ou normaliser avec `toUpperCase()`).
