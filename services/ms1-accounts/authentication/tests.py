@@ -1,0 +1,131 @@
+"""Tests d'authentification, JWT RS256, Telegram OTP, refresh rotation et événements."""
+from __future__ import annotations
+
+from django.test import TestCase
+from rest_framework.test import APIClient
+
+from accounts.models import Role, User
+from authentication.models import AuthChallenge, ChallengeStatus
+from authentication.services_session import create_session
+from ops import consumers
+from ops.events import bus
+
+
+class AuthEndpointsTest(TestCase):
+    def setUp(self) -> None:
+        self.client = APIClient()
+        self.published: list[tuple[str, dict]] = []
+        consumers.register_memory_handlers()
+
+    def test_register_login_refresh_logout_and_replay_protection(self) -> None:
+        events: list[dict] = []
+        bus.subscribe_memory(["user.registered"], lambda env: events.append(env))
+
+        reg = self.client.post(
+            "/api/auth/register",
+            {
+                "email": "nouveau@forsa.dz",
+                "password": "Secret123!",
+                "fullName": "Karim Test",
+                "role": "CUSTOMER",
+            },
+            format="json",
+        )
+        self.assertEqual(reg.status_code, 201)
+        data = reg.json()
+        self.assertIn("accessToken", data)
+        self.assertIn("refreshToken", data)
+        self.assertTrue(any(e["payload"]["email"] == "nouveau@forsa.dz" for e in events))
+
+        login = self.client.post(
+            "/api/auth/login",
+            {"email": "nouveau@forsa.dz", "password": "Secret123!"},
+            format="json",
+        )
+        self.assertEqual(login.status_code, 200)
+        refresh1 = login.json()["refreshToken"]
+
+        rot = self.client.post("/api/auth/refresh", {"refreshToken": refresh1}, format="json")
+        self.assertEqual(rot.status_code, 200)
+        refresh2 = rot.json()["refreshToken"]
+        self.assertNotEqual(refresh1, refresh2)
+
+        # Rejeu du token déjà consommé -> 401 et révocation de toutes les sessions
+        replay = self.client.post("/api/auth/refresh", {"refreshToken": refresh1}, format="json")
+        self.assertEqual(replay.status_code, 401)
+        rot_after = self.client.post("/api/auth/refresh", {"refreshToken": refresh2}, format="json")
+        self.assertEqual(rot_after.status_code, 401)
+
+    def test_verify_email_token_alias_route_exists(self) -> None:
+        user = User.objects.create_user(
+            email="lien@forsa.dz",
+            password="Secret123!",
+            full_name="Lien Mail",
+            phone_e164="+213660000077",
+            roles=[Role.CUSTOMER],
+        )
+        session = create_session(user)
+        client = APIClient()
+        client.credentials(HTTP_AUTHORIZATION=f"Bearer {session['accessToken']}")
+
+        wrong_code = client.post("/api/auth/verify-email/123456")
+        self.assertEqual(wrong_code.status_code, 400)
+
+        malformed = client.post("/api/auth/verify-email/abc")
+        self.assertEqual(malformed.status_code, 400)
+
+    def test_telegram_start_contact_received_verify_and_rejected(self) -> None:
+        start = self.client.post(
+            "/api/auth/telegram/start", {"phone": "0550123456"}, format="json"
+        )
+        self.assertEqual(start.status_code, 200)
+        challenge_id = start.json()["challengeId"]
+
+        # Simulation événement MS5 -> MS1 contact reçu
+        bus.publish(
+            "telegram.contact.received",
+            {
+                "challengeId": challenge_id,
+                "phone": "+213550123456",
+                "telegramUserId": "998877",
+                "chatId": "998877",
+            },
+        )
+
+        status_res = self.client.get(f"/api/auth/telegram/challenges/{challenge_id}")
+        self.assertEqual(status_res.status_code, 200)
+        self.assertTrue(status_res.json()["codeSent"])
+        otp = status_res.json()["autoCode"]
+
+        verify = self.client.post(
+            "/api/auth/telegram/verify",
+            {"challengeId": challenge_id, "code": otp, "role": "CUSTOMER"},
+            format="json",
+        )
+        self.assertEqual(verify.status_code, 200)
+        self.assertEqual(verify.json()["user"]["phoneE164"], "+213550123456")
+
+        # Test rejet contact Telegram
+        start2 = self.client.post(
+            "/api/auth/telegram/start", {"phone": "0661223344"}, format="json"
+        )
+        cid2 = start2.json()["challengeId"]
+        bus.publish(
+            "telegram.contact.rejected",
+            {"challengeId": cid2, "reason": "PHONE_MISMATCH", "telegramUserId": "111"},
+        )
+        ch2 = AuthChallenge.objects.get(id=cid2)
+        self.assertEqual(ch2.status, ChallengeStatus.FAILED)
+
+    def test_jwks_public_key_and_health(self) -> None:
+        health = self.client.get("/health")
+        self.assertEqual(health.status_code, 200)
+        self.assertEqual(health.json()["service"], "ms1-accounts")
+        self.assertEqual(health.json()["db"], "up")
+
+        jwks = self.client.get("/api/auth/jwks")
+        self.assertEqual(jwks.status_code, 200)
+        self.assertEqual(jwks.json()["keys"][0]["alg"], "RS256")
+        pub = self.client.get("/api/auth/public-key")
+        self.assertEqual(pub.status_code, 200)
+        self.assertIn("BEGIN PUBLIC KEY", pub.content.decode())

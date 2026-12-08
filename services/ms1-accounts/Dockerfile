@@ -1,50 +1,33 @@
-FROM node:22-alpine AS builder
-RUN apk add --no-cache openssl
+# ==============================================================================
+# FORSA (WAMS) — MS1 Accounts & Shops (Django + DRF)
+# ==============================================================================
+FROM python:3.12-slim AS runtime
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    DJANGO_ENV=production \
+    PORT=3001
 
 WORKDIR /app
 
-# Copie des configurations racine du monorepo
-COPY package.json package-lock.json* ./
-COPY packages/common/package.json ./packages/common/
-COPY services/ms1-accounts/package.json ./services/ms1-accounts/
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends curl libpq5 \
+    && rm -rf /var/lib/apt/lists/*
 
-# Installation des dependances
-RUN npm install
+COPY services/ms1-accounts/requirements.txt ./requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt
 
-# Copie des sources du package common et compilation
-COPY packages/common/ ./packages/common/
-RUN npm run build --workspace=packages/common
+COPY services/ms1-accounts/ ./
 
-# Copie des sources de MS1 et generation Prisma
-COPY services/ms1-accounts/ ./services/ms1-accounts/
-WORKDIR /app/services/ms1-accounts
-RUN npx prisma generate
-RUN npm run build
-
-# Stage final d'execution
-FROM node:22-alpine AS runner
-RUN apk add --no-cache openssl
-
-WORKDIR /app
-
-ENV NODE_ENV=production
-
-COPY package.json package-lock.json* ./
-COPY packages/common/package.json ./packages/common/
-COPY services/ms1-accounts/package.json ./services/ms1-accounts/
-
-RUN npm install --omit=dev
-
-COPY --from=builder /app/packages/common/dist ./packages/common/dist
-COPY --from=builder /app/services/ms1-accounts/dist ./services/ms1-accounts/dist
-COPY --from=builder /app/node_modules/.prisma ./node_modules/.prisma
-COPY --from=builder /app/services/ms1-accounts/prisma ./services/ms1-accounts/prisma
-COPY --from=builder /app/services/ms1-accounts/openapi.yaml ./services/ms1-accounts/openapi.yaml
-
-WORKDIR /app/services/ms1-accounts
-
-RUN mkdir -p uploads/documents keys
+RUN addgroup --system forsa && adduser --system --ingroup forsa forsa \
+    && mkdir -p /app/uploads /app/keys \
+    && chown -R forsa:forsa /app
+USER forsa
 
 EXPOSE 3001
 
-CMD ["node", "dist/index.js"]
+HEALTHCHECK --interval=10s --timeout=3s --start-period=20s --retries=3 \
+    CMD curl -fsS "http://127.0.0.1:${PORT}/health" || exit 1
+
+CMD ["sh", "-c", "python manage.py migrate --noinput && exec gunicorn config.wsgi:application --bind 0.0.0.0:${PORT:-3001} --workers ${GUNICORN_WORKERS:-3} --threads ${GUNICORN_THREADS:-4} --timeout 120 --access-logfile - --error-logfile -"]

@@ -1,5 +1,11 @@
 # Dependencies
 node_modules/
+__pycache__/
+*.py[cod]
+*.sqlite3
+db.sqlite3
+.venv/
+venv/
 /.pnp
 .pnp.js
 .pnpm-store/

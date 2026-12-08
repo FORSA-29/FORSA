@@ -1,6 +1,4 @@
-version: '3.8'
-
-# ==============================================================================
+﻿# ==============================================================================
 # FORSA (WAMS) — Nœud MS5 (Notifications & Passerelle Telegram Officielle)
 # ==============================================================================
 # MS5 Notifications héberge l'unique poller Telegram du cluster FORSA (Singleton).

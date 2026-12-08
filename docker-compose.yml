@@ -1,6 +1,4 @@
-version: "3.9"
-
-# FORSA — Full stack docker-compose for local development
+﻿# FORSA — Full stack docker-compose for local development
 # Runs all infrastructure + MS2 (add MS1/MS3/MS4/MS5 as teammates implement them)
 
 networks:
