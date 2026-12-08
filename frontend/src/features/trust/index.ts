@@ -8,6 +8,7 @@ export {
   loginAdmin,
   logoutAdmin,
   getAdminSession,
+  restoreAdminSession,
 } from './services/adminAuth';
 export type { AdminSession, AdminTokenPayload } from './services/adminAuth';
 export { ReviewSection } from './components/ReviewSection';

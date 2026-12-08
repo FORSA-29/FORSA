@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AlertTriangle, Camera, X, CheckCircle2 } from 'lucide-react';
-import { TrustApi, getAuthToken } from '../services/trustApi';
+import { TrustApi, hasAuthSession } from '../services/trustApi';
 import { ReportReason } from '../types';
 
 interface ReportModalProps {
@@ -46,7 +46,7 @@ export const ReportModal: React.FC<ReportModalProps> = ({
 
   if (!isOpen) return null;
 
-  const isAuthenticated = Boolean(getAuthToken());
+  const isAuthenticated = hasAuthSession();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

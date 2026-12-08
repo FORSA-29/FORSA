@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ShieldCheck } from 'lucide-react';
-import { getAdminSession, loginAdmin } from '../services/adminAuth';
+import { loginAdmin, restoreAdminSession } from '../services/adminAuth';
 
 export const AdminLoginPage: React.FC = () => {
   const navigate = useNavigate();
@@ -11,9 +11,17 @@ export const AdminLoginPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (getAdminSession()) {
-      navigate('/admin', { replace: true });
-    }
+    let cancelled = false;
+
+    void restoreAdminSession().then((session) => {
+      if (!cancelled && session) {
+        navigate('/admin', { replace: true });
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
   }, [navigate]);
 
   const handleSubmit = async (event: React.FormEvent) => {

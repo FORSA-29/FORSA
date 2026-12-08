@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Star, ShieldCheck, MessageSquarePlus, Lock } from 'lucide-react';
-import { TrustApi, getAuthToken } from '../services/trustApi';
+import { TrustApi, hasAuthSession } from '../services/trustApi';
 import { EligibilityState, ReviewItem, ReviewSummary } from '../types';
 
 interface ReviewSectionProps {
@@ -29,27 +29,24 @@ export const ReviewSection: React.FC<ReviewSectionProps> = ({
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [eligibilityError, setEligibilityError] = useState<string | null>(null);
+  const [eligibilityLoading, setEligibilityLoading] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(true);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
-  const isAuthenticated = Boolean(getAuthToken());
+  const isAuthenticated = hasAuthSession();
 
-  const loadData = useCallback(async () => {
+  const loadReviews = useCallback(async () => {
     setLoading(true);
     setLoadError(null);
     setSuccessMsg(null);
     try {
-      const [reviewsRes, eligRes] = await Promise.all([
-        TrustApi.getShopReviews(shopId),
-        TrustApi.checkEligibility(shopId),
-      ]);
+      const reviewsRes = await TrustApi.getShopReviews(shopId);
       setReviews(reviewsRes.reviews);
       setSummary(reviewsRes.summary);
-      setEligibility(eligRes);
     } catch (err: any) {
       setReviews([]);
       setSummary({ shopId, averageRating: 0, totalReviews: 0 });
-      setEligibility(null);
       setLoadError(
         err?.message || 'Impossible de charger les avis pour le moment.'
       );
@@ -57,6 +54,25 @@ export const ReviewSection: React.FC<ReviewSectionProps> = ({
       setLoading(false);
     }
   }, [shopId]);
+
+  const loadEligibility = useCallback(async () => {
+    setEligibilityLoading(true);
+    setEligibilityError(null);
+    try {
+      setEligibility(await TrustApi.checkEligibility(shopId));
+    } catch (err: any) {
+      setEligibility(null);
+      setEligibilityError(
+        err?.message || 'Impossible de vérifier votre éligibilité.'
+      );
+    } finally {
+      setEligibilityLoading(false);
+    }
+  }, [shopId]);
+
+  const loadData = useCallback(async () => {
+    await Promise.all([loadReviews(), loadEligibility()]);
+  }, [loadReviews, loadEligibility]);
 
   useEffect(() => {
     void loadData();
@@ -183,6 +199,26 @@ export const ReviewSection: React.FC<ReviewSectionProps> = ({
             className="px-4 py-2 rounded-xl bg-[#0B2C25] text-white text-xs font-semibold hover:opacity-90 transition shrink-0"
           >
             Se connecter
+          </button>
+        </div>
+      ) : eligibilityLoading ? (
+        <div
+          role="status"
+          className="rounded-2xl bg-[#FFFAF0] border border-[#0B2C25]/10 p-4 text-sm text-[#78847F]"
+        >
+          Vérification de votre éligibilité...
+        </div>
+      ) : eligibilityError ? (
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl bg-amber-50 border border-amber-200 p-4">
+          <p className="text-sm text-amber-800">
+            Impossible de vérifier votre éligibilité : {eligibilityError}
+          </p>
+          <button
+            type="button"
+            onClick={() => void loadEligibility()}
+            className="px-4 py-2 rounded-xl border border-amber-300 text-xs font-semibold text-amber-800 hover:bg-amber-100 transition shrink-0"
+          >
+            Réessayer
           </button>
         </div>
       ) : eligibility?.canReview ? (

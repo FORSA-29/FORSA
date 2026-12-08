@@ -12,34 +12,29 @@ import {
   ReviewSummary,
   ShopDocumentItem,
 } from '../types';
+import { authFetch, getAccessToken, hasAuthSession } from './adminAuth';
 
 const TRUST_API_BASE =
   import.meta.env.VITE_TRUST_API_URL || 'http://localhost:3004';
 
+export { hasAuthSession } from './adminAuth';
+
 export function getAuthToken(): string | null {
-  return (
-    localStorage.getItem('accessToken') ||
-    localStorage.getItem('forsa_access_token') ||
-    localStorage.getItem('token')
-  );
+  return getAccessToken();
 }
 
 async function requestJson<T>(
   path: string,
   options: RequestInit = {}
 ): Promise<T> {
-  const token = getAuthToken();
   const headers: Record<string, string> = {
     ...(options.headers as Record<string, string> | undefined),
   };
   if (!(options.body instanceof FormData)) {
     headers['Content-Type'] = headers['Content-Type'] || 'application/json';
   }
-  if (token) {
-    headers.Authorization = `Bearer ${token}`;
-  }
 
-  const res = await fetch(`${TRUST_API_BASE}${path}`, {
+  const res = await authFetch(`${TRUST_API_BASE}${path}`, {
     ...options,
     headers,
   });
@@ -79,7 +74,7 @@ export const TrustApi = {
   },
 
   async checkEligibility(shopId: string): Promise<EligibilityState> {
-    if (!getAuthToken()) {
+    if (!hasAuthSession()) {
       return {
         shopId,
         hasPickedUp: false,
@@ -153,15 +148,8 @@ export const TrustApi = {
     shopId: string,
     filename: string
   ): Promise<{ blob: Blob; filename: string }> {
-    const token = getAuthToken();
-    const headers: Record<string, string> = {};
-    if (token) {
-      headers.Authorization = `Bearer ${token}`;
-    }
-
-    const res = await fetch(
-      `${TRUST_API_BASE}/api/admin/merchants/${encodeURIComponent(shopId)}/documents/${encodeURIComponent(filename)}`,
-      { headers }
+    const res = await authFetch(
+      `${TRUST_API_BASE}/api/admin/merchants/${encodeURIComponent(shopId)}/documents/${encodeURIComponent(filename)}`
     );
 
     if (!res.ok) {
