@@ -198,6 +198,41 @@ export async function refreshAuthSession(): Promise<string | null> {
   return refreshPromise;
 }
 
+/**
+ * Restaure la session au démarrage (F5 / nouvel onglet).
+ *
+ * L'access token vit uniquement en mémoire : après un rechargement il est
+ * perdu. On utilise donc le refresh token persistant pour en obtenir un
+ * nouveau, puis on recharge le profil réel depuis MS1.
+ */
+export async function restoreAuthSession(): Promise<AuthUser | null> {
+  if (getAccessToken() && getStoredUser()) {
+    return getStoredUser();
+  }
+
+  const refreshToken = getStoredRefreshToken();
+  if (!refreshToken) {
+    return null;
+  }
+
+  const accessToken = await refreshAuthSession();
+  if (!accessToken) {
+    return null;
+  }
+
+  try {
+    return await getCurrentUser();
+  } catch (error: any) {
+    // 401/403 : compte suspendu, token révoqué... La session locale est purgée.
+    if (error?.status === 401 || error?.status === 403) {
+      logoutLocally();
+      return null;
+    }
+    // Erreur réseau : on garde le profil en cache pour ne pas déconnecter l'UI.
+    return getStoredUser();
+  }
+}
+
 export function logoutLocally(): void {
   setAccessToken(null);
   setStoredRefreshToken(null);

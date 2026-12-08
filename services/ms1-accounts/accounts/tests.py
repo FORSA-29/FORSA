@@ -81,6 +81,14 @@ class AccountEndpointsTest(TestCase):
             ).exists()
         )
 
+    def test_suspended_user_access_token_is_rejected_immediately(self) -> None:
+        User.objects.filter(id=self.user.id).update(status="SUSPENDED")
+
+        res = self.client.get("/api/users/me")
+
+        self.assertEqual(res.status_code, 401)
+        self.assertEqual(res.json()["error"]["code"], "UNAUTHORIZED")
+
     def test_avatar_upload_serve_and_delete(self) -> None:
         png_bytes = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
         upload = SimpleUploadedFile("avatar.png", png_bytes, content_type="image/png")

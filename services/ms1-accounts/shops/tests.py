@@ -4,11 +4,13 @@ from __future__ import annotations
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 from rest_framework.test import APIClient
+from unittest.mock import patch
 
 from accounts.models import Role, User
 from authentication.services_session import create_session
 from ops import consumers
 from ops.events import bus
+from ops.jwt_keys import decode_token
 from shops.models import Shop, ShopStatus
 
 
@@ -116,3 +118,86 @@ class ShopEndpointsTest(TestCase):
         )
         self.assertEqual(res.status_code, 201)
         self.assertEqual(res.json()["shop"]["name"], "Boutique Via Me")
+
+    def test_admin_moderation_publishes_state_events_only(self) -> None:
+        shop = Shop.objects.create(
+            user=self.merchant,
+            name="Boutique Modération",
+            address="1 Rue des Tests, Alger",
+            phone="+213551112255",
+        )
+
+        with patch.object(bus, "publish") as publish:
+            approve = self.admin_client.patch(
+                f"/api/shops/{shop.id}/status", {"status": "APPROVED"}, format="json"
+            )
+        self.assertEqual(approve.status_code, 200)
+        published = [call.args[0] for call in publish.call_args_list]
+        self.assertIn("shop.status_changed", published)
+        self.assertNotIn("merchant.approved", published)
+        self.assertNotIn("merchant.suspended", published)
+        self.assertNotIn("merchant.reactivated", published)
+
+        with patch.object(bus, "publish") as publish:
+            suspend = self.admin_client.patch(
+                f"/api/shops/{shop.id}/status",
+                {"status": "SUSPENDED", "reason": "Signalements"},
+                format="json",
+            )
+        self.assertEqual(suspend.status_code, 200)
+        published = [call.args[0] for call in publish.call_args_list]
+        self.assertIn("shop.status_changed", published)
+        self.assertIn("account.status.changed", published)
+        self.assertNotIn("merchant.suspended", published)
+        self.merchant.refresh_from_db()
+        self.assertEqual(self.merchant.status, "SUSPENDED")
+
+    def test_account_events_from_ms4_suspend_and_reactivate(self) -> None:
+        shop = Shop.objects.create(
+            user=self.merchant,
+            name="Boutique Compte",
+            address="2 Rue des Tests, Alger",
+            phone="+213551112266",
+            verification_status=ShopStatus.APPROVED,
+        )
+
+        bus.publish(
+            "account.suspended",
+            {"userId": str(self.merchant.id), "reason": "THRESHOLD_EXCEEDED_5_REPORTS"},
+        )
+        self.merchant.refresh_from_db()
+        shop.refresh_from_db()
+        self.assertEqual(self.merchant.status, "SUSPENDED")
+        self.assertEqual(shop.verification_status, ShopStatus.SUSPENDED)
+
+        bus.publish(
+            "account.reactivated",
+            {"userId": str(self.merchant.id), "reactivatedAt": "2026-12-08T12:00:00.000Z"},
+        )
+        self.merchant.refresh_from_db()
+        shop.refresh_from_db()
+        self.assertEqual(self.merchant.status, "ACTIVE")
+        self.assertEqual(shop.verification_status, ShopStatus.APPROVED)
+
+    def test_merchant_jwt_contract_exposes_shop_status(self) -> None:
+        User.objects.filter(id=self.merchant.id).update(
+            roles=[Role.CUSTOMER, Role.MERCHANT], active_mode="merchant"
+        )
+        Shop.objects.create(
+            user=self.merchant,
+            name="Boutique JWT",
+            address="3 Rue des Tests, Alger",
+            phone="+213551112277",
+            verification_status=ShopStatus.APPROVED,
+        )
+
+        res = APIClient().post(
+            "/api/auth/login",
+            {"email": "merchant@forsa.dz", "password": "Password123!"},
+            format="json",
+        )
+        self.assertEqual(res.status_code, 200)
+        payload = decode_token(res.json()["accessToken"])
+        self.assertIn("MERCHANT", payload["roles"])
+        self.assertEqual(payload["shopStatus"], "APPROVED")
+        self.assertEqual(payload["shopId"], str(self.merchant.shop.id))

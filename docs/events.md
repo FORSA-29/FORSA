@@ -113,31 +113,26 @@ interface EventEnvelope<T> {
 }
 ```
 
-### `merchant.suspended`
-* **Rôle :** Émis lors de la suspension d'un commerçant (depuis MS1 ou MS4).
-* **Consommateurs :** MS2 (masquage de toutes les offres actives), MS3 (blocage réservations), MS5 (notification)
+### `account.status.changed`
+* **Rôle :** Notifie MS2/MS5 qu'un compte a changé d'état (`ACTIVE` / `SUSPENDED`).
+* **Émetteur :** MS1, après application d'une décision MS4 ou d'une action admin.
+* **Consommateurs :** MS2 (masquage/rétablissement des offres), MS5 (notification)
 * **Payload :**
 ```json
 {
-  "merchantId": "uuid-utilisateur-commercant",
-  "shopId": "uuid-boutique",
-  "userId": "uuid-utilisateur-commercant",
-  "reason": "Suspension pour non-conformité ou signalements répétés",
-  "suspendedAt": "2026-11-21T12:00:00.000Z"
+  "userId": "uuid-utilisateur",
+  "status": "SUSPENDED",
+  "reason": "THRESHOLD_EXCEEDED_5_REPORTS",
+  "changedAt": "2026-11-21T12:00:00.000Z"
 }
 ```
 
-### `merchant.reactivated`
-* **Rôle :** Émis lors de la réactivation d'un commerçant préalablement suspendu.
-* **Consommateurs :** MS2 (restauration des offres non expirées vers l'état ACTIVE), MS5 (notification)
-* **Payload :**
-```json
-{
-  "merchantId": "uuid-utilisateur-commercant",
-  "shopId": "uuid-boutique",
-  "userId": "uuid-utilisateur-commercant"
-}
-```
+> **Propriété des événements de modération.** MS4 est l'émetteur unique de
+> `merchant.approved`, `merchant.suspended`, `merchant.reactivated`,
+> `account.suspended` et `account.reactivated` (voir §5). MS1 **ne les publie
+> plus** ; il les consomme pour mettre à jour ses statuts, puis publie ses
+> propres événements d'état `shop.status_changed` et `account.status.changed`.
+> Cela évite les notifications en double côté MS5.
 
 ---
 
@@ -282,6 +277,44 @@ interface EventEnvelope<T> {
   "reason": "THRESHOLD_EXCEEDED_5_REPORTS",
   "totalReports": 5,
   "suspendedAt": "2026-11-21T12:00:00.000Z"
+}
+```
+
+### `merchant.reactivated`
+* **Rôle :** Réactivation d'un commerçant précédemment suspendu (décision MS4).
+* **Consommateurs :** MS1 (statut ACTIVE + boutique APPROVED), MS2 (restauration des offres), MS3 (déblocage), MS5 (notification)
+* **Payload :**
+```json
+{
+  "merchantId": "uuid-commercant",
+  "shopId": "uuid-boutique",
+  "userId": "uuid-commercant",
+  "reactivatedAt": "2026-11-21T12:00:00.000Z"
+}
+```
+* **Déduplication MS5 :** `reactivatedAt` est **obligatoire** (même rôle que
+  `decidedAt` pour `merchant.approved` et `suspendedAt` pour `merchant.suspended`).
+
+### `account.suspended`
+* **Rôle :** Suspension d'un compte client (signalements, fraude, décision admin).
+* **Consommateurs :** MS1 (statut SUSPENDED + révocation immédiate des sessions), MS2 (masquage des offres du compte), MS5 (notification)
+* **Payload :**
+```json
+{
+  "userId": "uuid-utilisateur",
+  "reason": "THRESHOLD_EXCEEDED_5_REPORTS",
+  "suspendedAt": "2026-11-21T12:00:00.000Z"
+}
+```
+
+### `account.reactivated`
+* **Rôle :** Réactivation d'un compte client précédemment suspendu.
+* **Consommateurs :** MS1 (statut ACTIVE), MS2 (rétablissement des offres), MS5 (notification)
+* **Payload :**
+```json
+{
+  "userId": "uuid-utilisateur",
+  "reactivatedAt": "2026-11-21T12:00:00.000Z"
 }
 ```
 

@@ -431,7 +431,7 @@ class AdminShopStatusView(APIView):
         shop = Shop.objects.select_related("user").filter(id=shop_id).first()
         if shop is None:
             raise NotFoundError("Boutique non trouvée.")
-        previous_status = shop.verification_status
+        previous_user_status = shop.user.status
 
         with transaction.atomic():
             Shop.objects.filter(id=shop.id).update(
@@ -469,34 +469,17 @@ class AdminShopStatusView(APIView):
                 "reason": shop.suspension_reason or shop.reject_reason or None,
             },
         )
-        if status == ShopStatus.APPROVED:
+        # Les événements de modération (merchant.approved / suspended / reactivated)
+        # appartiennent à MS4 (Trust & Moderation). MS1 ne fait que les consommer
+        # pour rester aligné ; il ne les republie plus (évite les doublons MS5).
+        if user is not None and user.status != previous_user_status:
             _publish(
-                "merchant.approved",
+                "account.status.changed",
                 {
-                    "merchantId": str(shop.user_id),
-                    "shopId": str(shop.id),
                     "userId": str(shop.user_id),
-                    "decidedAt": shop.updated_at.isoformat().replace("+00:00", "Z"),
-                },
-            )
-            if previous_status == ShopStatus.SUSPENDED:
-                _publish(
-                    "merchant.reactivated",
-                    {
-                        "merchantId": str(shop.user_id),
-                        "shopId": str(shop.id),
-                        "userId": str(shop.user_id),
-                    },
-                )
-        elif status == ShopStatus.SUSPENDED:
-            _publish(
-                "merchant.suspended",
-                {
-                    "merchantId": str(shop.user_id),
-                    "shopId": str(shop.id),
-                    "userId": str(shop.user_id),
-                    "reason": shop.suspension_reason or "Suspendu par l'administrateur",
-                    "suspendedAt": shop.updated_at.isoformat().replace("+00:00", "Z"),
+                    "status": user.status,
+                    "reason": shop.suspension_reason or shop.reject_reason or None,
+                    "changedAt": shop.updated_at.isoformat().replace("+00:00", "Z"),
                 },
             )
 

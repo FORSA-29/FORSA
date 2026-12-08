@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   BrowserRouter,
   Routes,
@@ -8,7 +8,12 @@ import {
 
 import { LocationProvider } from './context/LocationContext';
 import { MerchantLayout, ClientLayout } from './components/layout';
-import { getAccessToken, getStoredUser } from './features/auth/services/authService';
+import {
+  getAccessToken,
+  getStoredRefreshToken,
+  getStoredUser,
+  restoreAuthSession,
+} from './features/auth/services/authService';
 
 // Shop & Commerce MS1
 import { ShopEditPage } from './features/shop';
@@ -63,12 +68,48 @@ import {
   AccessDeniedPage,
   SessionExpiredPage,
   TermsPage,
+  RequireRole,
 } from './features/auth';
 
 // Dev Gallery (Lot R0) - STRICTEMENT réservé au mode développement
 const DevUiGallery = import.meta.env.DEV
   ? React.lazy(() => import('./dev/DevUiGallery'))
   : null;
+
+/**
+ * Bootstrap de session : après un F5, l'access token (en mémoire) est perdu.
+ * On échange le refresh token persistant contre un nouvel access token avant
+ * de rendre les routes, sinon RootRedirect renverrait l'utilisateur au /welcome.
+ */
+const SessionBootstrap: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+
+    const bootstrap = async () => {
+      if (getStoredRefreshToken()) {
+        await restoreAuthSession();
+      }
+      if (active) setReady(true);
+    };
+
+    void bootstrap();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  if (!ready) {
+    return (
+      <div className="flex min-h-screen items-center justify-center text-sm text-[#0b2c25]">
+        Chargement de votre session…
+      </div>
+    );
+  }
+
+  return <>{children}</>;
+};
 
 const RootRedirect: React.FC = () => {
   const token = getAccessToken();
@@ -78,7 +119,7 @@ const RootRedirect: React.FC = () => {
     return <Navigate to="/welcome" replace />;
   }
 
-  if (user.status === 'SUSPENDED') {
+  if (user.status === 'SUSPENDED' || user.status === 'DELETED') {
     return <Navigate to="/account/suspended" replace />;
   }
 
@@ -100,9 +141,10 @@ export const App: React.FC = () => {
   return (
     <LocationProvider>
       <BrowserRouter>
+        <SessionBootstrap>
         <Routes>
           {/* MERCHANT LAYOUT (MS1 - Espace 3) */}
-          <Route element={<MerchantLayout />}>
+          <Route element={<RequireRole roles={['MERCHANT']}><MerchantLayout /></RequireRole>}>
             <Route
               path="/merchant"
               element={<Navigate to="/merchant/account" replace />}
@@ -158,7 +200,7 @@ export const App: React.FC = () => {
           </Route>
 
           {/* CLIENT LAYOUT (MS1 - Espace 2) */}
-          <Route element={<ClientLayout />}>
+          <Route element={<RequireRole><ClientLayout /></RequireRole>}>
             <Route path="/location" element={<LocationPage />} />
             <Route path="/profile" element={<ProfilePage />} />
             <Route path="/profile/edit" element={<EditProfilePage />} />
@@ -233,6 +275,7 @@ export const App: React.FC = () => {
           {/* FALLBACK */}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
+        </SessionBootstrap>
       </BrowserRouter>
     </LocationProvider>
   );

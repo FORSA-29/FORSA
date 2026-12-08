@@ -162,8 +162,9 @@ Légende : [OK] = conforme à la décision Telegram ; [ADAPTER] = maquette basé
   - Champs du payload : `{ eventId: string, to: string, template: 'verify' | 'recovery' | 'phone-changed' | 'phone-change-pending', locale?: string, data: { code?: string, delayHours?: number } }`
   - Sécurité : E-mails masqués dans les logs (`a***@g***.com`), aucun code OTP ni token consigné dans les logs console.
   - Consommateur MS5 : filtrage des messages expirés (TTL 10 min pour verify, 15 min pour recovery), déduplication par `eventId`, routage vers DLQ des templates non reconnus.
-- **MS1 → MS4 :** `shop.verification.requested`. **MS4 → MS1 :** `shop.verification.decided` (approved|rejected + motif), `account.suspended`, `account.reactivated`.
-- **MS1 → MS2 :** `account.status.changed` (masquer/rétablir offres). **MS1 → MS5 :** `account.status.changed`, `user.registered`.
+- **MS1 → MS4 :** `merchant.submitted`. **MS4 → MS1 :** `merchant.approved`, `merchant.rejected`, `merchant.suspended`, `merchant.reactivated`, `account.suspended`, `account.reactivated`.
+- **MS1 → MS2/MS5 :** `shop.status_changed`, `account.status.changed` (masquer/rétablir offres), `user.registered`.
+- **Propriété :** MS4 est l'émetteur unique des événements de modération ; MS1 les consomme et ne les republie pas (anti-doublon MS5).
 - Le service du bot et l'expéditeur e-mail vivent dans MS5 (notifications) : ils s'enregistrent dans Consul sans routes publiques Traefik.
 
 ## 9. Décisions de conception actées (Lot E1)

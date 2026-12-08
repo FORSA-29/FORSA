@@ -19,4 +19,5 @@ export * from './AccessDeniedPage';
 export * from './SessionExpiredPage';
 export * from './TermsPage';
 export * from './components/TermsModal';
+export * from './components/RequireRole';
 export * from './services/authService';

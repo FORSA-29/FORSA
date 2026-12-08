@@ -31,6 +31,10 @@ class JwtAuthentication(BaseAuthentication):
         )
         if user is None:
             raise UnauthorizedError("Utilisateur introuvable pour ce token.")
+        # Un compte suspendu/supprimé perd immédiatement l'accès, même si son
+        # access token (15 min) a été émis avant la décision de modération.
+        if user.status in {"SUSPENDED", "DELETED"}:
+            raise UnauthorizedError("Ce compte a été suspendu ou supprimé.")
         request.jwt_payload = payload
         return (user, payload)
 

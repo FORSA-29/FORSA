@@ -24,6 +24,7 @@ logger = logging.getLogger(__name__)
 QUEUE_CONTACT_RECEIVED = "q.ms1-accounts.telegram.contact.received"
 QUEUE_CONTACT_REJECTED = "q.ms1-accounts.telegram.contact.rejected"
 QUEUE_MERCHANT_EVENTS = "q.ms1-accounts.merchant.events"
+QUEUE_ACCOUNT_EVENTS = "q.ms1-accounts.account.events"
 
 
 def _payload(event: dict) -> dict:
@@ -234,6 +235,20 @@ def _find_shop(payload: dict) -> Shop | None:
     return None
 
 
+def _changed_at(payload: dict) -> str:
+    value = payload.get("suspendedAt") or payload.get("reactivatedAt") or payload.get("changedAt")
+    if isinstance(value, str) and value:
+        return value
+    return timezone.now().isoformat().replace("+00:00", "Z")
+
+
+def _find_account_user(payload: dict) -> User | None:
+    user_id = payload.get("userId") or payload.get("merchantId") or payload.get("accountId")
+    if not user_id:
+        return None
+    return User.objects.select_related("shop").filter(id=user_id).first()
+
+
 def handle_merchant_event(event: dict) -> None:
     close_old_connections()
     try:
@@ -316,6 +331,78 @@ def handle_merchant_event(event: dict) -> None:
         close_old_connections()
 
 
+def handle_account_event(event: dict) -> None:
+    """Applique les décisions de modération de compte émises par MS4."""
+    close_old_connections()
+    try:
+        event_type = event.get("type") or event.get("name")
+        payload = _payload(event)
+        user = _find_account_user(payload)
+        if user is None:
+            logger.warning("[MS1-RabbitMQ] Compte introuvable pour %s: %s", event_type, payload)
+            return
+
+        shop = getattr(user, "shop", None)
+        changed_at = _changed_at(payload)
+
+        if event_type == "account.suspended":
+            reason = payload.get("reason") or "Compte suspendu par la modération"
+            User.objects.filter(id=user.id).update(status="SUSPENDED")
+            if shop is not None:
+                Shop.objects.filter(id=shop.id).update(
+                    verification_status=ShopStatus.SUSPENDED,
+                    suspension_reason=reason,
+                )
+                _publish_silent(
+                    "shop.status_changed",
+                    {
+                        "shopId": str(shop.id),
+                        "merchantId": str(user.id),
+                        "userId": str(user.id),
+                        "status": "SUSPENDED",
+                        "shopStatus": "SUSPENDED",
+                        "reason": reason,
+                    },
+                )
+            _publish_silent(
+                "account.status.changed",
+                {
+                    "userId": str(user.id),
+                    "status": "SUSPENDED",
+                    "reason": reason,
+                    "changedAt": changed_at,
+                },
+            )
+            logger.info("[MS1-RabbitMQ] Compte %s suspendu (%s)", user.id, reason)
+        elif event_type == "account.reactivated":
+            User.objects.filter(id=user.id).update(status="ACTIVE")
+            if shop is not None and shop.verification_status == ShopStatus.SUSPENDED:
+                Shop.objects.filter(id=shop.id).update(
+                    verification_status=ShopStatus.APPROVED, suspension_reason=None
+                )
+                _publish_silent(
+                    "shop.status_changed",
+                    {
+                        "shopId": str(shop.id),
+                        "merchantId": str(user.id),
+                        "userId": str(user.id),
+                        "status": "ACTIVE",
+                        "shopStatus": "APPROVED",
+                    },
+                )
+            _publish_silent(
+                "account.status.changed",
+                {
+                    "userId": str(user.id),
+                    "status": "ACTIVE",
+                    "changedAt": changed_at,
+                },
+            )
+            logger.info("[MS1-RabbitMQ] Compte %s réactivé", user.id)
+    finally:
+        close_old_connections()
+
+
 def register_memory_handlers() -> None:
     bus.subscribe_memory(["telegram.contact.received"], handle_telegram_contact)
     bus.subscribe_memory(["telegram.contact.rejected"], handle_telegram_rejected)
@@ -329,6 +416,10 @@ def register_memory_handlers() -> None:
             "shop.rating_updated",
         ],
         handle_merchant_event,
+    )
+    bus.subscribe_memory(
+        ["account.suspended", "account.reactivated"],
+        handle_account_event,
     )
 
 
@@ -355,12 +446,21 @@ def run_merchant_events() -> None:
     )
 
 
+def run_account_events() -> None:
+    consume_queue(
+        QUEUE_ACCOUNT_EVENTS,
+        ["account.suspended", "account.reactivated"],
+        handle_account_event,
+    )
+
+
 def run() -> None:
     """Lance tous les consommateurs RabbitMQ de MS1 dans des threads dédiés."""
     threads = [
         threading.Thread(target=run_contact_received, name="ms1-consumer-contact-received", daemon=True),
         threading.Thread(target=run_contact_rejected, name="ms1-consumer-contact-rejected", daemon=True),
         threading.Thread(target=run_merchant_events, name="ms1-consumer-merchant-events", daemon=True),
+        threading.Thread(target=run_account_events, name="ms1-consumer-account-events", daemon=True),
     ]
     for thread in threads:
         thread.start()
