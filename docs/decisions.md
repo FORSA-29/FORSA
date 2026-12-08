@@ -79,16 +79,25 @@
   * **Interdiction formelle de faire un appel HTTP synchrone vers MS1 ou MS4 lors de la consultation du catalogue**.
   * MS2 maintient une table locale `shop_snapshots`.
   * Elle est mise à jour via les événements RabbitMQ :
-    * `merchant.submitted` / `merchant.approved` (émis par MS1 / MS4).
+    * `merchant.submitted` (émis par MS1) / `merchant.approved` (émis par MS4 uniquement).
     * `shop.rating_updated` (émis par MS4 dès qu'un nouvel avis est validé).
     * `reservation.picked_up` (émis par MS3 pour incrémenter le compteur de ventes).
 
 ---
 
 ## 8. Stack Technique Unifiée
-* **Langage & Runtime :** Node.js 20 (LTS) avec **TypeScript** strict sur tous les services.
-* **Framework Web :** Express 4 avec middleware de validation **Zod**.
-* **ORM & Base de données :** **Prisma** avec **PostgreSQL 16**.
+
+> **Révision (décision de soutenance) :** MS1 (Accounts & Shops) et MS5
+> (Notifications) ont été réécrits en **Django 5.2 + DRF** pour respecter le
+> cours WAMS (MVT, ORM Django, DRF). Les autres services (MS2, MS3, MS4) et le
+> frontend restent en **Node.js / TypeScript**. Le contrat réseau (HTTP, JWT
+> RS256, événements RabbitMQ) est inchangé.
+
+* **Services MS2–MS4 / frontend :** Node.js 20 (LTS) + **TypeScript** strict.
+* **Services MS1 / MS5 :** **Python 3.12 + Django 5.2 + Django REST Framework**.
+* **Framework Web :** Express 4 + validation **Zod** (MS2–MS4) ; DRF (MS1/MS5).
+* **ORM & Base de données :** **Django ORM** + **PostgreSQL 16** pour MS1 ;
+  **Prisma** + **PostgreSQL 16** pour MS2–MS4 ; MS5 est un worker sans état.
 * **Format des erreurs d'API :**
   ```json
   {
@@ -99,4 +108,4 @@
     }
   }
   ```
-* **Bibliothèque partagée :** `@forsa/common` (auth JWT RS256, wrapper RabbitMQ avec DLQ, enregistrement Consul).
+* **Bibliothèque partagée :** `@forsa/common` (auth JWT RS256, wrapper RabbitMQ avec DLQ, enregistrement Consul) pour les services Node ; modules `ops/` équivalents côté Django (MS1/MS5).

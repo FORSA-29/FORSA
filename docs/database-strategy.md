@@ -37,36 +37,41 @@ flowchart TD
 
 ---
 
-## 2. Déploiement Local par Service (`docker-compose.yml`)
+## 2. Déploiement Local par Service
 
-Chaque membre dispose d'un conteneur PostgreSQL préconfiguré dans le dossier de son service.
+Chaque membre dispose d'un conteneur PostgreSQL préconfiguré sur son nœud.
+Pour MS1, la base est déclarée directement dans `infra/nodes/node-ms1.yml`
+(le fichier `services/ms1-accounts/docker-compose.yml` n'existe plus depuis la
+réécriture Django) :
 
-### Exemple pour MS1 (`services/ms1-accounts/docker-compose.yml`) :
 ```yaml
-version: '3.8'
-
 services:
-  postgres-ms1:
+  ms1-postgres:
     image: postgres:16-alpine
-    container_name: forsa-postgres-ms1
-    restart: always
+    container_name: forsa-ms1-postgres
+    restart: unless-stopped
     environment:
-      POSTGRES_USER: forsa_user
-      POSTGRES_PASSWORD: forsa_password
-      POSTGRES_DB: forsa_accounts
+      POSTGRES_DB: ${MS1_POSTGRES_DB:-forsa_accounts}
+      POSTGRES_USER: ${MS1_POSTGRES_USER:-forsa}
+      POSTGRES_PASSWORD: ${MS1_POSTGRES_PASSWORD}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:${MS1_POSTGRES_PORT:-5433}:5432"
     volumes:
-      - ms1_pgdata:/var/lib/postgresql/data
-
-volumes:
-  ms1_pgdata:
+      - ms1_postgres_data:/var/lib/postgresql/data
 ```
+
+Les deux instances MS1 (`ms1-accounts-1` et `ms1-accounts-2`) partagent cette
+même base via `MS1_DATABASE_URL` (injectée dans leur variable `DATABASE_URL`) :
+`postgresql://forsa:<mot_de_passe>@ms1-postgres:5432/forsa_accounts`.
+
+> **Secours démo :** l'ancienne base Neon (`DATABASE_URL` dans `infra/.env`)
+> reste disponible. Pour basculer, il suffit de mettre l'URL Neon dans
+> `MS1_DATABASE_URL`, sans modifier le code.
 
 ### Attribution des ports locaux pour tester plusieurs services sur une même machine :
 | Service | Base de données locale | Port externe local (si sur 1 seul PC) | Port en production (Multi-serveurs) |
 | :--- | :--- | :--- | :--- |
-| **MS1** | `forsa_accounts` | `5432` | `5432` (sur Machine S1) |
+| **MS1** | `forsa_accounts` | `5433` | `5432` (sur Machine S1) |
 | **MS2** | `forsa_catalogue` | `5433` | `5432` (sur Machine S2) |
 | **MS3** | `forsa_reservations` | `5434` | `5432` (sur Machine S3) |
 | **MS4** | `forsa_trust` | `5435` | `5432` (sur Machine S4) |
@@ -74,18 +79,38 @@ volumes:
 
 ---
 
-## 3. Workflow des Migrations avec Prisma
+## 3. Workflow des Migrations
+
+### MS1 (Django) — `services/ms1-accounts/`
+
+MS1 utilise désormais **Django ORM** (plus de `prisma/`) :
+
+```bash
+# Depuis le conteneur ou avec le venv local
+python manage.py makemigrations          # génère accounts/migrations/00XX_*.py
+python manage.py migrate                 # applique sur la base MS1
+python manage.py seed_demo               # injecte les comptes de démo
+```
+
+En production / démo :
+
+```bash
+docker compose --env-file infra/.env -f infra/nodes/node-ms1.yml run --rm \
+  ms1-accounts-1 python manage.py migrate --noinput
+```
+
+### MS2–MS4 (Node/Prisma) — workflow Prisma
 
 Chaque service gère son dossier `prisma/` de manière autonome :
 ```text
-services/ms1-accounts/
+services/ms2-catalogue/
 ├── prisma/
-│   ├── schema.prisma       # Définition des modèles (User, Shop, etc.)
+│   ├── schema.prisma       # Définition des modèles
 │   ├── seed.ts             # Script d'injection des données de test
 │   └── migrations/         # Historique horodaté des scripts SQL générés
 ```
 
-### Commandes indispensables pour chaque membre :
+### Commandes indispensables (services Prisma) :
 
 1. **Appliquer une modification de schéma en cours de dev :**
    ```bash

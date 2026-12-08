@@ -6,6 +6,31 @@
 # ==============================================================================
 
 services:
+  # ============================================================================
+  # Base de données PostgreSQL 16 locale — propriété exclusive de MS1
+  # (WAMS : 1 base isolée par microservice, partagée par les 2 instances MS1)
+  # ============================================================================
+  ms1-postgres:
+    image: postgres:16-alpine
+    container_name: forsa-ms1-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${MS1_POSTGRES_DB:-forsa_accounts}
+      POSTGRES_USER: ${MS1_POSTGRES_USER:-forsa}
+      POSTGRES_PASSWORD: ${MS1_POSTGRES_PASSWORD:-forsa_db_password}
+    ports:
+      # Exposé uniquement sur la machine hôte (psql / inspection), pas sur le LAN
+      - "127.0.0.1:${MS1_POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - ms1_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${MS1_POSTGRES_USER:-forsa} -d ${MS1_POSTGRES_DB:-forsa_accounts}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    networks:
+      - forsa-network
+
   # Instance 1 : Stateless worker
   ms1-accounts-1:
     build:
@@ -15,6 +40,9 @@ services:
     restart: unless-stopped
     ports:
       - "${MS1_1_PORT:-3001}:3001"
+    depends_on:
+      ms1-postgres:
+        condition: service_healthy
     environment:
       NODE_ENV: production
       PORT: 3001
@@ -28,8 +56,8 @@ services:
       # Bus RabbitMQ
       RABBITMQ_URL: ${RABBITMQ_URL:?RABBITMQ_URL est obligatoire}
       EVENT_BUS_DRIVER: rabbitmq
-      # Base de données PostgreSQL
-      DATABASE_URL: ${DATABASE_URL:?DATABASE_URL est obligatoire}
+      # Base de données PostgreSQL (locale ms1-postgres par défaut, Neon en secours)
+      DATABASE_URL: ${MS1_DATABASE_URL:?MS1_DATABASE_URL est obligatoire (PostgreSQL local ou Neon)}
       # Sécurité JWT RS256
       JWT_KEY_ID: ${JWT_KEY_ID:-forsa-ms1-auth-v1}
       JWT_PRIVATE_KEY: ${JWT_PRIVATE_KEY}
@@ -56,6 +84,9 @@ services:
     restart: unless-stopped
     ports:
       - "${MS1_2_PORT:-3002}:3002"
+    depends_on:
+      ms1-postgres:
+        condition: service_healthy
     environment:
       NODE_ENV: production
       PORT: 3002
@@ -69,8 +100,8 @@ services:
       # Bus RabbitMQ
       RABBITMQ_URL: ${RABBITMQ_URL:?RABBITMQ_URL est obligatoire}
       EVENT_BUS_DRIVER: rabbitmq
-      # Base de données PostgreSQL
-      DATABASE_URL: ${DATABASE_URL:?DATABASE_URL est obligatoire}
+      # Base de données PostgreSQL (locale ms1-postgres par défaut, Neon en secours)
+      DATABASE_URL: ${MS1_DATABASE_URL:?MS1_DATABASE_URL est obligatoire (PostgreSQL local ou Neon)}
       # Sécurité JWT RS256
       JWT_KEY_ID: ${JWT_KEY_ID:-forsa-ms1-auth-v1}
       JWT_PRIVATE_KEY: ${JWT_PRIVATE_KEY}
@@ -91,3 +122,6 @@ services:
 networks:
   forsa-network:
     external: true
+
+volumes:
+  ms1_postgres_data:

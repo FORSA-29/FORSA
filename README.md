@@ -82,7 +82,7 @@ flowchart TD
 
 * [**Contrat des Événements RabbitMQ (`docs/events.md`)**](docs/events.md) : Schémas JSON stricts de tous les messages asynchrones.
 * [**Décisions d'Architecture Validées (`docs/decisions.md`)**](docs/decisions.md) : Justifications techniques (RS256, seuils, isolation DB).
-* [**Stratégie Base de Données (`docs/database-strategy.md`)**](docs/database-strategy.md) : PostgreSQL par service, migrations Prisma, Snapshots.
+* [**Stratégie Base de Données (`docs/database-strategy.md`)**](docs/database-strategy.md) : PostgreSQL 16 par service, migrations Django (MS1/MS5) et Prisma (MS2–MS4), Snapshots.
 * [**Workflow Git & Collaboration (`docs/git-workflow.md`)**](docs/git-workflow.md) : Règles de branches, Pull Requests et conventions de commits.
 * [**Roadmap Équipe (`docs/roadmap-equipe.md`)**](docs/roadmap-equipe.md) : Planning détaillé étape par étape pour chaque membre.
 
