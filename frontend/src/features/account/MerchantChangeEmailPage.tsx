@@ -1,19 +1,34 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { Eye, EyeOff } from 'lucide-react';
+import { getCurrentUser, getStoredUser, updateUserProfile } from '../auth/services/authService';
 import {
-  Mail,
-  Lock,
-  Eye,
-  EyeOff,
-  Check,
-  Info,
-} from 'lucide-react';
-import iconeBell from '../../assets/icons/figma/icone-bell.svg';
+  figmaHeaderBell,
+  figmaUnreadIndicator,
+  figmaMailInput,
+  figmaLockInput,
+  figmaTickSave,
+  figmaTickPill,
+} from '../profile/figmaAssets';
+import iconInfo from '../../assets/icons/information-circle.svg';
+
+function getInitials(label: string): string {
+  const parts = (label || 'FR').trim().split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) {
+    return (parts[0][0] + parts[1][0]).toUpperCase();
+  }
+  return (parts[0]?.slice(0, 2) || 'FR').toUpperCase();
+}
 
 export const MerchantChangeEmailPage: React.FC = () => {
   const navigate = useNavigate();
 
-  const [currentEmail] = useState('maison.gourmande@forsa.dz');
+  const cachedUser = getStoredUser();
+  const [currentEmail, setCurrentEmail] = useState(() => cachedUser?.email || '');
+  const [userMeta, setUserMeta] = useState(() => ({
+    avatarUrl: cachedUser?.avatarUrl || '',
+    label: cachedUser?.shop?.name || cachedUser?.fullName || '',
+  }));
   const [newEmail, setNewEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -21,7 +36,24 @@ export const MerchantChangeEmailPage: React.FC = () => {
   const [linkSent, setLinkSent] = useState(false);
   const [error, setError] = useState('');
 
-  const handleSubmit = (e: React.FormEvent) => {
+  useEffect(() => {
+    let mounted = true;
+    getCurrentUser()
+      .then((user) => {
+        if (!mounted || !user) return;
+        if (user.email) setCurrentEmail(user.email);
+        setUserMeta({
+          avatarUrl: user.avatarUrl || '',
+          label: user.shop?.name || user.fullName || '',
+        });
+      })
+      .catch(() => {});
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newEmail || !newEmail.includes('@')) {
       setError('Veuillez saisir une adresse e-mail valide.');
@@ -32,7 +64,12 @@ export const MerchantChangeEmailPage: React.FC = () => {
       return;
     }
     setError('');
-    setLinkSent(true);
+    try {
+      await updateUserProfile({ email: newEmail.trim(), currentPassword: password });
+      setLinkSent(true);
+    } catch (err: any) {
+      setError(err?.message || 'Impossible de mettre à jour l’adresse e-mail.');
+    }
   };
 
   return (
@@ -59,26 +96,31 @@ export const MerchantChangeEmailPage: React.FC = () => {
           <button
             type="button"
             onClick={() => navigate('/merchant/account/preferences')}
-            className="size-12 rounded-full bg-white border border-[#dbf0dd] flex items-center justify-center text-[#0b2c25] hover:bg-stone-50 cursor-pointer transition-colors shadow-xs"
+            className="relative size-[42px] rounded-full flex items-center justify-center cursor-pointer hover:bg-white/60 transition"
             aria-label="Préférences & notifications"
             data-node-id="1:14615"
           >
-            <img src={iconeBell} alt="" className="size-5" />
+            <img src={figmaHeaderBell} alt="" className="size-[22px] shrink-0" />
+            <img src={figmaUnreadIndicator} alt="" className="absolute top-[8px] left-[27px] size-[7px]" />
           </button>
           <div
-            className="size-12 rounded-full bg-[#eef7ec] border border-[#dbf0dd] flex items-center justify-center text-[#17664e] font-semibold text-base shadow-xs"
+            className="size-[48px] rounded-full bg-[#0B2C25] border border-black/5 flex items-center justify-center text-white font-bold text-sm shadow-xs overflow-hidden"
             data-node-id="1:14616"
           >
-            MG
+            {userMeta.avatarUrl ? (
+              <img src={userMeta.avatarUrl} alt="" className="size-full object-cover" />
+            ) : (
+              getInitials(userMeta.label)
+            )}
           </div>
         </div>
       </header>
 
       {linkSent && (
-        <div className="mb-6 p-4 rounded-2xl bg-[#eef7ec] border border-[#dbf0dd] text-[#17664e] flex items-center gap-3 animate-fade-in">
-          <Check className="size-5 shrink-0" />
+        <div className="mb-6 p-4 rounded-2xl bg-[#17664e] text-white flex items-center gap-3 animate-fade-in">
+          <img src={figmaTickPill} alt="" className="size-5 shrink-0" />
           <p className="font-medium text-sm">
-            Un e-mail de confirmation a été envoyé à <strong>{newEmail}</strong>. Veuillez cliquer sur le lien reçu pour valider la modification.
+            Un code de confirmation a été envoyé à <strong>{newEmail}</strong>.
           </p>
         </div>
       )}
@@ -98,8 +140,8 @@ export const MerchantChangeEmailPage: React.FC = () => {
             data-node-id="1:14619"
           >
             <div className="flex items-center gap-3.5 pb-2" data-node-id="1:14620">
-              <div className="size-10 rounded-full bg-[#eef7ec] border border-[#e8ebdf] flex items-center justify-center text-[#17664e]" data-node-id="1:14621">
-                <Mail className="size-5" />
+              <div className="size-10 rounded-full bg-[#eef7ec] border border-[#dbf0dd] flex items-center justify-center" data-node-id="1:14621">
+                <img src={figmaMailInput} alt="" className="size-5" />
               </div>
               <h2 className="font-medium text-xl text-[#0b2c25]" data-node-id="1:14623">
                 Adresse e-mail
@@ -114,13 +156,13 @@ export const MerchantChangeEmailPage: React.FC = () => {
                 </label>
                 <div className="bg-[#ebeee1] border border-[#e8ebdf] rounded-[14px] flex items-center px-4 py-3.5 justify-between" data-node-id="1:14628">
                   <div className="flex items-center gap-3">
-                    <Mail className="size-5 text-[#0b2c25]/60 shrink-0" />
+                    <img src={figmaMailInput} alt="" className="size-5 shrink-0" />
                     <span className="text-[15px] text-[#0b2c25]" data-node-id="1:14630">
-                      {currentEmail}
+                      {currentEmail || 'Non renseignée'}
                     </span>
                   </div>
                   <span className="bg-[#dbf0dd] text-[#17664e] font-semibold text-xs px-2.5 py-0.5 rounded-full" data-node-id="1:14631">
-                    Vérifiée
+                    Active
                   </span>
                 </div>
               </div>
@@ -131,7 +173,7 @@ export const MerchantChangeEmailPage: React.FC = () => {
                   Nouvelle adresse e-mail
                 </label>
                 <div className="bg-white border border-[#e8ebdf] rounded-[14px] flex items-center px-4 py-3.5 focus-within:border-[#17664e] focus-within:ring-2 focus-within:ring-[#17664e]/20 transition-all" data-node-id="1:14635">
-                  <Mail className="size-5 text-[#0b2c25]/60 mr-3 shrink-0" />
+                  <img src={figmaMailInput} alt="" className="size-5 mr-3 shrink-0" />
                   <input
                     type="email"
                     required
@@ -150,7 +192,7 @@ export const MerchantChangeEmailPage: React.FC = () => {
                   Mot de passe actuel
                 </label>
                 <div className="bg-white border border-[#e8ebdf] rounded-[14px] flex items-center px-4 py-3.5 focus-within:border-[#17664e] focus-within:ring-2 focus-within:ring-[#17664e]/20 transition-all" data-node-id="1:14640">
-                  <Lock className="size-5 text-[#0b2c25]/60 mr-3 shrink-0" />
+                  <img src={figmaLockInput} alt="" className="size-5 mr-3 shrink-0" />
                   <input
                     type={showPassword ? 'text' : 'password'}
                     required
@@ -170,10 +212,6 @@ export const MerchantChangeEmailPage: React.FC = () => {
                   </button>
                 </div>
               </div>
-
-              <p className="text-xs text-[#0b2c25]/70 mt-1" data-node-id="1:14644">
-                Le repère sur la carte est placé
-              </p>
             </div>
           </div>
 
@@ -183,8 +221,8 @@ export const MerchantChangeEmailPage: React.FC = () => {
             data-node-id="1:14645"
           >
             <div className="flex items-center gap-3.5 pb-2" data-node-id="1:14646">
-              <div className="size-10 rounded-full bg-[#eef7ec] border border-[#e8ebdf] flex items-center justify-center text-[#17664e]" data-node-id="1:14647">
-                <Info className="size-5" />
+              <div className="size-10 rounded-full bg-[#eef7ec] border border-[#dbf0dd] flex items-center justify-center" data-node-id="1:14647">
+                <img src={iconInfo} alt="" className="size-5" />
               </div>
               <h2 className="font-medium text-xl text-[#0b2c25]" data-node-id="1:14649">
                 Comment ça marche ?
@@ -237,10 +275,10 @@ export const MerchantChangeEmailPage: React.FC = () => {
           </button>
           <button
             type="submit"
-            className="h-[51px] px-[26px] bg-[#0b2c25] hover:bg-[#12443a] rounded-[14px] text-[15px] font-medium text-white flex items-center gap-2.5 cursor-pointer transition-all shadow-xs"
+            className="h-[51px] px-[26px] bg-[#0b2c25] hover:bg-[#17664e] rounded-[14px] text-[15px] font-medium text-white flex items-center gap-2.5 cursor-pointer transition-all shadow-xs"
             data-node-id="1:14666"
           >
-            <Check className="size-4.5" />
+            <img src={figmaTickSave} alt="" className="size-4.5" />
             <span>Envoyer le lien de confirmation</span>
           </button>
         </div>

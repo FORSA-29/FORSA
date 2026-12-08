@@ -1,48 +1,72 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  Building2,
-  User,
-  Phone,
-  MapPin,
-  Mail,
-  Camera,
-  Check,
-} from 'lucide-react';
-import { getCurrentUser, getMyShop, updateUserProfile } from '../auth/services/authService';
-import iconeBell from '../../assets/icons/figma/icone-bell.svg';
+  authFetch,
+  getCurrentUser,
+  getStoredUser,
+  updateMyShop,
+  updateUserProfile,
+} from '../auth/services/authService';
+import {
+  figmaHeaderBell,
+  figmaUnreadIndicator,
+  figmaUserCircleInput,
+  figmaPhoneInput,
+  figmaLocationInput,
+  figmaMailInput,
+  figmaCameraEdit,
+  figmaTickSave,
+  figmaTickPill,
+  figmaEditBtn,
+} from '../profile/figmaAssets';
+import { ChangePhoneModal } from './ChangePhoneModal';
+import iconBuilding from '../../assets/icons/figma/boutique-building.svg';
+
+function getInitials(label: string): string {
+  const parts = (label || 'FR').trim().split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) {
+    return (parts[0][0] + parts[1][0]).toUpperCase();
+  }
+  return (parts[0]?.slice(0, 2) || 'FR').toUpperCase();
+}
 
 export const MerchantEditProfilePage: React.FC = () => {
   const navigate = useNavigate();
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  const [formData, setFormData] = useState({
-    shopName: 'Maison Gourmande',
-    managerName: 'Karim Benali',
-    phone: '+213 555 12 34 56',
-    city: 'Boumerdès, Algérie',
-    email: 'maison.gourmande@forsa.dz',
-  });
-
+  const cachedUser = getStoredUser();
+  const [formData, setFormData] = useState(() => ({
+    shopName: cachedUser?.shop?.name || cachedUser?.fullName || '',
+    managerName: cachedUser?.fullName || '',
+    phone: cachedUser?.shop?.phone || cachedUser?.phoneE164 || '',
+    city: cachedUser?.shop?.address || cachedUser?.preferences?.preferredLocation || '',
+    email: cachedUser?.email || '',
+  }));
+  const [hasShop, setHasShop] = useState(() => Boolean(cachedUser?.shop));
+  const [avatarUrl, setAvatarUrl] = useState(() => cachedUser?.avatarUrl || '');
+  const [errorMessage, setErrorMessage] = useState('');
   const [savedSuccess, setSavedSuccess] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showPhoneModal, setShowPhoneModal] = useState(false);
 
   useEffect(() => {
     let mounted = true;
     async function loadData() {
       try {
         const user = await getCurrentUser();
-        const shop = await getMyShop();
         if (mounted && user) {
+          setHasShop(Boolean(user.shop));
+          setAvatarUrl(user.avatarUrl || '');
           setFormData({
-            shopName: shop?.name || user.shop?.name || 'Maison Gourmande',
-            managerName: user.fullName || 'Karim Benali',
-            phone: user.phoneE164 || '+213 555 12 34 56',
-            city: shop?.address || user.shop?.address || 'Boumerdès, Algérie',
-            email: user.email || 'maison.gourmande@forsa.dz',
+            shopName: user.shop?.name || user.fullName || '',
+            managerName: user.fullName || '',
+            phone: user.shop?.phone || user.phoneE164 || '',
+            city: user.shop?.address || user.preferences?.preferredLocation || '',
+            email: user.email || '',
           });
         }
       } catch {
-        // Garder les valeurs de démonstration conformes à Figma
+        // Ignorer si hors-ligne
       }
     }
     loadData();
@@ -51,21 +75,44 @@ export const MerchantEditProfilePage: React.FC = () => {
     };
   }, []);
 
+  const handlePhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setErrorMessage('');
+    const body = new FormData();
+    body.append('avatar', file);
+    try {
+      const res = await authFetch('/api/users/me/avatar', { method: 'POST', body });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        throw new Error(data?.error?.message || data?.message || 'Impossible de téléverser la photo.');
+      }
+      if (data?.avatarUrl) {
+        setAvatarUrl(data.avatarUrl);
+      }
+    } catch (err: any) {
+      setErrorMessage(err?.message || 'Erreur lors du changement de photo.');
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSubmitting(true);
+    setErrorMessage('');
     try {
-      await updateUserProfile({
-        fullName: formData.managerName,
-      });
-    } catch {
-      // Optimistic update
+      await updateUserProfile({ fullName: formData.managerName });
+      if (hasShop) {
+        await updateMyShop({
+          name: formData.shopName,
+          address: formData.city,
+        });
+      }
+      setSavedSuccess(true);
+      setTimeout(() => navigate('/merchant/account'), 1000);
+    } catch (err: any) {
+      setErrorMessage(err?.message || 'Impossible d’enregistrer les modifications.');
     } finally {
       setIsSubmitting(false);
-      setSavedSuccess(true);
-      setTimeout(() => {
-        navigate('/merchant/account');
-      }, 1200);
     }
   };
 
@@ -93,24 +140,35 @@ export const MerchantEditProfilePage: React.FC = () => {
           <button
             type="button"
             onClick={() => navigate('/merchant/account/preferences')}
-            className="size-12 rounded-full bg-white border border-[#dbf0dd] flex items-center justify-center text-[#0b2c25] hover:bg-stone-50 cursor-pointer transition-colors shadow-xs"
+            className="relative size-[42px] rounded-full flex items-center justify-center cursor-pointer hover:bg-white/60 transition"
             aria-label="Préférences & notifications"
             data-node-id="1:14356"
           >
-            <img src={iconeBell} alt="" className="size-5" />
+            <img src={figmaHeaderBell} alt="" className="size-[22px] shrink-0" />
+            <img src={figmaUnreadIndicator} alt="" className="absolute top-[8px] left-[27px] size-[7px]" />
           </button>
           <div
-            className="size-12 rounded-full bg-[#eef7ec] border border-[#dbf0dd] flex items-center justify-center text-[#17664e] font-semibold text-base shadow-xs"
+            className="size-[48px] rounded-full bg-[#0B2C25] border border-black/5 flex items-center justify-center text-white font-bold text-sm shadow-xs overflow-hidden"
             data-node-id="1:14357"
           >
-            MG
+            {avatarUrl ? (
+              <img src={avatarUrl} alt="" className="size-full object-cover" />
+            ) : (
+              getInitials(formData.shopName || formData.managerName)
+            )}
           </div>
         </div>
       </header>
 
+      {errorMessage && (
+        <div className="mb-6 p-4 rounded-2xl bg-[#fdecea] border border-[#f2b8b3] text-[#b3261e] text-sm">
+          {errorMessage}
+        </div>
+      )}
+
       {savedSuccess && (
-        <div className="mb-6 p-4 rounded-2xl bg-[#eef7ec] border border-[#dbf0dd] text-[#17664e] flex items-center gap-3 animate-fade-in">
-          <Check className="size-5 shrink-0" />
+        <div className="mb-6 p-4 rounded-2xl bg-[#17664e] text-white flex items-center gap-3 animate-fade-in">
+          <img src={figmaTickPill} alt="" className="size-5 shrink-0" />
           <p className="font-medium text-sm">Modifications enregistrées avec succès ! Redirection en cours...</p>
         </div>
       )}
@@ -124,8 +182,8 @@ export const MerchantEditProfilePage: React.FC = () => {
             data-node-id="1:14360"
           >
             <div className="flex items-center gap-3.5 pb-2" data-node-id="1:14361">
-              <div className="size-10 rounded-full bg-[#eef7ec] border border-[#e8ebdf] flex items-center justify-center text-[#17664e]" data-node-id="1:14362">
-                <Building2 className="size-5" />
+              <div className="size-10 rounded-full bg-[#eef7ec] border border-[#dbf0dd] flex items-center justify-center" data-node-id="1:14362">
+                <img src={iconBuilding} alt="" className="size-5" />
               </div>
               <h2 className="font-medium text-xl text-[#0b2c25]" data-node-id="1:14364">
                 Informations du profil
@@ -139,7 +197,7 @@ export const MerchantEditProfilePage: React.FC = () => {
                   Nom du commerce
                 </label>
                 <div className="bg-white border border-[#e8ebdf] rounded-[14px] flex items-center px-4 py-3.5 focus-within:border-[#17664e] focus-within:ring-2 focus-within:ring-[#17664e]/20 transition-all" data-node-id="1:14368">
-                  <Building2 className="size-5 text-[#0b2c25]/60 mr-3 shrink-0" />
+                  <img src={iconBuilding} alt="" className="size-5 mr-3 shrink-0" />
                   <input
                     type="text"
                     required
@@ -157,7 +215,7 @@ export const MerchantEditProfilePage: React.FC = () => {
                   Nom du responsable
                 </label>
                 <div className="bg-white border border-[#e8ebdf] rounded-[14px] flex items-center px-4 py-3.5 focus-within:border-[#17664e] focus-within:ring-2 focus-within:ring-[#17664e]/20 transition-all" data-node-id="1:14373">
-                  <User className="size-5 text-[#0b2c25]/60 mr-3 shrink-0" />
+                  <img src={figmaUserCircleInput} alt="" className="size-5 mr-3 shrink-0" />
                   <input
                     type="text"
                     required
@@ -169,31 +227,39 @@ export const MerchantEditProfilePage: React.FC = () => {
                 </div>
               </div>
 
-              {/* Téléphone */}
+              {/* Téléphone (vérifié via OTP Telegram) */}
               <div className="flex flex-col gap-2" data-node-id="1:14376">
                 <label className="text-sm font-medium text-[#0b2c25]" data-node-id="1:14377">
                   Téléphone
                 </label>
-                <div className="bg-white border border-[#e8ebdf] rounded-[14px] flex items-center px-4 py-3.5 focus-within:border-[#17664e] focus-within:ring-2 focus-within:ring-[#17664e]/20 transition-all" data-node-id="1:14378">
-                  <Phone className="size-5 text-[#0b2c25]/60 mr-3 shrink-0" />
-                  <input
-                    type="tel"
-                    required
-                    value={formData.phone}
-                    onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                    className="flex-1 outline-none text-[15px] text-[#0b2c25] bg-transparent"
-                    data-node-id="1:14380"
-                  />
+                <div className="bg-[#ebeee1] border border-[#e8ebdf] rounded-[14px] flex items-center justify-between px-4 py-3 gap-3" data-node-id="1:14378">
+                  <div className="flex items-center min-w-0">
+                    <img src={figmaPhoneInput} alt="" className="size-5 mr-3 shrink-0" />
+                    <span className="text-[15px] text-[#0b2c25] truncate" data-node-id="1:14380">
+                      {formData.phone || 'Non renseigné'}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowPhoneModal(true)}
+                    className="h-8 px-3.5 rounded-[10px] border border-[#78847f] bg-white text-xs font-semibold text-[#0b2c25] flex items-center gap-1.5 hover:bg-[#eef7ec] hover:border-[#17664e] cursor-pointer transition shrink-0"
+                  >
+                    <img src={figmaEditBtn} alt="" className="size-3.5" />
+                    <span>Vérifier &amp; modifier</span>
+                  </button>
                 </div>
+                <p className="text-xs text-[#0b2c25]/70 leading-normal">
+                  Tout changement de numéro nécessite une vérification par code Telegram.
+                </p>
               </div>
 
               {/* Ville */}
               <div className="flex flex-col gap-2" data-node-id="1:14381">
                 <label className="text-sm font-medium text-[#0b2c25]" data-node-id="1:14382">
-                  Ville
+                  Ville / Adresse
                 </label>
                 <div className="bg-white border border-[#e8ebdf] rounded-[14px] flex items-center px-4 py-3.5 focus-within:border-[#17664e] focus-within:ring-2 focus-within:ring-[#17664e]/20 transition-all" data-node-id="1:14383">
-                  <MapPin className="size-5 text-[#0b2c25]/60 mr-3 shrink-0" />
+                  <img src={figmaLocationInput} alt="" className="size-5 mr-3 shrink-0" />
                   <input
                     type="text"
                     required
@@ -211,9 +277,9 @@ export const MerchantEditProfilePage: React.FC = () => {
                   Adresse e-mail
                 </label>
                 <div className="bg-[#ebeee1] border border-[#e8ebdf] rounded-[14px] flex items-center px-4 py-3.5 cursor-not-allowed opacity-90" data-node-id="1:14389">
-                  <Mail className="size-5 text-[#0b2c25]/60 mr-3 shrink-0" />
+                  <img src={figmaMailInput} alt="" className="size-5 mr-3 shrink-0" />
                   <span className="flex-1 text-[15px] text-[#0b2c25]" data-node-id="1:14391">
-                    {formData.email}
+                    {formData.email || 'Non renseignée'}
                   </span>
                 </div>
                 <p className="text-xs text-[#0b2c25]/70 mt-1 leading-normal" data-node-id="1:14392">
@@ -229,8 +295,8 @@ export const MerchantEditProfilePage: React.FC = () => {
             data-node-id="1:14393"
           >
             <div className="flex items-center gap-3.5 pb-2" data-node-id="1:14394">
-              <div className="size-10 rounded-full bg-[#eef7ec] border border-[#e8ebdf] flex items-center justify-center text-[#17664e]" data-node-id="1:14395">
-                <MapPin className="size-5" />
+              <div className="size-10 rounded-full bg-[#eef7ec] border border-[#dbf0dd] flex items-center justify-center" data-node-id="1:14395">
+                <img src={figmaCameraEdit} alt="" className="size-5" />
               </div>
               <h2 className="font-medium text-xl text-[#0b2c25]" data-node-id="1:14397">
                 Photo du profil
@@ -239,19 +305,30 @@ export const MerchantEditProfilePage: React.FC = () => {
 
             <div className="flex flex-col items-center gap-3.5 pt-2" data-node-id="1:14399">
               <div
-                className="size-28 rounded-full bg-[#eef7ec] border border-[#dbf0dd] flex items-center justify-center text-[#17664e] font-semibold text-3xl shadow-xs"
+                className="size-28 rounded-full bg-[#0B2C25] border-3 border-white flex items-center justify-center text-white font-bold text-3xl shadow-md overflow-hidden"
                 data-node-id="1:14400"
               >
-                MG
+                {avatarUrl ? (
+                  <img src={avatarUrl} alt="" className="size-full object-cover" />
+                ) : (
+                  getInitials(formData.shopName || formData.managerName)
+                )}
               </div>
 
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={handlePhotoChange}
+                className="hidden"
+              />
               <button
                 type="button"
-                onClick={() => alert('Sélectionnez une nouvelle photo de profil')}
-                className="h-[54px] px-6 bg-white border-[1.5px] border-[#0b2c25] rounded-[14px] text-[15px] font-medium text-[#0b2c25] hover:bg-stone-50 flex items-center gap-2.5 cursor-pointer transition-all shadow-xs active:scale-95"
+                onClick={() => fileInputRef.current?.click()}
+                className="h-[54px] px-6 bg-white border-[1.5px] border-[#0b2c25] rounded-[14px] text-[15px] font-medium text-[#0b2c25] hover:bg-[#eef7ec] flex items-center gap-2.5 cursor-pointer transition-all shadow-xs active:scale-95"
                 data-node-id="1:14402"
               >
-                <Camera className="size-4.5" />
+                <img src={figmaCameraEdit} alt="" className="size-4.5" />
                 <span>Changer la photo</span>
               </button>
 
@@ -275,14 +352,27 @@ export const MerchantEditProfilePage: React.FC = () => {
           <button
             type="submit"
             disabled={isSubmitting}
-            className="h-[51px] px-[26px] bg-[#0b2c25] hover:bg-[#12443a] rounded-[14px] text-[15px] font-medium text-white flex items-center gap-2.5 cursor-pointer transition-all shadow-xs active:scale-95 disabled:opacity-50"
+            className="h-[51px] px-[26px] bg-[#0b2c25] hover:bg-[#17664e] rounded-[14px] text-[15px] font-medium text-white flex items-center gap-2.5 cursor-pointer transition-all shadow-xs active:scale-95 disabled:opacity-50"
             data-node-id="1:14409"
           >
-            <Check className="size-4.5" />
+            <img src={figmaTickSave} alt="" className="size-4.5" />
             <span>Enregistrer les modifications</span>
           </button>
         </div>
       </form>
+
+      <ChangePhoneModal
+        isOpen={showPhoneModal}
+        onClose={() => setShowPhoneModal(false)}
+        currentPhone={formData.phone}
+        onSuccess={async (verifiedPhone) => {
+          setFormData((prev) => ({ ...prev, phone: verifiedPhone }));
+          if (hasShop) {
+            await updateMyShop({ phone: verifiedPhone }).catch(() => {});
+          }
+          await getCurrentUser().catch(() => {});
+        }}
+      />
     </div>
   );
 };

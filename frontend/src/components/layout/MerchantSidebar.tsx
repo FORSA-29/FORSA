@@ -17,6 +17,7 @@ import figmaNotifIcon from '../../assets/figma/a7a4461d-7dcd-4c2f-9cac-c0d6f9f7b
 import figmaUserIcon from '../../assets/figma/f9c4915d-f279-49a6-8045-cf83c226b9bc.svg';
 import figmaLeafIcon from '../../assets/figma/fddc3609-4d24-437e-b327-f1036246a5b6.svg';
 import figmaLogoutIcon from '../../assets/figma/b29d6bc4-ca93-4183-b306-8010498adafb.svg';
+import iconBuilding from '../../assets/icons/figma/boutique-building.svg';
 
 interface SidebarItem {
   label: string;
@@ -31,11 +32,11 @@ interface MerchantSidebarProps {
 }
 
 const MERCHANT_ITEMS: SidebarItem[] = [
-  { label: 'Tableau de bord', icon: LayoutGrid, to: '/merchant/account' },
-  { label: 'Réservations', icon: CalendarCheck },
-  { label: 'Ajouter une offre', icon: Plus },
-  { label: 'Avis', icon: Star },
-  { label: 'Compte', icon: User, to: '/merchant/account' },
+  { label: 'Tableau de bord', icon: LayoutGrid, svgIcon: figmaHomeIcon, to: '/merchant/account' },
+  { label: 'Réservations', icon: CalendarCheck, svgIcon: figmaTicketIcon },
+  { label: 'Ajouter une offre', icon: Plus, svgIcon: iconBuilding },
+  { label: 'Avis', icon: Star, svgIcon: figmaNotifIcon },
+  { label: 'Compte', icon: User, svgIcon: figmaUserIcon, to: '/merchant/account' },
 ];
 
 const CLIENT_ITEMS: SidebarItem[] = [
@@ -229,10 +230,22 @@ export const MerchantSidebar: React.FC<MerchantSidebarProps> = ({
                         : 'text-white hover:bg-white/5 rounded-l-[30px] font-semibold'
                     }`}
                   >
-                    <Icon
-                      className={`size-[18.5px] shrink-0 ${isActive ? 'text-[#0b2c25]' : 'text-white'}`}
-                      strokeWidth={1.75}
-                    />
+                    {item.svgIcon ? (
+                      <div className="size-[18px] shrink-0 flex items-center justify-center">
+                        <img
+                          src={item.svgIcon}
+                          alt=""
+                          className={`size-[18px] object-contain ${
+                            isActive ? 'brightness-0' : 'brightness-0 invert'
+                          }`}
+                        />
+                      </div>
+                    ) : (
+                      <Icon
+                        className={`size-[18.5px] shrink-0 ${isActive ? 'text-[#0b2c25]' : 'text-white'}`}
+                        strokeWidth={1.75}
+                      />
+                    )}
                     <span
                       className={`text-[13.87px] leading-normal whitespace-nowrap ${
                         isActive ? 'text-[#0b2c25]' : 'text-white'
@@ -245,7 +258,17 @@ export const MerchantSidebar: React.FC<MerchantSidebarProps> = ({
                   <div
                     className="relative flex items-center gap-[9px] h-[60px] pl-[35px] pr-[16px] text-white/60 cursor-default rounded-l-[30px] font-semibold"
                   >
-                    <Icon className="size-[18.5px] shrink-0 text-white/60" strokeWidth={1.75} />
+                    {item.svgIcon ? (
+                      <div className="size-[18px] shrink-0 flex items-center justify-center">
+                        <img
+                          src={item.svgIcon}
+                          alt=""
+                          className="size-[18px] object-contain brightness-0 invert opacity-60"
+                        />
+                      </div>
+                    ) : (
+                      <Icon className="size-[18.5px] shrink-0 text-white/60" strokeWidth={1.75} />
+                    )}
                     <span className="text-[13.87px] leading-normal whitespace-nowrap text-white/60">
                       {item.label}
                     </span>
@@ -274,7 +297,7 @@ export const MerchantSidebar: React.FC<MerchantSidebarProps> = ({
           className="w-[164px] h-[46.2px] rounded-[10.79px] bg-white hover:bg-stone-50 text-[#0b2c25] font-semibold text-[13.87px] flex items-center gap-[13px] pl-[21px] pr-[14px] transition cursor-pointer shadow-xs"
           data-node-id="1:1034"
         >
-          <LogOut className="size-[18.5px] shrink-0" strokeWidth={1.75} />
+          <img src={figmaLogoutIcon} alt="" className="size-[18.5px] shrink-0" />
           <span>Déconnexion</span>
         </button>
       </div>

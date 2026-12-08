@@ -40,9 +40,7 @@ export const EditCommerceModal: React.FC<EditCommerceModalProps> = ({
       onSuccess(formData);
       onClose();
     } catch (err: any) {
-      // Si fallback en mode démo/local
-      onSuccess(formData);
-      onClose();
+      setError(err?.message || 'Impossible de mettre à jour les informations du commerce.');
     } finally {
       setLoading(false);
     }

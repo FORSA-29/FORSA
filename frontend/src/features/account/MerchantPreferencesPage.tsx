@@ -1,30 +1,76 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { getCurrentUser, getStoredUser, updateUserProfile } from '../auth/services/authService';
 import {
-  Bell,
-  Info,
-  Check,
-} from 'lucide-react';
-import iconeBell from '../../assets/icons/figma/icone-bell.svg';
+  figmaHeaderBell,
+  figmaUnreadIndicator,
+  figmaCardBell,
+  figmaTickSave,
+  figmaTickPill,
+} from '../profile/figmaAssets';
+import iconInfo from '../../assets/icons/information-circle.svg';
+
+function getInitials(label: string): string {
+  const parts = (label || 'FR').trim().split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) {
+    return (parts[0][0] + parts[1][0]).toUpperCase();
+  }
+  return (parts[0]?.slice(0, 2) || 'FR').toUpperCase();
+}
 
 export const MerchantPreferencesPage: React.FC = () => {
   const navigate = useNavigate();
 
-  const [notifs, setNotifs] = useState({
-    emailReservations: true,
-    reminderAlerts: true,
+  const cachedUser = getStoredUser();
+  const [notifs, setNotifs] = useState(() => ({
+    emailReservations: cachedUser?.preferences?.pushEnabled !== false,
+    reminderAlerts: cachedUser?.preferences?.telegramNotifications !== false,
     newReviews: true,
     expiringOffers: false,
-  });
-
+  }));
+  const [userMeta, setUserMeta] = useState(() => ({
+    avatarUrl: cachedUser?.avatarUrl || '',
+    label: cachedUser?.shop?.name || cachedUser?.fullName || '',
+  }));
   const [savedSuccess, setSavedSuccess] = useState(false);
+  const [error, setError] = useState('');
 
-  const handleSubmit = (e: React.FormEvent) => {
+  useEffect(() => {
+    let mounted = true;
+    getCurrentUser()
+      .then((user) => {
+        if (!mounted || !user) return;
+        setUserMeta({
+          avatarUrl: user.avatarUrl || '',
+          label: user.shop?.name || user.fullName || '',
+        });
+        if (user.preferences) {
+          setNotifs((prev) => ({
+            ...prev,
+            emailReservations: user.preferences?.pushEnabled !== false,
+            reminderAlerts: user.preferences?.telegramNotifications !== false,
+          }));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSavedSuccess(true);
-    setTimeout(() => {
-      navigate('/merchant/account');
-    }, 1200);
+    setError('');
+    try {
+      await updateUserProfile({
+        pushEnabled: notifs.emailReservations,
+        telegramNotifications: notifs.reminderAlerts,
+      });
+      setSavedSuccess(true);
+      setTimeout(() => navigate('/merchant/account'), 1000);
+    } catch (err: any) {
+      setError(err?.message || 'Impossible d’enregistrer vos préférences.');
+    }
   };
 
   return (
@@ -51,24 +97,35 @@ export const MerchantPreferencesPage: React.FC = () => {
           <button
             type="button"
             onClick={() => navigate('/merchant/account/preferences')}
-            className="size-12 rounded-full bg-white border border-[#dbf0dd] flex items-center justify-center text-[#0b2c25] hover:bg-stone-50 cursor-pointer transition-colors shadow-xs"
+            className="relative size-[42px] rounded-full flex items-center justify-center cursor-pointer hover:bg-white/60 transition"
             aria-label="Préférences & notifications"
             data-node-id="1:14441"
           >
-            <img src={iconeBell} alt="" className="size-5" />
+            <img src={figmaHeaderBell} alt="" className="size-[22px] shrink-0" />
+            <img src={figmaUnreadIndicator} alt="" className="absolute top-[8px] left-[27px] size-[7px]" />
           </button>
           <div
-            className="size-12 rounded-full bg-[#eef7ec] border border-[#dbf0dd] flex items-center justify-center text-[#17664e] font-semibold text-base shadow-xs"
+            className="size-[48px] rounded-full bg-[#0B2C25] border border-black/5 flex items-center justify-center text-white font-bold text-sm shadow-xs overflow-hidden"
             data-node-id="1:14442"
           >
-            MG
+            {userMeta.avatarUrl ? (
+              <img src={userMeta.avatarUrl} alt="" className="size-full object-cover" />
+            ) : (
+              getInitials(userMeta.label)
+            )}
           </div>
         </div>
       </header>
 
+      {error && (
+        <div className="mb-6 p-4 rounded-2xl bg-[#fdecea] border border-[#f2b8b3] text-[#b3261e] text-sm">
+          {error}
+        </div>
+      )}
+
       {savedSuccess && (
-        <div className="mb-6 p-4 rounded-2xl bg-[#eef7ec] border border-[#dbf0dd] text-[#17664e] flex items-center gap-3 animate-fade-in">
-          <Check className="size-5 shrink-0" />
+        <div className="mb-6 p-4 rounded-2xl bg-[#17664e] text-white flex items-center gap-3 animate-fade-in">
+          <img src={figmaTickPill} alt="" className="size-5 shrink-0" />
           <p className="font-medium text-sm">Préférences enregistrées avec succès !</p>
         </div>
       )}
@@ -82,8 +139,8 @@ export const MerchantPreferencesPage: React.FC = () => {
             data-node-id="1:14445"
           >
             <div className="flex items-center gap-3.5 pb-2" data-node-id="1:14446">
-              <div className="size-10 rounded-full bg-[#eef7ec] border border-[#e8ebdf] flex items-center justify-center text-[#17664e]" data-node-id="1:14447">
-                <Bell className="size-5" />
+              <div className="size-10 rounded-full bg-[#eef7ec] border border-[#dbf0dd] flex items-center justify-center" data-node-id="1:14447">
+                <img src={figmaCardBell} alt="" className="size-5" />
               </div>
               <h2 className="font-medium text-xl text-[#0b2c25]" data-node-id="1:14449">
                 Notifications
@@ -203,8 +260,8 @@ export const MerchantPreferencesPage: React.FC = () => {
             data-node-id="1:14478"
           >
             <div className="flex items-center gap-3.5 pb-2" data-node-id="1:14479">
-              <div className="size-10 rounded-full bg-[#eef7ec] border border-[#e8ebdf] flex items-center justify-center text-[#17664e]" data-node-id="1:14480">
-                <Info className="size-5" />
+              <div className="size-10 rounded-full bg-[#eef7ec] border border-[#dbf0dd] flex items-center justify-center" data-node-id="1:14480">
+                <img src={iconInfo} alt="" className="size-5" />
               </div>
               <h2 className="font-medium text-xl text-[#0b2c25]" data-node-id="1:14482">
                 À savoir
@@ -236,10 +293,10 @@ export const MerchantPreferencesPage: React.FC = () => {
           </button>
           <button
             type="submit"
-            className="h-[51px] px-[26px] bg-[#0b2c25] hover:bg-[#12443a] rounded-[14px] text-[15px] font-medium text-white flex items-center gap-2.5 cursor-pointer transition-all shadow-xs"
+            className="h-[51px] px-[26px] bg-[#0b2c25] hover:bg-[#17664e] rounded-[14px] text-[15px] font-medium text-white flex items-center gap-2.5 cursor-pointer transition-all shadow-xs"
             data-node-id="1:14490"
           >
-            <Check className="size-4.5" />
+            <img src={figmaTickSave} alt="" className="size-4.5" />
             <span>Enregistrer les préférences</span>
           </button>
         </div>

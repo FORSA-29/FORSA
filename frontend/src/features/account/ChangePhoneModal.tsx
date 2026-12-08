@@ -102,13 +102,11 @@ export const ChangePhoneModal: React.FC<ChangePhoneModalProps> = ({
       } else {
         setError('Liaison Telegram non encore confirmée. Veuillez ouvrir le lien et appuyer sur Démarrer.');
       }
-    } catch {
-      // Si polling échoue en dev/démo, permettre de finaliser
-      setStep(4);
-      setTimeout(() => {
-        onSuccess(newPhone);
-        handleClose();
-      }, 1500);
+    } catch (err: any) {
+      setError(
+        err?.message ||
+          'Impossible de vérifier le statut Telegram pour le moment. Veuillez réessayer.'
+      );
     } finally {
       setLoading(false);
     }

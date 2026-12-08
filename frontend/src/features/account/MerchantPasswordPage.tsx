@@ -1,22 +1,56 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { updateUserPassword } from '../auth/services/authService';
+import { getCurrentUser, getStoredUser, updateUserPassword } from '../auth/services/authService';
 import {
-  Lock,
+  Check,
   Eye,
   EyeOff,
-  Check,
-  ShieldCheck,
-  Building,
 } from 'lucide-react';
-import iconeBell from '../../assets/icons/figma/icone-bell.svg';
+import {
+  figmaHeaderBell,
+  figmaUnreadIndicator,
+  figmaLockInput,
+  figmaSecurityCheck,
+  figmaTickSave,
+  figmaTickPill,
+} from '../profile/figmaAssets';
+import iconBuilding from '../../assets/icons/figma/boutique-building.svg';
+
+function getInitials(label: string): string {
+  const parts = (label || 'FR').trim().split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) {
+    return (parts[0][0] + parts[1][0]).toUpperCase();
+  }
+  return (parts[0]?.slice(0, 2) || 'FR').toUpperCase();
+}
 
 export const MerchantPasswordPage: React.FC = () => {
   const navigate = useNavigate();
 
+  const cachedUser = getStoredUser();
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [userMeta, setUserMeta] = useState(() => ({
+    avatarUrl: cachedUser?.avatarUrl || '',
+    label: cachedUser?.shop?.name || cachedUser?.fullName || '',
+  }));
+
+  useEffect(() => {
+    let mounted = true;
+    getCurrentUser()
+      .then((user) => {
+        if (!mounted || !user) return;
+        setUserMeta({
+          avatarUrl: user.avatarUrl || '',
+          label: user.shop?.name || user.fullName || '',
+        });
+      })
+      .catch(() => {});
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   const [showCurrent, setShowCurrent] = useState(false);
   const [showNew, setShowNew] = useState(false);
@@ -99,24 +133,29 @@ export const MerchantPasswordPage: React.FC = () => {
           <button
             type="button"
             onClick={() => navigate('/merchant/account/preferences')}
-            className="size-12 rounded-full bg-white border border-[#dbf0dd] flex items-center justify-center text-[#0b2c25] hover:bg-stone-50 cursor-pointer transition-colors shadow-xs"
+            className="relative size-[42px] rounded-full flex items-center justify-center cursor-pointer hover:bg-white/60 transition"
             aria-label="Préférences & notifications"
             data-node-id="1:14522"
           >
-            <img src={iconeBell} alt="" className="size-5" />
+            <img src={figmaHeaderBell} alt="" className="size-[22px] shrink-0" />
+            <img src={figmaUnreadIndicator} alt="" className="absolute top-[8px] left-[27px] size-[7px]" />
           </button>
           <div
-            className="size-12 rounded-full bg-[#eef7ec] border border-[#dbf0dd] flex items-center justify-center text-[#17664e] font-semibold text-base shadow-xs"
+            className="size-[48px] rounded-full bg-[#0B2C25] border border-black/5 flex items-center justify-center text-white font-bold text-sm shadow-xs overflow-hidden"
             data-node-id="1:14523"
           >
-            MG
+            {userMeta.avatarUrl ? (
+              <img src={userMeta.avatarUrl} alt="" className="size-full object-cover" />
+            ) : (
+              getInitials(userMeta.label)
+            )}
           </div>
         </div>
       </header>
 
       {success && (
-        <div className="mb-6 p-4 rounded-2xl bg-[#eef7ec] border border-[#dbf0dd] text-[#17664e] flex items-center gap-3">
-          <Check className="size-5 shrink-0" />
+        <div className="mb-6 p-4 rounded-2xl bg-[#17664e] text-white flex items-center gap-3">
+          <img src={figmaTickPill} alt="" className="size-5 shrink-0" />
           <p className="font-medium text-sm">
             Votre mot de passe a été modifié avec succès ! Redirection en cours...
           </p>
@@ -138,8 +177,8 @@ export const MerchantPasswordPage: React.FC = () => {
             data-node-id="1:14526"
           >
             <div className="flex items-center gap-3.5 pb-2" data-node-id="1:14527">
-              <div className="size-10 rounded-full bg-[#eef7ec] border border-[#e8ebdf] flex items-center justify-center text-[#17664e]">
-                <Building className="size-5" />
+              <div className="size-10 rounded-full bg-[#eef7ec] border border-[#dbf0dd] flex items-center justify-center">
+                <img src={iconBuilding} alt="" className="size-5" />
               </div>
               <h2 className="font-medium text-xl text-[#0b2c25]" data-node-id="1:14530">
                 Mot de passe
@@ -153,7 +192,7 @@ export const MerchantPasswordPage: React.FC = () => {
                   Mot de passe actuel
                 </label>
                 <div className="bg-white border border-[#e8ebdf] rounded-[14px] flex items-center px-4 py-3.5 focus-within:border-[#17664e] focus-within:ring-2 focus-within:ring-[#17664e]/20 transition-all" data-node-id="1:14534">
-                  <Lock className="size-5 text-[#0b2c25]/60 mr-3 shrink-0" />
+                  <img src={figmaLockInput} alt="" className="size-5 mr-3 shrink-0" />
                   <input
                     type={showCurrent ? 'text' : 'password'}
                     required
@@ -180,7 +219,7 @@ export const MerchantPasswordPage: React.FC = () => {
                   Nouveau mot de passe
                 </label>
                 <div className="bg-white border border-[#e8ebdf] rounded-[14px] flex items-center px-4 py-3.5 focus-within:border-[#17664e] focus-within:ring-2 focus-within:ring-[#17664e]/20 transition-all" data-node-id="1:14540">
-                  <Lock className="size-5 text-[#0b2c25]/60 mr-3 shrink-0" />
+                  <img src={figmaLockInput} alt="" className="size-5 mr-3 shrink-0" />
                   <input
                     type={showNew ? 'text' : 'password'}
                     required
@@ -220,7 +259,7 @@ export const MerchantPasswordPage: React.FC = () => {
                   Confirmer le nouveau mot de passe
                 </label>
                 <div className="bg-white border border-[#e8ebdf] rounded-[14px] flex items-center px-4 py-3.5 focus-within:border-[#17664e] focus-within:ring-2 focus-within:ring-[#17664e]/20 transition-all" data-node-id="1:14553">
-                  <Lock className="size-5 text-[#0b2c25]/60 mr-3 shrink-0" />
+                  <img src={figmaLockInput} alt="" className="size-5 mr-3 shrink-0" />
                   <input
                     type={showConfirm ? 'text' : 'password'}
                     required
@@ -249,8 +288,8 @@ export const MerchantPasswordPage: React.FC = () => {
             data-node-id="1:14557"
           >
             <div className="flex items-center gap-3.5 pb-2" data-node-id="1:14558">
-              <div className="size-10 rounded-full bg-[#eef7ec] border border-[#e8ebdf] flex items-center justify-center text-[#17664e]">
-                <ShieldCheck className="size-5" />
+              <div className="size-10 rounded-full bg-[#eef7ec] border border-[#dbf0dd] flex items-center justify-center">
+                <img src={figmaSecurityCheck} alt="" className="size-5" />
               </div>
               <h2 className="font-medium text-xl text-[#0b2c25]" data-node-id="1:14561">
                 Règles de sécurité
@@ -313,10 +352,11 @@ export const MerchantPasswordPage: React.FC = () => {
           </button>
           <button
             type="submit"
-            className="h-[51px] px-[26px] bg-[#0b2c25] hover:bg-[#12443a] rounded-[14px] text-[15px] font-medium text-white flex items-center gap-2.5 cursor-pointer transition-all shadow-xs"
+            disabled={loading}
+            className="h-[51px] px-[26px] bg-[#0b2c25] hover:bg-[#17664e] rounded-[14px] text-[15px] font-medium text-white flex items-center gap-2.5 cursor-pointer transition-all shadow-xs disabled:opacity-50"
             data-node-id="1:14583"
           >
-            <Check className="size-4.5" />
+            <img src={figmaTickSave} alt="" className="size-4.5" />
             <span>Modifier le mot de passe</span>
           </button>
         </div>

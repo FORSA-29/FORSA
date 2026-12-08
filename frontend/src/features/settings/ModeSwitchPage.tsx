@@ -31,7 +31,13 @@ export const ModeSwitchPage: React.FC = () => {
     async function loadUser() {
       try {
         const u = await getCurrentUser();
-        if (mounted) setUser(u);
+        if (mounted) {
+          setUser(u);
+          if (u?.activeMode) {
+            const next = localStorage.getItem('forsa_active_mode') || u.activeMode;
+            setActiveMode(next);
+          }
+        }
       } catch {
         const cached = localStorage.getItem('forsa_user');
         if (cached && mounted) {

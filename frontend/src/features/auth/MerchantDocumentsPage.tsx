@@ -15,8 +15,11 @@ import {
 
 const DOCUMENT_LABELS: Record<string, string> = {
   commercial_register: 'Registre du commerce (CNRC)',
+  COMMERCIAL_REGISTER: 'Registre du commerce (CNRC)',
   tax_id: 'Identifiant fiscal (NIF / NIS)',
+  TAX_ID: 'Identifiant fiscal (NIF / NIS)',
   storefront: 'Photo de la devanture du commerce',
+  STOREFRONT: 'Photo de la devanture du commerce',
 };
 
 export const MerchantDocumentsPage: React.FC = () => {

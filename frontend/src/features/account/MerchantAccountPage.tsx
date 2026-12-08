@@ -2,29 +2,32 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   getCurrentUser,
-  getMyShop,
+  getStoredUser,
   updateUserProfile,
   AuthUser,
 } from '../auth/services/authService';
 
 // Exact Figma Assets
-import badgeProfil from '../../assets/figma/merchant-badge-profil.svg';
 import storefrontCircle from '../../assets/figma/merchant-storefront-circle.svg';
 import vectorCheck from '../../assets/figma/merchant-vector-check.svg';
 import badgeVerified from '../../assets/figma/merchant-badge-verified.svg';
 import iconMail from '../../assets/figma/merchant-icon-mail.svg';
 import iconCall from '../../assets/figma/merchant-icon-call.svg';
 import iconPin from '../../assets/figma/merchant-icon-pin.svg';
-import iconEditPencil from '../../assets/figma/merchant-icon-edit-pencil.svg';
-import badgeCommerce from '../../assets/figma/merchant-badge-commerce.svg';
-import badgePreferences from '../../assets/figma/merchant-badge-preferences.svg';
-import badgeSecurite from '../../assets/figma/merchant-badge-securite.svg';
 import iconCheckCircle from '../../assets/figma/merchant-icon-check-circle.svg';
-import iconLock from '../../assets/figma/merchant-icon-lock.svg';
-import iconMailSec from '../../assets/figma/merchant-icon-mail-sec.svg';
-import badgeAide from '../../assets/figma/merchant-badge-aide.svg';
 import supportIllustration from '../../assets/figma/merchant-support-help.png';
-import iconeBell from '../../assets/icons/figma/icone-bell.svg';
+import {
+  figmaHeaderBell,
+  figmaUnreadIndicator,
+  figmaEditBtn,
+  figmaUserCircle,
+  figmaCardBell,
+  figmaSecurityCheck,
+  figmaSecurityLock,
+  figmaSecurityMail,
+  figmaHeadsetHelp,
+} from '../profile/figmaAssets';
+import iconBuilding from '../../assets/icons/figma/boutique-building.svg';
 
 function formatHours(hours: any): string {
   if (!hours) return '8h00 – 20h00';
@@ -42,55 +45,63 @@ function formatHours(hours: any): string {
   return '8h00 – 20h00';
 }
 
+function getInitials(label: string): string {
+  const parts = (label || 'FORSA').trim().split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) {
+    return (parts[0][0] + parts[1][0]).toUpperCase();
+  }
+  return (parts[0]?.slice(0, 2) || 'FR').toUpperCase();
+}
+
+function buildProfileState(user: AuthUser | null) {
+  const shop: any = user?.shop || null;
+  const shopAddr = shop?.address || '';
+  const vStatus = shop?.verificationStatus;
+  return {
+    fullName: user?.fullName || '',
+    email: user?.email || '',
+    phone: user?.phoneE164 || shop?.phone || '',
+    shopName: shop?.name || user?.fullName || 'Mon commerce',
+    activityType: shop?.category || 'Commerce partenaire',
+    address: shopAddr || 'Adresse non renseignée',
+    city: shopAddr || user?.preferences?.preferredLocation || 'Algérie',
+    openingHours: formatHours(shop?.openingHours),
+    avatarUrl: user?.avatarUrl || '',
+    isVerified: vStatus === 'APPROVED',
+    emailVerified: Boolean((user as any)?.emailVerified ?? (user as any)?.emailVerifiedAt),
+  };
+}
+
 export const MerchantAccountPage: React.FC = () => {
   const navigate = useNavigate();
 
-  // État du profil commerçant
-  const [profile, setProfile] = useState({
-    shopName: 'Maison Gourmande',
-    fullName: 'Maison Gourmande',
-    email: 'maison.gourmande@forsa.dz',
-    phone: '+213 555 12 34 56',
-    address: '12 Rue des Fleurs, Boumerdès',
-    city: 'Boumerdès, Algérie',
-    activityType: 'Boulangerie – Pâtisserie',
-    openingHours: '8h00 – 20h00',
-    isVerified: true,
-  });
+  // État du profil commerçant initialisé immédiatement depuis le cache local (0 ms)
+  const [profile, setProfile] = useState(() => buildProfileState(getStoredUser()));
 
   // Toggles de préférences
-  const [emailNotifs, setEmailNotifs] = useState(true);
-  const [reminderAlerts, setReminderAlerts] = useState(true);
+  const [emailNotifs, setEmailNotifs] = useState(
+    () => getStoredUser()?.preferences?.pushEnabled !== false
+  );
+  const [reminderAlerts, setReminderAlerts] = useState(
+    () => getStoredUser()?.preferences?.telegramNotifications !== false
+  );
 
-  // Initialisation avec les données réelles du backend
+  // Rafraîchissement en arrière-plan via un seul appel /api/users/me (qui inclut user.shop)
   useEffect(() => {
     let mounted = true;
 
     async function loadData() {
       try {
         const user: AuthUser = await getCurrentUser();
-        const shop = await getMyShop();
-
         if (mounted && user) {
-          setProfile((prev) => ({
-            ...prev,
-            fullName: user.fullName || prev.fullName,
-            email: user.email || prev.email,
-            phone: user.phoneE164 || prev.phone,
-            shopName: shop?.name || user.shop?.name || prev.shopName,
-            activityType: shop?.category || user.shop?.category || prev.activityType,
-            address: shop?.address || user.shop?.address || prev.address,
-            openingHours: formatHours(shop?.openingHours) || prev.openingHours,
-            isVerified: (shop?.verificationStatus || user.shop?.verificationStatus) !== 'REJECTED',
-          }));
-
+          setProfile(buildProfileState(user));
           if (user.preferences) {
             setEmailNotifs(user.preferences.pushEnabled !== false);
             setReminderAlerts(user.preferences.telegramNotifications !== false);
           }
         }
       } catch {
-        // Fallback démo Figma
+        // Ignorer si hors-ligne
       }
     }
 
@@ -144,29 +155,45 @@ export const MerchantAccountPage: React.FC = () => {
           </p>
         </div>
 
-        <div className="flex items-center gap-[14px] pt-4" data-node-id="1:1042">
+        <div className="flex items-center gap-[14px] pt-4 shrink-0" data-node-id="1:1042">
+          <button
+            type="button"
+            onClick={() => navigate('/merchant/mode')}
+            className="h-[42px] px-[16px] rounded-[12px] border border-[#78847f] text-[#0b2c25] text-[13px] font-semibold flex items-center gap-[8px] hover:bg-white transition cursor-pointer bg-transparent whitespace-nowrap"
+          >
+            <span>Changer de mode</span>
+          </button>
           <button
             type="button"
             onClick={() => navigate('/merchant/account/preferences')}
-            className="size-7 flex items-center justify-center cursor-pointer hover:opacity-80 transition-opacity"
+            className="relative size-[42px] rounded-full flex items-center justify-center cursor-pointer hover:bg-white/60 transition"
             aria-label="Préférences & notifications"
             data-node-id="1:1043"
           >
-            <img src={iconeBell} alt="" className="size-7" />
+            <img src={figmaHeaderBell} alt="" className="size-[22px] shrink-0" />
+            <img
+              src={figmaUnreadIndicator}
+              alt=""
+              className="absolute top-[8px] left-[27px] size-[7px]"
+            />
           </button>
           <div
-            className="size-12 rounded-full bg-[#eef7ec] border border-[#dbf0dd] flex items-center justify-center text-[#17664e] font-semibold text-[15px] shadow-xs"
+            className="size-[48px] rounded-full bg-[#0B2C25] border border-black/5 flex items-center justify-center text-white font-bold text-sm shadow-xs overflow-hidden"
             data-node-id="1:1044"
           >
-            MG
+            {profile.avatarUrl ? (
+              <img src={profile.avatarUrl} alt="" className="size-full object-cover" />
+            ) : (
+              getInitials(profile.shopName || profile.fullName)
+            )}
           </div>
         </div>
       </header>
 
-      {/* Grille des Cartes (2 colonnes Figma : ~633px et ~491px) */}
-      <div className="flex flex-col xl:flex-row gap-7 items-start w-full">
-        {/* Colonne Gauche (~633px Figma) */}
-        <div className="w-full xl:flex-[1.28] xl:max-w-[633px] min-w-0 flex flex-col gap-6">
+      {/* Grille des Cartes (2 colonnes Figma fluides sans débordement droite) */}
+      <div className="flex flex-col xl:flex-row gap-6 items-start w-full">
+        {/* Colonne Gauche */}
+        <div className="w-full xl:flex-1 min-w-0 flex flex-col gap-6">
           {/* CARTE 1 : Informations du profil (1:1047) */}
           <section
             className="bg-white border-[#dbf0dd] border-[1.5px] rounded-[24px] p-7 shadow-xs relative transition-all duration-200 hover:shadow-md hover:border-[#bce2c0]"
@@ -174,7 +201,9 @@ export const MerchantAccountPage: React.FC = () => {
           >
             {/* Header de la carte : Logo profil + Titre (AUCUN bouton Modifier en haut) */}
             <div className="flex items-center gap-3.5 mb-6">
-              <img src={badgeProfil} alt="" className="size-10 transition-transform duration-200 hover:scale-105" data-node-id="1:1049" />
+              <div className="size-10 rounded-full bg-[#eef7ec] border border-[#dbf0dd] flex items-center justify-center shrink-0" data-node-id="1:1049">
+                <img src={figmaUserCircle} alt="" className="size-5" />
+              </div>
               <h2 className="font-semibold text-[20px] text-[#0b2c25]" data-node-id="1:1048">
                 Informations du profil
               </h2>
@@ -183,11 +212,11 @@ export const MerchantAccountPage: React.FC = () => {
             {/* Corps de la carte */}
             <div className="flex flex-col sm:flex-row items-center sm:items-start gap-4 lg:gap-5 pt-0.5">
               {/* Logo circulaire Figma avec micro-interaction */}
-              <div className="size-[100px] sm:size-[115px] lg:size-[125px] shrink-0 transition-transform duration-300 hover:scale-[1.03]" data-node-id="1:1051">
+              <div className="size-[100px] sm:size-[115px] lg:size-[125px] shrink-0 transition-transform duration-300 hover:scale-[1.03] rounded-full overflow-hidden" data-node-id="1:1051">
                 <img
-                  src={storefrontCircle}
+                  src={profile.avatarUrl || storefrontCircle}
                   alt="Avatar Commerce"
-                  className="size-full object-contain filter drop-shadow-2xs"
+                  className={profile.avatarUrl ? 'size-full object-cover' : 'size-full object-contain filter drop-shadow-2xs'}
                 />
               </div>
 
@@ -197,20 +226,22 @@ export const MerchantAccountPage: React.FC = () => {
                 <div className="flex items-center justify-between gap-3 mb-2">
                   <div className="flex items-center gap-1.5 shrink-0">
                     <h3 className="font-semibold text-[16px] sm:text-[18px] text-[#0b2c25] whitespace-nowrap" data-node-id="1:1054">
-                      {profile.shopName}
+                      {profile.shopName || 'Mon commerce'}
                     </h3>
-                    <img src={vectorCheck} alt="Vérifié" className="size-4 shrink-0 transition-transform duration-200 hover:scale-110" data-node-id="1:1055" />
+                    {profile.isVerified && (
+                      <img src={vectorCheck} alt="Vérifié" className="size-4 shrink-0 transition-transform duration-200 hover:scale-110" data-node-id="1:1055" />
+                    )}
                   </div>
 
-                  {/* Bouton Modifier interactif */}
+                  {/* Bouton Modifier style client */}
                   <button
                     type="button"
                     onClick={() => navigate('/merchant/account/edit-profile')}
-                    className="h-7 px-2.5 rounded-full border border-[#0b2c25] bg-white text-[11px] font-medium text-[#0b2c25] flex items-center gap-1 hover:bg-[#0b2c25] hover:text-white cursor-pointer transition-all duration-150 active:scale-95 shadow-2xs shrink-0 group/btn"
+                    className="h-8 px-3.5 rounded-[10px] border border-[#78847f] bg-white text-xs font-semibold text-[#0b2c25] flex items-center gap-1.5 hover:bg-[#eef7ec] hover:border-[#17664e] cursor-pointer transition-all duration-150 shadow-2xs shrink-0"
                     data-node-id="1:1070"
                   >
+                    <img src={figmaEditBtn} alt="" className="size-3.5" data-node-id="1:1072" />
                     <span>Modifier</span>
-                    <img src={iconEditPencil} alt="" className="size-2.5 group-hover/btn:brightness-0 group-hover/btn:invert transition-all" data-node-id="1:1072" />
                   </button>
                 </div>
 
@@ -221,7 +252,9 @@ export const MerchantAccountPage: React.FC = () => {
                     data-node-id="1:1056"
                   >
                     <img src={badgeVerified} alt="" className="size-[13px] shrink-0" data-node-id="1:1057" />
-                    <span data-node-id="1:1059">Commerçant vérifié</span>
+                    <span data-node-id="1:1059">
+                      {profile.isVerified ? 'Commerçant vérifié' : 'En attente de validation'}
+                    </span>
                   </div>
                 </div>
 
@@ -259,7 +292,9 @@ export const MerchantAccountPage: React.FC = () => {
           >
             <div className="flex items-center justify-between mb-5">
               <div className="flex items-center gap-3.5">
-                <img src={badgeCommerce} alt="" className="size-10 transition-transform duration-200 hover:scale-105" data-node-id="1:1075" />
+                <div className="size-10 rounded-full bg-[#eef7ec] border border-[#dbf0dd] flex items-center justify-center shrink-0" data-node-id="1:1075">
+                  <img src={iconBuilding} alt="" className="size-5" />
+                </div>
                 <h2 className="font-semibold text-[20px] text-[#0b2c25]" data-node-id="1:1074">
                   Informations du commerce
                 </h2>
@@ -268,11 +303,11 @@ export const MerchantAccountPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => navigate('/merchant/shop/edit')}
-                className="h-8 px-3.5 rounded-full border border-[#0b2c25] bg-white text-xs font-medium text-[#0b2c25] flex items-center gap-1.5 hover:bg-[#0b2c25] hover:text-white cursor-pointer transition-all duration-150 active:scale-95 shadow-2xs group/btn"
+                className="h-8 px-3.5 rounded-[10px] border border-[#78847f] bg-white text-xs font-semibold text-[#0b2c25] flex items-center gap-1.5 hover:bg-[#eef7ec] hover:border-[#17664e] cursor-pointer transition-all duration-150 shadow-2xs"
                 data-node-id="1:1077"
               >
+                <img src={figmaEditBtn} alt="" className="size-3.5" data-node-id="1:1079" />
                 <span>Modifier</span>
-                <img src={iconEditPencil} alt="" className="size-3 group-hover/btn:brightness-0 group-hover/btn:invert transition-all" data-node-id="1:1079" />
               </button>
             </div>
 
@@ -306,7 +341,9 @@ export const MerchantAccountPage: React.FC = () => {
           >
             <div className="flex items-center justify-between mb-5">
               <div className="flex items-center gap-3.5">
-                <img src={badgePreferences} alt="" className="size-10 transition-transform duration-200 hover:scale-105" data-node-id="1:1095" />
+                <div className="size-10 rounded-full bg-[#eef7ec] border border-[#dbf0dd] flex items-center justify-center shrink-0" data-node-id="1:1095">
+                  <img src={figmaCardBell} alt="" className="size-5" />
+                </div>
                 <h2 className="font-semibold text-[20px] text-[#0b2c25]" data-node-id="1:1094">
                   Préférences &amp; Notifications
                 </h2>
@@ -315,11 +352,11 @@ export const MerchantAccountPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => navigate('/merchant/account/preferences')}
-                className="h-8 px-3.5 rounded-full border border-[#0b2c25] bg-white text-xs font-medium text-[#0b2c25] flex items-center gap-1.5 hover:bg-[#0b2c25] hover:text-white cursor-pointer transition-all duration-150 active:scale-95 shadow-2xs group/btn"
+                className="h-8 px-3.5 rounded-[10px] border border-[#78847f] bg-white text-xs font-semibold text-[#0b2c25] flex items-center gap-1.5 hover:bg-[#eef7ec] hover:border-[#17664e] cursor-pointer transition-all duration-150 shadow-2xs"
                 data-node-id="1:1097"
               >
+                <img src={figmaEditBtn} alt="" className="size-3.5" data-node-id="1:1099" />
                 <span>Modifier</span>
-                <img src={iconEditPencil} alt="" className="size-3 group-hover/btn:brightness-0 group-hover/btn:invert transition-all" data-node-id="1:1099" />
               </button>
             </div>
 
@@ -383,15 +420,17 @@ export const MerchantAccountPage: React.FC = () => {
           </section>
         </div>
 
-        {/* Colonne Droite (~491px Figma) */}
-        <div className="w-full xl:flex-1 xl:max-w-[491px] min-w-0 flex flex-col gap-6">
+        {/* Colonne Droite */}
+        <div className="w-full xl:w-[390px] 2xl:w-[440px] shrink-0 min-w-0 flex flex-col gap-6">
           {/* CARTE 4 : Sécurité (1:1113) */}
           <section
             className="bg-white border-[#dbf0dd] border-[1.5px] rounded-[24px] p-7 shadow-xs relative transition-all duration-200 hover:shadow-md hover:border-[#bce2c0]"
             data-node-id="1:1113"
           >
             <div className="flex items-center gap-3.5 mb-6">
-              <img src={badgeSecurite} alt="" className="size-10 transition-transform duration-200 hover:scale-105" data-node-id="1:1115" />
+              <div className="size-10 rounded-full bg-[#eef7ec] border border-[#dbf0dd] flex items-center justify-center shrink-0" data-node-id="1:1115">
+                <img src={figmaSecurityCheck} alt="" className="size-5" />
+              </div>
               <h2 className="font-semibold text-[20px] text-[#0b2c25]" data-node-id="1:1114">
                 Sécurité
               </h2>
@@ -401,13 +440,13 @@ export const MerchantAccountPage: React.FC = () => {
               {/* Row Mot de passe (1:1118) */}
               <div className="flex items-center justify-between hover:bg-[#fffaf0]/60 rounded-xl px-2 -mx-2 py-1 transition-colors" data-node-id="1:1118">
                 <div className="flex items-start gap-3" data-node-id="1:1119">
-                  <img src={iconLock} alt="" className="w-3.5 h-4 mt-0.5 shrink-0" data-node-id="1:1120" />
+                  <img src={figmaSecurityLock} alt="" className="size-4.5 mt-0.5 shrink-0" data-node-id="1:1120" />
                   <div data-node-id="1:1121">
                     <p className="font-semibold text-[15px] text-[#0b2c25]" data-node-id="1:1122">
                       Mot de passe
                     </p>
                     <p className="text-[12px] text-[#0b2c25]/70 font-normal whitespace-nowrap mt-0.5" data-node-id="1:1123">
-                      Dernière modification : il y a 3 mois
+                      Mettre à jour votre mot de passe
                     </p>
                   </div>
                 </div>
@@ -415,27 +454,29 @@ export const MerchantAccountPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => navigate('/merchant/account/password')}
-                  className="h-8 px-3.5 rounded-full border border-[#0b2c25] bg-white text-xs font-medium text-[#0b2c25] flex items-center gap-1.5 hover:bg-[#0b2c25] hover:text-white cursor-pointer transition-all duration-150 active:scale-95 shadow-2xs shrink-0 group/btn"
+                  className="h-8 px-3.5 rounded-[10px] border border-[#78847f] bg-white text-xs font-semibold text-[#0b2c25] flex items-center gap-1.5 hover:bg-[#eef7ec] hover:border-[#17664e] cursor-pointer transition-all duration-150 shadow-2xs shrink-0"
                   data-node-id="1:1124"
                 >
+                  <img src={figmaEditBtn} alt="" className="size-3.5" data-node-id="1:1126" />
                   <span>Modifier</span>
-                  <img src={iconEditPencil} alt="" className="size-3 group-hover/btn:brightness-0 group-hover/btn:invert transition-all" data-node-id="1:1126" />
                 </button>
               </div>
 
               {/* Row Adresse e-mail (1:1127) */}
               <div className="flex items-center justify-between hover:bg-[#fffaf0]/60 rounded-xl px-2 -mx-2 py-1 transition-colors" data-node-id="1:1127">
                 <div className="flex items-start gap-3" data-node-id="1:1128">
-                  <img src={iconMailSec} alt="" className="w-4 h-3.5 mt-0.5 shrink-0" data-node-id="1:1129" />
+                  <img src={figmaSecurityMail} alt="" className="size-4.5 mt-0.5 shrink-0" data-node-id="1:1129" />
                   <div data-node-id="1:1130">
                     <p className="font-semibold text-[15px] text-[#0b2c25]" data-node-id="1:1131">
                       Adresse e-mail
                     </p>
                     <div className="flex items-center gap-1.5 mt-0.5">
                       <p className="text-[12px] text-[#17664e] font-semibold" data-node-id="1:1132">
-                        Vérifiée
+                        {profile.emailVerified ? 'Vérifiée' : 'Non vérifiée'}
                       </p>
-                      <img src={iconCheckCircle} alt="" className="size-3.5" data-node-id="1:1117" />
+                      {profile.emailVerified && (
+                        <img src={iconCheckCircle} alt="" className="size-3.5" data-node-id="1:1117" />
+                      )}
                     </div>
                   </div>
                 </div>
@@ -443,11 +484,11 @@ export const MerchantAccountPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => navigate('/merchant/account/change-email')}
-                  className="h-8 px-3.5 rounded-full border border-[#0b2c25] bg-white text-xs font-medium text-[#0b2c25] flex items-center gap-1.5 hover:bg-[#0b2c25] hover:text-white cursor-pointer transition-all duration-150 active:scale-95 shadow-2xs shrink-0 group/btn"
+                  className="h-8 px-3.5 rounded-[10px] border border-[#78847f] bg-white text-xs font-semibold text-[#0b2c25] flex items-center gap-1.5 hover:bg-[#eef7ec] hover:border-[#17664e] cursor-pointer transition-all duration-150 shadow-2xs shrink-0"
                   data-node-id="1:1133"
                 >
+                  <img src={figmaEditBtn} alt="" className="size-3.5" data-node-id="1:1135" />
                   <span>Modifier</span>
-                  <img src={iconEditPencil} alt="" className="size-3 group-hover/btn:brightness-0 group-hover/btn:invert transition-all" data-node-id="1:1135" />
                 </button>
               </div>
             </div>
@@ -460,7 +501,9 @@ export const MerchantAccountPage: React.FC = () => {
           >
             <div className="relative z-10 max-w-[55%]">
               <div className="flex items-center gap-3 mb-2">
-                <img src={badgeAide} alt="" className="size-9 transition-transform duration-200 hover:scale-105" data-node-id="1:1138" />
+                <div className="size-9 rounded-full bg-white border border-[#dbf0dd] flex items-center justify-center shrink-0" data-node-id="1:1138">
+                  <img src={figmaHeadsetHelp} alt="" className="size-5" />
+                </div>
                 <h2 className="font-semibold text-[18px] sm:text-[20px] text-[#0b2c25] whitespace-nowrap" data-node-id="1:1137">
                   Besoin d’aide ?
                 </h2>

@@ -20,6 +20,8 @@ export interface ShopInfo {
   verificationStatus: 'PENDING' | 'APPROVED' | 'REJECTED' | 'SUSPENDED';
   address?: string;
   category?: string;
+  phone?: string;
+  openingHours?: any;
   rejectReason?: string | null;
 }
 

@@ -543,8 +543,8 @@ export const ShopEditPage: React.FC = () => {
             </Card>
           </div>
 
-          {/* Colonne 2 : Localisation sur la carte */}
-          <div className="w-full lg:flex-1">
+          {/* Colonne 2 : Localisation sur la carte + Boutons d'action */}
+          <div className="w-full lg:flex-1 flex flex-col gap-5">
             <Card
               icon={<Icon name="pin" size={20} />}
               title="Localisation sur la carte"
@@ -585,31 +585,30 @@ export const ShopEditPage: React.FC = () => {
                 </div>
               </div>
             </Card>
+
+            {/* Boutons d'Action Principaux alignés sur les bords gauche/droit de la carte */}
+            <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3 w-full pt-1">
+              <Button
+                variant="secondary"
+                onClick={handleCancel}
+                disabled={isSubmitting}
+                className="w-full lg:w-auto"
+              >
+                Annuler
+              </Button>
+
+              <Button
+                type="submit"
+                variant="primary"
+                loading={isSubmitting}
+                disabled={!isSaveEnabled}
+                leftIcon={<Icon name="check" size={18} />}
+                className="w-full lg:w-auto"
+              >
+                Enregistrer les modifications
+              </Button>
+            </div>
           </div>
-        </div>
-
-        {/* Boutons d'Action Principaux */}
-        {/* Mobile : colonne inversée (Enregistrer en haut, Annuler en bas). Desktop : Annuler à gauche, Enregistrer à droite */}
-        <div className="flex flex-col-reverse lg:flex-row justify-end items-stretch lg:items-center gap-3 pt-6">
-          <Button
-            variant="secondary"
-            onClick={handleCancel}
-            disabled={isSubmitting}
-            className="w-full lg:w-auto"
-          >
-            Annuler
-          </Button>
-
-          <Button
-            type="submit"
-            variant="primary"
-            loading={isSubmitting}
-            disabled={!isSaveEnabled}
-            leftIcon={<Icon name="check" size={18} />}
-            className="w-full lg:w-auto"
-          >
-            Enregistrer les modifications
-          </Button>
         </div>
       </form>
     </div>
