@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ShieldAlert,
   Store,
@@ -32,6 +32,61 @@ import {
 
 type AdminTab = 'merchants' | 'offers' | 'users' | 'reports' | 'reviews' | 'ocr' | 'logs';
 
+type SectionLoadState = {
+  loading: boolean;
+  error: string | null;
+};
+
+const INITIAL_SECTION_STATE: Record<AdminTab, SectionLoadState> = {
+  merchants: { loading: true, error: null },
+  offers: { loading: true, error: null },
+  users: { loading: true, error: null },
+  reports: { loading: true, error: null },
+  reviews: { loading: true, error: null },
+  ocr: { loading: true, error: null },
+  logs: { loading: true, error: null },
+};
+
+const INITIAL_REQUEST_IDS: Record<AdminTab, number> = {
+  merchants: 0,
+  offers: 0,
+  users: 0,
+  reports: 0,
+  reviews: 0,
+  ocr: 0,
+  logs: 0,
+};
+
+type SectionRequestHooks = {
+  start: (section: AdminTab) => void;
+  finish: (section: AdminTab) => void;
+  fail: (section: AdminTab, message: string) => void;
+  errorMessage: (err: any, fallback: string) => string;
+};
+
+async function runSectionRequest<T>(
+  requestIds: React.MutableRefObject<Record<AdminTab, number>>,
+  hooks: SectionRequestHooks,
+  section: AdminTab,
+  fallbackMessage: string,
+  request: () => Promise<T>,
+  onSuccess: (data: T) => void
+) {
+  const requestId = (requestIds.current[section] ?? 0) + 1;
+  requestIds.current[section] = requestId;
+  hooks.start(section);
+
+  try {
+    const data = await request();
+    if (requestIds.current[section] !== requestId) return;
+    onSuccess(data);
+    hooks.finish(section);
+  } catch (err: any) {
+    if (requestIds.current[section] !== requestId) return;
+    hooks.fail(section, hooks.errorMessage(err, fallbackMessage));
+  }
+}
+
 export const AdminDashboardPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState<AdminTab>('merchants');
   const [dashboard, setDashboard] = useState<AdminDashboardData | null>(null);
@@ -42,8 +97,8 @@ export const AdminDashboardPage: React.FC = () => {
   const [reports, setReports] = useState<ReportItem[]>([]);
   const [adminReviews, setAdminReviews] = useState<ReviewItem[]>([]);
   const [dateChecks, setDateChecks] = useState<DateCheckItem[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [sectionState, setSectionState] =
+    useState<Record<AdminTab, SectionLoadState>>(INITIAL_SECTION_STATE);
   const [actionMsg, setActionMsg] = useState<string | null>(null);
   const [actionErr, setActionErr] = useState<string | null>(null);
 
@@ -58,46 +113,152 @@ export const AdminDashboardPage: React.FC = () => {
   const [rejectShop, setRejectShop] = useState<MerchantDossier | null>(null);
   const [rejectReason, setRejectReason] = useState('');
 
-  const loadAll = async () => {
-    setLoading(true);
-    setLoadError(null);
-    try {
-      const [dashRes, merchRes, offersRes, usersRes, repRes, revRes, ocrRes] =
-        await Promise.all([
-          TrustApi.getAdminDashboard(),
-          TrustApi.listAdminMerchants(merchantFilter),
-          TrustApi.listAdminOffers(),
-          TrustApi.listAdminUsers(),
-          TrustApi.listAdminReports('all'),
-          TrustApi.listAdminReviews(),
-          TrustApi.listDateChecks('manual'),
-        ]);
-      setDashboard(dashRes);
-      setMerchants(merchRes.merchants);
-      setOffers(offersRes.offers);
-      setUsers(usersRes.users);
-      setReports(repRes.reports);
-      setAdminReviews(revRes.reviews);
-      setDateChecks(ocrRes.dateChecks);
-    } catch (err: any) {
-      setLoadError(
-        err?.message || 'Impossible de charger les données d’administration.'
-      );
-      setDashboard(null);
-      setMerchants([]);
-      setOffers([]);
-      setUsers([]);
-      setReports([]);
-      setAdminReviews([]);
-      setDateChecks([]);
-    } finally {
-      setLoading(false);
+  const sectionRequestIds = useRef<Record<AdminTab, number>>(INITIAL_REQUEST_IDS);
+  const merchantFilterRef = useRef(merchantFilter);
+
+  const startSectionLoading = (section: AdminTab) => {
+    setSectionState((prev) => ({
+      ...prev,
+      [section]: { loading: true, error: null },
+    }));
+  };
+
+  const finishSectionLoading = (section: AdminTab) => {
+    setSectionState((prev) => ({
+      ...prev,
+      [section]: { loading: false, error: null },
+    }));
+  };
+
+  const failSectionLoading = (section: AdminTab, message: string) => {
+    setSectionState((prev) => ({
+      ...prev,
+      [section]: { loading: false, error: message },
+    }));
+  };
+
+  const sectionErrorMessage = (err: any, fallback: string) => {
+    const message = typeof err?.message === 'string' ? err.message.trim() : '';
+    if (!message || message === 'Failed to fetch' || message === 'NetworkError') {
+      return fallback;
     }
+    return message;
+  };
+
+  const sectionRequestHooks: SectionRequestHooks = {
+    start: startSectionLoading,
+    finish: finishSectionLoading,
+    fail: failSectionLoading,
+    errorMessage: sectionErrorMessage,
+  };
+
+  const loadDashboard = () =>
+    runSectionRequest(
+      sectionRequestIds,
+      sectionRequestHooks,
+      'logs',
+      'Impossible de charger les indicateurs et le journal d’audit.',
+      () => TrustApi.getAdminDashboard(),
+      (data) => setDashboard(data)
+    );
+
+  const loadMerchants = (filter: string) =>
+    runSectionRequest(
+      sectionRequestIds,
+      sectionRequestHooks,
+      'merchants',
+      'Impossible de charger les dossiers commerçants.',
+      () => TrustApi.listAdminMerchants(filter),
+      (data) => setMerchants(data.merchants)
+    );
+
+  const loadOffers = () =>
+    runSectionRequest(
+      sectionRequestIds,
+      sectionRequestHooks,
+      'offers',
+      'Impossible de charger les contrôles de dates.',
+      () => TrustApi.listAdminOffers(),
+      (data) => setOffers(data.offers)
+    );
+
+  const loadUsers = () =>
+    runSectionRequest(
+      sectionRequestIds,
+      sectionRequestHooks,
+      'users',
+      'Impossible de charger les utilisateurs.',
+      () => TrustApi.listAdminUsers(),
+      (data) => setUsers(data.users)
+    );
+
+  const loadReports = () =>
+    runSectionRequest(
+      sectionRequestIds,
+      sectionRequestHooks,
+      'reports',
+      'Impossible de charger les signalements.',
+      () => TrustApi.listAdminReports('all'),
+      (data) => setReports(data.reports)
+    );
+
+  const loadReviews = () =>
+    runSectionRequest(
+      sectionRequestIds,
+      sectionRequestHooks,
+      'reviews',
+      'Impossible de charger les avis.',
+      () => TrustApi.listAdminReviews(),
+      (data) => setAdminReviews(data.reviews)
+    );
+
+  const loadDateChecks = () =>
+    runSectionRequest(
+      sectionRequestIds,
+      sectionRequestHooks,
+      'ocr',
+      'Impossible de charger la file OCR.',
+      () => TrustApi.listDateChecks('manual'),
+      (data) => setDateChecks(data.dateChecks)
+    );
+
+  const loadAll = async () => {
+    await Promise.allSettled([
+      loadDashboard(),
+      loadMerchants(merchantFilterRef.current),
+      loadOffers(),
+      loadUsers(),
+      loadReports(),
+      loadReviews(),
+      loadDateChecks(),
+    ]);
   };
 
   useEffect(() => {
     void loadAll();
-  }, [merchantFilter]);
+  }, []);
+
+  const renderSectionFeedback = (
+    section: AdminTab,
+    hasData: boolean,
+    loadingLabel: string,
+    emptyState: React.ReactNode,
+    errorAction?: React.ReactNode
+  ): React.ReactNode => {
+    const { loading, error } = sectionState[section];
+
+    if (loading && !hasData) {
+      return <SectionLoading label={loadingLabel} />;
+    }
+
+    return (
+      <>
+        {error && <SectionError message={error} action={errorAction} />}
+        {loading && hasData && <SectionLoading label={loadingLabel} />}
+        {!loading && !error && !hasData ? emptyState : null}
+      </>
+    );
+  };
 
   const notify = (msg: string) => {
     setActionErr(null);
@@ -278,37 +439,74 @@ export const AdminDashboardPage: React.FC = () => {
       </header>
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-8">
-        <section className="grid grid-cols-2 lg:grid-cols-5 gap-4">
-          <KpiCard
-            label="Commerçants en attente"
-            value={dashboard?.kpis.pendingMerchants ?? 0}
-            accent="bg-amber-50 text-amber-700"
-            icon={<Store className="w-5 h-5" />}
-          />
-          <KpiCard
-            label="Signalements ouverts"
-            value={dashboard?.kpis.openReports ?? 0}
-            accent="bg-red-50 text-red-700"
-            icon={<ShieldAlert className="w-5 h-5" />}
-          />
-          <KpiCard
-            label="File OCR manuelle"
-            value={dashboard?.kpis.manualDateChecks ?? 0}
-            accent="bg-blue-50 text-blue-700"
-            icon={<ScanText className="w-5 h-5" />}
-          />
-          <KpiCard
-            label="Boutiques suspendues"
-            value={dashboard?.kpis.suspendedMerchants ?? 0}
-            accent="bg-rose-50 text-rose-700"
-            icon={<Ban className="w-5 h-5" />}
-          />
-          <KpiCard
-            label="Avis vérifiés"
-            value={dashboard?.kpis.totalReviews ?? 0}
-            accent="bg-emerald-50 text-[#17664E]"
-            icon={<CheckCircle2 className="w-5 h-5" />}
-          />
+        <section className="space-y-3">
+          {!dashboard && sectionState.logs.loading && (
+            <SectionLoading label="Chargement des indicateurs…" />
+          )}
+          {!dashboard && sectionState.logs.error && (
+            <SectionError
+              message={sectionState.logs.error}
+              action={
+                <RetryButton onClick={() => void loadDashboard()} />
+              }
+            />
+          )}
+          {dashboard && sectionState.logs.loading && (
+            <p role="status" className="text-sm text-[#78847F]">
+              Actualisation des indicateurs…
+            </p>
+          )}
+          {dashboard && sectionState.logs.error && (
+            <div
+              role="alert"
+              className="flex flex-col gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800 sm:flex-row sm:items-center sm:justify-between"
+            >
+              <span>
+                Indicateurs non actualisés. Dernières valeurs connues affichées.
+              </span>
+              <button
+                type="button"
+                onClick={() => void loadDashboard()}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-amber-300 bg-white px-3 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-100"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                Réessayer
+              </button>
+            </div>
+          )}
+
+          <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+            <KpiCard
+              label="Commerçants en attente"
+              value={dashboard ? dashboard.kpis.pendingMerchants : '—'}
+              accent="bg-amber-50 text-amber-700"
+              icon={<Store className="w-5 h-5" />}
+            />
+            <KpiCard
+              label="Signalements ouverts"
+              value={dashboard ? dashboard.kpis.openReports : '—'}
+              accent="bg-red-50 text-red-700"
+              icon={<ShieldAlert className="w-5 h-5" />}
+            />
+            <KpiCard
+              label="File OCR manuelle"
+              value={dashboard ? dashboard.kpis.manualDateChecks : '—'}
+              accent="bg-blue-50 text-blue-700"
+              icon={<ScanText className="w-5 h-5" />}
+            />
+            <KpiCard
+              label="Boutiques suspendues"
+              value={dashboard ? dashboard.kpis.suspendedMerchants : '—'}
+              accent="bg-rose-50 text-rose-700"
+              icon={<Ban className="w-5 h-5" />}
+            />
+            <KpiCard
+              label="Avis vérifiés"
+              value={dashboard ? dashboard.kpis.totalReviews : '—'}
+              accent="bg-emerald-50 text-[#17664E]"
+              icon={<CheckCircle2 className="w-5 h-5" />}
+            />
+          </div>
         </section>
 
         {actionMsg && (
@@ -321,15 +519,6 @@ export const AdminDashboardPage: React.FC = () => {
             {actionErr}
           </div>
         )}
-        {loadError && (
-          <div
-            role="alert"
-            className="rounded-2xl bg-red-50 border border-red-200 px-4 py-3 text-sm font-medium text-red-700"
-          >
-            Impossible de charger les données d’administration : {loadError}
-          </div>
-        )}
-
         <div className="flex flex-wrap items-center gap-2 border-b border-[#0B2C25]/10 pb-3">
           {[
             { id: 'merchants', label: 'Commerçants', icon: <Store className="w-4 h-4" /> },
@@ -366,7 +555,11 @@ export const AdminDashboardPage: React.FC = () => {
                   <button
                     key={st}
                     type="button"
-                    onClick={() => setMerchantFilter(st)}
+                    onClick={() => {
+                      merchantFilterRef.current = st;
+                      setMerchantFilter(st);
+                      void loadMerchants(st);
+                    }}
                     className={`px-3 py-1.5 rounded-full text-xs font-semibold capitalize ${
                       merchantFilter === st
                         ? 'bg-[#17664E] text-white'
@@ -385,13 +578,16 @@ export const AdminDashboardPage: React.FC = () => {
               </p>
             )}
 
-            {loading ? (
-              <p className="text-sm text-[#78847F]">Chargement...</p>
-            ) : merchants.length === 0 ? (
+            {renderSectionFeedback(
+              'merchants',
+              merchants.length > 0,
+              'Chargement des dossiers commerçants…',
               <p className="text-sm text-[#78847F] bg-white rounded-2xl p-6 text-center">
                 Aucun dossier commerçant pour ce filtre.
-              </p>
-            ) : (
+              </p>,
+              <RetryButton onClick={() => void loadMerchants(merchantFilter)} />
+            )}
+            {merchants.length > 0 && (
               <div className="grid gap-4">
                 {merchants.map((m) => (
                   <div
@@ -500,11 +696,16 @@ export const AdminDashboardPage: React.FC = () => {
         {activeTab === 'offers' && (
           <section className="space-y-4">
             <h2 className="text-lg font-bold">Modération des Offres & Contrôles de Dates</h2>
-            {offers.length === 0 ? (
+            {renderSectionFeedback(
+              'offers',
+              offers.length > 0,
+              'Chargement des contrôles de dates…',
               <p className="text-sm text-[#78847F] bg-white rounded-2xl p-6 text-center">
                 Aucune offre soumise à modération.
-              </p>
-            ) : (
+              </p>,
+              <RetryButton onClick={() => void loadOffers()} />
+            )}
+            {offers.length > 0 && (
               <div className="grid gap-4">
                 {offers.map((offer) => (
                   <div
@@ -553,11 +754,16 @@ export const AdminDashboardPage: React.FC = () => {
         {activeTab === 'users' && (
           <section className="space-y-4">
             <h2 className="text-lg font-bold">Gestion des Utilisateurs & Sanctions</h2>
-            {users.length === 0 ? (
+            {renderSectionFeedback(
+              'users',
+              users.length > 0,
+              'Chargement des utilisateurs…',
               <p className="text-sm text-[#78847F] bg-white rounded-2xl p-6 text-center">
                 Aucun utilisateur synchronisé pour l’instant.
-              </p>
-            ) : (
+              </p>,
+              <RetryButton onClick={() => void loadUsers()} />
+            )}
+            {users.length > 0 && (
               <div className="grid gap-3">
                 {users.map((u) => {
                   const isSuspended = u.status === 'SUSPENDED';
@@ -609,11 +815,16 @@ export const AdminDashboardPage: React.FC = () => {
             <h2 className="text-lg font-bold">
               Signalements Clients & Suivi du Seuil Automatique (5/5)
             </h2>
-            {reports.length === 0 ? (
+            {renderSectionFeedback(
+              'reports',
+              reports.length > 0,
+              'Chargement des signalements…',
               <p className="text-sm text-[#78847F] bg-white rounded-2xl p-6 text-center">
                 Aucun signalement enregistré.
-              </p>
-            ) : (
+              </p>,
+              <RetryButton onClick={() => void loadReports()} />
+            )}
+            {reports.length > 0 && (
               <div className="grid gap-4">
                 {reports.map((rep) => {
                   const pct = Math.min(
@@ -700,11 +911,16 @@ export const AdminDashboardPage: React.FC = () => {
         {activeTab === 'reviews' && (
           <section className="space-y-4">
             <h2 className="text-lg font-bold">Modération des Avis Clients</h2>
-            {adminReviews.length === 0 ? (
+            {renderSectionFeedback(
+              'reviews',
+              adminReviews.length > 0,
+              'Chargement des avis…',
               <p className="text-sm text-[#78847F] bg-white rounded-2xl p-6 text-center">
                 Aucun avis enregistré.
-              </p>
-            ) : (
+              </p>,
+              <RetryButton onClick={() => void loadReviews()} />
+            )}
+            {adminReviews.length > 0 && (
               <div className="grid gap-3">
                 {adminReviews.map((rev) => (
                   <div
@@ -747,11 +963,16 @@ export const AdminDashboardPage: React.FC = () => {
             <h2 className="text-lg font-bold">
               File de Vérification Manuelle OCR (Confiance &lt; 70% ou illisible)
             </h2>
-            {dateChecks.length === 0 ? (
+            {renderSectionFeedback(
+              'ocr',
+              dateChecks.length > 0,
+              'Chargement de la file OCR…',
               <p className="text-sm text-[#78847F] bg-white rounded-2xl p-6 text-center">
                 Aucune offre en attente de vérification OCR manuelle.
-              </p>
-            ) : (
+              </p>,
+              <RetryButton onClick={() => void loadDateChecks()} />
+            )}
+            {dateChecks.length > 0 && (
               <div className="grid md:grid-cols-2 gap-5">
                 {dateChecks.map((dc) => (
                   <div
@@ -826,12 +1047,19 @@ export const AdminDashboardPage: React.FC = () => {
         {activeTab === 'logs' && (
           <section className="space-y-4">
             <h2 className="text-lg font-bold">Journal d’Audit de Modération</h2>
-            <div className="rounded-2xl bg-white border border-[#0B2C25]/10 overflow-hidden">
-              {(dashboard?.recentLogs ?? []).length === 0 ? (
+            {renderSectionFeedback(
+              'logs',
+              (dashboard?.recentLogs ?? []).length > 0,
+              'Chargement du journal d’audit…',
+              <div className="rounded-2xl bg-white border border-[#0B2C25]/10 overflow-hidden">
                 <p className="text-sm text-[#78847F] p-6 text-center">
                   Aucune action journalisée pour l’instant.
                 </p>
-              ) : (
+              </div>,
+              <RetryButton onClick={() => void loadDashboard()} />
+            )}
+            {(dashboard?.recentLogs ?? []).length > 0 && (
+              <div className="rounded-2xl bg-white border border-[#0B2C25]/10 overflow-hidden">
                 <div className="divide-y divide-gray-100">
                   {dashboard?.recentLogs.map((log) => (
                     <div
@@ -856,8 +1084,8 @@ export const AdminDashboardPage: React.FC = () => {
                     </div>
                   ))}
                 </div>
-              )}
-            </div>
+              </div>
+            )}
           </section>
         )}
       </main>
@@ -1042,9 +1270,39 @@ export const AdminDashboardPage: React.FC = () => {
   );
 };
 
+const SectionLoading: React.FC<{ label: string }> = ({ label }) => (
+  <p role="status" className="text-sm text-[#78847F]">
+    {label}
+  </p>
+);
+
+const SectionError: React.FC<{
+  message: string;
+  action?: React.ReactNode;
+}> = ({ message, action }) => (
+  <div
+    role="alert"
+    className="flex flex-col gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700 sm:flex-row sm:items-center sm:justify-between"
+  >
+    <span>{message}</span>
+    {action}
+  </div>
+);
+
+const RetryButton: React.FC<{ onClick: () => void }> = ({ onClick }) => (
+  <button
+    type="button"
+    onClick={onClick}
+    className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-red-300 bg-white px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100"
+  >
+    <RotateCcw className="h-3.5 w-3.5" />
+    Réessayer
+  </button>
+);
+
 const KpiCard: React.FC<{
   label: string;
-  value: number;
+  value: React.ReactNode;
   accent: string;
   icon: React.ReactNode;
 }> = ({ label, value, accent, icon }) => (
