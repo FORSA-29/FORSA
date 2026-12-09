@@ -7,6 +7,7 @@ export const adminRouter = Router();
 adminRouter.use(authenticate, requireRole('ADMIN'));
 
 adminRouter.get('/dashboard', AdminController.getDashboard);
+adminRouter.get('/logs', AdminController.listLogs);
 
 adminRouter.get('/merchants', AdminController.listMerchants);
 adminRouter.get('/merchants/:id', AdminController.getMerchantDetails);

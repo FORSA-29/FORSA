@@ -73,6 +73,8 @@ class Ms4RabbitMQService {
 
 export const rabbitMQService = new Ms4RabbitMQService();
 
+// Callers publish only after their DB transaction commits; a broker outage here
+// leaves the committed action without its event (no outbox in this phase).
 export async function publishTrustEvent<T>(
   routingKey: string,
   payload: T,

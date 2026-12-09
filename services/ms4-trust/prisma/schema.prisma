@@ -133,7 +133,9 @@ model ModerationLog {
   metadata   Json?
   createdAt  DateTime @default(now())
 
-  @@index([targetType, targetId])
+  @@index([action, createdAt])
+  @@index([actorId, createdAt])
+  @@index([targetType, targetId, createdAt])
   @@index([createdAt])
   @@map("moderation_logs")
 }

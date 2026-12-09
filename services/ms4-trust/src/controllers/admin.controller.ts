@@ -41,6 +41,93 @@ const moderateReviewSchema = z.object({
   reason: z.string().trim().max(500).optional(),
 });
 
+// Contract for GET /api/admin/logs:
+// - page/limit accept plain decimal digits only; arrays (even single-element),
+//   exponents, floats and signs are rejected with 400.
+// - page is capped at MAX_LOG_PAGE so the largest possible skip,
+//   (1_000_000 - 1) * 100 = 99_999_900, stays well below Prisma's 32-bit
+//   skip limit (2_147_483_647).
+// - Blank optional filters are treated as omitted, matching the other MS4
+//   list endpoints.
+const MAX_LOG_PAGE = 1_000_000;
+
+const pageQueryParam = z
+  .string({ invalid_type_error: 'Le paramètre page doit être un entier.' })
+  .trim()
+  .default('1')
+  .refine((raw) => /^\d+$/.test(raw), 'Le paramètre page doit être un entier.')
+  .transform((raw) => Number.parseInt(raw, 10))
+  .refine(
+    (value) => value >= 1 && value <= MAX_LOG_PAGE,
+    `Le paramètre page doit être compris entre 1 et ${MAX_LOG_PAGE}.`
+  );
+
+const limitQueryParam = z
+  .string({ invalid_type_error: 'Le paramètre limit doit être un entier.' })
+  .trim()
+  .default('20')
+  .refine((raw) => /^\d+$/.test(raw), 'Le paramètre limit doit être un entier.')
+  .transform((raw) => Number.parseInt(raw, 10))
+  .refine(
+    (value) => value >= 1 && value <= 100,
+    'Le paramètre limit doit être compris entre 1 et 100.'
+  );
+
+function optionalQueryFilter(maxLength: number) {
+  return z.preprocess(
+    (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+    z.string().trim().min(1).max(maxLength).optional()
+  );
+}
+
+const auditLogsQuerySchema = z.object({
+  page: pageQueryParam,
+  limit: limitQueryParam,
+  action: optionalQueryFilter(100),
+  actorId: optionalQueryFilter(100),
+  targetType: optionalQueryFilter(100),
+  targetId: optionalQueryFilter(100),
+  q: optionalQueryFilter(200),
+  from: optionalQueryFilter(40),
+  to: optionalQueryFilter(40),
+});
+
+const AUDIT_DAY_MS = 24 * 60 * 60 * 1000;
+const DATE_ONLY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+const ISO_DATETIME_PATTERN =
+  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2})$/;
+
+interface AuditDateBoundary {
+  value: Date;
+  dateOnly: boolean;
+}
+
+function parseAuditDateParam(raw: string, field: 'from' | 'to'): AuditDateBoundary {
+  if (DATE_ONLY_PATTERN.test(raw)) {
+    const value = new Date(`${raw}T00:00:00.000Z`);
+    if (Number.isNaN(value.getTime()) || value.toISOString().slice(0, 10) !== raw) {
+      throw new BadRequestError(
+        `Paramètre '${field}' invalide : la date ${raw} n'existe pas.`
+      );
+    }
+    return { value, dateOnly: true };
+  }
+
+  if (!ISO_DATETIME_PATTERN.test(raw)) {
+    throw new BadRequestError(
+      `Paramètre '${field}' invalide : format attendu YYYY-MM-DD ou ISO 8601 avec fuseau horaire.`
+    );
+  }
+
+  const value = new Date(raw);
+  if (Number.isNaN(value.getTime())) {
+    throw new BadRequestError(
+      `Paramètre '${field}' invalide : date/heure inexistante.`
+    );
+  }
+  return { value, dateOnly: false };
+}
+
 function parsePagination(query: Request['query']) {
   const page = Math.max(1, Number.parseInt(String(query.page || '1'), 10) || 1);
   const limit = Math.min(
@@ -112,6 +199,92 @@ export class AdminController {
           distinctReportsCount: g._count.id,
         })),
         recentLogs,
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  public static async listLogs(
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> {
+    try {
+      const parsed = auditLogsQuerySchema.safeParse(req.query);
+      if (!parsed.success) {
+        throw new BadRequestError(
+          parsed.error.errors.map((e) => e.message).join(', '),
+          parsed.error.errors
+        );
+      }
+
+      const { page, limit, action, actorId, targetType, targetId, q, from, to } =
+        parsed.data;
+
+      const fromBoundary = from ? parseAuditDateParam(from, 'from') : undefined;
+      const toBoundary = to ? parseAuditDateParam(to, 'to') : undefined;
+
+      if (fromBoundary && toBoundary) {
+        const upperBound = toBoundary.dateOnly
+          ? new Date(toBoundary.value.getTime() + AUDIT_DAY_MS - 1)
+          : toBoundary.value;
+        if (fromBoundary.value.getTime() > upperBound.getTime()) {
+          throw new BadRequestError(
+            "Le paramètre 'from' ne peut pas être postérieur au paramètre 'to'."
+          );
+        }
+      }
+
+      const where: any = {};
+      if (action) where.action = action;
+      if (actorId) where.actorId = actorId;
+      if (targetType) where.targetType = targetType;
+      if (targetId) where.targetId = targetId;
+
+      const createdAt: { gte?: Date; lt?: Date; lte?: Date } = {};
+      if (fromBoundary) createdAt.gte = fromBoundary.value;
+      if (toBoundary) {
+        if (toBoundary.dateOnly) {
+          // A calendar date for 'to' includes the whole UTC day.
+          createdAt.lt = new Date(toBoundary.value.getTime() + AUDIT_DAY_MS);
+        } else {
+          createdAt.lte = toBoundary.value;
+        }
+      }
+      if (Object.keys(createdAt).length > 0) where.createdAt = createdAt;
+
+      if (q) {
+        where.OR = ['reason', 'targetId', 'action', 'targetType'].map((field) => ({
+          [field]: { contains: q, mode: 'insensitive' },
+        }));
+      }
+
+      const skip = (page - 1) * limit;
+      const [logs, total] = await Promise.all([
+        prisma.moderationLog.findMany({
+          where,
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+          skip,
+          take: limit,
+          select: {
+            id: true,
+            actorId: true,
+            actorRole: true,
+            action: true,
+            targetType: true,
+            targetId: true,
+            reason: true,
+            metadata: true,
+            createdAt: true,
+          },
+        }),
+        prisma.moderationLog.count({ where }),
+      ]);
+
+      res.json({
+        logs,
+        pagination: buildPaginationMeta(page, limit, total),
       });
     } catch (err) {
       next(err);
@@ -328,24 +501,29 @@ export class AdminController {
       }
 
       const now = new Date();
-      const updated = await prisma.verificationRequest.update({
-        where: { shopId },
-        data: {
-          status: 'APPROVED',
-          rejectionReason: null,
-          decidedBy: adminId,
-          decidedAt: now,
-        },
-      });
+      // Status change and audit entry must commit or roll back together.
+      const updated = await prisma.$transaction(async (tx) => {
+        const approved = await tx.verificationRequest.update({
+          where: { shopId },
+          data: {
+            status: 'APPROVED',
+            rejectionReason: null,
+            decidedBy: adminId,
+            decidedAt: now,
+          },
+        });
 
-      await prisma.moderationLog.create({
-        data: {
-          actorId: adminId,
-          actorRole: 'ADMIN',
-          action: 'MERCHANT_APPROVED',
-          targetType: 'SHOP',
-          targetId: shopId,
-        },
+        await tx.moderationLog.create({
+          data: {
+            actorId: adminId,
+            actorRole: 'ADMIN',
+            action: 'MERCHANT_APPROVED',
+            targetType: 'SHOP',
+            targetId: shopId,
+          },
+        });
+
+        return approved;
       });
 
       await publishTrustEvent('merchant.approved', {
@@ -395,25 +573,30 @@ export class AdminController {
       }
 
       const now = new Date();
-      const updated = await prisma.verificationRequest.update({
-        where: { shopId },
-        data: {
-          status: 'REJECTED',
-          rejectionReason: parsed.data.reason,
-          decidedBy: adminId,
-          decidedAt: now,
-        },
-      });
+      // Status change and audit entry must commit or roll back together.
+      const updated = await prisma.$transaction(async (tx) => {
+        const rejected = await tx.verificationRequest.update({
+          where: { shopId },
+          data: {
+            status: 'REJECTED',
+            rejectionReason: parsed.data.reason,
+            decidedBy: adminId,
+            decidedAt: now,
+          },
+        });
 
-      await prisma.moderationLog.create({
-        data: {
-          actorId: adminId,
-          actorRole: 'ADMIN',
-          action: 'MERCHANT_REJECTED',
-          targetType: 'SHOP',
-          targetId: shopId,
-          reason: parsed.data.reason,
-        },
+        await tx.moderationLog.create({
+          data: {
+            actorId: adminId,
+            actorRole: 'ADMIN',
+            action: 'MERCHANT_REJECTED',
+            targetType: 'SHOP',
+            targetId: shopId,
+            reason: parsed.data.reason,
+          },
+        });
+
+        return rejected;
       });
 
       await publishTrustEvent('merchant.rejected', {
@@ -522,28 +705,33 @@ export class AdminController {
         );
       }
 
-      const updated = await prisma.report.update({
-        where: { id: report.id },
-        data: {
-          status: parsed.data.status,
-          resolutionNote: parsed.data.resolutionNote,
-          resolvedBy: adminId,
-          resolvedAt: new Date(),
-        },
-      });
+      // Status change and audit entry must commit or roll back together.
+      const updated = await prisma.$transaction(async (tx) => {
+        const resolved = await tx.report.update({
+          where: { id: report.id },
+          data: {
+            status: parsed.data.status,
+            resolutionNote: parsed.data.resolutionNote,
+            resolvedBy: adminId,
+            resolvedAt: new Date(),
+          },
+        });
 
-      await prisma.moderationLog.create({
-        data: {
-          actorId: adminId,
-          actorRole: 'ADMIN',
-          action:
-            parsed.data.status === 'DISMISSED'
-              ? 'REPORT_DISMISSED'
-              : 'REPORT_RESOLVED',
-          targetType: 'REPORT',
-          targetId: report.id,
-          reason: parsed.data.resolutionNote,
-        },
+        await tx.moderationLog.create({
+          data: {
+            actorId: adminId,
+            actorRole: 'ADMIN',
+            action:
+              parsed.data.status === 'DISMISSED'
+                ? 'REPORT_DISMISSED'
+                : 'REPORT_RESOLVED',
+            targetType: 'REPORT',
+            targetId: report.id,
+            reason: parsed.data.resolutionNote,
+          },
+        });
+
+        return resolved;
       });
 
       res.json({ report: updated });
@@ -921,32 +1109,37 @@ export class AdminController {
         throw new NotFoundError('Avis introuvable.');
       }
 
-      await prisma.review.delete({ where: { id: reviewId } });
+      // Deletion, rating recalculation and audit entry must commit or roll back together.
+      const { averageRating, totalReviews } = await prisma.$transaction(async (tx) => {
+        await tx.review.delete({ where: { id: reviewId } });
 
-      const aggregate = await prisma.review.aggregate({
-        where: { shopId: existing.shopId },
-        _avg: { rating: true },
-        _count: { id: true },
-      });
+        const aggregate = await tx.review.aggregate({
+          where: { shopId: existing.shopId },
+          _avg: { rating: true },
+          _count: { id: true },
+        });
 
-      const averageRating = Number((aggregate._avg.rating ?? 0).toFixed(2));
-      const totalReviews = aggregate._count.id;
+        const avg = Number((aggregate._avg.rating ?? 0).toFixed(2));
+        const count = aggregate._count.id;
 
-      await prisma.shopRating.upsert({
-        where: { shopId: existing.shopId },
-        update: { averageRating, totalReviews },
-        create: { shopId: existing.shopId, averageRating, totalReviews },
-      });
+        await tx.shopRating.upsert({
+          where: { shopId: existing.shopId },
+          update: { averageRating: avg, totalReviews: count },
+          create: { shopId: existing.shopId, averageRating: avg, totalReviews: count },
+        });
 
-      await prisma.moderationLog.create({
-        data: {
-          actorId: adminId,
-          actorRole: 'ADMIN',
-          action: 'REVIEW_REMOVED',
-          targetType: 'REVIEW',
-          targetId: reviewId,
-          reason: parsed.success ? parsed.data.reason : undefined,
-        },
+        await tx.moderationLog.create({
+          data: {
+            actorId: adminId,
+            actorRole: 'ADMIN',
+            action: 'REVIEW_REMOVED',
+            targetType: 'REVIEW',
+            targetId: reviewId,
+            reason: parsed.success ? parsed.data.reason : undefined,
+          },
+        });
+
+        return { averageRating: avg, totalReviews: count };
       });
 
       await publishTrustEvent('shop.rating_updated', {
@@ -1073,26 +1266,31 @@ async function applyDateCheckDecision(params: {
   }
 
   const now = new Date();
-  const updated = await prisma.dateCheck.update({
-    where: { id: existing.id },
-    data: {
-      status: params.approved ? 'APPROVED' : 'REJECTED',
-      result: params.approved ? 'MATCH' : 'MISMATCH',
-      decidedBy: params.adminId,
-      decisionNote: params.note,
-      decidedAt: now,
-    },
-  });
+  // DateCheck transition and audit entry must commit or roll back together.
+  const updated = await prisma.$transaction(async (tx) => {
+    const decided = await tx.dateCheck.update({
+      where: { id: existing.id },
+      data: {
+        status: params.approved ? 'APPROVED' : 'REJECTED',
+        result: params.approved ? 'MATCH' : 'MISMATCH',
+        decidedBy: params.adminId,
+        decisionNote: params.note,
+        decidedAt: now,
+      },
+    });
 
-  await prisma.moderationLog.create({
-    data: {
-      actorId: params.adminId,
-      actorRole: 'ADMIN',
-      action: params.logAction,
-      targetType: params.logTargetType,
-      targetId: existing.offerId,
-      reason: params.note,
-    },
+    await tx.moderationLog.create({
+      data: {
+        actorId: params.adminId,
+        actorRole: 'ADMIN',
+        action: params.logAction,
+        targetType: params.logTargetType,
+        targetId: existing.offerId,
+        reason: params.note,
+      },
+    });
+
+    return decided;
   });
 
   const verifiedDate = updated.extractedDate ?? updated.typedDate;

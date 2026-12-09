@@ -15,19 +15,47 @@ const store = {
   shopRatings: new Map<string, any>(),
 };
 
-const publishedEvents: Array<{ routingKey: string; payload: any }> = [];
+const publishedEvents: Array<{
+  routingKey: string;
+  payload: any;
+  commitSequenceAtPublish: number;
+}> = [];
+
+// Instrumentation: distinguishes tx-client from global-client calls and records
+// how many transactions had committed when each event was published.
+let totalCommits = 0;
+let transactionDepth = 0;
+let currentClient: 'global' | 'tx' = 'global';
+const dbCalls: Array<{
+  model: string;
+  op: string;
+  client: 'global' | 'tx';
+  insideTransaction: boolean;
+}> = [];
+
+function currentCommitSequence(): number {
+  return totalCommits;
+}
 
 jest.mock('../../src/messaging/rabbitmq.service', () => ({
   rabbitMQService: {
     isConnected: () => true,
     connect: jest.fn(),
     publish: jest.fn(async (routingKey: string, payload: any) => {
-      publishedEvents.push({ routingKey, payload });
+      publishedEvents.push({
+        routingKey,
+        payload,
+        commitSequenceAtPublish: currentCommitSequence(),
+      });
     }),
     close: jest.fn(),
   },
   publishTrustEvent: jest.fn(async (routingKey: string, payload: any) => {
-    publishedEvents.push({ routingKey, payload });
+    publishedEvents.push({
+      routingKey,
+      payload,
+      commitSequenceAtPublish: currentCommitSequence(),
+    });
   }),
 }));
 
@@ -39,6 +67,63 @@ function cloneMap<K, V>(m: Map<K, V>): Map<K, V> {
     copy.set(k, { ...(v as any) });
   }
   return copy;
+}
+
+function moderationLogMatches(log: any, where: any = {}): boolean {
+  if (!where) return true;
+  if (where.action && log.action !== where.action) return false;
+  if (where.actorId && log.actorId !== where.actorId) return false;
+  if (where.targetType && log.targetType !== where.targetType) return false;
+  if (where.targetId && log.targetId !== where.targetId) return false;
+
+  const createdAt = log.createdAt instanceof Date ? log.createdAt : new Date(log.createdAt);
+  if (
+    where.createdAt?.gte &&
+    createdAt.getTime() < new Date(where.createdAt.gte).getTime()
+  ) {
+    return false;
+  }
+  if (
+    where.createdAt?.lt &&
+    createdAt.getTime() >= new Date(where.createdAt.lt).getTime()
+  ) {
+    return false;
+  }
+  if (
+    where.createdAt?.lte &&
+    createdAt.getTime() > new Date(where.createdAt.lte).getTime()
+  ) {
+    return false;
+  }
+
+  if (Array.isArray(where.OR)) {
+    const matchesSearch = where.OR.some((cond: any) => {
+      const field = Object.keys(cond)[0];
+      const op = cond[field];
+      const value = log[field];
+      return (
+        typeof value === 'string' &&
+        typeof op?.contains === 'string' &&
+        value.toLowerCase().includes(op.contains.toLowerCase())
+      );
+    });
+    if (!matchesSearch) return false;
+  }
+
+  return true;
+}
+
+function compareModerationLogs(a: any, b: any, orderBy: any): number {
+  const orders = Array.isArray(orderBy) ? orderBy : [orderBy];
+  for (const order of orders) {
+    const field = Object.keys(order)[0];
+    const direction = order[field] === 'desc' ? -1 : 1;
+    const av = a[field] instanceof Date ? a[field].getTime() : a[field];
+    const bv = b[field] instanceof Date ? b[field].getTime() : b[field];
+    if (av < bv) return -direction;
+    if (av > bv) return direction;
+  }
+  return 0;
 }
 
 jest.mock('../../src/config/prisma', () => {
@@ -63,8 +148,11 @@ jest.mock('../../src/config/prisma', () => {
         shopRatings: cloneMap(store.shopRatings),
       };
 
+      transactionDepth += 1;
       try {
-        return await fn(mockPrisma);
+        const result = await fn(getTxClient());
+        totalCommits += 1;
+        return result;
       } catch (err) {
         // Restore store snapshot on transaction rollback
         store.verificationRequests = snapshot.verificationRequests;
@@ -77,6 +165,7 @@ jest.mock('../../src/config/prisma', () => {
         store.shopRatings = snapshot.shopRatings;
         throw err;
       } finally {
+        transactionDepth -= 1;
         release();
       }
     }),
@@ -320,11 +409,18 @@ jest.mock('../../src/config/prisma', () => {
         store.moderationLogs.push(record);
         return record;
       }),
-      findMany: jest.fn(async ({ where }: any = {}) => {
-        if (where?.targetId) {
-          return store.moderationLogs.filter((l) => l.targetId === where.targetId);
+      findMany: jest.fn(
+        async ({ where, orderBy, skip, take }: any = {}) => {
+          let list = store.moderationLogs.filter((l) => moderationLogMatches(l, where));
+          if (orderBy) {
+            list = [...list].sort((a, b) => compareModerationLogs(a, b, orderBy));
+          }
+          const start = skip ?? 0;
+          return take === undefined ? list.slice(start) : list.slice(start, start + take);
         }
-        return store.moderationLogs;
+      ),
+      count: jest.fn(async ({ where }: any = {}) => {
+        return store.moderationLogs.filter((l) => moderationLogMatches(l, where)).length;
       }),
     },
     dateCheck: {
@@ -354,6 +450,48 @@ jest.mock('../../src/config/prisma', () => {
       }),
     },
   };
+
+  // Wrap every model operation so tests can prove which client it came through.
+  for (const modelName of Object.keys(mockPrisma)) {
+    if (modelName.startsWith('$')) continue;
+    for (const opName of Object.keys(mockPrisma[modelName])) {
+      const impl = mockPrisma[modelName][opName];
+      mockPrisma[modelName][opName] = jest.fn(async (args: any) => {
+        dbCalls.push({
+          model: modelName,
+          op: opName,
+          client: currentClient,
+          insideTransaction: transactionDepth > 0,
+        });
+        return impl(args);
+      });
+    }
+  }
+
+  // Tagged transaction client: every call through it is recorded as 'tx'.
+  let txClient: any = null;
+  function getTxClient(): any {
+    if (!txClient) {
+      txClient = { $executeRaw: mockPrisma.$executeRaw };
+      for (const modelName of Object.keys(mockPrisma)) {
+        if (modelName.startsWith('$')) continue;
+        txClient[modelName] = {};
+        for (const opName of Object.keys(mockPrisma[modelName])) {
+          txClient[modelName][opName] = (args: any) => {
+            const previous = currentClient;
+            currentClient = 'tx';
+            try {
+              return mockPrisma[modelName][opName](args);
+            } finally {
+              currentClient = previous;
+            }
+          };
+        }
+      }
+    }
+    return txClient;
+  }
+
   return { prisma: mockPrisma };
 });
 
@@ -390,6 +528,10 @@ describe('MS4 Trust & Moderation API Integration', () => {
     store.eligibleReservations.clear();
     store.shopRatings.clear();
     publishedEvents.length = 0;
+    dbCalls.length = 0;
+    totalCommits = 0;
+    transactionDepth = 0;
+    currentClient = 'global';
 
     store.verificationRequests.set('shop-1', {
       id: 'vr-1',
@@ -693,6 +835,233 @@ describe('MS4 Trust & Moderation API Integration', () => {
       .set('Authorization', `Bearer ${adminToken}`);
     expect(reactUser.status).toBe(200);
     expect(publishedEvents.some((e) => e.routingKey === 'user.reactivated')).toBe(true);
+  });
+
+  test('Admin audit logs endpoint paginates by default, validates inputs, and enforces ADMIN auth', async () => {
+    const adminToken = signToken({ sub: 'admin-1', email: 'admin@forsa.dz', role: 'ADMIN' });
+    const customerToken = signToken({ sub: 'cust-1', email: 'c1@forsa.dz', role: 'CUSTOMER' });
+
+    store.moderationLogs.push(
+      { id: 'log-1', actorId: 'admin-1', actorRole: 'ADMIN', action: 'MERCHANT_APPROVED', targetType: 'SHOP', targetId: 'shop-1', reason: null, createdAt: new Date('2026-01-01T10:00:00.000Z') },
+      { id: 'log-2', actorId: 'admin-2', actorRole: 'ADMIN', action: 'MERCHANT_REJECTED', targetType: 'SHOP', targetId: 'shop-2', reason: 'Photos illisibles', createdAt: new Date('2026-01-02T10:00:00.000Z') },
+      { id: 'log-3', actorId: 'admin-1', actorRole: 'ADMIN', action: 'REPORT_RESOLVED', targetType: 'REPORT', targetId: 'rep-1', reason: 'Produit périmé signalé', createdAt: new Date('2026-01-03T22:00:00.000Z') },
+      { id: 'log-4', actorId: 'SYSTEM', actorRole: 'SYSTEM', action: 'OCR_APPROVED', targetType: 'DATE_CHECK', targetId: 'offer-1', reason: null, createdAt: new Date('2026-01-04T00:00:00.000Z') },
+      { id: 'log-5', actorId: 'admin-3', actorRole: 'ADMIN', action: 'REVIEW_REMOVED', targetType: 'REVIEW', targetId: 'rev-9', reason: 'SPAM', createdAt: new Date('2026-01-05T00:00:00.000Z') }
+    );
+
+    const defaults = await request(app)
+      .get('/api/admin/logs')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(defaults.status).toBe(200);
+    expect(defaults.body.logs.map((l: any) => l.id)).toEqual([
+      'log-5',
+      'log-4',
+      'log-3',
+      'log-2',
+      'log-1',
+    ]);
+    expect(defaults.body.pagination).toEqual({ page: 1, limit: 20, total: 5, totalPages: 1 });
+
+    const paged = await request(app)
+      .get('/api/admin/logs?page=2&limit=2')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(paged.status).toBe(200);
+    expect(paged.body.logs.map((l: any) => l.id)).toEqual(['log-3', 'log-2']);
+    expect(paged.body.pagination).toEqual({ page: 2, limit: 2, total: 5, totalPages: 3 });
+
+    const maxLimit = await request(app)
+      .get('/api/admin/logs?limit=100')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(maxLimit.status).toBe(200);
+    expect(maxLimit.body.pagination.limit).toBe(100);
+
+    expect((await request(app).get('/api/admin/logs')).status).toBe(401);
+    const forbidden = await request(app)
+      .get('/api/admin/logs')
+      .set('Authorization', `Bearer ${customerToken}`);
+    expect(forbidden.status).toBe(403);
+
+    const get = (qs: string) =>
+      request(app)
+        .get(`/api/admin/logs?${qs}`)
+        .set('Authorization', `Bearer ${adminToken}`);
+
+    const invalidQueries = [
+      'page=0',
+      'page=abc',
+      'limit=0',
+      'limit=101',
+      'from=not-a-date',
+      'from=2026-02-31',
+      'from=2026-02-02&to=2026-01-01',
+    ];
+    for (const query of invalidQueries) {
+      const res = await get(query);
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe('BAD_REQUEST');
+    }
+
+    // Scientific notation, out-of-range and over-limit page values are rejected
+    for (const query of ['page=1e21', 'page=2000000000', 'page=1000001', 'page=1.5', 'page=-1']) {
+      expect((await get(query)).status).toBe(400);
+    }
+    // Maximum supported page is accepted and cannot overflow the skip offset
+    expect((await get('page=1000000&limit=100')).status).toBe(200);
+
+    // Array-valued parameters are rejected, including single-element arrays
+    for (const query of [
+      'page%5B%5D=1',
+      'action%5B%5D=MERCHANT_APPROVED',
+      'page=1&page=2',
+      'limit=20&limit=50',
+    ]) {
+      expect((await get(query)).status).toBe(400);
+    }
+
+    // Blank optional filters are treated as omitted; blank page/limit are invalid
+    const emptyFilters = await get('action=&actorId=&targetType=&targetId=&q=&from=&to=');
+    expect(emptyFilters.status).toBe(200);
+    expect(emptyFilters.body.pagination.total).toBe(5);
+    expect((await get('page=')).status).toBe(400);
+    expect((await get('limit=')).status).toBe(400);
+
+    // Maximum string-length boundaries
+    expect((await get(`action=${'A'.repeat(100)}`)).status).toBe(200);
+    expect((await get(`action=${'A'.repeat(101)}`)).status).toBe(400);
+    expect((await get(`q=${'x'.repeat(200)}`)).status).toBe(200);
+    expect((await get(`q=${'x'.repeat(201)}`)).status).toBe(400);
+
+    // Merchant role is forbidden, not just customers
+    const merchantToken = signToken({ sub: 'm-1', email: 'm@forsa.dz', role: 'MERCHANT' });
+    const merchantRes = await request(app)
+      .get('/api/admin/logs')
+      .set('Authorization', `Bearer ${merchantToken}`);
+    expect(merchantRes.status).toBe(403);
+  });
+
+  test('Admin audit logs support action, actor, target, date-range, and text-search filters', async () => {
+    const adminToken = signToken({ sub: 'admin-1', email: 'admin@forsa.dz', role: 'ADMIN' });
+
+    store.moderationLogs.push(
+      { id: 'log-1', actorId: 'admin-1', actorRole: 'ADMIN', action: 'MERCHANT_APPROVED', targetType: 'SHOP', targetId: 'shop-1', reason: null, createdAt: new Date('2026-01-01T10:00:00.000Z') },
+      { id: 'log-2', actorId: 'admin-2', actorRole: 'ADMIN', action: 'MERCHANT_REJECTED', targetType: 'SHOP', targetId: 'shop-2', reason: 'Photos illisibles', createdAt: new Date('2026-01-02T10:00:00.000Z') },
+      { id: 'log-3', actorId: 'admin-1', actorRole: 'ADMIN', action: 'REPORT_RESOLVED', targetType: 'REPORT', targetId: 'rep-1', reason: 'Produit périmé signalé', createdAt: new Date('2026-01-03T22:00:00.000Z') },
+      { id: 'log-4', actorId: 'SYSTEM', actorRole: 'SYSTEM', action: 'OCR_APPROVED', targetType: 'DATE_CHECK', targetId: 'offer-1', reason: null, createdAt: new Date('2026-01-04T00:00:00.000Z') },
+      { id: 'log-5', actorId: 'admin-3', actorRole: 'ADMIN', action: 'REVIEW_REMOVED', targetType: 'REVIEW', targetId: 'rev-9', reason: 'SPAM', createdAt: new Date('2026-01-05T00:00:00.000Z') }
+    );
+
+    const get = (qs: string) =>
+      request(app)
+        .get(`/api/admin/logs?${qs}`)
+        .set('Authorization', `Bearer ${adminToken}`);
+
+    expect((await get('action=REPORT_RESOLVED')).body.logs.map((l: any) => l.id)).toEqual(['log-3']);
+    expect((await get('actorId=admin-1')).body.logs.map((l: any) => l.id)).toEqual(['log-3', 'log-1']);
+    expect((await get('targetType=SHOP')).body.logs.map((l: any) => l.id)).toEqual(['log-2', 'log-1']);
+    expect((await get('targetType=SHOP&targetId=shop-1')).body.logs.map((l: any) => l.id)).toEqual(['log-1']);
+    expect((await get('targetId=rep-1')).body.logs.map((l: any) => l.id)).toEqual(['log-3']);
+
+    // Calendar boundaries: 'to' includes the whole UTC day (Jan 5 00:00 excluded)
+    const ranged = await get('from=2026-01-02&to=2026-01-04');
+    expect(ranged.body.logs.map((l: any) => l.id)).toEqual(['log-4', 'log-3', 'log-2']);
+    expect(ranged.body.pagination.total).toBe(3);
+
+    // Exact ISO timestamps are inclusive on both ends
+    const exact = await get('from=2026-01-03T00:00:00.000Z&to=2026-01-04T00:00:00.000Z');
+    expect(exact.body.logs.map((l: any) => l.id)).toEqual(['log-4', 'log-3']);
+
+    // Text search is case-insensitive across reason/action/targetId/targetType
+    expect((await get(`q=${encodeURIComponent('périmé')}`)).body.logs.map((l: any) => l.id)).toEqual(['log-3']);
+    expect((await get('q=OCR')).body.logs.map((l: any) => l.id)).toEqual(['log-4']);
+    expect((await get('q=shop-2')).body.logs.map((l: any) => l.id)).toEqual(['log-2']);
+
+    // q combines with exact-match filters using AND semantics
+    expect(
+      (await get(`q=${encodeURIComponent('périmé')}&action=REPORT_RESOLVED`)).body.logs.map(
+        (l: any) => l.id
+      )
+    ).toEqual(['log-3']);
+    expect(
+      (await get(`q=${encodeURIComponent('périmé')}&action=MERCHANT_APPROVED`)).body.logs
+    ).toEqual([]);
+
+    // ISO timestamps with timezone offsets: 23:00+01:00 and 17:00-05:00 both equal 22:00Z
+    expect(
+      (await get('from=2026-01-03T23:00:00%2B01:00')).body.logs.map((l: any) => l.id)
+    ).toEqual(['log-5', 'log-4', 'log-3']);
+    expect(
+      (await get('from=2026-01-03T17:00:00-05:00')).body.logs.map((l: any) => l.id)
+    ).toEqual(['log-5', 'log-4', 'log-3']);
+
+    // Mixed date-only and timestamp ranges
+    expect(
+      (await get('from=2026-01-02&to=2026-01-04T12:00:00Z')).body.logs.map((l: any) => l.id)
+    ).toEqual(['log-4', 'log-3', 'log-2']);
+    expect(
+      (await get('from=2026-01-04T00:00:00Z&to=2026-01-05')).body.logs.map((l: any) => l.id)
+    ).toEqual(['log-5', 'log-4']);
+  });
+
+  test('Admin audit logs order by createdAt DESC then id DESC when timestamps tie', async () => {
+    const adminToken = signToken({ sub: 'admin-1', email: 'admin@forsa.dz', role: 'ADMIN' });
+    const sameInstant = new Date('2026-06-01T00:00:00.000Z');
+
+    store.moderationLogs.push(
+      { id: 'aaa', actorId: 'admin-1', actorRole: 'ADMIN', action: 'A', targetType: 'SHOP', targetId: 's-1', reason: null, createdAt: sameInstant },
+      { id: 'bbb', actorId: 'admin-1', actorRole: 'ADMIN', action: 'B', targetType: 'SHOP', targetId: 's-1', reason: null, createdAt: sameInstant },
+      { id: 'ccc', actorId: 'admin-1', actorRole: 'ADMIN', action: 'C', targetType: 'SHOP', targetId: 's-1', reason: null, createdAt: new Date('2026-06-01T00:00:00.001Z') }
+    );
+
+    const page1 = await request(app)
+      .get('/api/admin/logs?limit=2&page=1')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(page1.body.logs.map((l: any) => l.id)).toEqual(['ccc', 'bbb']);
+
+    const page2 = await request(app)
+      .get('/api/admin/logs?limit=2&page=2')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(page2.body.logs.map((l: any) => l.id)).toEqual(['aaa']);
+    expect(page2.body.pagination).toEqual({ page: 2, limit: 2, total: 3, totalPages: 2 });
+  });
+
+  test('Admin audit logs return an empty list with zero total when nothing matches', async () => {
+    const adminToken = signToken({ sub: 'admin-1', email: 'admin@forsa.dz', role: 'ADMIN' });
+
+    const res = await request(app)
+      .get('/api/admin/logs?q=does-not-exist')
+      .set('Authorization', `Bearer ${adminToken}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.logs).toEqual([]);
+    expect(res.body.pagination.total).toBe(0);
+    // Existing MS4 pagination convention floors totalPages at 1
+    expect(res.body.pagination.totalPages).toBe(1);
+  });
+
+  test('Dashboard recentLogs stays capped at the 20 most recent entries', async () => {
+    const adminToken = signToken({ sub: 'admin-1', email: 'admin@forsa.dz', role: 'ADMIN' });
+
+    for (let i = 0; i < 25; i++) {
+      store.moderationLogs.push({
+        id: `log-dash-${i}`,
+        actorId: 'admin-1',
+        actorRole: 'ADMIN',
+        action: 'MERCHANT_APPROVED',
+        targetType: 'SHOP',
+        targetId: `shop-${i}`,
+        reason: null,
+        createdAt: new Date(Date.UTC(2026, 0, 1, 0, 0, i)),
+      });
+    }
+
+    const res = await request(app)
+      .get('/api/admin/dashboard')
+      .set('Authorization', `Bearer ${adminToken}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.recentLogs).toHaveLength(20);
+    expect(res.body.recentLogs[0].id).toBe('log-dash-24');
+    expect(res.body.recentLogs[19].id).toBe('log-dash-5');
   });
 
   test('Merchant detail counts distinct OPEN reporters since the latest reactivation only', async () => {
@@ -1088,6 +1457,392 @@ describe('MS4 Trust & Moderation API Integration', () => {
       .send({ reason: 'Tentative rejet pendant suspension' });
     expect(rejectSuspended.status).toBe(409);
     expect(publishedEvents.filter((e) => e.routingKey === 'merchant.rejected')).toHaveLength(1);
+  });
+
+  test('Merchant approve/reject writes its audit log in the same transaction and publishes only after commit', async () => {
+    const adminToken = signToken({ sub: 'admin-1', email: 'admin@forsa.dz', role: 'ADMIN' });
+    const { prisma } = require('../../src/config/prisma');
+
+    store.verificationRequests.set('shop-2', {
+      id: 'vr-2',
+      shopId: 'shop-2',
+      userId: 'merchant-2',
+      shopName: 'Épicerie Rejet',
+      status: 'PENDING',
+      documents: [],
+    });
+
+    // Capture the published events at the moment the audit row is written:
+    // nothing may be published before the transaction commits.
+    let eventsDuringLogCreate: string[] | null = null;
+    prisma.moderationLog.create.mockImplementationOnce(async ({ data }: any) => {
+      eventsDuringLogCreate = publishedEvents.map((e) => e.routingKey);
+      const record = {
+        id: `log-${store.moderationLogs.length + 1}`,
+        ...data,
+        createdAt: new Date(),
+      };
+      store.moderationLogs.push(record);
+      return record;
+    });
+
+    const approved = await request(app)
+      .post('/api/admin/merchants/shop-1/approve')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(approved.status).toBe(200);
+    expect(eventsDuringLogCreate).toEqual([]);
+    expect(store.moderationLogs).toHaveLength(1);
+    expect(store.moderationLogs[0]).toMatchObject({
+      actorId: 'admin-1',
+      actorRole: 'ADMIN',
+      action: 'MERCHANT_APPROVED',
+      targetType: 'SHOP',
+      targetId: 'shop-1',
+    });
+    expect(
+      publishedEvents.filter((e) => e.routingKey === 'merchant.approved')
+    ).toHaveLength(1);
+
+    // Idempotency/conflict behavior unchanged: second approve is rejected, no extra log or event
+    const approveAgain = await request(app)
+      .post('/api/admin/merchants/shop-1/approve')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(approveAgain.status).toBe(409);
+    expect(store.moderationLogs).toHaveLength(1);
+    expect(
+      publishedEvents.filter((e) => e.routingKey === 'merchant.approved')
+    ).toHaveLength(1);
+
+    // Rejection path logs the reason atomically as well
+    const rejected = await request(app)
+      .post('/api/admin/merchants/shop-2/reject')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ reason: 'Registre du commerce expiré' });
+    expect(rejected.status).toBe(200);
+    const rejectLog = store.moderationLogs.find((l) => l.action === 'MERCHANT_REJECTED');
+    expect(rejectLog).toMatchObject({
+      actorId: 'admin-1',
+      actorRole: 'ADMIN',
+      targetType: 'SHOP',
+      targetId: 'shop-2',
+      reason: 'Registre du commerce expiré',
+    });
+    expect(
+      publishedEvents.filter((e) => e.routingKey === 'merchant.rejected')
+    ).toHaveLength(1);
+  });
+
+  test('Audit-log insertion failure rolls back merchant and report mutations without publishing events', async () => {
+    const adminToken = signToken({ sub: 'admin-1', email: 'admin@forsa.dz', role: 'ADMIN' });
+    const { prisma } = require('../../src/config/prisma');
+
+    // Merchant approval: log insert fails -> verification request stays PENDING
+    prisma.moderationLog.create.mockImplementationOnce(async () => {
+      throw new Error('Simulated audit log failure');
+    });
+    const failedApprove = await request(app)
+      .post('/api/admin/merchants/shop-1/approve')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(failedApprove.status).toBe(500);
+    expect(store.verificationRequests.get('shop-1').status).toBe('PENDING');
+    expect(store.moderationLogs).toHaveLength(0);
+    expect(publishedEvents.some((e) => e.routingKey === 'merchant.approved')).toBe(false);
+
+    // Report resolution: log insert fails -> report stays OPEN
+    store.reports.push({
+      id: 'rep-atomic',
+      shopId: 'shop-1',
+      reporterId: 'cust-1',
+      reason: 'EXPIRED_PRODUCT',
+      description: 'Signalement ouvert à résoudre',
+      status: 'OPEN',
+      createdAt: new Date(),
+    });
+    prisma.moderationLog.create.mockImplementationOnce(async () => {
+      throw new Error('Simulated audit log failure');
+    });
+    const failedResolve = await request(app)
+      .post('/api/admin/reports/rep-atomic/resolve')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ status: 'RESOLVED', resolutionNote: 'Traitement prévu' });
+    expect(failedResolve.status).toBe(500);
+    expect(store.reports.find((r) => r.id === 'rep-atomic').status).toBe('OPEN');
+    expect(store.moderationLogs).toHaveLength(0);
+  });
+
+  test('OCR decision and review deletion are atomic with their audit log', async () => {
+    const adminToken = signToken({ sub: 'admin-1', email: 'admin@forsa.dz', role: 'ADMIN' });
+    const { prisma } = require('../../src/config/prisma');
+
+    // OCR approval writes the audit entry and publishes after commit
+    const ocrApprove = await request(app)
+      .post('/api/admin/date-checks/dc-99/decide')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ decision: 'APPROVE', note: 'Date lisible manuellement' });
+    expect(ocrApprove.status).toBe(200);
+    const ocrLog = store.moderationLogs.find((l) => l.action === 'OCR_APPROVED');
+    expect(ocrLog).toMatchObject({
+      actorId: 'admin-1',
+      actorRole: 'ADMIN',
+      action: 'OCR_APPROVED',
+      targetType: 'DATE_CHECK',
+      targetId: 'offer-99',
+      reason: 'Date lisible manuellement',
+    });
+
+    // OCR rollback: log insertion fails -> DateCheck remains MANUAL_REVIEW, no event
+    store.dateChecks.set('offer-rej', {
+      id: 'dc-rej',
+      offerId: 'offer-rej',
+      shopId: 'shop-1',
+      typedDate: '2027-12-20',
+      confidence: 0.5,
+      result: 'UNCERTAIN',
+      status: 'MANUAL_REVIEW',
+    });
+    prisma.moderationLog.create.mockImplementationOnce(async () => {
+      throw new Error('Simulated audit log failure');
+    });
+    const failedOcr = await request(app)
+      .post('/api/admin/date-checks/offer-rej/decide')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ decision: 'REJECT', note: 'Date illisible' });
+    expect(failedOcr.status).toBe(500);
+    expect(store.dateChecks.get('offer-rej').status).toBe('MANUAL_REVIEW');
+    expect(
+      publishedEvents.some((e) => e.routingKey === 'offer.date_verified.rejected')
+    ).toBe(false);
+
+    // Review deletion recomputes the rating and logs atomically
+    store.reviews.push(
+      { id: 'rev-a', shopId: 'shop-1', customerId: 'cust-1', rating: 5, createdAt: new Date() },
+      { id: 'rev-b', shopId: 'shop-1', customerId: 'cust-2', rating: 1, createdAt: new Date() }
+    );
+    const del = await request(app)
+      .delete('/api/admin/reviews/rev-b')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ reason: 'Contenu inapproprié' });
+    expect(del.status).toBe(200);
+    expect(del.body.summary).toEqual({ shopId: 'shop-1', averageRating: 5, totalReviews: 1 });
+    expect(store.shopRatings.get('shop-1')).toMatchObject({ averageRating: 5, totalReviews: 1 });
+    expect(store.moderationLogs.find((l) => l.action === 'REVIEW_REMOVED')).toMatchObject({
+      targetType: 'REVIEW',
+      targetId: 'rev-b',
+      reason: 'Contenu inapproprié',
+    });
+    expect(
+      publishedEvents.find((e) => e.routingKey === 'shop.rating_updated')?.payload
+    ).toEqual({ shopId: 'shop-1', averageRating: 5, totalReviews: 1 });
+
+    // Review deletion rollback: log insert fails -> review and rating summary stay intact
+    prisma.moderationLog.create.mockImplementationOnce(async () => {
+      throw new Error('Simulated audit log failure');
+    });
+    const failedDelete = await request(app)
+      .delete('/api/admin/reviews/rev-a')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ reason: 'Tentative' });
+    expect(failedDelete.status).toBe(500);
+    expect(store.reviews.some((r) => r.id === 'rev-a')).toBe(true);
+    expect(store.shopRatings.get('shop-1')).toMatchObject({ averageRating: 5, totalReviews: 1 });
+    expect(
+      publishedEvents.filter((e) => e.routingKey === 'shop.rating_updated')
+    ).toHaveLength(1);
+
+    // Unknown review stays a 404 with no audit side effect
+    const missing = await request(app)
+      .delete('/api/admin/reviews/does-not-exist')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(missing.status).toBe(404);
+  });
+
+  test('Report resolve/dismiss logs the matching action and preserves 409 re-resolution', async () => {
+    const adminToken = signToken({ sub: 'admin-1', email: 'admin@forsa.dz', role: 'ADMIN' });
+
+    store.reports.push(
+      { id: 'rep-res', shopId: 'shop-1', reporterId: 'cust-1', status: 'OPEN', createdAt: new Date() },
+      { id: 'rep-dis', shopId: 'shop-1', reporterId: 'cust-2', status: 'OPEN', createdAt: new Date() }
+    );
+
+    const resolved = await request(app)
+      .post('/api/admin/reports/rep-res/resolve')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ status: 'RESOLVED', resolutionNote: 'Traitement effectué' });
+    expect(resolved.status).toBe(200);
+    expect(store.moderationLogs.find((l) => l.action === 'REPORT_RESOLVED')).toMatchObject({
+      targetType: 'REPORT',
+      targetId: 'rep-res',
+      reason: 'Traitement effectué',
+    });
+
+    // Re-resolving an already-treated report keeps returning 409 and adds no log
+    const again = await request(app)
+      .post('/api/admin/reports/rep-res/resolve')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ status: 'RESOLVED' });
+    expect(again.status).toBe(409);
+    expect(store.moderationLogs).toHaveLength(1);
+
+    const dismissed = await request(app)
+      .post('/api/admin/reports/rep-dis/resolve')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ status: 'DISMISSED', resolutionNote: 'Signalement non fondé' });
+    expect(dismissed.status).toBe(200);
+    expect(store.moderationLogs.find((l) => l.action === 'REPORT_DISMISSED')).toMatchObject({
+      targetType: 'REPORT',
+      targetId: 'rep-dis',
+    });
+  });
+
+  test('Event-producing moderation actions commit before publishing and write only through the tx client', async () => {
+    const adminToken = signToken({ sub: 'admin-1', email: 'admin@forsa.dz', role: 'ADMIN' });
+
+    const txWrites = () =>
+      dbCalls.filter(
+        (c) =>
+          c.insideTransaction &&
+          ['create', 'update', 'delete', 'upsert', 'updateMany'].includes(c.op)
+      );
+
+    const expectTxOnlyWrites = () => {
+      expect(txWrites().length).toBeGreaterThan(0);
+      expect(txWrites().every((c) => c.client === 'tx')).toBe(true);
+      // No client at all may touch the global client while a transaction is active
+      expect(dbCalls.filter((c) => c.insideTransaction && c.client === 'global')).toEqual([]);
+      dbCalls.length = 0;
+    };
+
+    const expectPublishedAfterCommit = (routingKey: string, commitsBefore: number) => {
+      expect(totalCommits).toBe(commitsBefore + 1);
+      const events = publishedEvents.filter((e) => e.routingKey === routingKey);
+      expect(events).toHaveLength(1);
+      // Recorded at publish time: equals the post-commit sequence (i.e. strictly after commit)
+      expect(events[0].commitSequenceAtPublish).toBe(totalCommits);
+    };
+
+    // 1. Merchant approval
+    let commitsBefore = totalCommits;
+    const approved = await request(app)
+      .post('/api/admin/merchants/shop-1/approve')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(approved.status).toBe(200);
+    expectPublishedAfterCommit('merchant.approved', commitsBefore);
+    expectTxOnlyWrites();
+
+    // 2. Merchant rejection
+    store.verificationRequests.set('shop-2', {
+      id: 'vr-2',
+      shopId: 'shop-2',
+      userId: 'merchant-2',
+      shopName: 'Épicerie Rejet',
+      status: 'PENDING',
+      documents: [],
+    });
+    commitsBefore = totalCommits;
+    const rejected = await request(app)
+      .post('/api/admin/merchants/shop-2/reject')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ reason: 'Registre du commerce expiré' });
+    expect(rejected.status).toBe(200);
+    expectPublishedAfterCommit('merchant.rejected', commitsBefore);
+    expectTxOnlyWrites();
+
+    // 2b. Report resolution (by design publishes no event)
+    store.reports.push({
+      id: 'rep-no-event',
+      shopId: 'shop-1',
+      reporterId: 'cust-1',
+      reason: 'EXPIRED_PRODUCT',
+      description: 'Signalement ouvert',
+      status: 'OPEN',
+      createdAt: new Date(),
+    });
+    commitsBefore = totalCommits;
+    const eventsBefore = publishedEvents.length;
+    const resolved = await request(app)
+      .post('/api/admin/reports/rep-no-event/resolve')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ status: 'RESOLVED', resolutionNote: 'Traitement effectué' });
+    expect(resolved.status).toBe(200);
+    expect(totalCommits).toBe(commitsBefore + 1);
+    expect(publishedEvents).toHaveLength(eventsBefore);
+    expectTxOnlyWrites();
+
+    // 3. Review deletion
+    store.reviews.push({
+      id: 'rev-commit',
+      shopId: 'shop-1',
+      customerId: 'cust-1',
+      rating: 4,
+      createdAt: new Date(),
+    });
+    commitsBefore = totalCommits;
+    const deleted = await request(app)
+      .delete('/api/admin/reviews/rev-commit')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ reason: 'Contenu inapproprié' });
+    expect(deleted.status).toBe(200);
+    expectPublishedAfterCommit('shop.rating_updated', commitsBefore);
+    expectTxOnlyWrites();
+
+    // 4. OCR approval
+    commitsBefore = totalCommits;
+    const ocrApproved = await request(app)
+      .post('/api/admin/date-checks/dc-99/decide')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ decision: 'APPROVE', note: 'Date lisible manuellement' });
+    expect(ocrApproved.status).toBe(200);
+    expectPublishedAfterCommit('offer.date_verified', commitsBefore);
+    expectTxOnlyWrites();
+
+    // 5. OCR rejection
+    store.dateChecks.set('offer-rej-commit', {
+      id: 'dc-rej-commit',
+      offerId: 'offer-rej-commit',
+      shopId: 'shop-1',
+      typedDate: '2027-12-20',
+      confidence: 0.5,
+      result: 'UNCERTAIN',
+      status: 'MANUAL_REVIEW',
+    });
+    commitsBefore = totalCommits;
+    const ocrRejected = await request(app)
+      .post('/api/admin/date-checks/offer-rej-commit/decide')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ decision: 'REJECT', note: 'Date illisible' });
+    expect(ocrRejected.status).toBe(200);
+    expectPublishedAfterCommit('offer.date_verified.rejected', commitsBefore);
+    expectTxOnlyWrites();
+  });
+
+  test('Audit-log failure during merchant rejection rolls back and publishes nothing', async () => {
+    const adminToken = signToken({ sub: 'admin-1', email: 'admin@forsa.dz', role: 'ADMIN' });
+    const { prisma } = require('../../src/config/prisma');
+
+    store.verificationRequests.set('shop-rej-rollback', {
+      id: 'vr-rej-rollback',
+      shopId: 'shop-rej-rollback',
+      userId: 'merchant-rej-rollback',
+      shopName: 'Boutique Rejet Rollback',
+      status: 'PENDING',
+      documents: [],
+    });
+
+    prisma.moderationLog.create.mockImplementationOnce(async () => {
+      throw new Error('Simulated audit log failure');
+    });
+
+    const failedReject = await request(app)
+      .post('/api/admin/merchants/shop-rej-rollback/reject')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ reason: 'Registre du commerce expiré' });
+
+    expect(failedReject.status).toBe(500);
+    const merchant = store.verificationRequests.get('shop-rej-rollback');
+    expect(merchant.status).toBe('PENDING');
+    expect(merchant.rejectionReason).toBeUndefined();
+    expect(store.moderationLogs).toHaveLength(0);
+    expect(publishedEvents.some((e) => e.routingKey === 'merchant.rejected')).toBe(false);
   });
 
   test('reactivateAccount rolls back all 5 DB operations if transaction fails mid-way and preserves rejectionReason', async () => {
