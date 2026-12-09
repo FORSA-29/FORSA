@@ -333,7 +333,7 @@ export async function loginAdmin(
 
   setAccessToken(data.accessToken);
   setStoredRefreshToken(data.refreshToken);
-  setStoredUser(data.user);
+  setStoredUser(data.user ?? null);
   clearLegacyAccessTokens();
 
   return session;
