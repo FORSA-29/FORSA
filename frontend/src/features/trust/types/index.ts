@@ -138,7 +138,28 @@ export interface ModerationLogItem {
   targetType: string;
   targetId: string;
   reason?: string | null;
+  metadata?: unknown;
   createdAt: string;
+}
+
+export interface AdminAuditLogFilters {
+  action?: string;
+  actorId?: string;
+  targetType?: string;
+  targetId?: string;
+  q?: string;
+  from?: string;
+  to?: string;
+}
+
+export interface AdminAuditLogsQuery extends AdminAuditLogFilters {
+  page?: number;
+  limit?: number;
+}
+
+export interface AdminAuditLogsData {
+  logs: ModerationLogItem[];
+  pagination: PaginationMeta;
 }
 
 export interface MerchantDetailsData {

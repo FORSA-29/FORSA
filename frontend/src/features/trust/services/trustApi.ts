@@ -1,4 +1,6 @@
 import {
+  AdminAuditLogsData,
+  AdminAuditLogsQuery,
   AdminDashboardData,
   DateCheckItem,
   EligibilityState,
@@ -131,6 +133,19 @@ export const TrustApi = {
 
   async getAdminDashboard(): Promise<AdminDashboardData> {
     return requestJson('/api/admin/dashboard');
+  },
+
+  async listAdminLogs(params: AdminAuditLogsQuery = {}): Promise<AdminAuditLogsData> {
+    const query = new URLSearchParams();
+    query.set('page', String(params.page ?? 1));
+    query.set('limit', String(params.limit ?? 20));
+    (['action', 'actorId', 'targetType', 'targetId', 'q', 'from', 'to'] as const).forEach(
+      (key) => {
+        const value = params[key]?.trim();
+        if (value) query.set(key, value);
+      }
+    );
+    return requestJson(`/api/admin/logs?${query.toString()}`);
   },
 
   async listAdminMerchants(status = 'all'): Promise<{ merchants: MerchantDossier[] }> {

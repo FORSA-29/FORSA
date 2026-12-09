@@ -25,6 +25,7 @@ import {
   ManagedUserItem,
   MerchantDetailsData,
   MerchantDossier,
+  ModerationLogItem,
   PaginationMeta,
   ReportItem,
   ReviewItem,
@@ -103,6 +104,138 @@ type SectionLoadState = {
   error: string | null;
 };
 
+const AUDIT_PAGE_SIZE = 20;
+
+const AUDIT_ACTION_SUGGESTIONS = [
+  'MERCHANT_APPROVED',
+  'MERCHANT_REJECTED',
+  'MERCHANT_SUSPENDED',
+  'MERCHANT_REACTIVATED',
+  'REPORT_RESOLVED',
+  'REPORT_DISMISSED',
+  'REVIEW_REMOVED',
+  'OCR_APPROVED',
+  'OCR_REJECTED',
+  'ACCOUNT_SUSPENDED',
+  'ACCOUNT_REACTIVATED',
+];
+
+const AUDIT_TARGET_TYPE_SUGGESTIONS = ['SHOP', 'REPORT', 'DATE_CHECK', 'REVIEW', 'ACCOUNT'];
+
+const AUDIT_ACTION_LABELS: Record<string, string> = {
+  MERCHANT_APPROVED: 'Commerçant approuvé',
+  MERCHANT_REJECTED: 'Commerçant refusé',
+  MERCHANT_SUSPENDED: 'Commerçant suspendu',
+  MERCHANT_REACTIVATED: 'Commerçant réactivé',
+  REPORT_RESOLVED: 'Signalement résolu',
+  REPORT_DISMISSED: 'Signalement classé sans suite',
+  REVIEW_REMOVED: 'Avis supprimé',
+  OCR_APPROVED: 'Vérification OCR validée',
+  OCR_REJECTED: 'Vérification OCR refusée',
+  ACCOUNT_SUSPENDED: 'Compte suspendu',
+  ACCOUNT_REACTIVATED: 'Compte réactivé',
+};
+
+type AuditFilterFields = {
+  action: string;
+  actorId: string;
+  targetType: string;
+  targetId: string;
+  q: string;
+  from: string;
+  to: string;
+};
+
+const EMPTY_AUDIT_FILTERS: AuditFilterFields = {
+  action: '',
+  actorId: '',
+  targetType: '',
+  targetId: '',
+  q: '',
+  from: '',
+  to: '',
+};
+
+const auditActionLabel = (action: string) => AUDIT_ACTION_LABELS[action] ?? action;
+
+function formatAuditMetadataValue(value: unknown): string {
+  if (value === null || value === undefined || value === '') return '—';
+  if (typeof value === 'string') return value;
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+  try {
+    const serialized = JSON.stringify(value);
+    return serialized === undefined ? String(value) : serialized;
+  } catch {
+    return String(value);
+  }
+}
+
+function renderAuditMetadata(metadata: unknown): React.ReactNode {
+  if (metadata === null || metadata === undefined) {
+    return <p className="text-xs text-[#78847F]">Aucune métadonnée.</p>;
+  }
+  if (typeof metadata !== 'object' || Array.isArray(metadata)) {
+    return (
+      <p className="text-xs font-mono text-[#0B2C25]/80 break-words">
+        {formatAuditMetadataValue(metadata)}
+      </p>
+    );
+  }
+  const entries = Object.entries(metadata as Record<string, unknown>);
+  if (entries.length === 0) {
+    return <p className="text-xs text-[#78847F]">Aucune métadonnée.</p>;
+  }
+  return (
+    <dl className="grid gap-2 text-xs sm:grid-cols-2">
+      {entries.map(([key, value]) => (
+        <div key={key} className="min-w-0">
+          <dt className="text-[11px] uppercase tracking-wide text-[#78847F] break-words">
+            {key}
+          </dt>
+          <dd className="font-mono text-[#0B2C25] break-words">
+            {formatAuditMetadataValue(value)}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+type AuditFilterInputProps = {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  placeholder?: string;
+  maxLength?: number;
+  type?: 'text' | 'date';
+  listId?: string;
+};
+
+function AuditFilterInput({
+  label,
+  value,
+  onChange,
+  placeholder,
+  maxLength,
+  type = 'text',
+  listId,
+}: AuditFilterInputProps) {
+  return (
+    <label className="text-xs font-semibold text-[#0B2C25]">
+      {label}
+      <input
+        type={type}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        placeholder={placeholder}
+        maxLength={maxLength}
+        list={listId}
+        className="mt-1 w-full rounded-xl border border-[#0B2C25]/15 bg-white px-3 py-2 text-sm font-normal text-[#0B2C25] placeholder:text-[#78847F]/70 focus:outline-none focus:ring-2 focus:ring-[#17664E]/30"
+      />
+    </label>
+  );
+}
+
 const INITIAL_SECTION_STATE: Record<AdminTab, SectionLoadState> = {
   merchants: { loading: true, error: null },
   offers: { loading: true, error: null },
@@ -170,6 +303,17 @@ export const AdminDashboardPage: React.FC = () => {
   >({});
   const [adminReviews, setAdminReviews] = useState<ReviewItem[]>([]);
   const [dateChecks, setDateChecks] = useState<DateCheckItem[]>([]);
+  const [auditLogs, setAuditLogs] = useState<ModerationLogItem[]>([]);
+  const [auditPagination, setAuditPagination] = useState<PaginationMeta | null>(null);
+  const [auditState, setAuditState] = useState<SectionLoadState>({
+    loading: true,
+    error: null,
+  });
+  const [auditFilterDraft, setAuditFilterDraft] =
+    useState<AuditFilterFields>(EMPTY_AUDIT_FILTERS);
+  const [auditPage, setAuditPage] = useState(1);
+  const [auditValidationError, setAuditValidationError] = useState<string | null>(null);
+  const [auditExpanded, setAuditExpanded] = useState<Record<string, boolean>>({});
   const [sectionState, setSectionState] =
     useState<Record<AdminTab, SectionLoadState>>(INITIAL_SECTION_STATE);
   const [actionMsg, setActionMsg] = useState<string | null>(null);
@@ -210,6 +354,10 @@ export const AdminDashboardPage: React.FC = () => {
   const reportTriggerRef = useRef<HTMLElement | null>(null);
   const evidenceUrlsRef = useRef<Map<string, string>>(new Map());
   const evidenceInFlightRef = useRef<Record<string, boolean>>({});
+  const auditFiltersRef = useRef<AuditFilterFields>(EMPTY_AUDIT_FILTERS);
+  const auditPageRef = useRef(1);
+  const auditRequestIdRef = useRef(0);
+  const auditLoadingRef = useRef(false);
 
   const startSectionLoading = (section: AdminTab) => {
     setSectionState((prev) => ({
@@ -360,9 +508,120 @@ export const AdminDashboardPage: React.FC = () => {
     void loadReports(reportStatusFilterRef.current, page);
   };
 
+  const loadAuditLogs = (
+    filters: AuditFilterFields = auditFiltersRef.current,
+    page: number = auditPageRef.current,
+    options: { skipIfLoading?: boolean } = {}
+  ) => {
+    if (options.skipIfLoading && auditLoadingRef.current) return;
+
+    const requestId = auditRequestIdRef.current + 1;
+    auditRequestIdRef.current = requestId;
+    auditLoadingRef.current = true;
+    setAuditState({ loading: true, error: null });
+
+    void (async () => {
+      try {
+        const data = await TrustApi.listAdminLogs({
+          page,
+          limit: AUDIT_PAGE_SIZE,
+          action: filters.action,
+          actorId: filters.actorId,
+          targetType: filters.targetType,
+          targetId: filters.targetId,
+          q: filters.q,
+          from: filters.from,
+          to: filters.to,
+        });
+        if (auditRequestIdRef.current !== requestId) return;
+        if (page > data.pagination.totalPages) {
+          const lastPage = data.pagination.totalPages;
+          auditPageRef.current = lastPage;
+          setAuditPage(lastPage);
+          loadAuditLogs(filters, lastPage);
+          return;
+        }
+        setAuditLogs(data.logs);
+        setAuditPagination(data.pagination);
+        setAuditPage(data.pagination.page);
+        auditPageRef.current = data.pagination.page;
+        auditLoadingRef.current = false;
+        setAuditState({ loading: false, error: null });
+      } catch (err: any) {
+        if (auditRequestIdRef.current !== requestId) return;
+        auditLoadingRef.current = false;
+        setAuditState({
+          loading: false,
+          error: sectionErrorMessage(err, 'Impossible de charger le journal d’audit.'),
+        });
+      }
+    })();
+  };
+
+  const updateAuditFilterDraft = (key: keyof AuditFilterFields, value: string) => {
+    setAuditFilterDraft((prev) => ({ ...prev, [key]: value }));
+  };
+
+  const applyAuditFilters = () => {
+    if (
+      auditFilterDraft.from &&
+      auditFilterDraft.to &&
+      auditFilterDraft.from > auditFilterDraft.to
+    ) {
+      setAuditValidationError(
+        'La date de début doit être antérieure ou égale à la date de fin.'
+      );
+      return;
+    }
+    setAuditValidationError(null);
+    const applied: AuditFilterFields = {
+      action: auditFilterDraft.action.trim(),
+      actorId: auditFilterDraft.actorId.trim(),
+      targetType: auditFilterDraft.targetType.trim(),
+      targetId: auditFilterDraft.targetId.trim(),
+      q: auditFilterDraft.q.trim(),
+      from: auditFilterDraft.from,
+      to: auditFilterDraft.to,
+    };
+    auditFiltersRef.current = applied;
+    auditPageRef.current = 1;
+    setAuditPage(1);
+    loadAuditLogs(applied, 1);
+  };
+
+  const resetAuditFilters = () => {
+    setAuditValidationError(null);
+    setAuditFilterDraft(EMPTY_AUDIT_FILTERS);
+    auditFiltersRef.current = EMPTY_AUDIT_FILTERS;
+    auditPageRef.current = 1;
+    setAuditPage(1);
+    loadAuditLogs(EMPTY_AUDIT_FILTERS, 1);
+  };
+
+  const changeAuditPage = (next: number) => {
+    const page = Math.max(1, next);
+    if (auditPageRef.current === page) return;
+    auditPageRef.current = page;
+    setAuditPage(page);
+    loadAuditLogs(auditFiltersRef.current, page);
+  };
+
+  const refreshAuditLogs = () =>
+    loadAuditLogs(auditFiltersRef.current, auditPageRef.current);
+
+  const toggleAuditDetails = (logId: string) =>
+    setAuditExpanded((prev) => ({ ...prev, [logId]: !prev[logId] }));
+
   useEffect(() => {
     void loadAll();
   }, []);
+
+  useEffect(() => {
+    if (activeTab !== 'logs') return;
+    loadAuditLogs(auditFiltersRef.current, auditPageRef.current, {
+      skipIfLoading: true,
+    });
+  }, [activeTab]);
 
   const renderSectionFeedback = (
     section: AdminTab,
@@ -1845,43 +2104,275 @@ export const AdminDashboardPage: React.FC = () => {
         {/* TAB 7: MODERATION LOGS */}
         {activeTab === 'logs' && (
           <section className="space-y-4">
-            <h2 className="text-lg font-bold">Journal d’Audit de Modération</h2>
-            {renderSectionFeedback(
-              'logs',
-              (dashboard?.recentLogs ?? []).length > 0,
-              'Chargement du journal d’audit…',
-              <div className="rounded-2xl bg-white border border-[#0B2C25]/10 overflow-hidden">
-                <p className="text-sm text-[#78847F] p-6 text-center">
-                  Aucune action journalisée pour l’instant.
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-bold">Journal d’Audit de Modération</h2>
+                <p className="mt-1 text-xs text-[#78847F]">
+                  Filtres exacts (action, acteur, cible), recherche libre et plage de dates.
+                  Une date seule couvre la journée concernée en UTC.
                 </p>
-              </div>,
-              <RetryButton onClick={() => void loadDashboard()} />
+              </div>
+              <button
+                type="button"
+                onClick={refreshAuditLogs}
+                disabled={auditState.loading}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#0B2C25]/20 bg-white px-3 py-1.5 text-xs font-semibold text-[#0B2C25] hover:bg-[#0B2C25]/5 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                Actualiser
+              </button>
+            </div>
+
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                applyAuditFilters();
+              }}
+              className="rounded-2xl border border-[#0B2C25]/10 bg-white p-4 space-y-3"
+            >
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                <AuditFilterInput
+                  label="Action (valeur exacte)"
+                  value={auditFilterDraft.action}
+                  onChange={(value) => updateAuditFilterDraft('action', value)}
+                  placeholder="MERCHANT_APPROVED"
+                  maxLength={100}
+                  listId="audit-action-options"
+                />
+                <AuditFilterInput
+                  label="Acteur (ID exact)"
+                  value={auditFilterDraft.actorId}
+                  onChange={(value) => updateAuditFilterDraft('actorId', value)}
+                  placeholder="ID administrateur ou SYSTEM"
+                  maxLength={100}
+                />
+                <AuditFilterInput
+                  label="Type de cible (exact)"
+                  value={auditFilterDraft.targetType}
+                  onChange={(value) => updateAuditFilterDraft('targetType', value)}
+                  placeholder="SHOP"
+                  maxLength={100}
+                  listId="audit-target-type-options"
+                />
+                <AuditFilterInput
+                  label="ID de cible (exact)"
+                  value={auditFilterDraft.targetId}
+                  onChange={(value) => updateAuditFilterDraft('targetId', value)}
+                  placeholder="ID de la boutique, du signalement…"
+                  maxLength={100}
+                />
+                <AuditFilterInput
+                  label="Recherche libre"
+                  value={auditFilterDraft.q}
+                  onChange={(value) => updateAuditFilterDraft('q', value)}
+                  placeholder="Motif, action, type ou ID de cible"
+                  maxLength={200}
+                />
+                <AuditFilterInput
+                  label="Du (UTC)"
+                  value={auditFilterDraft.from}
+                  onChange={(value) => updateAuditFilterDraft('from', value)}
+                  type="date"
+                />
+                <AuditFilterInput
+                  label="Au (UTC)"
+                  value={auditFilterDraft.to}
+                  onChange={(value) => updateAuditFilterDraft('to', value)}
+                  type="date"
+                />
+              </div>
+              <datalist id="audit-action-options">
+                {AUDIT_ACTION_SUGGESTIONS.map((action) => (
+                  <option key={action} value={action} />
+                ))}
+              </datalist>
+              <datalist id="audit-target-type-options">
+                {AUDIT_TARGET_TYPE_SUGGESTIONS.map((targetType) => (
+                  <option key={targetType} value={targetType} />
+                ))}
+              </datalist>
+              {auditValidationError && (
+                <p role="alert" className="text-xs font-medium text-red-700">
+                  {auditValidationError}
+                </p>
+              )}
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="submit"
+                  disabled={auditState.loading}
+                  className="px-3.5 py-1.5 rounded-xl bg-[#17664E] text-white text-xs font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  Filtrer
+                </button>
+                <button
+                  type="button"
+                  onClick={resetAuditFilters}
+                  disabled={auditState.loading}
+                  className="px-3.5 py-1.5 rounded-xl border border-[#0B2C25]/20 text-xs font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  Réinitialiser
+                </button>
+                <span className="text-[11px] text-[#78847F]">
+                  Dates seules interprétées en UTC · {AUDIT_PAGE_SIZE} entrées par page.
+                </span>
+              </div>
+            </form>
+
+            {auditState.loading && auditLogs.length === 0 && (
+              <SectionLoading label="Chargement du journal d’audit…" />
             )}
-            {(dashboard?.recentLogs ?? []).length > 0 && (
-              <div className="rounded-2xl bg-white border border-[#0B2C25]/10 overflow-hidden">
+            {auditState.error && (
+              <SectionError
+                message={auditState.error}
+                action={<RetryButton onClick={refreshAuditLogs} />}
+              />
+            )}
+            {auditState.loading && auditLogs.length > 0 && (
+              <p role="status" className="text-xs font-medium text-[#78847F]">
+                Actualisation du journal d’audit…
+              </p>
+            )}
+            {!auditState.loading && !auditState.error && auditLogs.length === 0 && (
+              <div className="rounded-2xl border border-[#0B2C25]/10 bg-white">
+                <p className="p-6 text-center text-sm text-[#78847F]">
+                  Aucune action journalisée pour ces critères.
+                </p>
+              </div>
+            )}
+
+            {auditLogs.length > 0 && (
+              <div className="rounded-2xl border border-[#0B2C25]/10 bg-white overflow-hidden">
                 <div className="divide-y divide-gray-100">
-                  {dashboard?.recentLogs.map((log) => (
-                    <div
-                      key={log.id}
-                      className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-sm"
-                    >
-                      <div>
-                        <span className="font-bold text-[#0B2C25]">{log.action}</span>
-                        <span className="text-[#78847F] mx-2">·</span>
-                        <span className="text-xs text-[#78847F]">
-                          {log.targetType} ({log.targetId})
-                        </span>
-                        {log.reason && (
-                          <p className="text-xs text-[#0B2C25]/75 mt-0.5">
-                            Motif : {log.reason}
-                          </p>
+                  {auditLogs.map((log) => {
+                    const expanded = Boolean(auditExpanded[log.id]);
+                    const label = auditActionLabel(log.action);
+                    return (
+                      <div key={log.id} className="text-sm">
+                        <div className="flex flex-col gap-2 p-4 sm:flex-row sm:items-start sm:justify-between">
+                          <div className="min-w-0">
+                            <p className="font-bold text-[#0B2C25] break-words">{label}</p>
+                            {label !== log.action && (
+                              <p className="text-[11px] font-mono text-[#78847F] break-all">
+                                {log.action}
+                              </p>
+                            )}
+                            <p className="mt-1 text-xs text-[#78847F] break-all">
+                              {log.targetType} ({log.targetId})
+                            </p>
+                            {log.reason && (
+                              <p className="mt-1 text-xs text-[#0B2C25]/75 break-words">
+                                Motif : {log.reason}
+                              </p>
+                            )}
+                          </div>
+                          <div className="flex shrink-0 flex-col items-start gap-1 sm:items-end">
+                            <span className="text-xs text-[#78847F] break-all">
+                              {log.actorRole} · {log.actorId}
+                            </span>
+                            <span className="text-xs text-[#78847F]">
+                              {new Date(log.createdAt).toLocaleString('fr-FR')}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => toggleAuditDetails(log.id)}
+                              aria-expanded={expanded}
+                              className="inline-flex items-center gap-1 text-xs font-semibold text-[#17664E] hover:underline"
+                            >
+                              <Eye className="h-3.5 w-3.5" />
+                              {expanded ? 'Masquer les détails' : 'Voir les détails'}
+                            </button>
+                          </div>
+                        </div>
+                        {expanded && (
+                          <div className="space-y-3 border-t border-[#0B2C25]/5 bg-[#FFFAF0] px-4 py-3">
+                            <dl className="grid gap-2 text-xs sm:grid-cols-2">
+                              <div className="min-w-0">
+                                <dt className="text-[11px] uppercase tracking-wide text-[#78847F]">
+                                  ID du log
+                                </dt>
+                                <dd className="font-mono text-[#0B2C25] break-all">
+                                  {log.id}
+                                </dd>
+                              </div>
+                              <div className="min-w-0">
+                                <dt className="text-[11px] uppercase tracking-wide text-[#78847F]">
+                                  Action (code)
+                                </dt>
+                                <dd className="font-mono text-[#0B2C25] break-all">
+                                  {log.action}
+                                </dd>
+                              </div>
+                              <div className="min-w-0">
+                                <dt className="text-[11px] uppercase tracking-wide text-[#78847F]">
+                                  Acteur
+                                </dt>
+                                <dd className="text-[#0B2C25] break-all">
+                                  {log.actorRole} · {log.actorId}
+                                </dd>
+                              </div>
+                              <div className="min-w-0">
+                                <dt className="text-[11px] uppercase tracking-wide text-[#78847F]">
+                                  Cible
+                                </dt>
+                                <dd className="text-[#0B2C25] break-all">
+                                  {log.targetType} · {log.targetId}
+                                </dd>
+                              </div>
+                              <div className="min-w-0">
+                                <dt className="text-[11px] uppercase tracking-wide text-[#78847F]">
+                                  Motif
+                                </dt>
+                                <dd className="text-[#0B2C25] break-words">
+                                  {log.reason || 'Non renseigné'}
+                                </dd>
+                              </div>
+                              <div className="min-w-0">
+                                <dt className="text-[11px] uppercase tracking-wide text-[#78847F]">
+                                  Horodatage (UTC)
+                                </dt>
+                                <dd className="font-mono text-[#0B2C25] break-all">
+                                  {log.createdAt}
+                                </dd>
+                              </div>
+                            </dl>
+                            <div>
+                              <h4 className="mb-1 text-[11px] font-bold uppercase tracking-wider text-[#78847F]">
+                                Métadonnées
+                              </h4>
+                              {renderAuditMetadata(log.metadata)}
+                            </div>
+                          </div>
                         )}
                       </div>
-                      <span className="text-xs text-[#78847F]">
-                        {log.actorRole} · {new Date(log.createdAt).toLocaleString('fr-FR')}
-                      </span>
-                    </div>
-                  ))}
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {auditPagination && (
+              <div className="flex flex-col gap-3 rounded-2xl border border-[#0B2C25]/10 bg-white px-4 py-3 text-xs font-medium sm:flex-row sm:items-center sm:justify-between">
+                <span className="text-[#78847F]">
+                  Page {auditPage} / {auditPagination.totalPages} ·{' '}
+                  {auditPagination.total} entrée(s) · {auditPagination.limit} par page
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => changeAuditPage(auditPage - 1)}
+                    disabled={auditPage <= 1 || auditState.loading}
+                    className="px-3 py-1.5 rounded-xl border border-[#0B2C25]/20 font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    Précédent
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => changeAuditPage(auditPage + 1)}
+                    disabled={auditPage >= auditPagination.totalPages || auditState.loading}
+                    className="px-3 py-1.5 rounded-xl border border-[#0B2C25]/20 font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    Suivant
+                  </button>
                 </div>
               </div>
             )}
