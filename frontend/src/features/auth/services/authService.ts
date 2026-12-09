@@ -2,7 +2,9 @@
  * Service d'authentification Telegram et gestion des tokens (MS1)
  *
  * Sécurité des tokens :
- * - Access Token conservé STRICTEMENT en mémoire (variable de module).
+ * - Access Token conservé en mémoire et copié dans `localStorage`
+ *   (`forsa_access_token`) pour que les guards inter-features (MS4) puissent
+ *   restaurer la session après un rechargement.
  * - Refresh Token stocké dans le localStorage (avec fallback / persistance de session).
  *   NOTE PROD : Pour un niveau de sécurité optimal contre XSS, il est recommandé
  *   de configurer le backend pour stocker le Refresh Token dans un cookie httpOnly + SameSite=Strict.
@@ -70,10 +72,31 @@ export interface TelegramVerifyResponse {
 let inMemoryAccessToken: string | null = null;
 let refreshPromise: Promise<string | null> | null = null;
 
+// Clé lue par les guards inter-features (MS4 `RequireRole`, `adminAuth`).
+// L'access token reste aussi en mémoire pour les appels API de la session courante.
+export const ACCESS_TOKEN_STORAGE_KEY = 'forsa_access_token';
+
 export const getAccessToken = (): string | null => inMemoryAccessToken;
+
+export const getStoredAccessToken = (): string | null => {
+  try {
+    return localStorage.getItem(ACCESS_TOKEN_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+};
 
 export const setAccessToken = (token: string | null): void => {
   inMemoryAccessToken = token;
+  try {
+    if (token) {
+      localStorage.setItem(ACCESS_TOKEN_STORAGE_KEY, token);
+    } else {
+      localStorage.removeItem(ACCESS_TOKEN_STORAGE_KEY);
+    }
+  } catch (e) {
+    console.error('Erreur stockage access token:', e);
+  }
 };
 
 export const getStoredRefreshToken = (): string | null => {
@@ -201,9 +224,11 @@ export async function refreshAuthSession(): Promise<string | null> {
 /**
  * Restaure la session au démarrage (F5 / nouvel onglet).
  *
- * L'access token vit uniquement en mémoire : après un rechargement il est
- * perdu. On utilise donc le refresh token persistant pour en obtenir un
- * nouveau, puis on recharge le profil réel depuis MS1.
+ * L'access token est conservé en mémoire pour la session courante et copié
+ * dans `localStorage` (`forsa_access_token`) pour les guards inter-features
+ * (MS4 `RequireRole`). Après un rechargement, on utilise le refresh token
+ * persistant pour obtenir un access token valide, puis on recharge le profil
+ * réel depuis MS1.
  */
 export async function restoreAuthSession(): Promise<AuthUser | null> {
   if (getAccessToken() && getStoredUser()) {

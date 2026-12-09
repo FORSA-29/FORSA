@@ -12,8 +12,8 @@
 | MS1 ne consomme que `merchant.suspended` | Faux sur la branche Django : MS1 consomme `merchant.approved/rejected/suspended/reactivated`, `user.suspended/reactivated` (+ alias), `reservation.picked_up`, `shop.rating_updated` | ✅ fait |
 | Le JWT ne contient pas `shopStatus` | Faux sur la branche Django : le JWT contient `shopStatus`, `roles[]`, `mode` et `role` actif | ✅ fait |
 | `/my-trust` doit exiger `CUSTOMER` plutôt qu’`ADMIN` | Oui. Le code `mse4` utilise déjà `RequireRole(['CUSTOMER'])` | ✅ déjà fait |
-| `RequireRole` ne restaure pas la session après refresh | Faux sur le code actuel : `RequireRole` lit `localStorage` via `getStoredToken()` et vérifie `exp` | ✅ déjà fait |
-| `LoginPage.tsx` est un stub | Confirmé : `onSubmit={(e) => e.preventDefault()}`, aucun appel à `/api/auth/login` | ⚠️ gap frontend |
+| `RequireRole` ne restaure pas la session après refresh | Le guard lit bien `localStorage` via `getStoredToken()`, mais l’access token n’y était pas persisté par MS1. **Corrigé** : `setAccessToken()` écrit `forsa_access_token` et le supprime au logout | ✅ corrigé |
+| `LoginPage.tsx` est un stub | Vrai sur `mse4` / `develop`. Faux sur `feature/ms1-accounts` : la page appelle déjà `POST /api/auth/login`, le mode Telegram et Google | ✅ côté MS1 Django |
 | `/merchant/reviews` ne vérifie que `MERCHANT` | Confirmé. Le JWT fournit maintenant `shopStatus`, mais le guard ne le teste pas encore | ⚠️ à faire côté MS4 |
 | MS1 ne doit plus publier les événements de modération | Confirmé : MS1 ne publie plus `merchant.approved/rejected/suspended/reactivated` ni `user.*` | ✅ fait |
 | Les timestamps `decidedAt` / `suspendedAt` / `reactivatedAt` sont compatibles | Confirmé. MS1 utilise `suspendedAt` / `reactivatedAt` pour `user.*` ; `decidedAt` n’est pas requis pour `merchant.*` | ✅ compatible |
@@ -97,10 +97,12 @@ OK
 
 ## 4. Points restants (hors MS1)
 
-1. **Frontend — `LoginPage.tsx`** : toujours un stub. Il doit appeler
-   `POST /api/auth/login`, stocker `accessToken` (clé `accessToken`,
-   `forsa_access_token` ou `token`) puis rediriger. Sans cela, le guard ne peut
-   pas restaurer de session puisqu’aucun token n’est stocké.
+1. **Frontend — `LoginPage.tsx`** : sur `mse4` / `develop`, c’est encore un
+   stub. Sur `feature/ms1-accounts`, la page est déjà complète et appelle
+   `POST /api/auth/login`, Telegram et Google. Le correctif de persistance de
+   l’access token est appliqué dans `frontend/src/features/auth/services/authService.ts` :
+   `setAccessToken()` écrit `forsa_access_token` dans `localStorage` et le
+   supprime au logout. Tests frontend : **53/53 OK**, build OK.
 2. **MS4 — `/merchant/reviews`** : le guard ne vérifie que `MERCHANT`. Le JWT
    contient désormais `shopStatus`, donc on peut ajouter
    `shopStatus === 'APPROVED'`. Idéalement, l’API MS4 doit aussi le vérifier
@@ -138,10 +140,13 @@ OK
 >    Node token on `mse4` indeed lacks it.
 > 4. **`/my-trust`** — yes, it should require `CUSTOMER`; the current `mse4`
 >    `App.tsx` already uses `RequireRole(['CUSTOMER'])`. No change needed.
-> 5. **`RequireRole` refresh** — the current guard reads `localStorage` via
->    `getStoredToken()` and restores the session after refresh. The real
->    blocker is `LoginPage.tsx`, which is still a UI stub and never calls
->    `/api/auth/login` or stores a token.
+> 5. **`RequireRole` refresh** — you were right: the guard reads
+>    `localStorage`, but MS1 did not persist the access token there, so a
+>    refresh could not restore the MS4 guard. Fixed on `feature/ms1-accounts`:
+>    `setAccessToken()` now writes `forsa_access_token` to `localStorage` and
+>    removes it on logout (frontend tests 53/53, build OK). `LoginPage.tsx` is
+>    already a real implementation on `feature/ms1-accounts`; the stub is only
+>    on `mse4`/`develop` and will be replaced by the merge.
 > 6. **`/merchant/reviews`** — confirmed, it only checks `MERCHANT`. Now that
 >    the JWT contains `shopStatus`, the guard can also require
 >    `shopStatus === 'APPROVED'`; ideally MS4 should enforce it server-side
