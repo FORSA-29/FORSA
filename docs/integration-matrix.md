@@ -107,3 +107,27 @@ Légende : ✅ branché et testé · ⚠️ partiel · ❌ absent.
 - `GET /api/auth/public-key` : PEM par défaut, JSON avec `Accept: application/json`.
 - `user.suspended` → compte `SUSPENDED` ; `user.reactivated` → compte `ACTIVE`.
 - 14/14 tests Django OK.
+
+## 7. Revue MS4 et ordre de merge (2026-12-09)
+
+Audit de `origin/mse4` (`ef0a5d7`) : voir
+`docs/review-ms4-mse4-2026-12-09.md`.
+
+- MS4 -> MS1 : `merchant.approved`, `merchant.rejected`,
+  `merchant.suspended`, `merchant.reactivated`, `user.suspended`,
+  `user.reactivated`, `shop.rating_updated` : payloads compatibles, MS1 les
+  consomme tous.
+- MS1 -> MS4 : `shop.created`, `merchant.submitted`,
+  `shop.documents_uploaded` : MS4 les consomme sur `q.ms4-trust.merchants`.
+- HTTP : documents admin MS4 -> MS1 OK (JWT admin relaye, MS1 exige `ADMIN`) ;
+  public-key JSON OK ; JWT MS1 avec `role` actif et `shopStatus` OK.
+- MS4 : `/merchant/reviews` ne teste pas encore `shopStatus === 'APPROVED'` ;
+  `LoginPage.tsx` reste un stub sur `mse4` et sera remplace par la branche MS1.
+
+**Ordre recommande : MS1, puis MS4, puis MS3, puis MS5.**
+
+Attention : `feature/ms1-accounts` (commit `4abff92`) supprime 20 fichiers
+frontend MS2/MS4/MS5 et reecrit `App.tsx` avec les seules routes MS1. Un merge
+direct dans `develop` supprimerait les pages MS2 deja presentes. Il faut
+d'abord restaurer ces fichiers (ou resoudre les suppressions dans une branche
+`integration/ms1-ms4`), puis merger MS4 par-dessus.
