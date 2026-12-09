@@ -220,4 +220,3 @@ CREATE INDEX "reviews_customerId_idx" ON "reviews"("customerId");
 
 -- CreateIndex
 CREATE INDEX "eligible_reservations_customerId_shopId_pickedUp_idx" ON "eligible_reservations"("customerId", "shopId", "pickedUp");
-
