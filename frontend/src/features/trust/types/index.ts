@@ -101,9 +101,17 @@ export interface ReportItem {
   photoUrl?: string | null;
   status: ReportStatus;
   resolutionNote?: string | null;
+  resolvedAt?: string | null;
   distinctReportsCount: number;
   suspensionThreshold: number;
   createdAt: string;
+}
+
+export interface PaginationMeta {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
 }
 
 export interface DateCheckItem {

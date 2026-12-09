@@ -25,12 +25,78 @@ import {
   ManagedUserItem,
   MerchantDetailsData,
   MerchantDossier,
+  PaginationMeta,
   ReportItem,
   ReviewItem,
   ShopDocumentItem,
 } from '../types';
 
 type AdminTab = 'merchants' | 'offers' | 'users' | 'reports' | 'reviews' | 'ocr' | 'logs';
+
+type ReportStatusFilter = 'all' | 'OPEN' | 'RESOLVED' | 'DISMISSED' | 'ARCHIVED';
+
+const REPORT_PAGE_SIZE = 20;
+
+const REPORT_STATUS_FILTERS: Array<{ id: ReportStatusFilter; label: string }> = [
+  { id: 'all', label: 'Tous' },
+  { id: 'OPEN', label: 'OPEN' },
+  { id: 'RESOLVED', label: 'RESOLVED' },
+  { id: 'DISMISSED', label: 'DISMISSED' },
+  { id: 'ARCHIVED', label: 'ARCHIVED' },
+];
+
+type ReportEvidenceState =
+  | { status: 'loading' }
+  | { status: 'error'; message: string }
+  | { status: 'loaded'; url: string };
+
+type ReportDecision = {
+  report: ReportItem;
+  status: 'RESOLVED' | 'DISMISSED';
+};
+
+type ActionConfirmation = {
+  key: string;
+  title: string;
+  description: React.ReactNode;
+  confirmLabel: string;
+  tone: 'primary' | 'danger';
+  onConfirm: () => void;
+};
+
+const actionKeys = {
+  merchantApprove: (shopId: string) => `merchant-approve:${shopId}`,
+  merchantReject: (shopId: string) => `merchant-reject:${shopId}`,
+  merchantSuspend: (shopId: string) => `merchant-suspend:${shopId}`,
+  userSuspend: (targetId: string) => `user-suspend:${targetId}`,
+  reportResolve: (reportId: string) => `report-resolve:${reportId}`,
+  reportDismiss: (reportId: string) => `report-dismiss:${reportId}`,
+  reviewDelete: (reviewId: string) => `review-delete:${reviewId}`,
+  offerApprove: (offerId: string) => `offer-approve:${offerId}`,
+  offerReject: (offerId: string) => `offer-reject:${offerId}`,
+  ocrApprove: (checkId: string) => `ocr-approve:${checkId}`,
+  ocrReject: (checkId: string) => `ocr-reject:${checkId}`,
+};
+
+const actionGroups = {
+  merchantDecision: (shopId: string) => `merchant-decision:${shopId}`,
+  reportDecision: (reportId: string) => `report-decision:${reportId}`,
+  offerDecision: (offerId: string) => `offer-decision:${offerId}`,
+  ocrDecision: (checkId: string) => `ocr-decision:${checkId}`,
+};
+
+const isMerchantSuspended = (merchant: MerchantDossier) =>
+  Boolean(merchant.suspendedAt || merchant.status === 'SUSPENDED');
+
+const FOCUSABLE_SELECTOR =
+  'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+const getFocusableElements = (container: HTMLElement | null): HTMLElement[] =>
+  container
+    ? Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
+        (element) => element.getAttribute('aria-hidden') !== 'true'
+      )
+    : [];
 
 type SectionLoadState = {
   loading: boolean;
@@ -95,12 +161,21 @@ export const AdminDashboardPage: React.FC = () => {
   const [offers, setOffers] = useState<DateCheckItem[]>([]);
   const [users, setUsers] = useState<ManagedUserItem[]>([]);
   const [reports, setReports] = useState<ReportItem[]>([]);
+  const [reportStatusFilter, setReportStatusFilter] =
+    useState<ReportStatusFilter>('all');
+  const [reportPage, setReportPage] = useState(1);
+  const [reportPagination, setReportPagination] = useState<PaginationMeta | null>(null);
+  const [reportEvidence, setReportEvidence] = useState<
+    Record<string, ReportEvidenceState>
+  >({});
   const [adminReviews, setAdminReviews] = useState<ReviewItem[]>([]);
   const [dateChecks, setDateChecks] = useState<DateCheckItem[]>([]);
   const [sectionState, setSectionState] =
     useState<Record<AdminTab, SectionLoadState>>(INITIAL_SECTION_STATE);
   const [actionMsg, setActionMsg] = useState<string | null>(null);
   const [actionErr, setActionErr] = useState<string | null>(null);
+  const [pendingActions, setPendingActions] = useState<Record<string, boolean>>({});
+  const [confirmation, setConfirmation] = useState<ActionConfirmation | null>(null);
 
   const [docModalShop, setDocModalShop] = useState<MerchantDossier | null>(null);
   const [shopDocs, setShopDocs] = useState<ShopDocumentItem[]>([]);
@@ -112,9 +187,29 @@ export const AdminDashboardPage: React.FC = () => {
   const [detailError, setDetailError] = useState<string | null>(null);
   const [rejectShop, setRejectShop] = useState<MerchantDossier | null>(null);
   const [rejectReason, setRejectReason] = useState('');
+  const [rejectError, setRejectError] = useState<string | null>(null);
+  const [reportDecision, setReportDecision] = useState<ReportDecision | null>(null);
+  const [reportResolutionNote, setReportResolutionNote] = useState('');
+  const [reportDecisionError, setReportDecisionError] = useState<string | null>(null);
 
   const sectionRequestIds = useRef<Record<AdminTab, number>>(INITIAL_REQUEST_IDS);
   const merchantFilterRef = useRef(merchantFilter);
+  const reportStatusFilterRef = useRef<ReportStatusFilter>('all');
+  const reportPageRef = useRef(1);
+  const pendingActionsRef = useRef<Record<string, boolean>>({});
+  const pendingGroupsRef = useRef<Record<string, boolean>>({});
+  const successTimeoutRef = useRef<number | null>(null);
+  const confirmationDialogRef = useRef<HTMLDivElement | null>(null);
+  const confirmationCancelRef = useRef<HTMLButtonElement | null>(null);
+  const confirmationTriggerRef = useRef<HTMLElement | null>(null);
+  const rejectDialogRef = useRef<HTMLFormElement | null>(null);
+  const rejectTextareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const rejectTriggerRef = useRef<HTMLElement | null>(null);
+  const reportDialogRef = useRef<HTMLFormElement | null>(null);
+  const reportNoteRef = useRef<HTMLTextAreaElement | null>(null);
+  const reportTriggerRef = useRef<HTMLElement | null>(null);
+  const evidenceUrlsRef = useRef<Map<string, string>>(new Map());
+  const evidenceInFlightRef = useRef<Record<string, boolean>>({});
 
   const startSectionLoading = (section: AdminTab) => {
     setSectionState((prev) => ({
@@ -192,14 +287,28 @@ export const AdminDashboardPage: React.FC = () => {
       (data) => setUsers(data.users)
     );
 
-  const loadReports = () =>
+  const loadReports = (
+    status: ReportStatusFilter = reportStatusFilterRef.current,
+    page: number = reportPageRef.current
+  ) =>
     runSectionRequest(
       sectionRequestIds,
       sectionRequestHooks,
       'reports',
       'Impossible de charger les signalements.',
-      () => TrustApi.listAdminReports('all'),
-      (data) => setReports(data.reports)
+      () => TrustApi.listAdminReports({ status, page, limit: REPORT_PAGE_SIZE }),
+      (data) => {
+        if (page > data.pagination.totalPages) {
+          const lastPage = data.pagination.totalPages;
+          reportPageRef.current = lastPage;
+          setReportPage(lastPage);
+          void loadReports(status, lastPage);
+          return;
+        }
+        setReports(data.reports);
+        setReportPagination(data.pagination);
+        setReportPage(data.pagination.page);
+      }
     );
 
   const loadReviews = () =>
@@ -234,6 +343,23 @@ export const AdminDashboardPage: React.FC = () => {
     ]);
   };
 
+  const changeReportStatusFilter = (next: ReportStatusFilter) => {
+    if (reportStatusFilterRef.current === next) return;
+    reportStatusFilterRef.current = next;
+    reportPageRef.current = 1;
+    setReportStatusFilter(next);
+    setReportPage(1);
+    void loadReports(next, 1);
+  };
+
+  const changeReportPage = (next: number) => {
+    const page = Math.max(1, next);
+    if (reportPageRef.current === page) return;
+    reportPageRef.current = page;
+    setReportPage(page);
+    void loadReports(reportStatusFilterRef.current, page);
+  };
+
   useEffect(() => {
     void loadAll();
   }, []);
@@ -260,10 +386,280 @@ export const AdminDashboardPage: React.FC = () => {
     );
   };
 
+  const isActionPending = (key: string) => Boolean(pendingActions[key]);
+
+  const isMerchantDecisionPending = (shopId: string) =>
+    isActionPending(actionKeys.merchantApprove(shopId)) ||
+    isActionPending(actionKeys.merchantReject(shopId));
+
+  const isReportDecisionPending = (reportId: string) =>
+    isActionPending(actionKeys.reportResolve(reportId)) ||
+    isActionPending(actionKeys.reportDismiss(reportId));
+
+  const isOfferDecisionPending = (offerId: string) =>
+    isActionPending(actionKeys.offerApprove(offerId)) ||
+    isActionPending(actionKeys.offerReject(offerId));
+
+  const isOcrDecisionPending = (checkId: string) =>
+    isActionPending(actionKeys.ocrApprove(checkId)) ||
+    isActionPending(actionKeys.ocrReject(checkId));
+
+  const clearSuccessTimeout = () => {
+    if (successTimeoutRef.current !== null) {
+      window.clearTimeout(successTimeoutRef.current);
+      successTimeoutRef.current = null;
+    }
+  };
+
   const notify = (msg: string) => {
+    clearSuccessTimeout();
     setActionErr(null);
     setActionMsg(msg);
-    setTimeout(() => setActionMsg(null), 4000);
+    successTimeoutRef.current = window.setTimeout(() => {
+      setActionMsg(null);
+      successTimeoutRef.current = null;
+    }, 4000);
+  };
+
+  const showActionError = (message: string) => {
+    clearSuccessTimeout();
+    setActionMsg(null);
+    setActionErr(message);
+  };
+
+  const beginAction = (key: string, groupKey: string = key) => {
+    if (pendingActionsRef.current[key] || pendingGroupsRef.current[groupKey]) {
+      return false;
+    }
+
+    pendingActionsRef.current[key] = true;
+    pendingGroupsRef.current[groupKey] = true;
+    clearSuccessTimeout();
+    setActionMsg(null);
+    setActionErr(null);
+    setPendingActions((prev) => ({ ...prev, [key]: true }));
+    return true;
+  };
+
+  const finishAction = (key: string, groupKey: string = key) => {
+    delete pendingActionsRef.current[key];
+    delete pendingGroupsRef.current[groupKey];
+    setPendingActions((prev) => {
+      if (!prev[key]) return prev;
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+  };
+
+  useEffect(() => {
+    return () => {
+      if (successTimeoutRef.current !== null) {
+        window.clearTimeout(successTimeoutRef.current);
+      }
+    };
+  }, []);
+
+  const restoreFocus = (element: HTMLElement | null): boolean => {
+    if (!element || !element.isConnected) return false;
+    if (element.hasAttribute('disabled')) return false;
+    element.focus();
+    return document.activeElement === element;
+  };
+
+  const handleDialogKeyDown = (
+    event: React.KeyboardEvent<HTMLElement>,
+    container: HTMLElement | null,
+    onEscape: () => void
+  ) => {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      onEscape();
+      return;
+    }
+
+    if (event.key !== 'Tab' || !container) return;
+
+    const focusable = getFocusableElements(container);
+    if (focusable.length === 0) {
+      event.preventDefault();
+      container.focus();
+      return;
+    }
+
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  };
+
+  const rejectPending = rejectShop
+    ? isActionPending(actionKeys.merchantReject(rejectShop.shopId))
+    : false;
+
+  const confirmationPending = confirmation
+    ? isActionPending(confirmation.key)
+    : false;
+
+  const reportDecisionPending = reportDecision
+    ? isReportDecisionPending(reportDecision.report.id)
+    : false;
+
+  useEffect(() => {
+    if (!confirmation) return;
+    confirmationCancelRef.current?.focus();
+  }, [confirmation]);
+
+  useEffect(() => {
+    if (!rejectShop) return;
+    rejectTextareaRef.current?.focus();
+  }, [rejectShop]);
+
+  useEffect(() => {
+    if (!rejectShop || !rejectPending) return;
+    rejectDialogRef.current?.focus();
+  }, [rejectPending, rejectShop]);
+
+  useEffect(() => {
+    if (!confirmation || !confirmationPending) return;
+    confirmationDialogRef.current?.focus();
+  }, [confirmation, confirmationPending]);
+
+  useEffect(() => {
+    if (!rejectShop || !rejectError || rejectPending) return;
+    rejectTextareaRef.current?.focus();
+  }, [rejectError, rejectPending, rejectShop]);
+
+  useEffect(() => {
+    if (!reportDecision) return;
+    reportNoteRef.current?.focus();
+  }, [reportDecision]);
+
+  useEffect(() => {
+    if (!reportDecision || !reportDecisionPending) return;
+    reportDialogRef.current?.focus();
+  }, [reportDecision, reportDecisionPending]);
+
+  useEffect(() => {
+    if (!reportDecision || !reportDecisionError || reportDecisionPending) return;
+    reportNoteRef.current?.focus();
+  }, [reportDecision, reportDecisionError, reportDecisionPending]);
+
+  useEffect(() => {
+    const urls = evidenceUrlsRef.current;
+    return () => {
+      urls.forEach((url) => URL.revokeObjectURL(url));
+      urls.clear();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (confirmation || rejectShop || reportDecision) return;
+
+    const trigger =
+      confirmationTriggerRef.current ??
+      rejectTriggerRef.current ??
+      reportTriggerRef.current;
+    if (!trigger) return;
+
+    if (!trigger.isConnected) {
+      confirmationTriggerRef.current = null;
+      rejectTriggerRef.current = null;
+      reportTriggerRef.current = null;
+      return;
+    }
+
+    if (!restoreFocus(trigger)) return;
+
+    confirmationTriggerRef.current = null;
+    rejectTriggerRef.current = null;
+    reportTriggerRef.current = null;
+  }, [confirmation, pendingActions, rejectShop, reportDecision]);
+
+  const requestConfirmation = (
+    next: ActionConfirmation,
+    trigger: HTMLElement | null = null
+  ) => {
+    if (!confirmation) {
+      confirmationTriggerRef.current =
+        trigger ??
+        (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+    }
+    setConfirmation(next);
+  };
+
+  const closeConfirmation = () => {
+    if (!confirmation) return;
+    if (pendingActionsRef.current[confirmation.key]) return;
+
+    const trigger = confirmationTriggerRef.current;
+    setConfirmation(null);
+    restoreFocus(trigger);
+  };
+
+  const confirmAction = () => {
+    if (!confirmation) return;
+    if (pendingActionsRef.current[confirmation.key]) return;
+
+    const action = confirmation.onConfirm;
+    closeConfirmation();
+    action();
+  };
+
+  const openRejectModal = (
+    merchant: MerchantDossier,
+    trigger: HTMLElement | null = null
+  ) => {
+    if (!rejectShop) {
+      rejectTriggerRef.current =
+        trigger ??
+        (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+    }
+    setRejectError(null);
+    setRejectShop(merchant);
+  };
+
+  const closeRejectModal = (force = false) => {
+    if (!rejectShop) return;
+    if (!force && rejectPending) return;
+
+    const trigger = rejectTriggerRef.current;
+    setRejectShop(null);
+    setRejectReason('');
+    setRejectError(null);
+    restoreFocus(trigger);
+  };
+
+  const openReportDecision = (
+    report: ReportItem,
+    status: 'RESOLVED' | 'DISMISSED',
+    trigger: HTMLElement | null = null
+  ) => {
+    if (!reportDecision) {
+      reportTriggerRef.current =
+        trigger ??
+        (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+    }
+    setReportDecisionError(null);
+    setReportResolutionNote('');
+    setReportDecision({ report, status });
+  };
+
+  const closeReportDecision = (force = false) => {
+    if (!reportDecision) return;
+    if (!force && reportDecisionPending) return;
+
+    const trigger = reportTriggerRef.current;
+    setReportDecision(null);
+    setReportResolutionNote('');
+    setReportDecisionError(null);
+    restoreFocus(trigger);
   };
 
   const handleOpenDocs = async (merchant: MerchantDossier) => {
@@ -306,6 +702,36 @@ export const AdminDashboardPage: React.FC = () => {
     }
   };
 
+  const handleLoadReportEvidence = async (report: ReportItem) => {
+    if (!report.photoUrl) return;
+    if (evidenceInFlightRef.current[report.id]) return;
+
+    evidenceInFlightRef.current[report.id] = true;
+    setReportEvidence((prev) => ({ ...prev, [report.id]: { status: 'loading' } }));
+
+    try {
+      const blob = await TrustApi.getReportEvidence(report.photoUrl);
+      const url = URL.createObjectURL(blob);
+      const previous = evidenceUrlsRef.current.get(report.id);
+      if (previous) URL.revokeObjectURL(previous);
+      evidenceUrlsRef.current.set(report.id, url);
+      setReportEvidence((prev) => ({
+        ...prev,
+        [report.id]: { status: 'loaded', url },
+      }));
+    } catch (err: any) {
+      setReportEvidence((prev) => ({
+        ...prev,
+        [report.id]: {
+          status: 'error',
+          message: err?.message || 'Impossible de charger la preuve.',
+        },
+      }));
+    } finally {
+      evidenceInFlightRef.current[report.id] = false;
+    }
+  };
+
   const handleOpenDetails = async (shopId: string) => {
     setDetailModalData(null);
     setDetailError(null);
@@ -321,30 +747,55 @@ export const AdminDashboardPage: React.FC = () => {
   };
 
   const handleApproveMerchant = async (shopId: string) => {
+    const key = actionKeys.merchantApprove(shopId);
+    const groupKey = actionGroups.merchantDecision(shopId);
+    if (!beginAction(key, groupKey)) return;
+
     try {
       await TrustApi.approveMerchant(shopId);
       notify('Commerçant approuvé et événement merchant.approved publié.');
-      await loadAll();
+      void loadAll();
     } catch (err: any) {
-      setActionErr(err?.message || 'Erreur lors de l’approbation.');
+      showActionError(err?.message || 'Erreur lors de l’approbation.');
+    } finally {
+      finishAction(key, groupKey);
     }
   };
 
   const handleRejectMerchant = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!rejectShop) return;
+
+    const key = actionKeys.merchantReject(rejectShop.shopId);
+    const groupKey = actionGroups.merchantDecision(rejectShop.shopId);
+    if (!beginAction(key, groupKey)) return;
+
+    setRejectError(null);
+
     try {
       await TrustApi.rejectMerchant(rejectShop.shopId, rejectReason);
-      setRejectShop(null);
-      setRejectReason('');
+      closeRejectModal(true);
       notify('Dossier commerçant rejeté.');
-      await loadAll();
+      void loadAll();
     } catch (err: any) {
-      setActionErr(err?.message || 'Erreur lors du rejet.');
+      setRejectError(err?.message || 'Erreur lors du rejet.');
+    } finally {
+      finishAction(key, groupKey);
     }
   };
 
-  const handleSuspendOrReactivate = async (targetId: string, currentlySuspended: boolean, label: string) => {
+  const handleSuspendOrReactivate = async (
+    targetId: string,
+    currentlySuspended: boolean,
+    label: string,
+    scope: 'merchant' | 'user'
+  ) => {
+    const key =
+      scope === 'merchant'
+        ? actionKeys.merchantSuspend(targetId)
+        : actionKeys.userSuspend(targetId);
+    if (!beginAction(key)) return;
+
     try {
       if (currentlySuspended) {
         await TrustApi.reactivateAccount(targetId);
@@ -353,13 +804,22 @@ export const AdminDashboardPage: React.FC = () => {
         await TrustApi.suspendAccount(targetId, 'ADMIN_MANUAL_SUSPENSION');
         notify(`"${label}" suspendu.`);
       }
-      await loadAll();
+      void loadAll();
     } catch (err: any) {
-      setActionErr(err?.message || 'Action impossible.');
+      showActionError(err?.message || 'Action impossible.');
+    } finally {
+      finishAction(key);
     }
   };
 
   const handleModerateOffer = async (offerId: string, action: 'APPROVE' | 'REJECT') => {
+    const key =
+      action === 'APPROVE'
+        ? actionKeys.offerApprove(offerId)
+        : actionKeys.offerReject(offerId);
+    const groupKey = actionGroups.offerDecision(offerId);
+    if (!beginAction(key, groupKey)) return;
+
     try {
       await TrustApi.moderateOffer(
         offerId,
@@ -367,32 +827,59 @@ export const AdminDashboardPage: React.FC = () => {
         action === 'REJECT' ? 'Offre retirée par la modération.' : 'Offre approuvée.'
       );
       notify(action === 'APPROVE' ? 'Offre approuvée.' : 'Offre refusée.');
-      await loadAll();
+      void loadAll();
     } catch (err: any) {
-      setActionErr(err?.message || 'Action impossible sur cette offre.');
+      showActionError(err?.message || 'Action impossible sur cette offre.');
+    } finally {
+      finishAction(key, groupKey);
     }
   };
 
-  const handleResolveReport = async (
-    reportId: string,
-    status: 'RESOLVED' | 'DISMISSED'
-  ) => {
+  const handleResolveReport = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!reportDecision) return;
+
+    const { report, status } = reportDecision;
+    const key =
+      status === 'RESOLVED'
+        ? actionKeys.reportResolve(report.id)
+        : actionKeys.reportDismiss(report.id);
+    const groupKey = actionGroups.reportDecision(report.id);
+    if (!beginAction(key, groupKey)) return;
+
+    setReportDecisionError(null);
+
     try {
-      await TrustApi.resolveReport(reportId, status);
-      notify(`Signalement marqué comme ${status}.`);
-      await loadAll();
+      const note = reportResolutionNote.trim();
+      await TrustApi.resolveReport(report.id, status, note || undefined);
+      closeReportDecision(true);
+      notify(
+        status === 'RESOLVED'
+          ? 'Signalement marqué comme résolu.'
+          : 'Signalement classé sans suite.'
+      );
+      void loadAll();
     } catch (err: any) {
-      setActionErr(err?.message || 'Erreur lors du traitement du signalement.');
+      setReportDecisionError(
+        err?.message || 'Erreur lors du traitement du signalement.'
+      );
+    } finally {
+      finishAction(key, groupKey);
     }
   };
 
   const handleDeleteReview = async (reviewId: string) => {
+    const key = actionKeys.reviewDelete(reviewId);
+    if (!beginAction(key)) return;
+
     try {
       await TrustApi.deleteAdminReview(reviewId, 'Avis supprimé par la modération.');
       notify('Avis modéré et note moyenne recalculée.');
-      await loadAll();
+      void loadAll();
     } catch (err: any) {
-      setActionErr(err?.message || 'Impossible de supprimer cet avis.');
+      showActionError(err?.message || 'Impossible de supprimer cet avis.');
+    } finally {
+      finishAction(key);
     }
   };
 
@@ -400,6 +887,13 @@ export const AdminDashboardPage: React.FC = () => {
     checkId: string,
     decision: 'APPROVE' | 'REJECT'
   ) => {
+    const key =
+      decision === 'APPROVE'
+        ? actionKeys.ocrApprove(checkId)
+        : actionKeys.ocrReject(checkId);
+    const groupKey = actionGroups.ocrDecision(checkId);
+    if (!beginAction(key, groupKey)) return;
+
     try {
       await TrustApi.decideDateCheck(
         checkId,
@@ -413,9 +907,11 @@ export const AdminDashboardPage: React.FC = () => {
           ? 'Date validée (offer.date_verified publié).'
           : 'Offre refusée (offer.date_verified.rejected publié).'
       );
-      await loadAll();
+      void loadAll();
     } catch (err: any) {
-      setActionErr(err?.message || 'Erreur lors de la décision OCR.');
+      showActionError(err?.message || 'Erreur lors de la décision OCR.');
+    } finally {
+      finishAction(key, groupKey);
     }
   };
 
@@ -510,12 +1006,20 @@ export const AdminDashboardPage: React.FC = () => {
         </section>
 
         {actionMsg && (
-          <div className="rounded-2xl bg-emerald-50 border border-[#17664E]/30 px-4 py-3 text-sm font-medium text-[#17664E]">
+          <div
+            role="status"
+            aria-live="polite"
+            className="rounded-2xl bg-emerald-50 border border-[#17664E]/30 px-4 py-3 text-sm font-medium text-[#17664E]"
+          >
             {actionMsg}
           </div>
         )}
         {actionErr && (
-          <div className="rounded-2xl bg-red-50 border border-red-200 px-4 py-3 text-sm font-medium text-red-700">
+          <div
+            role="alert"
+            aria-live="assertive"
+            className="rounded-2xl bg-red-50 border border-red-200 px-4 py-3 text-sm font-medium text-red-700"
+          >
             {actionErr}
           </div>
         )}
@@ -524,7 +1028,7 @@ export const AdminDashboardPage: React.FC = () => {
             { id: 'merchants', label: 'Commerçants', icon: <Store className="w-4 h-4" /> },
             { id: 'offers', label: 'Modération Offres', icon: <PackageCheck className="w-4 h-4" /> },
             { id: 'users', label: 'Utilisateurs', icon: <Users className="w-4 h-4" /> },
-            { id: 'reports', label: 'Signalements (5/5)', icon: <ShieldAlert className="w-4 h-4" /> },
+            { id: 'reports', label: 'Signalements', icon: <ShieldAlert className="w-4 h-4" /> },
             { id: 'reviews', label: 'Modération Avis', icon: <MessageSquareWarning className="w-4 h-4" /> },
             { id: 'ocr', label: 'File OCR', icon: <ScanText className="w-4 h-4" /> },
             { id: 'logs', label: 'Journal d’Audit', icon: <History className="w-4 h-4" /> },
@@ -638,19 +1142,43 @@ export const AdminDashboardPage: React.FC = () => {
                         <>
                           <button
                             type="button"
-                            onClick={() => void handleApproveMerchant(m.shopId)}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#17664E] text-white text-xs font-semibold hover:opacity-90"
+                            onClick={(event) =>
+                              requestConfirmation(
+                                {
+                                  key: actionKeys.merchantApprove(m.shopId),
+                                  title: 'Approuver ce commerçant ?',
+                                  description: (
+                                    <>
+                                      Le dossier de <strong>{m.shopName}</strong> sera approuvé.
+                                    </>
+                                  ),
+                                  confirmLabel: 'Approuver',
+                                  tone: 'primary',
+                                  onConfirm: () => void handleApproveMerchant(m.shopId),
+                                },
+                                event.currentTarget
+                              )
+                            }
+                            disabled={isMerchantDecisionPending(m.shopId)}
+                            aria-busy={isActionPending(actionKeys.merchantApprove(m.shopId))}
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#17664E] text-white text-xs font-semibold hover:opacity-90 disabled:opacity-60 disabled:cursor-not-allowed"
                           >
                             <CheckCircle2 className="w-3.5 h-3.5" />
-                            Approuver
+                            {isActionPending(actionKeys.merchantApprove(m.shopId))
+                              ? 'Approbation…'
+                              : 'Approuver'}
                           </button>
                           <button
                             type="button"
-                            onClick={() => setRejectShop(m)}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-red-600 text-white text-xs font-semibold hover:bg-red-700"
+                            onClick={(event) => openRejectModal(m, event.currentTarget)}
+                            disabled={isMerchantDecisionPending(m.shopId)}
+                            aria-busy={isActionPending(actionKeys.merchantReject(m.shopId))}
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-red-600 text-white text-xs font-semibold hover:bg-red-700 disabled:opacity-60 disabled:cursor-not-allowed"
                           >
                             <XCircle className="w-3.5 h-3.5" />
-                            Rejeter
+                            {isActionPending(actionKeys.merchantReject(m.shopId))
+                              ? 'Rejet…'
+                              : 'Rejeter'}
                           </button>
                         </>
                       )}
@@ -658,30 +1186,52 @@ export const AdminDashboardPage: React.FC = () => {
                       {(m.status === 'APPROVED' || m.suspendedAt || m.status === 'SUSPENDED') && (
                         <button
                           type="button"
-                          onClick={() =>
-                            void handleSuspendOrReactivate(
-                              m.shopId,
-                              Boolean(m.suspendedAt || m.status === 'SUSPENDED'),
-                              m.shopName
+                          onClick={(event) =>
+                            requestConfirmation(
+                              {
+                                key: actionKeys.merchantSuspend(m.shopId),
+                                title: isMerchantSuspended(m)
+                                  ? 'Réactiver ce commerçant ?'
+                                  : 'Suspendre ce commerçant ?',
+                                description: (
+                                  <>
+                                    Le statut de <strong>{m.shopName}</strong> sera{' '}
+                                    {isMerchantSuspended(m) ? 'réactivé.' : 'suspendu.'}
+                                  </>
+                                ),
+                                confirmLabel: isMerchantSuspended(m)
+                                  ? 'Réactiver'
+                                  : 'Suspendre',
+                                tone: isMerchantSuspended(m) ? 'primary' : 'danger',
+                                onConfirm: () =>
+                                  void handleSuspendOrReactivate(
+                                    m.shopId,
+                                    isMerchantSuspended(m),
+                                    m.shopName,
+                                    'merchant'
+                                  ),
+                              },
+                              event.currentTarget
                             )
                           }
-                          className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold ${
-                            m.suspendedAt || m.status === 'SUSPENDED'
+                          disabled={isActionPending(actionKeys.merchantSuspend(m.shopId))}
+                          aria-busy={isActionPending(actionKeys.merchantSuspend(m.shopId))}
+                          className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold disabled:opacity-60 disabled:cursor-not-allowed ${
+                            isMerchantSuspended(m)
                               ? 'bg-[#84B140] text-white'
                               : 'bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100'
                           }`}
                         >
-                          {m.suspendedAt || m.status === 'SUSPENDED' ? (
-                            <>
-                              <RotateCcw className="w-3.5 h-3.5" />
-                              Réactiver
-                            </>
+                          {isMerchantSuspended(m) ? (
+                            <RotateCcw className="w-3.5 h-3.5" />
                           ) : (
-                            <>
-                              <Ban className="w-3.5 h-3.5" />
-                              Suspendre
-                            </>
+                            <Ban className="w-3.5 h-3.5" />
                           )}
+                          {isActionPending(actionKeys.merchantSuspend(m.shopId))
+                            ? 'Traitement…'
+                            : isMerchantSuspended(m)
+                              ? 'Réactiver'
+                              : 'Suspendre'}
                         </button>
                       )}
                     </div>
@@ -730,17 +1280,59 @@ export const AdminDashboardPage: React.FC = () => {
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
-                        onClick={() => void handleModerateOffer(offer.offerId, 'APPROVE')}
-                        className="px-3.5 py-2 rounded-xl bg-[#17664E] text-white text-xs font-semibold"
+                        onClick={(event) =>
+                          requestConfirmation(
+                            {
+                              key: actionKeys.offerApprove(offer.offerId),
+                              title: 'Approuver cette offre ?',
+                              description: (
+                                <>
+                                  L’offre <strong>{offer.title || offer.offerId}</strong> sera
+                                  approuvée.
+                                </>
+                              ),
+                              confirmLabel: 'Approuver',
+                              tone: 'primary',
+                              onConfirm: () => void handleModerateOffer(offer.offerId, 'APPROVE'),
+                            },
+                            event.currentTarget
+                          )
+                        }
+                        disabled={isOfferDecisionPending(offer.offerId)}
+                        aria-busy={isActionPending(actionKeys.offerApprove(offer.offerId))}
+                        className="px-3.5 py-2 rounded-xl bg-[#17664E] text-white text-xs font-semibold disabled:opacity-60 disabled:cursor-not-allowed"
                       >
-                        Approuver
+                        {isActionPending(actionKeys.offerApprove(offer.offerId))
+                          ? 'Traitement…'
+                          : 'Approuver'}
                       </button>
                       <button
                         type="button"
-                        onClick={() => void handleModerateOffer(offer.offerId, 'REJECT')}
-                        className="px-3.5 py-2 rounded-xl bg-red-600 text-white text-xs font-semibold"
+                        onClick={(event) =>
+                          requestConfirmation(
+                            {
+                              key: actionKeys.offerReject(offer.offerId),
+                              title: 'Refuser cette offre ?',
+                              description: (
+                                <>
+                                  L’offre <strong>{offer.title || offer.offerId}</strong> sera
+                                  retirée par la modération.
+                                </>
+                              ),
+                              confirmLabel: 'Refuser',
+                              tone: 'danger',
+                              onConfirm: () => void handleModerateOffer(offer.offerId, 'REJECT'),
+                            },
+                            event.currentTarget
+                          )
+                        }
+                        disabled={isOfferDecisionPending(offer.offerId)}
+                        aria-busy={isActionPending(actionKeys.offerReject(offer.offerId))}
+                        className="px-3.5 py-2 rounded-xl bg-red-600 text-white text-xs font-semibold disabled:opacity-60 disabled:cursor-not-allowed"
                       >
-                        Refuser
+                        {isActionPending(actionKeys.offerReject(offer.offerId))
+                          ? 'Traitement…'
+                          : 'Refuser'}
                       </button>
                     </div>
                   </div>
@@ -767,6 +1359,8 @@ export const AdminDashboardPage: React.FC = () => {
               <div className="grid gap-3">
                 {users.map((u) => {
                   const isSuspended = u.status === 'SUSPENDED';
+                  const targetId = u.shopId || u.userId;
+                  const suspensionPending = isActionPending(actionKeys.userSuspend(targetId));
                   return (
                     <div
                       key={u.userId}
@@ -786,20 +1380,48 @@ export const AdminDashboardPage: React.FC = () => {
                       </div>
                       <button
                         type="button"
-                        onClick={() =>
-                          void handleSuspendOrReactivate(
-                            u.shopId || u.userId,
-                            isSuspended,
-                            u.name
+                        onClick={(event) =>
+                          requestConfirmation(
+                            {
+                              key: actionKeys.userSuspend(targetId),
+                              title: isSuspended
+                                ? 'Réactiver ce compte ?'
+                                : 'Suspendre ce compte ?',
+                              description: (
+                                <>
+                                  Le compte <strong>{u.name}</strong> ({u.role}) sera{' '}
+                                  {isSuspended ? 'réactivé' : 'suspendu'}. Cible effective :{' '}
+                                  <strong>{targetId}</strong>.
+                                </>
+                              ),
+                              confirmLabel: isSuspended
+                                ? 'Réactiver le compte'
+                                : 'Suspendre le compte',
+                              tone: isSuspended ? 'primary' : 'danger',
+                              onConfirm: () =>
+                                void handleSuspendOrReactivate(
+                                  targetId,
+                                  isSuspended,
+                                  u.name,
+                                  'user'
+                                ),
+                            },
+                            event.currentTarget
                           )
                         }
-                        className={`px-3.5 py-2 rounded-xl text-xs font-semibold ${
+                        disabled={suspensionPending}
+                        aria-busy={suspensionPending}
+                        className={`px-3.5 py-2 rounded-xl text-xs font-semibold disabled:opacity-60 disabled:cursor-not-allowed ${
                           isSuspended
                             ? 'bg-[#84B140] text-white'
                             : 'bg-rose-50 text-rose-700 border border-rose-200'
                         }`}
                       >
-                        {isSuspended ? 'Réactiver le compte' : 'Suspendre le compte'}
+                        {suspensionPending
+                          ? 'Traitement…'
+                          : isSuspended
+                            ? 'Réactiver le compte'
+                            : 'Suspendre le compte'}
                       </button>
                     </div>
                   );
@@ -812,15 +1434,34 @@ export const AdminDashboardPage: React.FC = () => {
         {/* TAB 4: REPORTS */}
         {activeTab === 'reports' && (
           <section className="space-y-4">
-            <h2 className="text-lg font-bold">
-              Signalements Clients & Suivi du Seuil Automatique (5/5)
-            </h2>
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+              <h2 className="text-lg font-bold">
+                Signalements Clients & Suivi du Seuil Automatique (
+                {dashboard?.kpis.suspensionThreshold ?? '—'})
+              </h2>
+              <div className="flex flex-wrap items-center gap-2">
+                {REPORT_STATUS_FILTERS.map((filter) => (
+                  <button
+                    key={filter.id}
+                    type="button"
+                    onClick={() => changeReportStatusFilter(filter.id)}
+                    className={`px-3 py-1.5 rounded-full text-xs font-semibold ${
+                      reportStatusFilter === filter.id
+                        ? 'bg-[#17664E] text-white'
+                        : 'bg-white border border-[#0B2C25]/15 text-[#0B2C25]/70'
+                    }`}
+                  >
+                    {filter.label}
+                  </button>
+                ))}
+              </div>
+            </div>
             {renderSectionFeedback(
               'reports',
               reports.length > 0,
               'Chargement des signalements…',
               <p className="text-sm text-[#78847F] bg-white rounded-2xl p-6 text-center">
-                Aucun signalement enregistré.
+                Aucun signalement pour ce filtre.
               </p>,
               <RetryButton onClick={() => void loadReports()} />
             )}
@@ -831,6 +1472,7 @@ export const AdminDashboardPage: React.FC = () => {
                     100,
                     Math.round((rep.distinctReportsCount / rep.suspensionThreshold) * 100)
                   );
+                  const evidence = reportEvidence[rep.id];
                   return (
                     <div
                       key={rep.id}
@@ -853,6 +1495,57 @@ export const AdminDashboardPage: React.FC = () => {
                       </div>
 
                       <p className="text-sm text-[#0B2C25]/85">{rep.description}</p>
+
+                      <div className="space-y-2">
+                        {rep.photoUrl ? (
+                          evidence?.status === 'loaded' ? (
+                            <img
+                              src={evidence.url}
+                              alt={`Preuve du signalement ${rep.id}`}
+                              className="max-h-64 w-auto max-w-full rounded-xl border border-[#0B2C25]/10 bg-black/5 object-contain"
+                            />
+                          ) : evidence?.status === 'loading' ? (
+                            <p role="status" className="text-xs text-[#78847F]">
+                              Chargement de la preuve…
+                            </p>
+                          ) : (
+                            <div className="flex flex-col items-start gap-2">
+                              <button
+                                type="button"
+                                onClick={() => void handleLoadReportEvidence(rep)}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#0B2C25]/20 text-xs font-semibold"
+                              >
+                                <Eye className="w-3.5 h-3.5" />
+                                Voir la preuve
+                              </button>
+                              {evidence?.status === 'error' && (
+                                <p role="alert" className="text-xs font-medium text-red-700">
+                                  {evidence.message}
+                                </p>
+                              )}
+                            </div>
+                          )
+                        ) : (
+                          <p className="text-xs text-[#78847F]">Aucune preuve jointe.</p>
+                        )}
+                      </div>
+
+                      {rep.status !== 'OPEN' && (rep.resolutionNote || rep.resolvedAt) && (
+                        <div className="space-y-1 rounded-xl border border-[#0B2C25]/10 bg-[#FFFAF0] px-3 py-2 text-xs">
+                          {rep.resolutionNote && (
+                            <p>
+                              <span className="font-semibold">Note de résolution :</span>{' '}
+                              {rep.resolutionNote}
+                            </p>
+                          )}
+                          {rep.resolvedAt && (
+                            <p className="text-[#78847F]">
+                              Traité le{' '}
+                              {new Date(rep.resolvedAt).toLocaleString('fr-FR')}
+                            </p>
+                          )}
+                        </div>
+                      )}
 
                       <div className="space-y-1">
                         <div className="flex justify-between text-xs font-medium">
@@ -885,23 +1578,64 @@ export const AdminDashboardPage: React.FC = () => {
                         <div className="flex items-center gap-2 pt-1">
                           <button
                             type="button"
-                            onClick={() => void handleResolveReport(rep.id, 'RESOLVED')}
-                            className="px-3.5 py-1.5 rounded-xl bg-[#17664E] text-white text-xs font-semibold"
+                            onClick={(event) =>
+                              openReportDecision(rep, 'RESOLVED', event.currentTarget)
+                            }
+                            disabled={isReportDecisionPending(rep.id)}
+                            aria-busy={isActionPending(actionKeys.reportResolve(rep.id))}
+                            className="px-3.5 py-1.5 rounded-xl bg-[#17664E] text-white text-xs font-semibold disabled:opacity-60 disabled:cursor-not-allowed"
                           >
-                            Marquer résolu
+                            {isActionPending(actionKeys.reportResolve(rep.id))
+                              ? 'Traitement…'
+                              : 'Marquer résolu'}
                           </button>
                           <button
                             type="button"
-                            onClick={() => void handleResolveReport(rep.id, 'DISMISSED')}
-                            className="px-3.5 py-1.5 rounded-xl border border-[#0B2C25]/20 text-xs font-semibold"
+                            onClick={(event) =>
+                              openReportDecision(rep, 'DISMISSED', event.currentTarget)
+                            }
+                            disabled={isReportDecisionPending(rep.id)}
+                            aria-busy={isActionPending(actionKeys.reportDismiss(rep.id))}
+                            className="px-3.5 py-1.5 rounded-xl border border-[#0B2C25]/20 text-xs font-semibold disabled:opacity-60 disabled:cursor-not-allowed"
                           >
-                            Classer sans suite
+                            {isActionPending(actionKeys.reportDismiss(rep.id))
+                              ? 'Traitement…'
+                              : 'Classer sans suite'}
                           </button>
                         </div>
                       )}
                     </div>
                   );
                 })}
+              </div>
+            )}
+            {reportPagination && (
+              <div className="flex flex-col gap-3 rounded-2xl border border-[#0B2C25]/10 bg-white px-4 py-3 text-xs font-medium sm:flex-row sm:items-center sm:justify-between">
+                <span className="text-[#78847F]">
+                  Page {reportPage} / {reportPagination.totalPages} ·{' '}
+                  {reportPagination.total} signalement(s) · {reportPagination.limit} par page
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => changeReportPage(reportPage - 1)}
+                    disabled={reportPage <= 1 || sectionState.reports.loading}
+                    className="px-3 py-1.5 rounded-xl border border-[#0B2C25]/20 font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    Précédent
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => changeReportPage(reportPage + 1)}
+                    disabled={
+                      reportPage >= reportPagination.totalPages ||
+                      sectionState.reports.loading
+                    }
+                    className="px-3 py-1.5 rounded-xl border border-[#0B2C25]/20 font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    Suivant
+                  </button>
+                </div>
               </div>
             )}
           </section>
@@ -944,11 +1678,34 @@ export const AdminDashboardPage: React.FC = () => {
                     </div>
                     <button
                       type="button"
-                      onClick={() => void handleDeleteReview(rev.id)}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 text-xs font-semibold hover:bg-rose-100 shrink-0"
+                      onClick={(event) =>
+                        requestConfirmation(
+                          {
+                            key: actionKeys.reviewDelete(rev.id),
+                            title: 'Supprimer cet avis ?',
+                            description: (
+                              <>
+                                L’avis de{' '}
+                                <strong>{rev.customerName || rev.customerId}</strong> ({rev.rating}/5)
+                                sera supprimé et la note moyenne recalculée. Cette action est
+                                définitive.
+                              </>
+                            ),
+                            confirmLabel: 'Supprimer l’avis',
+                            tone: 'danger',
+                            onConfirm: () => void handleDeleteReview(rev.id),
+                          },
+                          event.currentTarget
+                        )
+                      }
+                      disabled={isActionPending(actionKeys.reviewDelete(rev.id))}
+                      aria-busy={isActionPending(actionKeys.reviewDelete(rev.id))}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 text-xs font-semibold hover:bg-rose-100 disabled:opacity-60 disabled:cursor-not-allowed shrink-0"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
-                      Supprimer l’avis
+                      {isActionPending(actionKeys.reviewDelete(rev.id))
+                        ? 'Suppression…'
+                        : 'Supprimer l’avis'}
                     </button>
                   </div>
                 ))}
@@ -1023,17 +1780,59 @@ export const AdminDashboardPage: React.FC = () => {
                     <div className="flex items-center gap-2.5">
                       <button
                         type="button"
-                        onClick={() => void handleDecideOcr(dc.id, 'APPROVE')}
-                        className="flex-1 py-2.5 rounded-xl bg-[#17664E] text-white text-xs font-semibold hover:opacity-90"
+                        onClick={(event) =>
+                          requestConfirmation(
+                            {
+                              key: actionKeys.ocrApprove(dc.id),
+                              title: 'Valider cette date ?',
+                              description: (
+                                <>
+                                  La date saisie <strong>{dc.typedDate}</strong> et la date OCR{' '}
+                                  <strong>{dc.extractedDate || 'illisible'}</strong> seront validées
+                                  et publiées.
+                                </>
+                              ),
+                              confirmLabel: 'Valider la date',
+                              tone: 'primary',
+                              onConfirm: () => void handleDecideOcr(dc.id, 'APPROVE'),
+                            },
+                            event.currentTarget
+                          )
+                        }
+                        disabled={isOcrDecisionPending(dc.id)}
+                        aria-busy={isActionPending(actionKeys.ocrApprove(dc.id))}
+                        className="flex-1 py-2.5 rounded-xl bg-[#17664E] text-white text-xs font-semibold hover:opacity-90 disabled:opacity-60 disabled:cursor-not-allowed"
                       >
-                        Valider la date (Publier)
+                        {isActionPending(actionKeys.ocrApprove(dc.id))
+                          ? 'Traitement…'
+                          : 'Valider la date (Publier)'}
                       </button>
                       <button
                         type="button"
-                        onClick={() => void handleDecideOcr(dc.id, 'REJECT')}
-                        className="flex-1 py-2.5 rounded-xl bg-red-600 text-white text-xs font-semibold hover:bg-red-700"
+                        onClick={(event) =>
+                          requestConfirmation(
+                            {
+                              key: actionKeys.ocrReject(dc.id),
+                              title: 'Refuser cette offre ?',
+                              description: (
+                                <>
+                                  L’offre liée à cette vérification OCR sera refusée.
+                                </>
+                              ),
+                              confirmLabel: 'Refuser l’offre',
+                              tone: 'danger',
+                              onConfirm: () => void handleDecideOcr(dc.id, 'REJECT'),
+                            },
+                            event.currentTarget
+                          )
+                        }
+                        disabled={isOcrDecisionPending(dc.id)}
+                        aria-busy={isActionPending(actionKeys.ocrReject(dc.id))}
+                        className="flex-1 py-2.5 rounded-xl bg-red-600 text-white text-xs font-semibold hover:bg-red-700 disabled:opacity-60 disabled:cursor-not-allowed"
                       >
-                        Refuser l’offre
+                        {isActionPending(actionKeys.ocrReject(dc.id))
+                          ? 'Traitement…'
+                          : 'Refuser l’offre'}
                       </button>
                     </div>
                   </div>
@@ -1233,37 +2032,212 @@ export const AdminDashboardPage: React.FC = () => {
       {rejectShop && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <form
+            ref={rejectDialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="reject-merchant-title"
+            aria-busy={rejectPending}
+            tabIndex={-1}
+            onKeyDown={(event) =>
+              handleDialogKeyDown(event, rejectDialogRef.current, () => closeRejectModal())
+            }
             onSubmit={handleRejectMerchant}
             className="w-full max-w-md rounded-3xl bg-[#FFFAF0] p-6 shadow-2xl space-y-4"
           >
-            <h3 className="text-lg font-bold">
+            <h3 id="reject-merchant-title" className="text-lg font-bold">
               Rejeter {rejectShop.shopName}
             </h3>
+            <label
+              htmlFor="reject-merchant-reason"
+              className="block text-xs font-semibold text-[#0B2C25]/75"
+            >
+              Motif du rejet
+            </label>
             <textarea
+              id="reject-merchant-reason"
+              ref={rejectTextareaRef}
               rows={3}
               required
               minLength={5}
+              disabled={rejectPending}
               value={rejectReason}
               onChange={(e) => setRejectReason(e.target.value)}
+              aria-invalid={Boolean(rejectError)}
+              aria-describedby={rejectError ? 'reject-merchant-error' : undefined}
               placeholder="Indiquez le motif de refus (ex: Registre du commerce illisible)..."
-              className="w-full rounded-2xl bg-white border border-[#0B2C25]/15 p-3 text-sm"
+              className="w-full rounded-2xl bg-white border border-[#0B2C25]/15 p-3 text-sm disabled:opacity-60"
             />
+            {rejectError && (
+              <p
+                id="reject-merchant-error"
+                role="alert"
+                className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700"
+              >
+                {rejectError}
+              </p>
+            )}
             <div className="flex justify-end gap-2">
               <button
                 type="button"
-                onClick={() => setRejectShop(null)}
-                className="px-4 py-2 rounded-xl text-xs font-semibold"
+                onClick={() => closeRejectModal()}
+                disabled={rejectPending}
+                className="px-4 py-2 rounded-xl text-xs font-semibold disabled:opacity-60 disabled:cursor-not-allowed"
               >
                 Annuler
               </button>
               <button
                 type="submit"
-                className="px-4 py-2 rounded-xl bg-red-600 text-white text-xs font-semibold"
+                disabled={rejectPending}
+                aria-busy={rejectPending}
+                className="px-4 py-2 rounded-xl bg-red-600 text-white text-xs font-semibold disabled:opacity-60 disabled:cursor-not-allowed"
               >
-                Confirmer le rejet
+                {rejectPending ? 'Rejet en cours…' : 'Confirmer le rejet'}
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {/* MODAL: REPORT RESOLUTION NOTE */}
+      {reportDecision && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <form
+            ref={reportDialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="report-decision-title"
+            aria-describedby="report-decision-description"
+            aria-busy={reportDecisionPending}
+            tabIndex={-1}
+            onKeyDown={(event) =>
+              handleDialogKeyDown(event, reportDialogRef.current, () =>
+                closeReportDecision()
+              )
+            }
+            onSubmit={handleResolveReport}
+            className="w-full max-w-md rounded-3xl bg-[#FFFAF0] p-6 shadow-2xl space-y-4"
+          >
+            <h3 id="report-decision-title" className="text-lg font-bold">
+              {reportDecision.status === 'RESOLVED'
+                ? 'Marquer ce signalement comme résolu ?'
+                : 'Classer ce signalement sans suite ?'}
+            </h3>
+            <p id="report-decision-description" className="text-sm text-[#0B2C25]/80">
+              Le signalement de{' '}
+              <strong>
+                {reportDecision.report.shopName || reportDecision.report.shopId}
+              </strong>{' '}
+              ({reportDecision.report.reason}) sera{' '}
+              {reportDecision.status === 'RESOLVED'
+                ? 'marqué comme résolu.'
+                : 'clôturé sans résolution.'}
+            </p>
+            <label
+              htmlFor="report-resolution-note"
+              className="block text-xs font-semibold text-[#0B2C25]/75"
+            >
+              Note de résolution (optionnel)
+            </label>
+            <textarea
+              id="report-resolution-note"
+              ref={reportNoteRef}
+              rows={3}
+              maxLength={1000}
+              disabled={reportDecisionPending}
+              value={reportResolutionNote}
+              onChange={(e) => setReportResolutionNote(e.target.value)}
+              aria-invalid={Boolean(reportDecisionError)}
+              aria-describedby={reportDecisionError ? 'report-decision-error' : undefined}
+              placeholder="Ex: preuve insuffisante, boutique contactée…"
+              className="w-full rounded-2xl bg-white border border-[#0B2C25]/15 p-3 text-sm disabled:opacity-60"
+            />
+            {reportDecisionError && (
+              <p
+                id="report-decision-error"
+                role="alert"
+                className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700"
+              >
+                {reportDecisionError}
+              </p>
+            )}
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => closeReportDecision()}
+                disabled={reportDecisionPending}
+                className="px-4 py-2 rounded-xl text-xs font-semibold disabled:opacity-60 disabled:cursor-not-allowed"
+              >
+                Annuler
+              </button>
+              <button
+                type="submit"
+                disabled={reportDecisionPending}
+                aria-busy={reportDecisionPending}
+                className={`px-4 py-2 rounded-xl text-white text-xs font-semibold disabled:opacity-60 disabled:cursor-not-allowed ${
+                  reportDecision.status === 'RESOLVED'
+                    ? 'bg-[#17664E] hover:opacity-90'
+                    : 'bg-red-600 hover:bg-red-700'
+                }`}
+              >
+                {reportDecisionPending
+                  ? 'Traitement…'
+                  : reportDecision.status === 'RESOLVED'
+                    ? 'Confirmer la résolution'
+                    : 'Confirmer le classement'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* MODAL: ACTION CONFIRMATION */}
+      {confirmation && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div
+            ref={confirmationDialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="action-confirmation-title"
+            aria-describedby="action-confirmation-description"
+            tabIndex={-1}
+            onKeyDown={(event) =>
+              handleDialogKeyDown(event, confirmationDialogRef.current, closeConfirmation)
+            }
+            className="w-full max-w-md rounded-3xl bg-[#FFFAF0] p-6 shadow-2xl space-y-4"
+          >
+            <h3 id="action-confirmation-title" className="text-lg font-bold">
+              {confirmation.title}
+            </h3>
+            <div
+              id="action-confirmation-description"
+              className="text-sm text-[#0B2C25]/80 space-y-2"
+            >
+              {confirmation.description}
+            </div>
+            <div className="flex justify-end gap-2">
+              <button
+                ref={confirmationCancelRef}
+                type="button"
+                onClick={closeConfirmation}
+                disabled={confirmationPending}
+                className="px-4 py-2 rounded-xl text-xs font-semibold disabled:opacity-60 disabled:cursor-not-allowed"
+              >
+                Annuler
+              </button>
+              <button
+                type="button"
+                onClick={confirmAction}
+                disabled={confirmationPending}
+                className={`px-4 py-2 rounded-xl text-xs font-semibold text-white disabled:opacity-60 disabled:cursor-not-allowed ${
+                  confirmation.tone === 'danger'
+                    ? 'bg-red-600 hover:bg-red-700'
+                    : 'bg-[#17664E] hover:opacity-90'
+                }`}
+              >
+                {confirmation.confirmLabel}
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>

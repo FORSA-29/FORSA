@@ -6,6 +6,7 @@ import {
   MerchantDetailsData,
   MerchantDossier,
   MerchantReviewsData,
+  PaginationMeta,
   ReportItem,
   ReportReason,
   ReviewItem,
@@ -209,8 +210,39 @@ export const TrustApi = {
     return requestJson('/api/admin/users');
   },
 
-  async listAdminReports(status = 'all'): Promise<{ reports: ReportItem[] }> {
-    return requestJson(`/api/admin/reports?status=${encodeURIComponent(status)}`);
+  async listAdminReports(
+    params: { status?: string; page?: number; limit?: number } = {}
+  ): Promise<{ reports: ReportItem[]; pagination: PaginationMeta }> {
+    const query = new URLSearchParams();
+    query.set('status', params.status ?? 'all');
+    if (params.page) query.set('page', String(params.page));
+    if (params.limit) query.set('limit', String(params.limit));
+    return requestJson(`/api/admin/reports?${query.toString()}`);
+  },
+
+  async getReportEvidence(photoUrl: string): Promise<Blob> {
+    const url = photoUrl.startsWith('http')
+      ? photoUrl
+      : `${TRUST_API_BASE}${photoUrl.startsWith('/') ? '' : '/'}${photoUrl}`;
+    const res = await authFetch(url);
+
+    if (!res.ok) {
+      let errMsg =
+        res.status === 403
+          ? 'Accès à la preuve refusé.'
+          : res.status === 404
+            ? 'Preuve introuvable.'
+            : `Erreur HTTP ${res.status}`;
+      try {
+        const payload = await res.json();
+        errMsg = payload?.error?.message || errMsg;
+      } catch {
+        // ignore non-JSON body
+      }
+      throw new Error(errMsg);
+    }
+
+    return res.blob();
   },
 
   async resolveReport(
