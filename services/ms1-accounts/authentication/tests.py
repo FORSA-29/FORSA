@@ -129,3 +129,19 @@ class AuthEndpointsTest(TestCase):
         pub = self.client.get("/api/auth/public-key")
         self.assertEqual(pub.status_code, 200)
         self.assertIn("BEGIN PUBLIC KEY", pub.content.decode())
+
+        # MS4 (Axios) attend un JSON { publicKey, algorithm, issuer }.
+        json_pub = self.client.get("/api/auth/public-key", HTTP_ACCEPT="application/json")
+        self.assertEqual(json_pub.status_code, 200)
+        self.assertIn("BEGIN PUBLIC KEY", json_pub.json()["publicKey"])
+        self.assertEqual(json_pub.json()["algorithm"], "RS256")
+        self.assertEqual(json_pub.json()["issuer"], "forsa-ms1-accounts")
+
+        # MS3 / navigateur / scripts gardent le PEM brut.
+        pem_pub = self.client.get("/api/auth/public-key", HTTP_ACCEPT="text/plain")
+        self.assertEqual(pem_pub.status_code, 200)
+        self.assertIn("BEGIN PUBLIC KEY", pem_pub.content.decode())
+        explicit_pem = self.client.get("/api/auth/public-key?output=pem")
+        self.assertIn("BEGIN PUBLIC KEY", explicit_pem.content.decode())
+        explicit_json = self.client.get("/api/auth/public-key?output=json")
+        self.assertIn("BEGIN PUBLIC KEY", explicit_json.json()["publicKey"])

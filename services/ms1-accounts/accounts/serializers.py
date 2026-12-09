@@ -85,7 +85,15 @@ def user_dict(user: User, *, with_shop: bool = True) -> dict:
         "pendingEmail": user.pending_email,
         "roles": list(user.roles or []),
         "activeMode": user.active_mode,
-        "role": "MERCHANT" if user.active_mode == "merchant" else "CUSTOMER",
+        "role": (
+            "ADMIN"
+            if "ADMIN" in (user.roles or [])
+            else (
+                "MERCHANT"
+                if user.active_mode == "merchant" and "MERCHANT" in (user.roles or [])
+                else "CUSTOMER"
+            )
+        ),
         "status": user.status,
         "phoneVerified": True,
         "createdAt": iso(user.created_at),

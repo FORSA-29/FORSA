@@ -179,6 +179,21 @@ class ShopEndpointsTest(TestCase):
         self.assertEqual(self.merchant.status, "ACTIVE")
         self.assertEqual(shop.verification_status, ShopStatus.APPROVED)
 
+        # MS4 publie user.suspended / user.reactivated pour les utilisateurs sans boutique
+        bus.publish(
+            "user.suspended",
+            {"userId": str(self.merchant.id), "reason": "Signalement direct MS4"},
+        )
+        self.merchant.refresh_from_db()
+        self.assertEqual(self.merchant.status, "SUSPENDED")
+
+        bus.publish(
+            "user.reactivated",
+            {"userId": str(self.merchant.id), "reactivatedAt": "2026-12-08T13:00:00.000Z"},
+        )
+        self.merchant.refresh_from_db()
+        self.assertEqual(self.merchant.status, "ACTIVE")
+
     def test_merchant_jwt_contract_exposes_shop_status(self) -> None:
         User.objects.filter(id=self.merchant.id).update(
             roles=[Role.CUSTOMER, Role.MERCHANT], active_mode="merchant"
@@ -201,3 +216,6 @@ class ShopEndpointsTest(TestCase):
         self.assertIn("MERCHANT", payload["roles"])
         self.assertEqual(payload["shopStatus"], "APPROVED")
         self.assertEqual(payload["shopId"], str(self.merchant.shop.id))
+        # Rôle effectif dérivé du mode merchant pour compatibilité requireRole MS3/MS4
+        self.assertEqual(payload["role"], "MERCHANT")
+        self.assertEqual(payload["mode"], "merchant")

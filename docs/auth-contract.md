@@ -1,7 +1,7 @@
 # Contrat d'authentification partagé — FORSA
 
 > Référence stable pour MS1 (Accounts), MS3 (Reservations) et MS4 (Trust & Moderation).
-> Dernière mise à jour : 2026-12-08. Version de contrat : **1.0**.
+> Dernière mise à jour : 2026-12-09. Version de contrat : **1.1**.
 
 MS1 est l'**unique** émetteur de jetons. Les autres services ne font que vérifier
 la signature RS256 avec la clé publique MS1 ; ils ne créent jamais de JWT.
@@ -14,7 +14,7 @@ la signature RS256 avec la clé publique MS1 ; ils ne créent jamais de JWT.
 | `POST` | `/api/auth/refresh` | Rotation du refresh token |
 | `POST` | `/api/auth/logout` | Révocation du refresh token |
 | `GET` | `/api/auth/jwks` | Clés publiques (JWKS) |
-| `GET` | `/api/auth/public-key` | Clé publique PEM |
+| `GET` | `/api/auth/public-key` | Clé publique : PEM par défaut, JSON `{publicKey, algorithm, issuer}` si `Accept: application/json` (Axios/MS4) ; `?output=pem\|json` pour forcer |
 | `GET` | `/api/users/me` | Profil réel du porteur du jeton |
 
 ## 2. Login
@@ -88,7 +88,7 @@ Claims :
 | `sub` | string | UUID utilisateur |
 | `roles` | string[] | `CUSTOMER`, `MERCHANT`, `ADMIN` |
 | `mode` | string | Mode actif : `customer` ou `merchant` |
-| `role` | string | Rôle principal (`roles[0]`) — **ne suit pas le mode actif** ; ne pas l'utiliser pour autoriser une action marchand |
+| `role` | string | Rôle **actif**, aligné sur `mode` : `MERCHANT` en mode merchant, `ADMIN` si le compte est admin, sinon `CUSTOMER`. Utilisable directement par `requireRole()` (MS3/MS4) |
 | `shopStatus` | string \| null | `PENDING`, `APPROVED`, `REJECTED`, `SUSPENDED` (majuscules) |
 | `shopId` | string \| null | UUID boutique |
 | `merchantId` | string \| null | UUID utilisateur commerçant |
@@ -111,17 +111,23 @@ reste autorisé s'il a le rôle `MERCHANT` et une boutique `APPROVED`.
 
 ### Mode actif vs rôle
 
-`role` vaut **toujours** `roles[0]` (ordre de création du compte) : pour un
-compte seedé `roles = ["CUSTOMER", "MERCHANT"]`, `role` reste `"CUSTOMER"`
-même après un `switch-mode` vers `merchant`. Le mode actif est uniquement
-dans `mode`.
+Depuis le 2026-12-09, `role` reflète le **rôle actif** et suit `mode` :
+
+- `mode = "merchant"` + `roles` contient `MERCHANT` → `role = "MERCHANT"`
+- `mode = "customer"` → `role = "CUSTOMER"` (même si le compte est aussi marchand)
+- compte admin → `role = "ADMIN"` quel que soit le mode (l'admin navigue en
+  mode customer côté frontend mais doit passer `requireRole('ADMIN')`).
+
+`roles` reste la source de vérité pour les **droits** du compte (tous ses rôles).
+Cela rend `@forsa/common.requireRole(...)` (MS3/MS4) directement fonctionnel :
+avant, `role = roles[0]` valait `"CUSTOMER"` pour un commerçant seedé, d'où des
+`403` sur les routes marchand.
 
 Règle MS3 recommandée pour les actions marchand :
 
 ```ts
-const isMerchantMode = payload.mode === 'merchant';
 const canActAsMerchant =
-  isMerchantMode &&
+  payload.mode === 'merchant' &&
   payload.roles.includes('MERCHANT') &&
   payload.shopStatus === 'APPROVED';
 ```

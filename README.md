@@ -81,6 +81,8 @@ flowchart TD
 ## 📚 Documentation Technique
 
 * [**Contrat des Événements RabbitMQ (`docs/events.md`)**](docs/events.md) : Schémas JSON stricts de tous les messages asynchrones.
+* [**Matrice d'Intégration Inter-Microservices (`docs/integration-matrix.md`)**](docs/integration-matrix.md) : Qui émet/consomme quoi, contrats HTTP/JWT et lacunes restantes (MS1 ↔ MS2/MS3/MS4/MS5).
+* [**Contrat d'Authentification Partagé (`docs/auth-contract.md`)**](docs/auth-contract.md) : Login, JWT RS256, claims `roles`/`role`/`mode` et endpoints publics.
 * [**Décisions d'Architecture Validées (`docs/decisions.md`)**](docs/decisions.md) : Justifications techniques (RS256, seuils, isolation DB).
 * [**Stratégie Base de Données (`docs/database-strategy.md`)**](docs/database-strategy.md) : PostgreSQL 16 par service, migrations Django (MS1/MS5) et Prisma (MS2–MS4), Snapshots.
 * [**Workflow Git & Collaboration (`docs/git-workflow.md`)**](docs/git-workflow.md) : Règles de branches, Pull Requests et conventions de commits.

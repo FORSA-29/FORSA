@@ -109,14 +109,33 @@ interface EventEnvelope<T> {
   "merchantId": "uuid-utilisateur-commercant",
   "userId": "uuid-utilisateur-commercant",
   "name": "Boulangerie La Rose",
-  "documentsCount": 3
+  "documentsCount": 3,
+  "documents": [
+    {
+      "id": "uuid-document",
+      "type": "COMMERCIAL_REGISTER",
+      "fileUrl": "/api/shops/uuid-boutique/documents/uuid-document",
+      "originalName": "registre.pdf",
+      "size": 48213
+    }
+  ]
 }
 ```
+> `fileUrl` est un chemin relatif servi par MS1 (`GET /api/shops/<shopId>/documents/<id>`),
+> protégé par un JWT `ADMIN`. MS4 relaie cet appel avec le jeton de l'admin.
+
+### `shop.documents_uploaded`
+* **Rôle :** Alias de `merchant.submitted` (même payload) pour les consommateurs
+  qui suivent le cycle de vie documentaire de la boutique.
+* **Émetteur :** MS1, au même moment que `merchant.submitted`.
+* **Consommateurs :** MS4 (dossier `VerificationRequest`).
 
 ### `account.status.changed`
 * **Rôle :** Notifie MS2/MS5 qu'un compte a changé d'état (`ACTIVE` / `SUSPENDED`).
 * **Émetteur :** MS1, après application d'une décision MS4 ou d'une action admin.
-* **Consommateurs :** MS2 (masquage/rétablissement des offres), MS5 (notification)
+* **Consommateurs :** MS5 (notification). MS2 ne consomme pas encore cet
+  événement : la suspension d'un commerçant passe par `merchant.*` ; un client
+  n'a pas d'offres à masquer.
 * **Payload :**
 ```json
 {
@@ -129,10 +148,12 @@ interface EventEnvelope<T> {
 
 > **Propriété des événements de modération.** MS4 est l'émetteur unique de
 > `merchant.approved`, `merchant.suspended`, `merchant.reactivated`,
-> `account.suspended` et `account.reactivated` (voir §5). MS1 **ne les publie
-> plus** ; il les consomme pour mettre à jour ses statuts, puis publie ses
-> propres événements d'état `shop.status_changed` et `account.status.changed`.
-> Cela évite les notifications en double côté MS5.
+> `merchant.rejected`, `user.suspended` et `user.reactivated` (voir §5). MS1
+> **ne les publie plus** ; il les consomme pour mettre à jour ses statuts, puis
+> publie ses propres événements d'état `shop.status_changed` et
+> `account.status.changed`. Cela évite les notifications en double côté MS5.
+> MS1 accepte aussi les alias historiques `account.suspended` /
+> `account.reactivated` (mêmes payloads).
 
 ---
 
@@ -295,25 +316,33 @@ interface EventEnvelope<T> {
 * **Déduplication MS5 :** `reactivatedAt` est **obligatoire** (même rôle que
   `decidedAt` pour `merchant.approved` et `suspendedAt` pour `merchant.suspended`).
 
-### `account.suspended`
+### `user.suspended`
 * **Rôle :** Suspension d'un compte client (signalements, fraude, décision admin).
-* **Consommateurs :** MS1 (statut SUSPENDED + révocation immédiate des sessions), MS2 (masquage des offres du compte), MS5 (notification)
+* **Émetteur :** MS4 (Trust & Moderation).
+* **Consommateurs :** MS1 (statut `SUSPENDED` + rejet immédiat des access tokens), MS5 (notification)
+* **Alias accepté par MS1 :** `account.suspended` (nom historique documenté dans
+  les anciennes versions de ce fichier). MS4 émet `user.suspended` ; MS1 écoute
+  les deux noms sur la file `q.ms1-accounts.account.events`.
 * **Payload :**
 ```json
 {
   "userId": "uuid-utilisateur",
+  "adminId": "uuid-admin",
   "reason": "THRESHOLD_EXCEEDED_5_REPORTS",
   "suspendedAt": "2026-11-21T12:00:00.000Z"
 }
 ```
 
-### `account.reactivated`
+### `user.reactivated`
 * **Rôle :** Réactivation d'un compte client précédemment suspendu.
-* **Consommateurs :** MS1 (statut ACTIVE), MS2 (rétablissement des offres), MS5 (notification)
+* **Émetteur :** MS4 (Trust & Moderation).
+* **Consommateurs :** MS1 (statut `ACTIVE`), MS5 (notification)
+* **Alias accepté par MS1 :** `account.reactivated`.
 * **Payload :**
 ```json
 {
   "userId": "uuid-utilisateur",
+  "adminId": "uuid-admin",
   "reactivatedAt": "2026-11-21T12:00:00.000Z"
 }
 ```

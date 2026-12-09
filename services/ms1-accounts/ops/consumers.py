@@ -26,6 +26,12 @@ QUEUE_CONTACT_REJECTED = "q.ms1-accounts.telegram.contact.rejected"
 QUEUE_MERCHANT_EVENTS = "q.ms1-accounts.merchant.events"
 QUEUE_ACCOUNT_EVENTS = "q.ms1-accounts.account.events"
 
+# MS4 publie ``user.suspended`` / ``user.reactivated`` (comptes sans boutique).
+# ``account.*`` reste accepté comme alias historique (et pour MS2/MS5).
+ACCOUNT_SUSPENDED_EVENTS = ("account.suspended", "user.suspended")
+ACCOUNT_REACTIVATED_EVENTS = ("account.reactivated", "user.reactivated")
+ACCOUNT_EVENT_TYPES = ACCOUNT_SUSPENDED_EVENTS + ACCOUNT_REACTIVATED_EVENTS
+
 
 def _payload(event: dict) -> dict:
     return event.get("payload") or event.get("data") or {}
@@ -345,7 +351,7 @@ def handle_account_event(event: dict) -> None:
         shop = getattr(user, "shop", None)
         changed_at = _changed_at(payload)
 
-        if event_type == "account.suspended":
+        if event_type in ACCOUNT_SUSPENDED_EVENTS:
             reason = payload.get("reason") or "Compte suspendu par la modération"
             User.objects.filter(id=user.id).update(status="SUSPENDED")
             if shop is not None:
@@ -374,7 +380,7 @@ def handle_account_event(event: dict) -> None:
                 },
             )
             logger.info("[MS1-RabbitMQ] Compte %s suspendu (%s)", user.id, reason)
-        elif event_type == "account.reactivated":
+        elif event_type in ACCOUNT_REACTIVATED_EVENTS:
             User.objects.filter(id=user.id).update(status="ACTIVE")
             if shop is not None and shop.verification_status == ShopStatus.SUSPENDED:
                 Shop.objects.filter(id=shop.id).update(
@@ -418,7 +424,7 @@ def register_memory_handlers() -> None:
         handle_merchant_event,
     )
     bus.subscribe_memory(
-        ["account.suspended", "account.reactivated"],
+        ACCOUNT_EVENT_TYPES,
         handle_account_event,
     )
 
@@ -449,7 +455,7 @@ def run_merchant_events() -> None:
 def run_account_events() -> None:
     consume_queue(
         QUEUE_ACCOUNT_EVENTS,
-        ["account.suspended", "account.reactivated"],
+        list(ACCOUNT_EVENT_TYPES),
         handle_account_event,
     )
 

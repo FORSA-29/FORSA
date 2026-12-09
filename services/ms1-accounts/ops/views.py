@@ -7,12 +7,26 @@ from django.conf import settings
 from django.db import connection
 from django.http import HttpResponse
 from rest_framework.permissions import AllowAny
+from rest_framework.renderers import BaseRenderer, BrowsableAPIRenderer, JSONRenderer
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from ops import consul
 from ops.events import bus
 from ops.jwt_keys import get_jwks, get_public_key
+
+
+class PlainTextRenderer(BaseRenderer):
+    """Rend ``text/plain`` acceptable (PEM) sans casser la négociation DRF."""
+
+    media_type = "text/plain"
+    format = "txt"
+    charset = "utf-8"
+
+    def render(self, data, accepted_media_type=None, renderer_context=None):
+        if data is None:
+            return ""
+        return data if isinstance(data, str) else str(data)
 
 
 class HealthView(APIView):
@@ -46,8 +60,28 @@ class HealthView(APIView):
 class PublicKeyView(APIView):
     authentication_classes: list = []
     permission_classes = [AllowAny]
+    renderer_classes = [JSONRenderer, PlainTextRenderer, BrowsableAPIRenderer]
 
     def get(self, request):
+        """Clé publique RS256.
+
+        Compatibilité inter-services :
+        - ``Accept: application/json`` (défaut Axios) → ``{publicKey, algorithm, issuer}``
+          (format attendu par MS4 et l'ancien MS1 Node) ;
+        - ``Accept: text/plain`` / navigateur / ``?output=pem`` → PEM brut
+          (format attendu par MS3 et les scripts).
+        """
+        fmt = str(request.query_params.get("output") or "").strip().lower()
+        accept = str(request.headers.get("Accept") or "").lower()
+        wants_json = fmt == "json" or (fmt != "pem" and "application/json" in accept)
+        if wants_json:
+            return Response(
+                {
+                    "publicKey": get_public_key(),
+                    "algorithm": "RS256",
+                    "issuer": settings.JWT_ISSUER,
+                }
+            )
         return HttpResponse(get_public_key(), content_type="text/plain; charset=utf-8")
 
 

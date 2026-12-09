@@ -298,6 +298,7 @@ class MyDocumentsView(APIView):
             )
 
         created = []
+        created_docs = []
         with transaction.atomic():
             for field_name, (data, detected_mime, file_obj) in prepared:
                 doc_type = DOC_FIELD_MAP[field_name]
@@ -317,6 +318,7 @@ class MyDocumentsView(APIView):
                     status=DocumentStatus.SUBMITTED,
                 )
                 created.append(document_uploaded(doc))
+                created_docs.append(doc)
 
         submit_payload = {
             "shopId": str(shop.id),
@@ -324,6 +326,18 @@ class MyDocumentsView(APIView):
             "userId": str(shop.user_id),
             "name": shop.name,
             "documentsCount": len(created),
+            # MS4 conserve un snapshot des pièces ; le téléchargement réel passe
+            # ensuite par GET /api/shops/<shopId>/documents/<id>.
+            "documents": [
+                {
+                    "id": str(doc.id),
+                    "type": doc.type,
+                    "fileUrl": f"/api/shops/{shop.id}/documents/{doc.id}",
+                    "originalName": doc.original_name,
+                    "size": doc.size,
+                }
+                for doc in created_docs
+            ],
         }
         _publish("merchant.submitted", submit_payload)
         _publish("shop.documents_uploaded", submit_payload)

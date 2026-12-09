@@ -69,6 +69,25 @@ def get_public_key() -> str:
     return get_keys()[1]
 
 
+def effective_role(user, roles: list[str]) -> str:
+    """Rôle actif, aligné sur ``mode`` (et sur l'objet ``user`` renvoyé par l'API).
+
+    - ``ADMIN`` reste ``ADMIN`` quel que soit le mode (l'admin navigue en mode
+      customer côté frontend mais doit passer les gardes ``requireRole('ADMIN')``).
+    - Un commerçant en mode ``merchant`` obtient ``MERCHANT`` (nécessaire aux
+      middlewares ``requireRole`` de MS3/MS4, qui lisent ``role`` et non
+      ``roles[]``).
+    - Sinon, ``CUSTOMER`` (ou le premier rôle connu).
+    """
+    if "ADMIN" in roles:
+        return "ADMIN"
+    if user.active_mode == "merchant" and "MERCHANT" in roles:
+        return "MERCHANT"
+    if "CUSTOMER" in roles:
+        return "CUSTOMER"
+    return roles[0] if roles else "CUSTOMER"
+
+
 def build_token_payload(user, shop=None) -> dict:
     roles = list(user.roles or [])
     shop_status = shop.verification_status if shop else None
@@ -78,7 +97,7 @@ def build_token_payload(user, shop=None) -> dict:
         "roles": roles,
         "mode": user.active_mode,
         "shopStatus": shop_status,
-        "role": roles[0] if roles else "CUSTOMER",
+        "role": effective_role(user, roles),
         "email": user.email,
         "emailVerified": bool(user.email_verified_at),
         "phone": user.phone_e164,

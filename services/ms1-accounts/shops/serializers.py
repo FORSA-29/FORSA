@@ -61,7 +61,7 @@ def document_full(doc) -> dict:
         "filename": doc.filename,
         "mimeType": doc.mime_type,
         "size": doc.size,
-        "fileUrl": doc.file_url,
+        "fileUrl": doc.file_url or f"/api/shops/{doc.shop_id}/documents/{doc.id}",
         "storagePath": doc.storage_path,
         "createdAt": iso(doc.created_at),
         "updatedAt": iso(doc.updated_at),
