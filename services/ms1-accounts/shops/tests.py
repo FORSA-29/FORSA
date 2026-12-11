@@ -271,3 +271,27 @@ class ShopEndpointsTest(TestCase):
         evt_cleared = publish.call_args.args[1]
         self.assertIsNone(evt_cleared["latitude"])
         self.assertTrue(evt_cleared["locationCleared"])
+
+        # Effacement explicite (latitude/longitude nulles) : même contrat.
+        with patch.object(bus, "publish") as publish:
+            restored = self.client.put(
+                "/api/shops/me",
+                {"latitude": 36.75, "longitude": 3.05},
+                format="json",
+            )
+        self.assertEqual(restored.status_code, 200)
+        self.assertFalse(publish.call_args.args[1]["locationCleared"])
+
+        with patch.object(bus, "publish") as publish:
+            explicit = self.client.put(
+                "/api/shops/me",
+                {"latitude": None, "longitude": None},
+                format="json",
+            )
+        self.assertEqual(explicit.status_code, 200)
+        self.assertIsNone(explicit.json()["shop"]["latitude"])
+        self.assertIsNone(explicit.json()["shop"]["longitude"])
+        evt_explicit = publish.call_args.args[1]
+        self.assertIsNone(evt_explicit["latitude"])
+        self.assertIsNone(evt_explicit["longitude"])
+        self.assertTrue(evt_explicit["locationCleared"])

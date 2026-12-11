@@ -80,10 +80,12 @@ interface EventEnvelope<T> {
   "address": "14 Rue des Frères, Boumerdès",
   "latitude": 36.7590,
   "longitude": 3.4760,
+  "locationCleared": false,
   "phone": "+213555123456",
   "status": "APPROVED"
 }
 ```
+* **Note `locationCleared` (obligatoire pour MS2) :** MS1 envoie `locationCleared: true` avec `latitude: null` et `longitude: null` quand la position de la boutique est effacée — soit parce que l'adresse a changé et que le géocodage a échoué, soit parce que le commerçant a explicitement envoyé `latitude`/`longitude` à `null`. Dans ce cas, le consommateur MS2 **doit effacer les anciennes coordonnées** du snapshot (les remettre à `null`/0.0) au lieu de conserver les précédentes valeurs, et exclure cette boutique des recherches par rayon et du tri par distance (la traiter comme sans coordonnées, jamais comme (0, 0)). Si `locationCleared: false`, `latitude`/`longitude` contiennent les coordonnées actuelles à appliquer.
 
 ### `shop.status_changed`
 * **Rôle :** Notifie MS2 du changement de statut d'une boutique (`APPROVED`, `SUSPENDED`, `PENDING`).

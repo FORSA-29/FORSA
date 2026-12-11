@@ -218,6 +218,12 @@ class MyShopView(APIView):
         payload = _validate_shop_payload(request.data, partial=True)
         location_cleared = False
 
+        # Effacement explicite des coordonnées (latitude/longitude nulles,
+        # validées par paire) : même contrat que le géocodage en échec
+        # ci-dessous — MS2 doit savoir qu'il faut vider son snapshot.
+        if "latitude" in request.data and request.data.get("latitude") is None:
+            location_cleared = True
+
         if "latitude" not in request.data and "longitude" not in request.data:
             new_address = payload.get("address")
             if isinstance(new_address, str) and new_address != (shop.address or "").strip():
