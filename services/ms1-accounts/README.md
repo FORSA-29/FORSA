@@ -27,7 +27,24 @@ docker compose --env-file infra/.env -f infra/nodes/node-ms1.yml up -d ms1-postg
 
 La base est exposée sur `127.0.0.1:5433` (voir `services/ms1-accounts/.env`).
 
-### 2. API Django
+### 2. Environnement Python
+
+Créer un venv **dans le projet** (ou dans un dossier neutre, par exemple
+`C:\Users\<user>\venvs\forsa-ms1`) évite de dépendre d'un chemin temporaire
+d'outil externe :
+
+```powershell
+cd services/ms1-accounts
+py -3.13 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+```
+
+> Django 5.2 fonctionne avec Python 3.13. Si `python` n'est pas reconnu, utiliser
+> `py -3.13` ou `.\.venv\Scripts\python.exe`. `.venv/` est déjà ignoré par Git.
+
+### 3. API Django
 
 ```powershell
 cd services/ms1-accounts
@@ -45,7 +62,7 @@ L'API répond sur [http://localhost:3001](http://localhost:3001) :
 > Django ; `python manage.py start_consumer` reste disponible pour un worker
 > dédié.
 
-### 3. Frontend React
+### 4. Frontend React
 
 ```powershell
 cd frontend

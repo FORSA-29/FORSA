@@ -120,11 +120,22 @@ remplacée par Django. Il faut Python + PostgreSQL.
 # 1) Base PostgreSQL locale MS1 (Docker Desktop doit être démarré)
 docker compose --env-file infra/.env -f infra/nodes/node-ms1.yml up -d ms1-postgres
 
-# 2) Migrations + serveur Django
+# 2) Environnement Python (une seule fois)
 cd services/ms1-accounts
-C:\Users\dell\.gemini\antigravity\brain\d3719280-32a6-49e3-877b-b3995edcda17\scratch\venv-ms1\Scripts\python.exe manage.py migrate
-C:\Users\dell\.gemini\antigravity\brain\d3719280-32a6-49e3-877b-b3995edcda17\scratch\venv-ms1\Scripts\python.exe manage.py runserver 127.0.0.1:3001
+py -3.13 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+
+# 3) Migrations + serveur Django
+python manage.py migrate
+python manage.py runserver 127.0.0.1:3001
 ```
+
+> Si PowerShell bloque l'activation :
+> `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass`.
+> Si `python` n'est pas reconnu, utiliser `py -3.13` ou
+> `.\.venv\Scripts\python.exe` à la place.
 
 Alternative Docker (PostgreSQL + 2 instances MS1) :
 
