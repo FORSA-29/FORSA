@@ -124,6 +124,17 @@ def _validate_shop_payload(data: dict, *, partial: bool) -> dict:
     return result
 
 
+def _try_geocode(address: str, user_id) -> tuple[float, float] | None:
+    if not address or getattr(settings, "IS_TEST", False):
+        return None
+    try:
+        coords = geocoder.geocode(address, str(user_id))
+        return float(coords["latitude"]), float(coords["longitude"])
+    except (GeocoderError, KeyError, TypeError, ValueError) as exc:
+        logger.info("[MS1-Shop] Géocodage différé impossible pour %r: %s", address, exc)
+        return None
+
+
 def _mapped_status(shop: Shop) -> str:
     if shop.verification_status == ShopStatus.APPROVED:
         return "ACTIVE"
@@ -143,6 +154,10 @@ class ShopCollectionView(APIView):
             raise ConflictError("Une boutique est déjà associée à ce compte commerçant.")
 
         payload = _validate_shop_payload(request.data, partial=False)
+        if payload.get("latitude") is None and payload.get("longitude") is None:
+            coords = _try_geocode(str(payload.get("address") or ""), user.id)
+            if coords is not None:
+                payload["latitude"], payload["longitude"] = coords
         with transaction.atomic():
             shop = Shop.objects.create(user_id=user.id, **payload)
             roles = list(user.roles or [])
@@ -201,12 +216,18 @@ class MyShopView(APIView):
             raise NotFoundError("Boutique non trouvée.")
 
         payload = _validate_shop_payload(request.data, partial=True)
+        location_cleared = False
 
         if "latitude" not in request.data and "longitude" not in request.data:
             new_address = payload.get("address")
             if isinstance(new_address, str) and new_address != (shop.address or "").strip():
-                payload["latitude"] = None
-                payload["longitude"] = None
+                coords = _try_geocode(new_address, request.user.id)
+                if coords is not None:
+                    payload["latitude"], payload["longitude"] = coords
+                else:
+                    payload["latitude"] = None
+                    payload["longitude"] = None
+                    location_cleared = True
 
         for field, value in payload.items():
             setattr(shop, field, value)
@@ -222,6 +243,7 @@ class MyShopView(APIView):
                 "address": shop.address,
                 "latitude": shop.latitude,
                 "longitude": shop.longitude,
+                "locationCleared": location_cleared,
                 "phone": shop.phone,
                 "status": _mapped_status(shop),
                 "shopStatus": shop.verification_status,

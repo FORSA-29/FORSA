@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 from unittest.mock import patch
 
@@ -10,6 +10,7 @@ from accounts.models import Role, User
 from authentication.services_session import create_session
 from ops import consumers
 from ops.events import bus
+from ops.geocoder import GeocoderError, geocoder
 from ops.jwt_keys import decode_token
 from shops.models import Shop, ShopStatus
 
@@ -229,3 +230,44 @@ class ShopEndpointsTest(TestCase):
         )
         res = self.admin_client.get(f"/api/shops/{shop.id}/documents/inexistant.pdf")
         self.assertEqual(res.status_code, 404)
+
+    @override_settings(IS_TEST=False)
+    def test_shop_update_address_geocodes_and_sets_location_cleared_on_failure(self) -> None:
+        shop = Shop.objects.create(
+            user=self.merchant,
+            name="Boutique Geo",
+            address="1 Rue Initiale, Alger",
+            latitude=36.75,
+            longitude=3.05,
+            phone="+213551112299",
+        )
+
+        with patch.object(
+            geocoder, "geocode", return_value={"latitude": 36.7186, "longitude": 3.0034}
+        ), patch.object(bus, "publish") as publish:
+            ok = self.client.put(
+                "/api/shops/me",
+                {"address": "10 Avenue de Draria, Alger"},
+                format="json",
+            )
+        self.assertEqual(ok.status_code, 200)
+        self.assertEqual(ok.json()["shop"]["latitude"], 36.7186)
+        self.assertEqual(ok.json()["shop"]["longitude"], 3.0034)
+        evt = publish.call_args.args[1]
+        self.assertEqual(evt["latitude"], 36.7186)
+        self.assertFalse(evt["locationCleared"])
+
+        with patch.object(
+            geocoder, "geocode", side_effect=GeocoderError(404, "ADDRESS_NOT_FOUND", "introuvable")
+        ), patch.object(bus, "publish") as publish:
+            cleared = self.client.put(
+                "/api/shops/me",
+                {"address": "Adresse introuvable XYZ"},
+                format="json",
+            )
+        self.assertEqual(cleared.status_code, 200)
+        self.assertIsNone(cleared.json()["shop"]["latitude"])
+        self.assertIsNone(cleared.json()["shop"]["longitude"])
+        evt_cleared = publish.call_args.args[1]
+        self.assertIsNone(evt_cleared["latitude"])
+        self.assertTrue(evt_cleared["locationCleared"])
