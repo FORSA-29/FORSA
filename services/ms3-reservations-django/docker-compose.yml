@@ -1,0 +1,113 @@
+# Isolated MS3 Django deployment stack with its own private PostgreSQL.
+# Shared infrastructure (Consul, Traefik, RabbitMQ, MS1) runs on host S0 and
+# is referenced strictly through environment variables.
+
+networks:
+  ms3-net:
+    driver: bridge
+
+volumes:
+  ms3-db-data:
+
+x-ms3-common-env: &ms3-common-env
+  DEBUG: "false"
+  DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?DJANGO_SECRET_KEY must be set}
+  ALLOWED_HOSTS: ${ALLOWED_HOSTS:-*}
+  SERVICE_NAME: ${SERVICE_NAME:-ms3-reservations}
+  LOG_LEVEL: ${LOG_LEVEL:-INFO}
+  DATABASE_URL: ${DATABASE_URL:-postgresql://${POSTGRES_USER:-ms3_user}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}@ms3-db:5432/${POSTGRES_DB:-ms3_reservations}}
+  INTERNAL_API_KEY: ${INTERNAL_API_KEY:?INTERNAL_API_KEY must be set}
+  MS1_PUBLIC_KEY_URL: ${MS1_PUBLIC_KEY_URL:-}
+  MS1_JWT_PUBLIC_KEY: ${MS1_JWT_PUBLIC_KEY:-}
+  JWT_ISSUER: ${JWT_ISSUER:-forsa-ms1-accounts}
+  KEY_REFRESH_COOLDOWN_MS: ${KEY_REFRESH_COOLDOWN_MS:-60000}
+  MS2_URL: ${MS2_URL:-http://ms2-catalogue:3002}
+  RABBITMQ_URL: ${RABBITMQ_URL:?RABBITMQ_URL must be set}
+  RABBITMQ_EXCHANGE: ${RABBITMQ_EXCHANGE:-forsa.events}
+  RABBITMQ_DLX: ${RABBITMQ_DLX:-forsa.events.dlx}
+  CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://localhost}
+  DEFAULT_PICKUP_WINDOW_MINUTES: ${DEFAULT_PICKUP_WINDOW_MINUTES:-120}
+  NO_SHOW_LIMIT: ${NO_SHOW_LIMIT:-3}
+  UPLOAD_DIR: /app/uploads
+
+services:
+  ms3-db:
+    image: postgres:16-alpine
+    container_name: forsa-ms3-django-db
+    restart: unless-stopped
+    networks:
+      - ms3-net
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-ms3_reservations}
+      POSTGRES_USER: ${POSTGRES_USER:-ms3_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}
+    volumes:
+      - ms3-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-ms3_user} -d ${POSTGRES_DB:-ms3_reservations}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  ms3-api:
+    build:
+      context: .
+      target: production
+    container_name: forsa-ms3-django-api
+    restart: unless-stopped
+    networks:
+      - ms3-net
+    ports:
+      - "${MS3_PUBLISH_PORT:-3003}:${PORT:-3003}"
+    depends_on:
+      ms3-db:
+        condition: service_healthy
+    environment:
+      <<: *ms3-common-env
+      HOST: 0.0.0.0
+      PORT: ${PORT:-3003}
+      SERVICE_ADDRESS: ${SERVICE_ADDRESS:?SERVICE_ADDRESS must be set}
+      CONSUL_ENABLED: ${CONSUL_ENABLED:-true}
+      CONSUL_HOST: ${CONSUL_HOST:?CONSUL_HOST must be set}
+      CONSUL_PORT: ${CONSUL_PORT:-8500}
+      GUNICORN_WORKERS: ${GUNICORN_WORKERS:-2}
+      GUNICORN_THREADS: ${GUNICORN_THREADS:-4}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os, urllib.request; urllib.request.urlopen(f'http://127.0.0.1:{os.environ.get(\"PORT\", \"3003\")}/health/live', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      start_period: 20s
+      retries: 5
+
+  ms3-consumers:
+    build:
+      context: .
+      target: production
+    container_name: forsa-ms3-django-consumers
+    restart: unless-stopped
+    command: ["consumers"]
+    networks:
+      - ms3-net
+    depends_on:
+      ms3-api:
+        condition: service_healthy
+    environment:
+      <<: *ms3-common-env
+      CONSUL_ENABLED: "false"
+
+  ms3-expiration:
+    build:
+      context: .
+      target: production
+    container_name: forsa-ms3-django-expiration
+    restart: unless-stopped
+    command: ["expiration"]
+    networks:
+      - ms3-net
+    depends_on:
+      ms3-api:
+        condition: service_healthy
+    environment:
+      <<: *ms3-common-env
+      CONSUL_ENABLED: "false"
+      EXPIRATION_INTERVAL_SECONDS: ${EXPIRATION_INTERVAL_SECONDS:-60}

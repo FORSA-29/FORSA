@@ -1,0 +1,327 @@
+"""
+Django settings — FORSA MS3 "Reservations".
+
+Django translation of ``services/ms3-reservations`` (Node/Express/Prisma),
+following the same course method as MS2 Django:
+
+  * Apps = one Django application per feature (``reservations``, ``internal``,
+    ``messaging``, ``common``) — MVT separation (cours p.23-27).
+  * Every secret/config value comes from the environment (12-factor); nothing
+    sensitive is hard-coded. Run through ``venv`` + ``requirements.txt``.
+  * ``DATABASE_URL`` -> PostgreSQL in production, SQLite locally (smoke tests).
+  * ``GET /health`` + Consul registration (Traefik tags only on
+    ``/api/reservations``; ``/internal/**`` is never advertised).
+  * JWT is **verified** locally (MS1 RS256 public key); MS3 never issues tokens.
+  * ``INTERNAL_API_KEY`` must be set in production (same shared secret everywhere).
+"""
+
+from __future__ import annotations
+
+import os
+import secrets
+import sys
+from pathlib import Path
+from urllib.parse import unquote, urlparse
+
+from django.core.exceptions import ImproperlyConfigured
+from dotenv import load_dotenv
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+
+load_dotenv(BASE_DIR / ".env")
+
+
+def env_bool(name: str, default: bool = False) -> bool:
+    raw = os.environ.get(name)
+    if raw is None:
+        return default
+    return raw.strip().lower() in {"1", "true", "yes", "on"}
+
+
+def env_int(name: str, default: int) -> int:
+    try:
+        return int(os.environ.get(name, default))
+    except (TypeError, ValueError):
+        return default
+
+
+def env_list(name: str, default: str = "") -> list[str]:
+    raw = os.environ.get(name, default)
+    return [item.strip() for item in raw.split(",") if item.strip()]
+
+
+# ---------------------------------------------------------------------------
+# Core security
+# ---------------------------------------------------------------------------
+DEBUG = env_bool("DEBUG", False)
+
+SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "").strip()
+if not SECRET_KEY:
+    if DEBUG or "test" in sys.argv:
+        SECRET_KEY = secrets.token_urlsafe(50)
+    else:
+        raise ImproperlyConfigured(
+            "DJANGO_SECRET_KEY must be set when DEBUG is false. "
+            "Generate one with: py -c \"import secrets; print(secrets.token_urlsafe(50))\""
+        )
+
+ALLOWED_HOSTS = env_list(
+    "ALLOWED_HOSTS",
+    "*" if DEBUG else "localhost,127.0.0.1,[::1]",
+)
+
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+USE_X_FORWARDED_HOST = env_bool("USE_X_FORWARDED_HOST", True)
+
+# Shared secret for internal calls (MS3 <-> MS2/MS4/MS5 + /internal/** recovery).
+INTERNAL_API_KEY = os.environ.get("INTERNAL_API_KEY", "").strip()
+if not INTERNAL_API_KEY:
+    if "test" in sys.argv:
+        INTERNAL_API_KEY = "forsa-internal-secret-token-2026"
+    elif not DEBUG:
+        raise ImproperlyConfigured(
+            "INTERNAL_API_KEY must be set when DEBUG is false (min 32 characters)"
+            " — same shared secret on every service."
+        )
+elif not DEBUG and "test" not in sys.argv and len(INTERNAL_API_KEY) < 32:
+    raise ImproperlyConfigured(
+        "INTERNAL_API_KEY must be at least 32 characters long when DEBUG is false."
+    )
+
+
+# ---------------------------------------------------------------------------
+# Applications (cours: "Utiliser les applications pour structurer le code")
+# ---------------------------------------------------------------------------
+INSTALLED_APPS = [
+    "django.contrib.contenttypes",
+    "django.contrib.auth",
+    "corsheaders",
+    "rest_framework",
+    "common",
+    "reservations",
+    "internal",
+    "messaging",
+]
+
+MIDDLEWARE = [
+    "django.middleware.security.SecurityMiddleware",
+    "common.middleware.RequestIdMiddleware",
+    "corsheaders.middleware.CorsMiddleware",
+    "django.middleware.common.CommonMiddleware",
+]
+
+ROOT_URLCONF = "config.urls"
+TEMPLATES: list[dict] = []
+WSGI_APPLICATION = "config.wsgi.application"
+ASGI_APPLICATION = "config.asgi.application"
+
+
+# ---------------------------------------------------------------------------
+# Database (cours p.74 : DATABASES / ENGINE / NAME / USER / ...)
+# ---------------------------------------------------------------------------
+def build_databases() -> dict:
+    raw_url = os.environ.get("DATABASE_URL", "").strip()
+    if not raw_url:
+        if not DEBUG and "test" not in sys.argv:
+            raise ImproperlyConfigured(
+                "DATABASE_URL must be set when DEBUG is false (PostgreSQL required in production)."
+            )
+        return {
+            "default": {
+                "ENGINE": "django.db.backends.sqlite3",
+                "NAME": BASE_DIR / "db.sqlite3",
+            }
+        }
+
+    parsed = urlparse(raw_url)
+    if parsed.scheme in {"postgres", "postgresql"}:
+        return {
+            "default": {
+                "ENGINE": "django.db.backends.postgresql",
+                "NAME": (parsed.path or "/ms3_reservations").lstrip("/"),
+                "USER": unquote(parsed.username or ""),
+                "PASSWORD": unquote(parsed.password or ""),
+                "HOST": parsed.hostname or "localhost",
+                "PORT": str(parsed.port or 5432),
+                "CONN_MAX_AGE": env_int("DB_CONN_MAX_AGE", 60),
+            }
+        }
+    if parsed.scheme == "sqlite":
+        path = raw_url.replace("sqlite:///", "", 1) or str(BASE_DIR / "db.sqlite3")
+        return {
+            "default": {
+                "ENGINE": "django.db.backends.sqlite3",
+                "NAME": path,
+            }
+        }
+    raise ImproperlyConfigured(
+        f"Unsupported DATABASE_URL scheme '{parsed.scheme}'. "
+        "Use postgresql://... or sqlite:///..."
+    )
+
+
+DATABASES = build_databases()
+DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+
+AUTH_PASSWORD_VALIDATORS = [
+    {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
+    {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator"},
+    {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
+    {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
+]
+
+
+LANGUAGE_CODE = "en-us"
+TIME_ZONE = "Africa/Algiers"
+USE_I18N = True
+USE_TZ = True
+
+STATIC_URL = "static/"
+MEDIA_URL = "/media/"
+MEDIA_ROOT = Path(os.environ.get("UPLOAD_DIR", BASE_DIR / "uploads"))
+DATA_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024
+APPEND_SLASH = False
+
+
+# ---------------------------------------------------------------------------
+# Django REST Framework
+# ---------------------------------------------------------------------------
+REST_FRAMEWORK = {
+    "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
+    "DEFAULT_PARSER_CLASSES": [
+        "rest_framework.parsers.JSONParser",
+        "rest_framework.parsers.FormParser",
+        "rest_framework.parsers.MultiPartParser",
+    ],
+    "DEFAULT_AUTHENTICATION_CLASSES": ["common.auth.MS1JWTAuthentication"],
+    "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.AllowAny"],
+    "EXCEPTION_HANDLER": "common.errors.api_exception_handler",
+    "DEFAULT_PAGINATION_CLASS": None,
+    "TEST_REQUEST_DEFAULT_FORMAT": "json",
+}
+
+
+# ---------------------------------------------------------------------------
+# CORS
+# ---------------------------------------------------------------------------
+CORS_ORIGIN = os.environ.get("CORS_ORIGINS") or os.environ.get("CORS_ORIGIN", "*")
+if CORS_ORIGIN.strip() == "*":
+    CORS_ALLOW_ALL_ORIGINS = True
+else:
+    CORS_ALLOWED_ORIGINS = env_list("CORS_ORIGINS", CORS_ORIGIN)
+
+CORS_ALLOW_METHODS = ["GET", "POST", "PATCH", "DELETE", "OPTIONS"]
+CORS_ALLOW_HEADERS = [
+    "accept",
+    "authorization",
+    "content-type",
+    "origin",
+    "user-agent",
+    "x-csrftoken",
+    "x-requested-with",
+    "x-internal-api-key",
+    "x-request-id",
+]
+
+
+# ---------------------------------------------------------------------------
+# RabbitMQ
+# ---------------------------------------------------------------------------
+RABBITMQ_URL = "" if "test" in sys.argv else os.environ.get("RABBITMQ_URL", "").strip()
+if not RABBITMQ_URL and not DEBUG and "test" not in sys.argv:
+    raise ImproperlyConfigured("RABBITMQ_URL must be set when DEBUG is false.")
+
+RABBITMQ_EXCHANGE = os.environ.get("RABBITMQ_EXCHANGE", "forsa.events")
+RABBITMQ_DLX = os.environ.get("RABBITMQ_DLX", "forsa.events.dlx")
+RABBITMQ_PREFETCH = env_int("RABBITMQ_PREFETCH", 10)
+RABBITMQ_MESSAGE_TTL_MS = env_int("RABBITMQ_MESSAGE_TTL_MS", 86400000)
+RABBITMQ_PUBLISH_RETRIES = env_int("RABBITMQ_PUBLISH_RETRIES", 2)
+# Consumer-side delivery attempts before a message is dead-lettered
+# (docs/events.md: DLQ after 3 failed attempts = 1 try + 2 retries).
+RABBITMQ_CONSUMER_MAX_ATTEMPTS = env_int("RABBITMQ_CONSUMER_MAX_ATTEMPTS", 3)
+RABBITMQ_RETRY_DELAY_SECONDS = float(os.environ.get("RABBITMQ_RETRY_DELAY_SECONDS", "0.2"))
+RABBITMQ_RECONNECT_DELAY_SECONDS = float(os.environ.get("RABBITMQ_RECONNECT_DELAY_SECONDS", "5"))
+RABBITMQ_CONNECT_TIMEOUT = env_int("RABBITMQ_CONNECT_TIMEOUT", 5)
+
+
+# ---------------------------------------------------------------------------
+# MS1 RS256 JWT verification + MS2 internal calls
+# ---------------------------------------------------------------------------
+_raw_public_key = (
+    ""
+    if "test" in sys.argv
+    else (
+        os.environ.get("MS1_JWT_PUBLIC_KEY", "")
+        or os.environ.get("JWT_PUBLIC_KEY", "")
+    )
+)
+MS1_JWT_PUBLIC_KEY = _raw_public_key.replace("\\n", "\n").strip()
+JWT_PUBLIC_KEY = MS1_JWT_PUBLIC_KEY
+MS1_PUBLIC_KEY_URL = (
+    ""
+    if "test" in sys.argv
+    else os.environ.get(
+        "MS1_PUBLIC_KEY_URL",
+        "" if not DEBUG else "http://localhost:3001/api/auth/public-key",
+    ).strip()
+)
+if not MS1_JWT_PUBLIC_KEY and not MS1_PUBLIC_KEY_URL and not DEBUG and "test" not in sys.argv:
+    raise ImproperlyConfigured(
+        "Either MS1_JWT_PUBLIC_KEY or MS1_PUBLIC_KEY_URL must be configured when DEBUG is false."
+    )
+
+JWT_ALGORITHM = "RS256"
+JWT_ISSUER = os.environ.get("JWT_ISSUER", "forsa-ms1-accounts").strip() or "forsa-ms1-accounts"
+KEY_REFRESH_COOLDOWN_MS = env_int("KEY_REFRESH_COOLDOWN_MS", 60000)
+KEY_REFRESH_COOLDOWN_SECONDS = KEY_REFRESH_COOLDOWN_MS / 1000.0
+MS1_KEY_FETCH_TIMEOUT_SECONDS = float(os.environ.get("MS1_KEY_FETCH_TIMEOUT_SECONDS", "5"))
+
+# MS2 (catalogue/stock) — internal base URL for reserve/release/fetchOffer.
+MS2_URL = os.environ.get("MS2_URL", "http://localhost:3002").strip().rstrip("/") or "http://localhost:3002"
+MS2_TIMEOUT_SECONDS = float(os.environ.get("MS2_TIMEOUT_SECONDS", "5"))
+
+
+# ---------------------------------------------------------------------------
+# Consul / service identity
+# ---------------------------------------------------------------------------
+PORT = env_int("PORT", 3003)
+HOST = os.environ.get("HOST", "0.0.0.0").strip() or "0.0.0.0"
+SERVICE_ADDRESS = os.environ.get("SERVICE_ADDRESS", "").strip()
+CONSUL_HOST = (
+    ""
+    if "test" in sys.argv
+    else os.environ.get("CONSUL_HOST", "localhost" if DEBUG else "").strip()
+)
+CONSUL_PORT = env_int("CONSUL_PORT", 8500)
+CONSUL_ENABLED = env_bool("CONSUL_ENABLED", True)
+CONSUL_STATE_FILE = os.environ.get("CONSUL_STATE_FILE", "").strip()
+
+SERVICE_NAME = os.environ.get("SERVICE_NAME", "ms3-reservations")
+SERVICE_VERSION = "1.0.0"
+LOG_LEVEL = os.environ.get("LOG_LEVEL", "INFO").upper()
+
+# Reservation business tunables (plan §12.3 / §12.6 — documented decisions).
+DEFAULT_PICKUP_WINDOW_MINUTES = env_int("DEFAULT_PICKUP_WINDOW_MINUTES", 120)
+NO_SHOW_LIMIT = env_int("NO_SHOW_LIMIT", 3)
+
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {
+        "standard": {
+            "format": "[{asctime}] {levelname} {name}: {message}",
+            "style": "{",
+        }
+    },
+    "handlers": {
+        "console": {
+            "class": "logging.StreamHandler",
+            "formatter": "standard",
+        }
+    },
+    "root": {"handlers": ["console"], "level": LOG_LEVEL},
+    "loggers": {
+        "django.request": {"handlers": ["console"], "level": LOG_LEVEL, "propagate": False},
+    },
+}

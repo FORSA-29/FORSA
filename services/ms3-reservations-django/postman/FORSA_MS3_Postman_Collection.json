@@ -1,0 +1,171 @@
+{
+  "info": {
+    "_postman_id": "3c7f1a2e-ms3-reservations-2026",
+    "name": "FORSA — MS3 Reservations",
+    "description": "Postman collection for the MS3 Reservations service. Set the collection variables before running: baseUrl, token (customer JWT), merchantToken (merchant JWT), internalKey, reservationId.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3003" },
+    { "key": "token", "value": "<customer JWT>" },
+    { "key": "merchantToken", "value": "<merchant JWT>" },
+    { "key": "internalKey", "value": "forsa-internal-secret-token-2026" },
+    { "key": "reservationId", "value": "<reservation uuid>" },
+    { "key": "shopId", "value": "dev-shop-1" },
+    { "key": "offerId", "value": "off-bakery-01" },
+    { "key": "pickupCode", "value": "FRS-DEMO02" }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "item": [
+        {
+          "name": "Service descriptor",
+          "request": { "method": "GET", "url": "{{baseUrl}}/" }
+        },
+        {
+          "name": "Health check",
+          "request": { "method": "GET", "url": "{{baseUrl}}/health" }
+        }
+      ]
+    },
+    {
+      "name": "Customer",
+      "item": [
+        {
+          "name": "Create reservation",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.id) { pm.collectionVariables.set('reservationId', res.id); }",
+                  "if (res.pickupCode) { pm.collectionVariables.set('pickupCode', res.pickupCode); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"shopId\": \"{{shopId}}\",\n  \"offerId\": \"{{offerId}}\",\n  \"quantity\": 2,\n  \"unitPrice\": \"450.00\"\n}"
+            },
+            "url": "{{baseUrl}}/api/reservations"
+          }
+        },
+        {
+          "name": "List my reservations",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/api/reservations/mine?page=1&limit=20"
+          }
+        },
+        {
+          "name": "Get reservation detail",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/api/reservations/{{reservationId}}"
+          }
+        },
+        {
+          "name": "Cancel reservation",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/api/reservations/{{reservationId}}/cancel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Merchant",
+      "item": [
+        {
+          "name": "List shop reservations",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{merchantToken}}" }],
+            "url": "{{baseUrl}}/api/reservations/shop?page=1&limit=20"
+          }
+        },
+        {
+          "name": "Shop history",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{merchantToken}}" }],
+            "url": "{{baseUrl}}/api/reservations/shop/history?page=1&limit=20"
+          }
+        },
+        {
+          "name": "Accept reservation",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{merchantToken}}" }],
+            "url": "{{baseUrl}}/api/reservations/{{reservationId}}/accept"
+          }
+        },
+        {
+          "name": "Refuse reservation",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{merchantToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"reason\": \"OUT_OF_STOCK\"\n}" },
+            "url": "{{baseUrl}}/api/reservations/{{reservationId}}/refuse"
+          }
+        },
+        {
+          "name": "Pickup by code",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{merchantToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"code\": \"{{pickupCode}}\"\n}" },
+            "url": "{{baseUrl}}/api/reservations/pickup"
+          }
+        },
+        {
+          "name": "Pickup by id",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{merchantToken}}" }],
+            "url": "{{baseUrl}}/api/reservations/{{reservationId}}/pickup"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Internal (recovery)",
+      "item": [
+        {
+          "name": "Picked-up feed (cursor)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "x-internal-api-key", "value": "{{internalKey}}" }],
+            "url": "{{baseUrl}}/internal/reservations/picked-up?limit=50"
+          }
+        },
+        {
+          "name": "Republish picked-up event",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "x-internal-api-key", "value": "{{internalKey}}" }],
+            "url": "{{baseUrl}}/internal/reservations/{{reservationId}}/republish"
+          }
+        }
+      ]
+    }
+  ]
+}
