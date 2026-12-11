@@ -21,7 +21,14 @@ import type { SidebarNavItem } from './types';
 export const CLIENT_NAV_ITEMS: SidebarNavItem[] = [
   { id: 'client-home', label: 'Accueil', svgIcon: figmaHomeIcon, to: '/welcome' },
   { id: 'client-map', label: 'Carte', svgIcon: figmaMapIcon },
-  { id: 'client-reservations', label: 'Mes réservations', svgIcon: figmaTicketIcon },
+  {
+    id: 'client-reservations',
+    label: 'Mes réservations',
+    svgIcon: figmaTicketIcon,
+    to: '/reservations',
+    isActive: (pathname) =>
+      pathname.startsWith('/reservations') || pathname.startsWith('/my-reservations'),
+  },
   { id: 'client-notifications', label: 'Notifications', svgIcon: figmaNotifIcon },
   {
     id: 'client-profile',
