@@ -1,0 +1,8 @@
+# docker-compose.override.yml.example
+# Copy to docker-compose.override.yml for local development debugging only.
+# Exposes the private ms2-db PostgreSQL port on localhost:5433.
+
+services:
+  ms2-db:
+    ports:
+      - "5433:5432"
