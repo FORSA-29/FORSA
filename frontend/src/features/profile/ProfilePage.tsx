@@ -1,5 +1,6 @@
 // frontend/src/features/profile/ProfilePage.tsx
 import React, { useState, useEffect, useRef } from 'react';
+import { BackButton } from '../../components/ui';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import { UserProfile } from './types';
@@ -934,9 +935,6 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-6">
           {/* Page Introduction (617:5058) */}
           <div className="space-y-[3px]">
-            <p className="text-[11px] font-normal text-[#0b2c25]/70">
-              {viewMode === 'edit' ? 'Mon espace / Profil / Modifier' : 'Mon espace / Profil'}
-            </p>
             <h1 className="text-[40px] sm:text-[48px] font-semibold text-[#0b2c25] leading-none tracking-tight">
               {viewMode === 'edit' ? 'Modifier le profil' : 'Mon profil'}
             </h1>

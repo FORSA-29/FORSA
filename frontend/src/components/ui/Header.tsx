@@ -3,11 +3,14 @@ import { useNavigate } from 'react-router-dom';
 import { cn } from './cn';
 import { Icon } from './Icon';
 import { Avatar } from './Avatar';
+import { BackButton } from './BackButton';
 import { getStoredUser } from '../../features/auth/services/authService';
 
 export interface HeaderProps {
-  /** Liste des segments du fil d'Ariane (Desktop uniquement) */
-  breadcrumb?: string[];
+  /** Libellé du bouton retour affiché à la place du fil d'Ariane (Desktop) */
+  backLabel?: string;
+  /** Route cible du bouton retour ; si absente, retour à la page précédente */
+  backTo?: string;
   /** Titre principal (H1) */
   title: string;
   /** Sous-titre Desktop */
@@ -32,11 +35,12 @@ export interface HeaderProps {
 
 /**
  * Composant Header responsive unifié :
- * - Desktop : Fil d'Ariane 11px, Titre H1 48px SemiBold #0b2c25, Sous-titre 20px Regular, zone profil droite (cloche + avatar).
+ * - Desktop : Bouton retour pill, Titre H1 48px SemiBold #0b2c25, Sous-titre 20px Regular, zone profil droite (cloche + avatar).
  * - Mobile : Bouton retour rond 40px, Titre 20px Medium, Sous-titre 13px Regular.
  */
 export const Header: React.FC<HeaderProps> = ({
-  breadcrumb,
+  backLabel,
+  backTo,
   title,
   subtitle,
   mobileSubtitle,
@@ -64,17 +68,10 @@ export const Header: React.FC<HeaderProps> = ({
     <header className={cn('w-full', className)}>
       {/* Version Desktop (md+) */}
       <div className="hidden md:flex flex-col gap-2">
-        {breadcrumb && breadcrumb.length > 0 && (
-          <nav aria-label="Fil d'Ariane" className="text-[11px] font-normal text-ui-ink flex items-center gap-1.5">
-            {breadcrumb.map((item, idx) => (
-              <React.Fragment key={idx}>
-                {idx > 0 && <span className="opacity-40" aria-hidden="true">/</span>}
-                <span className={idx === breadcrumb.length - 1 ? 'font-medium text-ui-ink' : 'opacity-80'}>
-                  {item}
-                </span>
-              </React.Fragment>
-            ))}
-          </nav>
+        {backLabel && (
+          <div className="pb-1">
+            <BackButton label={backLabel} to={backTo} size="sm" />
+          </div>
         )}
         <div className="flex items-start justify-between gap-6">
           <div className="max-w-3xl">

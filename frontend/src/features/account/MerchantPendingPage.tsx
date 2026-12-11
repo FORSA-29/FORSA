@@ -1,4 +1,5 @@
 import React from 'react';
+import { BackButton } from '../../components/ui';
 import { Link, useNavigate } from 'react-router-dom';
 import { Check, Clock } from 'lucide-react';
 import iconeBell from '../../assets/icons/figma/icone-bell.svg';
@@ -15,9 +16,7 @@ export const MerchantPendingPage: React.FC = () => {
       {/* En-tête Figma (1:1165) */}
       <header className="flex items-start justify-between mb-8" data-node-id="1:1165">
         <div data-node-id="1:1166">
-          <p className="text-xs text-[#0b2c25]/80 uppercase tracking-wider mb-1 font-medium" data-node-id="1:1167">
-            Mon espace / Ajouter une offre
-          </p>
+          <BackButton label="Retour à mon compte" to="/merchant/account" className="mb-3" />
           <h1 className="font-semibold text-[44px] lg:text-[48px] text-[#0b2c25] leading-tight" data-node-id="1:1168">
             Ajouter une offre
           </h1>

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { BackButton } from '../../components/ui';
 import { useNavigate } from 'react-router-dom';
 import {
   authFetch,
@@ -125,9 +126,7 @@ export const MerchantEditProfilePage: React.FC = () => {
       {/* En-tête Figma (1:14350) */}
       <header className="flex items-start justify-between mb-8" data-node-id="1:14350">
         <div data-node-id="1:14351">
-          <p className="text-xs text-[#0b2c25]/80 uppercase tracking-wider mb-1 font-medium" data-node-id="1:14352">
-            Mon espace / Mon compte / Profil
-          </p>
+          <BackButton label="Retour à mon compte" to="/merchant/account" className="mb-3" />
           <h1 className="font-semibold text-[44px] lg:text-[48px] text-[#0b2c25] leading-tight" data-node-id="1:14353">
             Modifier le profil
           </h1>

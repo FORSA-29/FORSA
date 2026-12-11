@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { BackButton } from '../../components/ui';
 import { useNavigate } from 'react-router-dom';
 import { Eye, EyeOff } from 'lucide-react';
 import { getCurrentUser, getStoredUser, updateUserProfile } from '../auth/services/authService';
@@ -81,9 +82,7 @@ export const MerchantChangeEmailPage: React.FC = () => {
       {/* En-tête Figma (1:14609) */}
       <header className="flex items-start justify-between mb-8" data-node-id="1:14609">
         <div data-node-id="1:14610">
-          <p className="text-xs text-[#0b2c25]/80 uppercase tracking-wider mb-1 font-medium" data-node-id="1:14611">
-            Mon espace / Mon compte / Sécurité
-          </p>
+          <BackButton label="Retour à mon compte" to="/merchant/account" className="mb-3" />
           <h1 className="font-semibold text-[44px] lg:text-[48px] text-[#0b2c25] leading-tight" data-node-id="1:14612">
             Modifier l’adresse e-mail
           </h1>

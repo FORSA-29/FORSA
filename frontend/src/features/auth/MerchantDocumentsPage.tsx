@@ -56,7 +56,8 @@ export const MerchantDocumentsPage: React.FC = () => {
     <div className="min-h-screen bg-ui-page p-4 sm:p-6 md:p-10 font-poppins text-ui-ink">
       <div className="max-w-3xl mx-auto space-y-6">
         <Header
-          breadcrumb={['Espace Commerçant', 'Statut', 'Pièces justificatives']}
+          backLabel="Retour au statut"
+          backTo="/merchant/status"
           title="Pièces justificatives"
           subtitle="Suivez la conformité de vos documents légaux transmis pour validation"
           mobileSubtitle="Documents légaux"

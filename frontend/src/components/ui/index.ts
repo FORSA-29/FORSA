@@ -7,6 +7,7 @@ export * from './Banner';
 export * from './Chip';
 export * from './Avatar';
 export * from './Header';
+export * from './BackButton';
 export * from './MapBox';
 export * from './Modal';
 export * from './BottomSheet';

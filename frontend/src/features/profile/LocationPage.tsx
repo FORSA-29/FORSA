@@ -4,6 +4,7 @@
 // 1:18507 (Saisir adresse / Lieu introuvable), 1:18936 (Service de cartes indisponible)
 
 import React, { useState, useEffect } from 'react';
+import { BackButton } from '../../components/ui';
 import { useNavigate } from 'react-router-dom';
 import { MapContainer, TileLayer, Marker, Circle, useMap, useMapEvents } from 'react-leaflet';
 import L from 'leaflet';
@@ -598,10 +599,7 @@ export const LocationPage: React.FC = () => {
         <header className="flex flex-col md:flex-row md:items-center justify-between gap-4 w-full" data-node-id="1:17301">
           {/* Introduction & Titres (1:17302) */}
           <div className="flex flex-col gap-[3px]">
-            {/* Breadcrumb (1:17303) */}
-            <p className="text-[11px] font-normal text-[#0b2c25]/70" data-node-id="1:17303">
-              Mon espace / Profil / Modifier le profil / Ma localisation
-            </p>
+            <BackButton label="Retour à mon profil" to="/profile" className="mb-3" />
             {/* Titre (1:17304) */}
             <h1 className="text-[40px] md:text-[48px] font-semibold text-[#0b2c25] leading-tight" data-node-id="1:17304">
               Ma localisation

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { BackButton } from '../../components/ui';
 import { useNavigate } from 'react-router-dom';
 import {
   getCurrentUser,
@@ -144,9 +145,7 @@ export const MerchantAccountPage: React.FC = () => {
       {/* En-tête Figma (1:1037) */}
       <header className="flex items-start justify-between mb-8" data-node-id="1:1037">
         <div data-node-id="1:1038">
-          <p className="text-[11px] text-[#0b2c25] uppercase tracking-wider mb-1 font-normal" data-node-id="1:1039">
-            Mon espace / Mon compte
-          </p>
+          <BackButton label="Retour" className="mb-3" />
           <h1 className="font-semibold text-[44px] lg:text-[48px] text-[#0b2c25] leading-tight" data-node-id="1:1040">
             Mon compte
           </h1>

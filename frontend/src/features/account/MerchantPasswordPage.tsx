@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { BackButton } from '../../components/ui';
 import { useNavigate } from 'react-router-dom';
 import { getCurrentUser, getStoredUser, updateUserPassword } from '../auth/services/authService';
 import {
@@ -118,9 +119,7 @@ export const MerchantPasswordPage: React.FC = () => {
       {/* En-tête Figma (1:14516) */}
       <header className="flex items-start justify-between mb-8" data-node-id="1:14516">
         <div data-node-id="1:14517">
-          <p className="text-xs text-[#0b2c25]/80 uppercase tracking-wider mb-1 font-medium" data-node-id="1:14518">
-            Mon espace / Mon compte / Sécurité
-          </p>
+          <BackButton label="Retour à mon compte" to="/merchant/account" className="mb-3" />
           <h1 className="font-semibold text-[44px] lg:text-[48px] text-[#0b2c25] leading-tight" data-node-id="1:14519">
             Changer le mot de passe
           </h1>

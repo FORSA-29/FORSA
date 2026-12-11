@@ -405,11 +405,12 @@ export const ShopEditPage: React.FC = () => {
     <div className="w-full max-w-[1140px] mx-auto py-2 md:py-6 space-y-[28px]">
       {/* En-tête Responsive unifié */}
       <Header
-        breadcrumb={['Mon espace', 'Ma boutique']}
+        backLabel="Retour à mon compte"
+        backTo="/merchant/account"
         title="Ma boutique"
         subtitle="Présentez votre commerce et sa localisation à vos clients"
         mobileSubtitle="Informations de votre commerce"
-        onBack={() => navigate('/merchant/dashboard')}
+        onBack={() => navigate('/merchant/account')}
         hasNotifications
         onNotificationClick={() => navigate('/merchant/account/preferences')}
         userAvatar={{

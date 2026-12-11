@@ -1,5 +1,6 @@
 // frontend/src/features/settings/ModeSwitchPage.tsx
 import React, { useState, useEffect } from 'react';
+import { BackButton } from '../../components/ui';
 import { useNavigate } from 'react-router-dom';
 import {
   getCurrentUser,
@@ -20,6 +21,8 @@ import figmaModalCloseIcon from '../../assets/figma/0a3b1c18-9835-460d-bfdd-7451
 
 export const ModeSwitchPage: React.FC = () => {
   const navigate = useNavigate();
+  const isMerchantSpace =
+    typeof window !== 'undefined' && window.location.pathname.startsWith('/merchant');
   const [user, setUser] = useState<AuthUser | null>(null);
   const [targetRole, setTargetRole] = useState<'CUSTOMER' | 'MERCHANT' | null>(null);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
@@ -133,9 +136,11 @@ export const ModeSwitchPage: React.FC = () => {
         {/* ── EN-TÊTE FIGMA (1:1899) ── */}
         <div className="flex flex-col sm:flex-row items-start justify-between gap-[20px] w-full" data-node-id="1:1899" data-name="En-tête">
           <div className="flex flex-col gap-[4px] items-start" data-node-id="1:1900">
-            <p className="font-normal text-[11px] text-[#0b2c25]" data-node-id="1:1901">
-              Mon espace / Mode d’utilisation
-            </p>
+            <BackButton
+              label={isMerchantSpace ? 'Retour à mon compte' : 'Retour aux paramètres'}
+              to={isMerchantSpace ? '/merchant/account' : '/settings'}
+              className="mb-3"
+            />
             <h1 className="font-semibold text-[36px] sm:text-[48px] text-[#0b2c25] leading-tight" data-node-id="1:1902">
               Mode d’utilisation
             </h1>

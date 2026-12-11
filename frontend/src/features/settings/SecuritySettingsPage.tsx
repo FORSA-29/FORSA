@@ -1,5 +1,6 @@
 // frontend/src/features/settings/SecuritySettingsPage.tsx
 import React, { useState, useEffect } from 'react';
+import { BackButton } from '../../components/ui';
 import { useNavigate } from 'react-router-dom';
 import {
   getCurrentUser,
@@ -264,9 +265,7 @@ export const SecuritySettingsPage: React.FC = () => {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-[24px] w-full" data-node-id="994:20856" data-name="Page header">
           {/* Introduction (994:20857) */}
           <div className="flex flex-col gap-[3px] text-[#0b2c25]" data-node-id="994:20857">
-            <p className="font-normal text-[11px] text-[#0b2c25]/75" data-node-id="994:20858">
-              Mon espace / Profil / Sécurité
-            </p>
+            <BackButton label="Retour aux paramètres" to="/settings" className="mb-3" />
             <h1 className="font-semibold text-[36px] sm:text-[48px] text-[#0b2c25] leading-tight" data-node-id="994:20859">
               Sécurité du compte
             </h1>

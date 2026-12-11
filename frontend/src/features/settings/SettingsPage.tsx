@@ -1,5 +1,6 @@
 // frontend/src/features/settings/SettingsPage.tsx
 import React, { useState, useEffect } from 'react';
+import { BackButton } from '../../components/ui';
 import { useNavigate } from 'react-router-dom';
 import { getCurrentUser, logout, AuthUser } from '../auth/services/authService';
 import { useUserProfile } from '../profile/useUserProfile';
@@ -102,9 +103,7 @@ export const SettingsPage: React.FC = () => {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-[24px] w-full" data-node-id="994:20745" data-name="Page header">
           {/* Introduction (994:20746) */}
           <div className="flex flex-col gap-[3px] text-[#0b2c25]" data-node-id="994:20746">
-            <p className="font-normal text-[11px] text-[#0b2c25]/75" data-node-id="994:20747">
-              Mon espace / Profil / Paramètres
-            </p>
+            <BackButton label="Retour à mon profil" to="/profile" className="mb-3" />
             <h1 className="font-semibold text-[36px] sm:text-[48px] text-[#0b2c25] leading-tight" data-node-id="994:20748">
               Paramètres
             </h1>

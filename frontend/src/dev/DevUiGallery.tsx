@@ -65,7 +65,8 @@ export default function DevUiGallery() {
           </h2>
           <div className="p-6 bg-white rounded-ui-card border border-ui-card-border shadow-sm">
             <Header
-              breadcrumb={['Mon espace', 'Ma boutique']}
+              backLabel="Retour à mon compte"
+              backTo="/merchant/account"
               title="Ma boutique"
               subtitle="Présentez votre commerce et sa localisation à vos clients"
               mobileSubtitle="Modifiez les informations de votre commerce"

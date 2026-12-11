@@ -194,7 +194,8 @@ export const DocumentResubmitPage: React.FC = () => {
     <div className="min-h-screen bg-ui-page p-4 sm:p-6 md:p-10 font-poppins text-ui-ink">
       <div className="max-w-3xl mx-auto space-y-6">
         <Header
-          breadcrumb={['Espace Commerçant', 'Statut', 'Mise à jour des pièces']}
+          backLabel="Retour au statut"
+          backTo="/merchant/status"
           title="Mise à jour des documents"
           subtitle="Téléversez vos justificatifs actualisés pour vérification par nos équipes"
           mobileSubtitle="Mettre à jour documents"

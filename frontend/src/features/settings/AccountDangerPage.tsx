@@ -1,5 +1,6 @@
 // frontend/src/features/settings/AccountDangerPage.tsx
 import React, { useState, useEffect } from 'react';
+import { BackButton } from '../../components/ui';
 import { useNavigate } from 'react-router-dom';
 import { getCurrentUser, logout, AuthUser } from '../auth/services/authService';
 import { useUserProfile } from '../profile/useUserProfile';
@@ -96,9 +97,7 @@ export const AccountDangerPage: React.FC = () => {
         {/* ── EN-TÊTE FIGMA (1:2286) ── */}
         <div className="flex flex-col sm:flex-row items-start justify-between gap-[20px] w-full" data-node-id="1:2286" data-name="En-tête">
           <div className="flex flex-col gap-[4px] items-start" data-node-id="1:2287">
-            <p className="font-normal text-[11px] text-[#0b2c25]" data-node-id="1:2288">
-              Mon espace / Gérer mon compte
-            </p>
+            <BackButton label="Retour aux paramètres" to="/settings" className="mb-3" />
             <h1 className="font-semibold text-[36px] sm:text-[48px] text-[#0b2c25] leading-tight" data-node-id="1:2289">
               Gérer mon compte
             </h1>
