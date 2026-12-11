@@ -250,3 +250,96 @@ class AuthEndpointsTest(TestCase):
         client.credentials(HTTP_AUTHORIZATION=f"Bearer {session['accessToken']}")
         res = client.delete("/api/auth/sessions/not-a-uuid")
         self.assertEqual(res.status_code, 400)
+
+    def test_telegram_registration_sets_password_fullname_pending_email_and_verifies(self) -> None:
+        start = self.client.post(
+            "/api/auth/telegram/start",
+            {
+                "phone": "+213555443322",
+                "email": "Inscr@Forsa.dz",
+                "isRegistration": True,
+            },
+            format="json",
+        )
+        self.assertEqual(start.status_code, 200)
+        challenge_id = start.json()["challengeId"]
+        AuthChallenge.objects.filter(id=challenge_id).update(code_hash=hash_string("123456"))
+
+        verify = self.client.post(
+            "/api/auth/telegram/verify",
+            {
+                "challengeId": challenge_id,
+                "code": "123456",
+                "role": "CUSTOMER",
+                "isRegistration": True,
+                "fullName": "Nadia Test",
+                "email": "Inscr@Forsa.dz",
+                "password": "Forsa2026!",
+            },
+            format="json",
+        )
+        self.assertEqual(verify.status_code, 200)
+        body = verify.json()
+        self.assertIsNone(body["user"]["email"])
+        self.assertEqual(body["user"]["pendingEmail"], "inscr@forsa.dz")
+        self.assertEqual(body["user"]["fullName"], "Nadia Test")
+        self.assertFalse(body["user"]["emailVerified"])
+
+        created = User.objects.get(phone_e164="+213555443322")
+        self.assertTrue(created.has_usable_password())
+        self.assertTrue(created.check_password("Forsa2026!"))
+
+        dup = self.client.post(
+            "/api/auth/telegram/start",
+            {"phone": "+213555443322", "isRegistration": True},
+            format="json",
+        )
+        self.assertEqual(dup.status_code, 409)
+
+        email_ch = AuthChallenge.objects.get(
+            user_id=str(created.id),
+            purpose=ChallengePurpose.EMAIL_VERIFY,
+            status=ChallengeStatus.PENDING,
+        )
+        AuthChallenge.objects.filter(id=email_ch.id).update(code_hash=hash_string("654321"))
+
+        authed = APIClient()
+        authed.credentials(HTTP_AUTHORIZATION=f"Bearer {body['accessToken']}")
+        email_ok = authed.post("/api/auth/email/verify", {"code": "654321"}, format="json")
+        self.assertEqual(email_ok.status_code, 200)
+
+        me = authed.get("/api/users/me")
+        self.assertEqual(me.status_code, 200)
+        self.assertEqual(me.json()["user"]["email"], "inscr@forsa.dz")
+        self.assertIsNone(me.json()["user"]["pendingEmail"])
+        self.assertTrue(me.json()["user"]["emailVerified"])
+
+    def test_telegram_registration_rejects_existing_phone_on_verify(self) -> None:
+        User.objects.create_user(
+            email="existant@forsa.dz",
+            password="Password123!",
+            full_name="Deja La",
+            phone_e164="+213550119988",
+            roles=[Role.CUSTOMER],
+        )
+        ch = AuthChallenge.objects.create(
+            phone="+213550119988",
+            purpose=ChallengePurpose.LOGIN,
+            code_hash=hash_string("222333"),
+            expires_at=timezone.now() + timedelta(minutes=5),
+            status=ChallengeStatus.PENDING,
+        )
+        res = self.client.post(
+            "/api/auth/telegram/verify",
+            {
+                "challengeId": str(ch.id),
+                "code": "222333",
+                "role": "CUSTOMER",
+                "isRegistration": True,
+                "fullName": "Pirate",
+                "email": "pirate@forsa.dz",
+                "password": "Password123!",
+            },
+            format="json",
+        )
+        self.assertEqual(res.status_code, 409)

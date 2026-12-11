@@ -30,6 +30,7 @@ export const MerchantPasswordPage: React.FC = () => {
 
   const cachedUser = getStoredUser();
   const [currentPassword, setCurrentPassword] = useState('');
+  const [pwdUnlocked, setPwdUnlocked] = useState(false);
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [userMeta, setUserMeta] = useState(() => ({
@@ -194,10 +195,15 @@ export const MerchantPasswordPage: React.FC = () => {
                   <img src={figmaLockInput} alt="" className="size-5 mr-3 shrink-0" />
                   <input
                     type={showCurrent ? 'text' : 'password'}
+                    name="forsa_merchant_pwd_current"
                     required
+                    autoComplete="new-password"
+                    readOnly={!pwdUnlocked}
+                    onFocus={() => setPwdUnlocked(true)}
+                    onPointerDown={() => setPwdUnlocked(true)}
                     value={currentPassword}
                     onChange={(e) => setCurrentPassword(e.target.value)}
-                    placeholder="••••••••"
+                    placeholder="Saisissez votre mot de passe actuel"
                     className="flex-1 outline-none text-[15px] text-[#0b2c25] bg-transparent"
                     data-node-id="1:14536"
                   />

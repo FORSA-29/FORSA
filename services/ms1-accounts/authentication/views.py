@@ -282,6 +282,21 @@ class TelegramStartView(APIView):
                 "Numéro de téléphone mobile algérien invalide (+213 5/6/7 xx xx xx)."
             )
 
+        is_registration = bool(request.data.get("isRegistration"))
+        raw_email = request.data.get("email")
+        if isinstance(raw_email, str) and raw_email.strip():
+            normalized_start_email = _require_email(raw_email.strip()).lower()
+            if User.objects.filter(email__iexact=normalized_start_email).exists():
+                raise ConflictError(
+                    "Cette adresse e-mail est déjà utilisée par un autre compte.",
+                    code="EMAIL_ALREADY_USED",
+                )
+        if is_registration and User.objects.filter(phone_e164=phone).exists():
+            raise ConflictError(
+                "Un compte existe déjà avec ce numéro de téléphone. Veuillez vous connecter.",
+                code="PHONE_ALREADY_EXISTS",
+            )
+
         ratelimit.enforce(
             "telegram-start-ip",
             client_ip(request),
@@ -372,6 +387,9 @@ class TelegramVerifyView(APIView):
         email = request.data.get("email")
         if email is not None and email != "":
             email = _require_email(str(email))
+        is_registration = bool(request.data.get("isRegistration"))
+        raw_full_name = request.data.get("fullName")
+        raw_password = request.data.get("password")
 
         ratelimit.enforce(
             "telegram-verify-ip",
@@ -432,6 +450,12 @@ class TelegramVerifyView(APIView):
                     code="EMAIL_ALREADY_USED",
                 )
 
+        if is_registration and user is not None:
+            raise ConflictError(
+                "Un compte existe déjà avec ce numéro de téléphone. Veuillez vous connecter.",
+                code="PHONE_ALREADY_EXISTS",
+            )
+
         requested_role = Role.MERCHANT if role == "MERCHANT" else Role.CUSTOMER
         is_new_user = False
 
@@ -462,6 +486,24 @@ class TelegramVerifyView(APIView):
             if pending_email_to_verify:
                 initiate_email_verification(user.id, pending_email_to_verify)
         else:
+            full_name: str | None = None
+            if isinstance(raw_full_name, str) and raw_full_name.strip():
+                full_name = raw_full_name.strip()
+                if len(full_name) < 2:
+                    raise BadRequestError("Le nom complet doit contenir au moins 2 caractères.")
+
+            password: str | None = None
+            if isinstance(raw_password, str) and raw_password != "":
+                password = validate_password_strength(raw_password)
+
+            if is_registration:
+                if not normalized_email:
+                    raise BadRequestError("Une adresse e-mail valide est requise pour l'inscription.")
+                if not full_name:
+                    raise BadRequestError("Le nom complet doit contenir au moins 2 caractères.")
+                if not password:
+                    raise BadRequestError("Un mot de passe est requis pour créer votre compte.")
+
             is_new_user = True
             initial_roles = (
                 [Role.CUSTOMER, Role.MERCHANT]
@@ -472,7 +514,10 @@ class TelegramVerifyView(APIView):
             with transaction.atomic():
                 user = User.objects.create_user(
                     phone_e164=phone,
-                    email=normalized_email,
+                    email=None,
+                    pending_email=normalized_email,
+                    password=password,
+                    full_name=full_name,
                     email_verified_at=None,
                     roles=initial_roles,
                     active_mode=initial_mode,
@@ -488,7 +533,7 @@ class TelegramVerifyView(APIView):
                 initiate_email_verification(user.id, normalized_email)
             _publish_user_registered(
                 user_id=user.id,
-                email=user.email,
+                email=normalized_email or user.email,
                 role=requested_role,
                 full_name=user.full_name,
             )

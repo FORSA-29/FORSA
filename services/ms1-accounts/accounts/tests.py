@@ -214,3 +214,23 @@ class AccountEndpointsTest(TestCase):
         admin = User.objects.get(email="admin@forsa.dz")
         self.assertTrue(admin.check_password("Admin1234!"))
         self.assertTrue(admin.groups.filter(name="ADMIN").exists())
+
+    def test_email_change_rejects_passwordless_user_with_existing_email(self) -> None:
+        social = User.objects.create_user(
+            email="social@forsa.dz",
+            password=None,
+            full_name="Social Only",
+            phone_e164="+213550998877",
+            roles=[Role.CUSTOMER],
+        )
+        session = create_session(social)
+        client = APIClient()
+        client.credentials(HTTP_AUTHORIZATION=f"Bearer {session['accessToken']}")
+
+        res = client.post(
+            "/api/users/me/email/change",
+            {"email": "new-attacker@forsa.dz"},
+            format="json",
+        )
+        self.assertEqual(res.status_code, 400)
+        self.assertEqual(res.json()["error"]["code"], "PASSWORD_REQUIRED")

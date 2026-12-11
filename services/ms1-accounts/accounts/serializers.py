@@ -113,6 +113,7 @@ def auth_user_dict(user: User) -> dict:
         "activeMode": user.active_mode,
         "status": user.status,
         "email": user.email,
+        "pendingEmail": user.pending_email,
         "emailVerified": bool(user.email_verified_at),
         "email_verified": bool(user.email_verified_at),
         "fullName": user.full_name,

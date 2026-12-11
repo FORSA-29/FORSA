@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, Eye, EyeOff, Lock, Mail } from 'lucide-react';
 import {
   Button,
   Field,
@@ -25,6 +25,9 @@ import {
   startTelegramAuth,
   getTelegramChallengeStatus,
   verifyTelegramAuth,
+  verifyEmailCode,
+  resendEmailCode,
+  getCurrentUser,
   authFetch,
 } from './services/authService';
 
@@ -32,9 +35,9 @@ import { SHOP_CATEGORIES } from '../shop/shopCategories';
 import { useShopGeocode } from '../shop/useShopGeocode';
 import { TermsModal } from './components/TermsModal';
 
-type ClientStep = 'FORM' | 'WAITING_TELEGRAM' | 'VERIFY_OTP';
+type ClientStep = 'FORM' | 'WAITING_TELEGRAM' | 'VERIFY_OTP' | 'VERIFY_EMAIL';
 type MerchantStep = 1 | 2 | 3;
-type MerchantAuthStep = 'FORM' | 'WAITING_TELEGRAM' | 'VERIFY_OTP' | 'AUTH_DONE';
+type MerchantAuthStep = 'FORM' | 'WAITING_TELEGRAM' | 'VERIFY_OTP' | 'VERIFY_EMAIL' | 'AUTH_DONE';
 
 interface DaySchedule {
   closed: boolean;
@@ -79,6 +82,8 @@ export const RegisterPage: React.FC = () => {
     fullName: '',
     email: '',
     phone: '',
+    password: '',
+    confirmPassword: '',
     acceptTerms: false,
   });
 
@@ -90,6 +95,8 @@ export const RegisterPage: React.FC = () => {
     ownerName: '',
     email: '',
     phone: '',
+    password: '',
+    confirmPassword: '',
     acceptTerms: false,
     // Étape 2 : Commerce
     shopName: '',
@@ -138,6 +145,17 @@ export const RegisterPage: React.FC = () => {
   const [normalizedPhone, setNormalizedPhone] = useState<string>('');
   const [otp, setOtp] = useState<string[]>(['', '', '', '', '', '']);
   const otpRefs = useRef<(HTMLInputElement | null)[]>([]);
+
+  // États vérification e-mail obligatoire
+  const [emailOtp, setEmailOtp] = useState<string[]>(['', '', '', '', '', '']);
+  const emailOtpRefs = useRef<(HTMLInputElement | null)[]>([]);
+  const [emailCountdown, setEmailCountdown] = useState<number>(600);
+  const [emailResendCooldown, setEmailResendCooldown] = useState<number>(60);
+  const [emailResendNotice, setEmailResendNotice] = useState<string | null>(null);
+
+  // Visibilité des mots de passe
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
   // Timers & polling
   const [waitingCountdown, setWaitingCountdown] = useState<number>(600);
@@ -208,6 +226,41 @@ export const RegisterPage: React.FC = () => {
     };
   }, [role, clientStep, merchantAuthStep, otpCountdown, resendCooldown]);
 
+  // Timer 10 min OTP e-mail + 60s cooldown renvoi
+  useEffect(() => {
+    const isVerifyingEmail =
+      (role === 'CUSTOMER' && clientStep === 'VERIFY_EMAIL') ||
+      (role === 'MERCHANT' && merchantStep === 1 && merchantAuthStep === 'VERIFY_EMAIL');
+    if (!isVerifyingEmail) return;
+
+    const timer =
+      emailCountdown > 0
+        ? setInterval(() => setEmailCountdown((prev) => (prev > 0 ? prev - 1 : 0)), 1000)
+        : null;
+    const resendTimer =
+      emailResendCooldown > 0
+        ? setInterval(() => setEmailResendCooldown((prev) => (prev > 0 ? prev - 1 : 0)), 1000)
+        : null;
+
+    return () => {
+      if (timer) clearInterval(timer);
+      if (resendTimer) clearInterval(resendTimer);
+    };
+  }, [role, clientStep, merchantStep, merchantAuthStep, emailCountdown, emailResendCooldown]);
+
+  const validatePasswordInput = (password: string, confirmPassword: string): string | null => {
+    if (password.length < 8) {
+      return 'Le mot de passe doit contenir au moins 8 caractères.';
+    }
+    if (!/[A-Za-z]/.test(password) || !/\d/.test(password)) {
+      return 'Le mot de passe doit contenir au moins une lettre et un chiffre.';
+    }
+    if (password !== confirmPassword) {
+      return 'Les deux mots de passe ne correspondent pas.';
+    }
+    return null;
+  };
+
   const validateAndNormalizePhone = (input: string): string | null => {
     const raw = input.replace(/[\s.\-()]/g, '');
     const match = raw.match(/^(?:\+213|00213|0)?([567]\d{8})$/);
@@ -218,7 +271,7 @@ export const RegisterPage: React.FC = () => {
   /**
    * Démarrer le flux Telegram (Client ou Commerçant)
    */
-  const initiateTelegramAuth = async (rawPhone: string) => {
+  const initiateTelegramAuth = async (rawPhone: string, email: string) => {
     const normalized = validateAndNormalizePhone(rawPhone);
     if (!normalized) {
       throw new Error('Numéro de mobile algérien invalide (ex: 05 XX XX XX XX, 06 XX... ou 07 XX...).');
@@ -226,13 +279,19 @@ export const RegisterPage: React.FC = () => {
 
     setNormalizedPhone(normalized);
     try {
-      const data = await startTelegramAuth(normalized);
+      const data = await startTelegramAuth(normalized, {
+        isRegistration: true,
+        email: email.trim(),
+      });
       setChallengeId(data.challengeId);
       setDeepLink(data.deepLink);
       setWaitingCountdown(600);
       startPolling(data.challengeId);
     } catch (err: any) {
-      if (err.status === 409 || err.code === 'CONFLICT' || err.message?.includes('already')) {
+      if (err.code === 'EMAIL_ALREADY_USED') {
+        throw new Error('Cette adresse e-mail est déjà utilisée par un autre compte.');
+      }
+      if (err.status === 409 || err.code === 'PHONE_ALREADY_EXISTS' || err.code === 'CONFLICT' || err.message?.includes('already')) {
         throw new Error('Ce numéro de téléphone est déjà associé à un compte. Veuillez vous connecter.');
       }
       if (err.status === 429) {
@@ -272,13 +331,18 @@ export const RegisterPage: React.FC = () => {
     e.preventDefault();
     setErrorMessage(null);
 
-    if (!clientData.fullName.trim()) {
-      setErrorMessage('Veuillez renseigner votre nom complet.');
+    if (!clientData.fullName.trim() || clientData.fullName.trim().length < 2) {
+      setErrorMessage('Veuillez renseigner votre nom complet (au moins 2 caractères).');
       return;
     }
     // Validation e-mail obligatoire (spécification R0b/F1)
     if (!clientData.email.trim() || !clientData.email.includes('@')) {
       setErrorMessage('L’adresse e-mail est obligatoire et doit être valide.');
+      return;
+    }
+    const pwdError = validatePasswordInput(clientData.password, clientData.confirmPassword);
+    if (pwdError) {
+      setErrorMessage(pwdError);
       return;
     }
     if (!clientData.acceptTerms) {
@@ -288,7 +352,7 @@ export const RegisterPage: React.FC = () => {
 
     setLoading(true);
     try {
-      await initiateTelegramAuth(clientData.phone);
+      await initiateTelegramAuth(clientData.phone, clientData.email);
       setClientStep('WAITING_TELEGRAM');
     } catch (err: any) {
       setErrorMessage(err.message || 'Impossible d’initialiser l’inscription.');
@@ -298,50 +362,80 @@ export const RegisterPage: React.FC = () => {
   };
 
   /**
-   * Saisie OTP
+   * Saisie & collage OTP générique (Telegram & E-mail)
    */
-  const handleOtpChange = (index: number, value: string) => {
-    if (value.length > 1) {
-      const clean = value.replace(/\D/g, '').slice(0, 6);
-      if (clean.length > 0) {
-        const newOtp = [...otp];
-        clean.split('').forEach((digit, i) => {
-          if (i < 6) newOtp[i] = digit;
-        });
-        setOtp(newOtp);
-        const nextIndex = Math.min(clean.length, 5);
-        otpRefs.current[nextIndex]?.focus();
-        if (clean.length === 6) {
-          submitOtp(clean);
-        }
+  const applyOtpValue = (
+    index: number,
+    value: string,
+    current: string[],
+    setValue: React.Dispatch<React.SetStateAction<string[]>>,
+    refs: React.MutableRefObject<(HTMLInputElement | null)[]>,
+    onComplete: (code: string) => void
+  ) => {
+    const cleanMulti = value.replace(/\D/g, '');
+    if (value.length > 1 && cleanMulti.length > 1) {
+      const sliced = cleanMulti.slice(0, 6);
+      const next = ['', '', '', '', '', ''];
+      sliced.split('').forEach((digit, i) => {
+        next[i] = digit;
+      });
+      setValue(next);
+      refs.current[Math.min(sliced.length, 5)]?.focus();
+      if (sliced.length === 6) {
+        onComplete(sliced);
       }
       return;
     }
 
-    const digit = value.replace(/\D/g, '');
-    const newOtp = [...otp];
-    newOtp[index] = digit;
-    setOtp(newOtp);
+    const digit = cleanMulti.slice(-1);
+    const next = [...current];
+    next[index] = digit;
+    setValue(next);
 
     if (digit && index < 5) {
-      otpRefs.current[index + 1]?.focus();
+      refs.current[index + 1]?.focus();
     }
-    if (digit && index === 5) {
-      const full = newOtp.join('');
+    if (digit) {
+      const full = next.join('');
       if (full.length === 6) {
-        submitOtp(full);
+        onComplete(full);
       }
     }
   };
 
-  const handleOtpKeyDown = (index: number, e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Backspace' && !otp[index] && index > 0) {
-      otpRefs.current[index - 1]?.focus();
+  const applyOtpPaste = (
+    e: React.ClipboardEvent<HTMLInputElement>,
+    setValue: React.Dispatch<React.SetStateAction<string[]>>,
+    refs: React.MutableRefObject<(HTMLInputElement | null)[]>,
+    onComplete: (code: string) => void
+  ) => {
+    e.preventDefault();
+    const pasted = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, 6);
+    if (!pasted) return;
+    const next = ['', '', '', '', '', ''];
+    pasted.split('').forEach((digit, i) => {
+      next[i] = digit;
+    });
+    setValue(next);
+    refs.current[Math.min(pasted.length - 1, 5)]?.focus();
+    if (pasted.length === 6) {
+      onComplete(pasted);
+    }
+  };
+
+  const handleOtpKeyDownGeneric = (
+    index: number,
+    e: React.KeyboardEvent<HTMLInputElement>,
+    current: string[],
+    refs: React.MutableRefObject<(HTMLInputElement | null)[]>
+  ) => {
+    if (e.key === 'Backspace' && !current[index] && index > 0) {
+      refs.current[index - 1]?.focus();
     }
   };
 
   /**
-   * Vérification du code OTP
+   * Vérification du code OTP Telegram -> création compte + déclenchement OTP E-mail obligatoire
    */
   const submitOtp = async (codeToSubmit?: string) => {
     const code = codeToSubmit || otp.join('');
@@ -352,30 +446,27 @@ export const RegisterPage: React.FC = () => {
 
     try {
       const targetRole = role === 'MERCHANT' ? 'MERCHANT' : 'CUSTOMER';
-      await verifyTelegramAuth(challengeId, code, targetRole);
-
-      // Mettre à jour le profil avec les infos saisies
       const fullName = role === 'CUSTOMER' ? clientData.fullName : merchantData.ownerName;
       const email = role === 'CUSTOMER' ? clientData.email : merchantData.email;
+      const password = role === 'CUSTOMER' ? clientData.password : merchantData.password;
 
-      if (fullName || email) {
-        await authFetch('/api/users/me', {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            fullName: fullName.trim() || undefined,
-            email: email.trim() || undefined,
-          }),
-        }).catch((e) => console.warn('Mise à jour profil après OTP:', e));
-      }
+      await verifyTelegramAuth(challengeId, code, targetRole, {
+        email: email.trim(),
+        fullName: fullName.trim(),
+        password,
+        isRegistration: true,
+      });
 
+      setEmailOtp(['', '', '', '', '', '']);
+      setEmailCountdown(600);
+      setEmailResendCooldown(60);
+      setEmailResendNotice(null);
       if (role === 'CUSTOMER') {
-        navigate('/', { replace: true });
+        setClientStep('VERIFY_EMAIL');
       } else {
-        // Commerçant : passer à l'étape 2 (Commerce)
-        setMerchantAuthStep('AUTH_DONE');
-        setMerchantStep(2);
+        setMerchantAuthStep('VERIFY_EMAIL');
       }
+      setTimeout(() => emailOtpRefs.current[0]?.focus(), 150);
     } catch (err: any) {
       setOtp(['', '', '', '', '', '']);
       setTimeout(() => otpRefs.current[0]?.focus(), 100);
@@ -392,19 +483,69 @@ export const RegisterPage: React.FC = () => {
   };
 
   /**
+   * Vérification obligatoire de l'adresse e-mail avant d'accéder au compte
+   */
+  const submitEmailOtp = async (codeToSubmit?: string) => {
+    const code = codeToSubmit || emailOtp.join('');
+    if (code.length !== 6) return;
+
+    setLoading(true);
+    setErrorMessage(null);
+    setEmailResendNotice(null);
+    try {
+      await verifyEmailCode(code);
+      await getCurrentUser();
+      if (role === 'CUSTOMER') {
+        navigate('/profile', { replace: true });
+      } else {
+        setMerchantAuthStep('AUTH_DONE');
+        setMerchantStep(2);
+      }
+    } catch (err: any) {
+      setEmailOtp(['', '', '', '', '', '']);
+      setTimeout(() => emailOtpRefs.current[0]?.focus(), 100);
+      setErrorMessage(err.message || 'Code e-mail invalide ou expiré.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleResendEmailOtp = async () => {
+    if (emailResendCooldown > 0 || loading) return;
+    setLoading(true);
+    setErrorMessage(null);
+    setEmailResendNotice(null);
+    try {
+      await resendEmailCode();
+      setEmailCountdown(600);
+      setEmailResendCooldown(60);
+      setEmailResendNotice('Un nouveau code à 6 chiffres vient d’être envoyé par e-mail.');
+    } catch (err: any) {
+      setErrorMessage(err.message || 'Impossible de renvoyer le code e-mail.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  /**
    * Commerçant Étape 1 : Soumission initiale
    */
   const handleMerchantStep1Submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
 
-    if (!merchantData.ownerName.trim()) {
-      setErrorMessage('Le nom complet du gérant est requis.');
+    if (!merchantData.ownerName.trim() || merchantData.ownerName.trim().length < 2) {
+      setErrorMessage('Le nom complet du gérant est requis (au moins 2 caractères).');
       return;
     }
     // E-mail obligatoire pour commerçant
     if (!merchantData.email.trim() || !merchantData.email.includes('@')) {
       setErrorMessage('L’adresse e-mail est obligatoire et doit être valide.');
+      return;
+    }
+    const pwdError = validatePasswordInput(merchantData.password, merchantData.confirmPassword);
+    if (pwdError) {
+      setErrorMessage(pwdError);
       return;
     }
     if (!merchantData.acceptTerms) {
@@ -414,7 +555,7 @@ export const RegisterPage: React.FC = () => {
 
     setLoading(true);
     try {
-      await initiateTelegramAuth(merchantData.phone);
+      await initiateTelegramAuth(merchantData.phone, merchantData.email);
       setMerchantAuthStep('WAITING_TELEGRAM');
     } catch (err: any) {
       setErrorMessage(err.message || 'Impossible d’initialiser l’inscription commerçant.');
@@ -654,6 +795,49 @@ export const RegisterPage: React.FC = () => {
                 helperText="Validation sécurisée par code Telegram"
               />
 
+              <Field
+                label="Mot de passe"
+                type={showPassword ? 'text' : 'password'}
+                required
+                autoComplete="new-password"
+                leftIcon={<Lock className="size-[18px] text-[#0b2c25]/70" />}
+                placeholder="Au moins 8 caractères (lettres et chiffres)"
+                value={clientData.password}
+                onChange={(e) => setClientData({ ...clientData, password: e.target.value })}
+                helperText="Protège votre compte et vos modifications d’e-mail"
+                rightSlot={
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((v) => !v)}
+                    className="pr-3.5 text-[#0b2c25]/60 hover:text-[#0b2c25] cursor-pointer"
+                    aria-label={showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
+                  >
+                    {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                  </button>
+                }
+              />
+
+              <Field
+                label="Confirmer le mot de passe"
+                type={showConfirmPassword ? 'text' : 'password'}
+                required
+                autoComplete="new-password"
+                leftIcon={<Lock className="size-[18px] text-[#0b2c25]/70" />}
+                placeholder="Ressaisissez votre mot de passe"
+                value={clientData.confirmPassword}
+                onChange={(e) => setClientData({ ...clientData, confirmPassword: e.target.value })}
+                rightSlot={
+                  <button
+                    type="button"
+                    onClick={() => setShowConfirmPassword((v) => !v)}
+                    className="pr-3.5 text-[#0b2c25]/60 hover:text-[#0b2c25] cursor-pointer"
+                    aria-label={showConfirmPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
+                  >
+                    {showConfirmPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                  </button>
+                }
+              />
+
               <div className="flex items-start gap-2.5 pt-1 text-[13px] text-ui-text-70 select-none">
                 <input
                   type="checkbox"
@@ -815,10 +999,13 @@ export const RegisterPage: React.FC = () => {
                   }}
                   type="text"
                   inputMode="numeric"
-                  maxLength={1}
+                  autoComplete={idx === 0 ? 'one-time-code' : 'off'}
                   value={digit}
-                  onChange={(e) => handleOtpChange(idx, e.target.value)}
-                  onKeyDown={(e) => handleOtpKeyDown(idx, e)}
+                  onChange={(e) =>
+                    applyOtpValue(idx, e.target.value, otp, setOtp, otpRefs, submitOtp)
+                  }
+                  onKeyDown={(e) => handleOtpKeyDownGeneric(idx, e, otp, otpRefs)}
+                  onPaste={(e) => applyOtpPaste(e, setOtp, otpRefs, submitOtp)}
                   className="size-11 sm:size-13 text-center text-xl sm:text-2xl font-bold bg-[rgba(255,255,255,0.7)] border-[1.5px] border-[rgba(11,44,37,0.22)] focus:border-2 focus:border-[#17664e] focus:bg-white rounded-[14px] text-[#0b2c25] shadow-xs focus:outline-none transition"
                 />
               ))}
@@ -835,7 +1022,98 @@ export const RegisterPage: React.FC = () => {
               onClick={() => submitOtp()}
               className="bg-[#0b2c25] hover:bg-[#17664e] flex gap-[10px] h-[56px] items-center justify-center px-[24px] py-[16px] rounded-[16px] w-full text-white font-medium text-[16px] sm:text-[17px] transition shadow-sm cursor-pointer disabled:opacity-50"
             >
-              <span>{loading ? 'Confirmation...' : 'Confirmer le compte'}</span>
+              <span>{loading ? 'Confirmation...' : 'Confirmer le numéro'}</span>
+              <ArrowRight className="size-5 text-white stroke-[2.2] shrink-0" />
+            </button>
+          </div>
+        )}
+
+        {/* Client & Commerçant Étape E-mail : Vérification obligatoire avant accès */}
+        {((role === 'CUSTOMER' && clientStep === 'VERIFY_EMAIL') ||
+          (role === 'MERCHANT' && merchantStep === 1 && merchantAuthStep === 'VERIFY_EMAIL')) && (
+          <div className="flex flex-col items-center text-center gap-5 w-full">
+            <div className="flex items-center justify-center w-full">
+              <Chip variant="success">
+                {role === 'CUSTOMER' ? clientData.email.trim() : merchantData.email.trim()}
+              </Chip>
+            </div>
+
+            <div className="size-14 rounded-full bg-[#eef7ec] border border-[#dbf0dd] flex items-center justify-center text-[#17664e]">
+              <Mail className="size-7" />
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <h2 className="font-semibold text-ui-ink text-2xl sm:text-[28px] leading-tight">
+                Vérifiez votre adresse e-mail
+              </h2>
+              <p className="text-xs sm:text-[14px] text-ui-text-70 max-w-sm mx-auto">
+                Entrez ou collez le code à 6 chiffres envoyé à votre adresse e-mail pour activer votre compte et recevoir vos notifications.
+              </p>
+            </div>
+
+            {emailResendNotice && (
+              <div className="w-full rounded-[14px] bg-[#eef7ec] border border-[#dbf0dd] p-3 text-xs text-[#17664e]">
+                {emailResendNotice}
+              </div>
+            )}
+
+            <div className="flex justify-center gap-2 sm:gap-3 w-full my-1">
+              {emailOtp.map((digit, idx) => (
+                <input
+                  key={idx}
+                  ref={(el) => {
+                    emailOtpRefs.current[idx] = el;
+                  }}
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete={idx === 0 ? 'one-time-code' : 'off'}
+                  value={digit}
+                  onChange={(e) =>
+                    applyOtpValue(
+                      idx,
+                      e.target.value,
+                      emailOtp,
+                      setEmailOtp,
+                      emailOtpRefs,
+                      submitEmailOtp
+                    )
+                  }
+                  onKeyDown={(e) => handleOtpKeyDownGeneric(idx, e, emailOtp, emailOtpRefs)}
+                  onPaste={(e) => applyOtpPaste(e, setEmailOtp, emailOtpRefs, submitEmailOtp)}
+                  className="size-11 sm:size-13 text-center text-xl sm:text-2xl font-bold bg-[rgba(255,255,255,0.7)] border-[1.5px] border-[rgba(11,44,37,0.22)] focus:border-2 focus:border-[#17664e] focus:bg-white rounded-[14px] text-[#0b2c25] shadow-xs focus:outline-none transition"
+                />
+              ))}
+            </div>
+
+            <div className="flex flex-col items-center gap-2 text-xs text-[rgba(11,44,37,0.7)]">
+              <div className="flex items-center gap-1.5">
+                <img src={figmaClock} alt="" className="size-3.5 opacity-60" />
+                <span>Expire dans : <strong className="text-[#0b2c25]">{formatTimer(emailCountdown)}</strong></span>
+              </div>
+              {emailResendCooldown > 0 ? (
+                <span className="text-[rgba(11,44,37,0.6)]">
+                  Renvoyer le code ({emailResendCooldown}s)
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleResendEmailOtp}
+                  disabled={loading}
+                  className="inline-flex items-center gap-1.5 font-semibold text-[#17664e] hover:underline cursor-pointer disabled:opacity-50"
+                >
+                  <img src={figmaRefresh} alt="" className="size-3.5" />
+                  <span>Renvoyer le code par e-mail</span>
+                </button>
+              )}
+            </div>
+
+            <button
+              type="button"
+              disabled={loading || emailOtp.join('').length !== 6}
+              onClick={() => submitEmailOtp()}
+              className="bg-[#0b2c25] hover:bg-[#17664e] flex gap-[10px] h-[56px] items-center justify-center px-[24px] py-[16px] rounded-[16px] w-full text-white font-medium text-[16px] sm:text-[17px] transition shadow-sm cursor-pointer disabled:opacity-50"
+            >
+              <span>{loading ? 'Vérification...' : 'Valider mon adresse e-mail'}</span>
               <ArrowRight className="size-5 text-white stroke-[2.2] shrink-0" />
             </button>
           </div>
@@ -888,6 +1166,49 @@ export const RegisterPage: React.FC = () => {
                 value={merchantData.phone}
                 onChange={(e) => setMerchantData({ ...merchantData, phone: e.target.value })}
                 helperText="Ce numéro sera vérifié via Telegram"
+              />
+
+              <Field
+                label="Mot de passe"
+                type={showPassword ? 'text' : 'password'}
+                required
+                autoComplete="new-password"
+                leftIcon={<Lock className="size-[18px] text-[#0b2c25]/70" />}
+                placeholder="Au moins 8 caractères (lettres et chiffres)"
+                value={merchantData.password}
+                onChange={(e) => setMerchantData({ ...merchantData, password: e.target.value })}
+                helperText="Protège votre compte gérant et vos modifications d’e-mail"
+                rightSlot={
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((v) => !v)}
+                    className="pr-3.5 text-[#0b2c25]/60 hover:text-[#0b2c25] cursor-pointer"
+                    aria-label={showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
+                  >
+                    {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                  </button>
+                }
+              />
+
+              <Field
+                label="Confirmer le mot de passe"
+                type={showConfirmPassword ? 'text' : 'password'}
+                required
+                autoComplete="new-password"
+                leftIcon={<Lock className="size-[18px] text-[#0b2c25]/70" />}
+                placeholder="Ressaisissez votre mot de passe"
+                value={merchantData.confirmPassword}
+                onChange={(e) => setMerchantData({ ...merchantData, confirmPassword: e.target.value })}
+                rightSlot={
+                  <button
+                    type="button"
+                    onClick={() => setShowConfirmPassword((v) => !v)}
+                    className="pr-3.5 text-[#0b2c25]/60 hover:text-[#0b2c25] cursor-pointer"
+                    aria-label={showConfirmPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
+                  >
+                    {showConfirmPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                  </button>
+                }
               />
 
               <div className="flex items-start gap-2.5 pt-1 text-[13px] text-ui-text-70 select-none">

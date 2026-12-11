@@ -22,6 +22,7 @@ export const ChangeEmailModal: React.FC<ChangeEmailModalProps> = ({
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [newEmail, setNewEmail] = useState('');
   const [currentPassword, setCurrentPassword] = useState('');
+  const [pwdUnlocked, setPwdUnlocked] = useState(false);
   const [otpCode, setOtpCode] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -100,6 +101,7 @@ export const ChangeEmailModal: React.FC<ChangeEmailModalProps> = ({
     setStep(1);
     setNewEmail('');
     setCurrentPassword('');
+    setPwdUnlocked(false);
     setOtpCode('');
     setError('');
     setResendStatus('');
@@ -182,8 +184,12 @@ export const ChangeEmailModal: React.FC<ChangeEmailModalProps> = ({
               </label>
               <input
                 type="password"
+                name="forsa_modal_email_secret"
                 required
-                autoComplete="current-password"
+                autoComplete="new-password"
+                readOnly={!pwdUnlocked}
+                onFocus={() => setPwdUnlocked(true)}
+                onPointerDown={() => setPwdUnlocked(true)}
                 value={currentPassword}
                 onChange={(e) => setCurrentPassword(e.target.value)}
                 placeholder="Votre mot de passe actuel"

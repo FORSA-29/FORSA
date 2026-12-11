@@ -32,6 +32,7 @@ export const MerchantChangeEmailPage: React.FC = () => {
   }));
   const [newEmail, setNewEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [pwdUnlocked, setPwdUnlocked] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
   const [linkSent, setLinkSent] = useState(false);
@@ -206,10 +207,15 @@ export const MerchantChangeEmailPage: React.FC = () => {
                   <img src={figmaLockInput} alt="" className="size-5 mr-3 shrink-0" />
                   <input
                     type={showPassword ? 'text' : 'password'}
+                    name="forsa_merchant_email_secret"
                     required
+                    autoComplete="new-password"
+                    readOnly={!pwdUnlocked}
+                    onFocus={() => setPwdUnlocked(true)}
+                    onPointerDown={() => setPwdUnlocked(true)}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder="••••••••"
+                    placeholder="Saisissez votre mot de passe actuel"
                     className="flex-1 outline-none text-[15px] text-[#0b2c25] bg-transparent"
                     data-node-id="1:14642"
                   />

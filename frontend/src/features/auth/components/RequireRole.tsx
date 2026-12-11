@@ -49,6 +49,10 @@ export const RequireRole: React.FC<RequireRoleProps> = ({
     return <Navigate to="/account/suspended" replace />;
   }
 
+  if (user.pendingEmail && !user.email && location.pathname !== '/verify-email') {
+    return <Navigate to="/verify-email" replace />;
+  }
+
   const requiredRoles = roles ?? allowedRoles;
   const userRoles = (user.roles || []).map((r) => r.toUpperCase());
   if (

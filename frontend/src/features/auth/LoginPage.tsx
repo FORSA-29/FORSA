@@ -982,7 +982,7 @@ export const LoginPage: React.FC = () => {
                   }}
                   type="text"
                   inputMode="numeric"
-                  maxLength={1}
+                  autoComplete={idx === 0 ? 'one-time-code' : 'off'}
                   value={digit}
                   onChange={(e) => handleOtpChange(idx, e.target.value)}
                   onKeyDown={(e) => handleOtpKeyDown(idx, e)}

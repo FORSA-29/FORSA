@@ -234,6 +234,11 @@ class EmailChangeView(APIView):
                 )
             if not user.check_password(current_password):
                 raise UnauthorizedError("Mot de passe actuel incorrect.")
+        elif user.email:
+            raise BadRequestError(
+                "Définissez d'abord un mot de passe dans Sécurité avant de modifier votre adresse e-mail.",
+                code="PASSWORD_REQUIRED",
+            )
 
         formatted_email = _require_email(raw_email.strip()).lower()
         if (user.email or "").lower() == formatted_email:

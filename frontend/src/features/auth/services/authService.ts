@@ -43,6 +43,9 @@ export interface AuthUser {
   status: 'ACTIVE' | 'SUSPENDED' | 'DEACTIVATED' | 'DELETED';
   fullName?: string | null;
   email?: string | null;
+  pendingEmail?: string | null;
+  emailVerified?: boolean;
+  email_verified?: boolean;
   avatarUrl?: string | null;
   shop?: ShopInfo | null;
   preferences?: UserPreferences | null;
@@ -270,11 +273,14 @@ export function logoutLocally(): void {
 /**
  * POST /api/auth/telegram/start
  */
-export async function startTelegramAuth(phone: string): Promise<TelegramStartResponse> {
+export async function startTelegramAuth(
+  phone: string,
+  options?: { isRegistration?: boolean; email?: string }
+): Promise<TelegramStartResponse> {
   const res = await fetch('/api/auth/telegram/start', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ phone }),
+    body: JSON.stringify({ phone, ...(options || {}) }),
   });
 
   const data = await res.json().catch(() => null);
@@ -316,12 +322,18 @@ export async function getTelegramChallengeStatus(challengeId: string): Promise<T
 export async function verifyTelegramAuth(
   challengeId: string,
   code: string,
-  role?: 'CUSTOMER' | 'MERCHANT'
+  role?: 'CUSTOMER' | 'MERCHANT',
+  extras?: {
+    email?: string;
+    fullName?: string;
+    password?: string;
+    isRegistration?: boolean;
+  }
 ): Promise<TelegramVerifyResponse> {
   const res = await fetch('/api/auth/telegram/verify', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ challengeId, code, role }),
+    body: JSON.stringify({ challengeId, code, role, ...(extras || {}) }),
   });
 
   const data = await res.json().catch(() => null);

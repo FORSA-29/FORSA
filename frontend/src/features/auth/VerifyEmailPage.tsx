@@ -8,6 +8,9 @@ import {
   resendEmailCode,
   verifyEmailCode,
   getStoredUser,
+  getCurrentUser,
+  getAccessToken,
+  authFetch,
 } from './services/authService';
 
 type EmailState = 'PENDING' | 'VERIFIED' | 'EXPIRED';
@@ -17,7 +20,9 @@ export const VerifyEmailPage: React.FC = () => {
   const navigate = useNavigate();
 
   const user = getStoredUser();
-  const userEmail = searchParams.get('email') || user?.email || 'votre adresse e-mail';
+  const isAuthenticated = Boolean(getAccessToken());
+  const userEmail =
+    searchParams.get('email') || user?.pendingEmail || user?.email || 'votre adresse e-mail';
 
   const [state, setState] = useState<EmailState>(() => {
     const s = searchParams.get('status');
@@ -37,9 +42,10 @@ export const VerifyEmailPage: React.FC = () => {
     const token = searchParams.get('token');
     if (token) {
       setLoading(true);
-      fetch(`/api/auth/verify-email/${token}`, { method: 'POST' })
-        .then((res) => {
+      authFetch(`/api/auth/verify-email/${encodeURIComponent(token)}`, { method: 'POST' })
+        .then(async (res) => {
           if (res.ok) {
+            await getCurrentUser().catch(() => null);
             setState('VERIFIED');
           } else {
             setState('EXPIRED');
@@ -67,25 +73,13 @@ export const VerifyEmailPage: React.FC = () => {
     }
   };
 
-  const handleOtpChange = (index: number, val: string) => {
-    const clean = val.replace(/\D/g, '').slice(-1);
-    const updated = [...otp];
-    updated[index] = clean;
-    setOtp(updated);
-
-    if (clean && index < 5) {
-      const nextInput = document.getElementById(`email-otp-${index + 1}`);
-      nextInput?.focus();
-    }
-  };
-
-  const handleVerifyOtp = async () => {
-    const code = otp.join('');
-    if (code.length !== 6) return;
+  const submitVerificationCode = async (codeToVerify: string) => {
+    if (codeToVerify.length !== 6) return;
     setLoading(true);
     setError(null);
     try {
-      await verifyEmailCode(code);
+      await verifyEmailCode(codeToVerify);
+      await getCurrentUser().catch(() => null);
       setState('VERIFIED');
     } catch (err: any) {
       setError(err?.message || 'Code de confirmation invalide ou expiré.');
@@ -93,6 +87,59 @@ export const VerifyEmailPage: React.FC = () => {
       setLoading(false);
     }
   };
+
+  const handleOtpChange = (index: number, val: string) => {
+    const multiDigits = val.replace(/\D/g, '');
+    if (val.length > 1 && multiDigits.length > 1) {
+      const sliced = multiDigits.slice(0, 6);
+      const updated = ['', '', '', '', '', ''];
+      sliced.split('').forEach((d, i) => {
+        updated[i] = d;
+      });
+      setOtp(updated);
+      document.getElementById(`email-otp-${Math.min(sliced.length - 1, 5)}`)?.focus();
+      if (sliced.length === 6) {
+        submitVerificationCode(sliced);
+      }
+      return;
+    }
+
+    const clean = multiDigits.slice(-1);
+    const updated = [...otp];
+    updated[index] = clean;
+    setOtp(updated);
+
+    if (clean && index < 5) {
+      document.getElementById(`email-otp-${index + 1}`)?.focus();
+    }
+    const joined = updated.join('');
+    if (clean && joined.length === 6) {
+      submitVerificationCode(joined);
+    }
+  };
+
+  const handleOtpPaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
+    e.preventDefault();
+    const pasted = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, 6);
+    if (!pasted) return;
+    const updated = ['', '', '', '', '', ''];
+    pasted.split('').forEach((d, i) => {
+      updated[i] = d;
+    });
+    setOtp(updated);
+    document.getElementById(`email-otp-${Math.min(pasted.length - 1, 5)}`)?.focus();
+    if (pasted.length === 6) {
+      submitVerificationCode(pasted);
+    }
+  };
+
+  const handleOtpKeyDown = (index: number, e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Backspace' && !otp[index] && index > 0) {
+      document.getElementById(`email-otp-${index - 1}`)?.focus();
+    }
+  };
+
+  const handleVerifyOtp = () => submitVerificationCode(otp.join(''));
 
   return (
     <div className="bg-gradient-to-b from-[#dce1d0] from-[10.156%] via-[#f3e7c6] via-[66.797%] to-[#787b72] to-[106.64%] flex flex-col items-center justify-center min-h-screen pb-[66px] pt-[96px] px-[16px] sm:px-[64px] relative size-full font-poppins selection:bg-[#17664e] selection:text-white">
@@ -148,9 +195,11 @@ export const VerifyEmailPage: React.FC = () => {
                   id={`email-otp-${idx}`}
                   type="text"
                   inputMode="numeric"
-                  maxLength={1}
+                  autoComplete={idx === 0 ? 'one-time-code' : 'off'}
                   value={digit}
                   onChange={(e) => handleOtpChange(idx, e.target.value)}
+                  onKeyDown={(e) => handleOtpKeyDown(idx, e)}
+                  onPaste={handleOtpPaste}
                   className="size-11 sm:size-12 text-center text-xl font-bold bg-white/90 border border-[rgba(11,44,37,0.22)] focus:border-2 focus:border-[#17664e] rounded-[12px] text-[#0b2c25] focus:outline-none transition"
                 />
               ))}
@@ -224,10 +273,10 @@ export const VerifyEmailPage: React.FC = () => {
           </div>
 
           <Link
-            to="/login"
+            to={isAuthenticated ? '/profile' : '/login'}
             className="bg-[#0b2c25] hover:bg-[#17664e] flex gap-[10px] h-[56px] items-center justify-center px-[24px] py-[16px] rounded-[16px] w-full text-white font-medium text-[16px] sm:text-[17px] transition shadow-sm"
           >
-            <span>Se connecter</span>
+            <span>{isAuthenticated ? 'Continuer vers mon profil' : 'Se connecter'}</span>
             <img src={arrowRightIcon} alt="" className="size-[20px]" />
           </Link>
         </main>

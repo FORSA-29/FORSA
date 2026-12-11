@@ -53,25 +53,7 @@ export const VerifyPhonePage: React.FC = () => {
     return () => clearInterval(timer);
   }, [countdown]);
 
-  const handleOtpChange = (index: number, val: string) => {
-    const clean = val.replace(/\D/g, '').slice(-1);
-    const updated = [...otp];
-    updated[index] = clean;
-    setOtp(updated);
-
-    if (clean && index < 5) {
-      document.getElementById(`phone-otp-${index + 1}`)?.focus();
-    }
-  };
-
-  const handleKeyDown = (index: number, e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Backspace' && !otp[index] && index > 0) {
-      document.getElementById(`phone-otp-${index - 1}`)?.focus();
-    }
-  };
-
-  const handleValidate = async () => {
-    const code = otp.join('');
+  const submitPhoneCode = async (code: string) => {
     if (code.length !== 6) return;
     if (!challengeId) {
       setError('Session d’authentification manquante. Veuillez recommencer.');
@@ -90,6 +72,59 @@ export const VerifyPhonePage: React.FC = () => {
       setLoading(false);
     }
   };
+
+  const handleOtpChange = (index: number, val: string) => {
+    const multiDigits = val.replace(/\D/g, '');
+    if (val.length > 1 && multiDigits.length > 1) {
+      const sliced = multiDigits.slice(0, 6);
+      const updated = ['', '', '', '', '', ''];
+      sliced.split('').forEach((d, i) => {
+        updated[i] = d;
+      });
+      setOtp(updated);
+      document.getElementById(`phone-otp-${Math.min(sliced.length - 1, 5)}`)?.focus();
+      if (sliced.length === 6) {
+        submitPhoneCode(sliced);
+      }
+      return;
+    }
+
+    const clean = multiDigits.slice(-1);
+    const updated = [...otp];
+    updated[index] = clean;
+    setOtp(updated);
+
+    if (clean && index < 5) {
+      document.getElementById(`phone-otp-${index + 1}`)?.focus();
+    }
+    const joined = updated.join('');
+    if (clean && joined.length === 6) {
+      submitPhoneCode(joined);
+    }
+  };
+
+  const handleOtpPaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
+    e.preventDefault();
+    const pasted = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, 6);
+    if (!pasted) return;
+    const updated = ['', '', '', '', '', ''];
+    pasted.split('').forEach((d, i) => {
+      updated[i] = d;
+    });
+    setOtp(updated);
+    document.getElementById(`phone-otp-${Math.min(pasted.length - 1, 5)}`)?.focus();
+    if (pasted.length === 6) {
+      submitPhoneCode(pasted);
+    }
+  };
+
+  const handleKeyDown = (index: number, e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Backspace' && !otp[index] && index > 0) {
+      document.getElementById(`phone-otp-${index - 1}`)?.focus();
+    }
+  };
+
+  const handleValidate = () => submitPhoneCode(otp.join(''));
 
   return (
     <div className="bg-gradient-to-b from-[#dce1d0] from-[10.156%] via-[#f3e7c6] via-[66.797%] to-[#787b72] to-[106.64%] flex flex-col items-center justify-center min-h-screen pb-[66px] pt-[96px] px-[16px] sm:px-[64px] relative size-full font-poppins selection:bg-[#17664e] selection:text-white">
@@ -136,10 +171,11 @@ export const VerifyPhonePage: React.FC = () => {
               id={`phone-otp-${idx}`}
               type="text"
               inputMode="numeric"
-              maxLength={1}
+              autoComplete={idx === 0 ? 'one-time-code' : 'off'}
               value={digit}
               onChange={(e) => handleOtpChange(idx, e.target.value)}
               onKeyDown={(e) => handleKeyDown(idx, e)}
+              onPaste={handleOtpPaste}
               className="bg-white border border-[rgba(11,44,37,0.22)] focus:border-2 focus:border-[#17664e] flex-1 h-[56px] sm:h-[60px] text-center font-semibold text-[#0b2c25] text-[22px] sm:text-[24px] rounded-[14px] focus:outline-none transition"
             />
           ))}

@@ -11,6 +11,7 @@ export const ChangeEmailPage: React.FC = () => {
 
   const [email, setEmail] = useState('');
   const [currentPassword, setCurrentPassword] = useState('');
+  const [pwdUnlocked, setPwdUnlocked] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
@@ -95,8 +96,12 @@ export const ChangeEmailPage: React.FC = () => {
                 <div className="flex items-center gap-3 border border-[rgba(11,44,37,0.22)] focus-within:border-[#17664e] rounded-xl px-4 h-12 bg-white transition">
                   <input
                     type="password"
+                    name="forsa_email_confirm_secret"
                     required
-                    autoComplete="current-password"
+                    autoComplete="new-password"
+                    readOnly={!pwdUnlocked}
+                    onFocus={() => setPwdUnlocked(true)}
+                    onPointerDown={() => setPwdUnlocked(true)}
                     placeholder="Votre mot de passe actuel"
                     value={currentPassword}
                     onChange={(e) => setCurrentPassword(e.target.value)}

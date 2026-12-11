@@ -81,6 +81,7 @@ export const SecuritySettingsPage: React.FC = () => {
   // Password Modal (Figma 994:21184, 994:21332, 994:21491, 994:21654)
   const [showPasswordModal, setShowPasswordModal] = useState(false);
   const [currentPassword, setCurrentPassword] = useState('');
+  const [pwdUnlocked, setPwdUnlocked] = useState(false);
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showCurrentPassword, setShowCurrentPassword] = useState(false);
@@ -654,6 +655,11 @@ export const SecuritySettingsPage: React.FC = () => {
                   <img src={figmaInputLock} alt="" className="size-[18px] shrink-0" />
                   <input
                     type={showCurrentPassword ? 'text' : 'password'}
+                    name="forsa_security_pwd_current"
+                    autoComplete="new-password"
+                    readOnly={!pwdUnlocked}
+                    onFocus={() => setPwdUnlocked(true)}
+                    onPointerDown={() => setPwdUnlocked(true)}
                     value={currentPassword}
                     onChange={(e) => {
                       setCurrentPassword(e.target.value);
@@ -661,7 +667,6 @@ export const SecuritySettingsPage: React.FC = () => {
                     }}
                     placeholder="Votre mot de passe actuel"
                     className="flex-1 h-full bg-transparent font-medium text-[14px] text-[#0b2c25] placeholder:text-[#0b2c25]/40 focus:outline-none"
-                    autoFocus
                   />
                   <button
                     type="button"
@@ -694,6 +699,8 @@ export const SecuritySettingsPage: React.FC = () => {
                   <img src={figmaInputLock} alt="" className="size-[18px] shrink-0" />
                   <input
                     type={showNewPassword ? 'text' : 'password'}
+                    name="forsa_security_pwd_new"
+                    autoComplete="new-password"
                     value={newPassword}
                     onChange={(e) => {
                       setNewPassword(e.target.value);

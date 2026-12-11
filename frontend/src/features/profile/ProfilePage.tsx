@@ -2006,7 +2006,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
                               ref={(el) => { phoneOtpInputRefs.current[idx] = el; }}
                               type="text"
                               inputMode="numeric"
-                              maxLength={1}
+                              autoComplete={idx === 0 ? 'one-time-code' : 'off'}
                               value={digit}
                               onChange={(e) => handlePhoneChangeOtpChange(idx, e.target.value)}
                               onKeyDown={(e) => handlePhoneChangeOtpKeyDown(idx, e)}
