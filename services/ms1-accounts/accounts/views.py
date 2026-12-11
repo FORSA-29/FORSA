@@ -277,6 +277,97 @@ class EmailChangeView(APIView):
         )
 
 
+class PhoneAddStartView(APIView):
+    """POST /api/users/me/phone/add — ajout d'un numéro à un compte qui n'en a pas.
+
+    Une personne sans numéro (ex. compte Google) ne peut pas recevoir de code
+    sur son « Telegram actuel » : elle écrit directement son numéro, puis le
+    vérifie via Telegram (partage du contact correspondant + bot). Le défi
+    ``CHANGE_PHONE`` est appliqué par le consommateur Telegram existant
+    (``ops.consumers.handle_telegram_contact``), avec ``old_phone = None``.
+    Règle produit : 1 personne = 1 numéro, 1 numéro = 1 compte (unicité).
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        user = User.objects.filter(id=request.user.id).first()
+        if user is None:
+            raise NotFoundError("Utilisateur non trouvé.")
+        if user.phone_e164:
+            raise BadRequestError(
+                "Un numéro est déjà associé à votre compte. "
+                "Utilisez le changement de numéro pour le modifier.",
+                code="USE_PHONE_CHANGE_ENDPOINT",
+            )
+
+        new_phone_raw = request.data.get("newPhone") or request.data.get("phone")
+        if not isinstance(new_phone_raw, str) or len(new_phone_raw.strip()) < 8:
+            raise BadRequestError("Le numéro de téléphone est requis")
+        normalized_new_phone = normalize_to_e164(new_phone_raw)
+        if not normalized_new_phone or not is_valid_algerian_e164(normalized_new_phone):
+            raise BadRequestError(
+                "Numéro de mobile algérien invalide (+213 5/6/7 xx xx xx)."
+            )
+
+        existing = User.objects.filter(phone_e164=normalized_new_phone).first()
+        if existing is not None and str(existing.id) != str(user.id):
+            raise ConflictError(
+                "Ce numéro de téléphone est déjà associé à un autre compte.",
+                code="PHONE_ALREADY_EXISTS",
+            )
+
+        ratelimit.enforce(
+            "phone-add-start",
+            str(user.id),
+            limit=5,
+            window_seconds=900,
+            message="Trop de demandes d'ajout de numéro. Veuillez patienter.",
+        )
+
+        step = create_auth_challenge(
+            normalized_new_phone,
+            ChallengePurpose.CHANGE_PHONE,
+            user.id,
+            normalized_new_phone,
+        )
+
+        try:
+            bus.publish(
+                "telegram.challenge.created",
+                {
+                    "challengeId": step["challengeId"],
+                    "nonceHash": step["nonceHash"],
+                    "phone": normalized_new_phone,
+                    "expiresAt": step["expiresAt"],
+                },
+                expiration_ms=600_000,
+            )
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("[EventBus] Erreur publish telegram.challenge.created: %s", exc)
+
+        log_audit(
+            user_id=str(user.id),
+            action="PHONE_ADD_INITIATED",
+            ip_address=client_ip(request),
+            user_agent=request.META.get("HTTP_USER_AGENT"),
+        )
+        return Response(
+            {
+                "status": "AWAITING_TELEGRAM_LINK",
+                "requiresCurrentConfirmation": False,
+                "step2ChallengeId": step["challengeId"],
+                "challengeId": step["challengeId"],
+                "deepLink": step["deepLink"],
+                "expiresAt": step["expiresAt"],
+                "message": (
+                    "Veuillez ouvrir le lien Telegram avec le compte possédant "
+                    "votre numéro pour le confirmer et le lier à votre compte."
+                ),
+            }
+        )
+
+
 class PhoneChangeStartView(APIView):
     permission_classes = [IsAuthenticated]
 

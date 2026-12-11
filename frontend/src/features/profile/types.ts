@@ -9,6 +9,8 @@ export interface UserProfile {
   role: 'CUSTOMER' | 'MERCHANT' | 'ADMIN';
   status: 'ACTIVE' | 'SUSPENDED' | 'DELETED';
   emailVerified: boolean;
+  /** E-mail saisi mais pas encore confirmé (compte Telegram/première version) : promu dans `email` après vérification du code. */
+  pendingEmail?: string | null;
   phoneVerified: boolean;
   preferences?: {
     preferredLocation?: string | null;

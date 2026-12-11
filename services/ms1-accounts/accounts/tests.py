@@ -234,3 +234,71 @@ class AccountEndpointsTest(TestCase):
         )
         self.assertEqual(res.status_code, 400)
         self.assertEqual(res.json()["error"]["code"], "PASSWORD_REQUIRED")
+
+    def test_phone_add_without_current_phone_unique_number(self) -> None:
+        # Compte avec numéro : l'ajout direct est refusé (flux change à utiliser).
+        res_has = self.client.post(
+            "/api/users/me/phone/add", {"newPhone": "+213550123456"}, format="json"
+        )
+        self.assertEqual(res_has.status_code, 400)
+        self.assertEqual(res_has.json()["error"]["code"], "USE_PHONE_CHANGE_ENDPOINT")
+
+        # Compte sans numéro (ex. Google) : saisie directe, aucun code « actuel ».
+        no_phone = User.objects.create_user(
+            email="sans-numero@forsa.dz",
+            password=None,
+            full_name="Sans Numéro",
+            phone_e164=None,
+            roles=[Role.CUSTOMER],
+        )
+        session = create_session(no_phone)
+        client = APIClient()
+        client.credentials(HTTP_AUTHORIZATION=f"Bearer {session['accessToken']}")
+
+        res = client.post(
+            "/api/users/me/phone/add", {"newPhone": "0550123456"}, format="json"
+        )
+        self.assertEqual(res.status_code, 200)
+        body = res.json()
+        self.assertFalse(body["requiresCurrentConfirmation"])
+        self.assertTrue(body["deepLink"].startswith("https://t.me/"))
+        challenge = AuthChallenge.objects.get(id=body["step2ChallengeId"])
+        self.assertEqual(challenge.purpose, ChallengePurpose.CHANGE_PHONE)
+        self.assertEqual(str(challenge.user_id), str(no_phone.id))
+        self.assertEqual(challenge.phone, "+213550123456")
+
+        # Confirmation Telegram du numéro saisi -> le numéro est lié au compte.
+        from ops import consumers
+
+        consumers.handle_telegram_contact(
+            {
+                "payload": {
+                    "challengeId": str(challenge.id),
+                    "phone": "+213550123456",
+                    "telegramUserId": "424242",
+                    "chatId": "98765",
+                }
+            }
+        )
+        no_phone.refresh_from_db()
+        self.assertEqual(no_phone.phone_e164, "+213550123456")
+        self.assertEqual(no_phone.telegram_chat_id, "98765")
+
+        # 1 personne = 1 numéro : un autre compte ne peut pas prendre ce numéro.
+        other = User.objects.create_user(
+            email="autre-sans-numero@forsa.dz",
+            password=None,
+            full_name="Autre Sans Numéro",
+            phone_e164=None,
+            roles=[Role.CUSTOMER],
+        )
+        other_session = create_session(other)
+        other_client = APIClient()
+        other_client.credentials(
+            HTTP_AUTHORIZATION=f"Bearer {other_session['accessToken']}"
+        )
+        conflict = other_client.post(
+            "/api/users/me/phone/add", {"newPhone": "+213550123456"}, format="json"
+        )
+        self.assertEqual(conflict.status_code, 409)
+        self.assertEqual(conflict.json()["error"]["code"], "PHONE_ALREADY_EXISTS")

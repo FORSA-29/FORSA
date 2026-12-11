@@ -491,11 +491,13 @@ export const LoginPage: React.FC = () => {
     setGoogleErrorLink(null);
 
     try {
-      const data = await loginWithGoogle(credential, role);
-      if (data.code === 'NEEDS_ROLE') {
-        navigate(`/auth/social/choose?email=${encodeURIComponent(data.email || '')}&provider=Google`);
-        return;
-      }
+      // Google = connexion aux comptes FORSA EXISTANTS uniquement (décision
+      // équipe) : aucun rôle envoyé, le backend ne crée jamais de compte —
+      // e-mail absent de la base -> ACCOUNT_NOT_FOUND (« inscrivez-vous d'abord »).
+      const data = await loginWithGoogle(credential);
+      // Le backend ne renvoie plus NEEDS_ROLE : il ne crée jamais de compte
+      // Google. E-mail absent de FORSA -> ACCOUNT_NOT_FOUND (catch ci-dessous,
+      // « inscrivez-vous d'abord »). Compte existant non lié -> ACCOUNT_EXISTS.
       if (!data.user) {
         setErrorMessage('Réponse inattendue de la connexion Google.');
         return;

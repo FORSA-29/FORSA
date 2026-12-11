@@ -10,6 +10,7 @@ import {
   getStoredUser,
   getCurrentUser,
   getAccessToken,
+  getPostLoginRedirect,
   authFetch,
 } from './services/authService';
 
@@ -248,8 +249,19 @@ export const VerifyEmailPage: React.FC = () => {
               </button>
             </p>
             <p className="font-normal text-[13px] sm:text-[14px] text-[rgba(11,44,37,0.65)]">
+              Cette vérification n'est pas requise pour vous connecter (téléphone/Telegram déjà vérifié) :
+              vous pourrez confirmer votre e-mail plus tard depuis votre profil.
               Sans e-mail vérifié, vous ne pouvez ni réserver ni publier d’offre.
             </p>
+            {isAuthenticated && user && (
+              <button
+                type="button"
+                onClick={() => navigate(getPostLoginRedirect(user), { replace: true })}
+                className="font-semibold text-[#17664e] hover:underline cursor-pointer text-[14px]"
+              >
+                Plus tard — continuer sans vérifier
+              </button>
+            )}
           </div>
         </main>
       )}

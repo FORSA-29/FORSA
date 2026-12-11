@@ -16,8 +16,10 @@ import { AvatarCropperModal } from '../account/AvatarCropperModal';
 import {
   startPhoneChange,
   verifyPhoneChange,
+  startAddPhone,
   getTelegramChallengeStatus,
   logout,
+  resendEmailCode,
 } from '../auth/services/authService';
 import {
   defaultAvatar,
@@ -210,6 +212,9 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
   const [pendingAvatarFile, setPendingAvatarFile] = useState<File | null>(null);
 
   // Phone Change 2-Step Telegram Flow State
+  // Addition (aucun numéro actuel) : on saute l'étape 1 (code sur le Telegram
+  // actuel, inexistant) — saisie du numéro puis confirmation Telegram directe.
+  const [phoneChangeIsAddition, setPhoneChangeIsAddition] = useState(false);
   const [showPhoneOtpModal, setShowPhoneOtpModal] = useState(false);
   const [phoneChangeStep, setPhoneChangeStep] = useState<1 | 2 | 3>(1); // 1: OTP Telegram actuel, 2: saisie nouveau numéro, 3: lien Telegram
   const [phoneChangeChallengeId, setPhoneChangeChallengeId] = useState<string | null>(null);
@@ -672,22 +677,20 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
     }
   };
 
-  // Resend Email Verification
+  // Resend Email Verification — endpoint authentifié : le backend renvoie le
+  // code à `pending_email` OU `email` (anciens comptes Telegram sans e-mail
+  // confirmé inclus), là où l'ancien endpoint public ne visait que `email`.
   const handleResendEmail = async () => {
-    if (!profile?.email) return;
+    const target = (profile as UserProfile | null)?.pendingEmail || profile?.email;
+    if (!target) return;
     setIsResendingEmail(true);
+    setGeneralError(null);
     try {
-      const res = await fetch('/api/auth/resend-verification', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: profile.email }),
-      });
-      if (res.ok) {
-        setResendEmailSuccess(true);
-        setTimeout(() => setResendEmailSuccess(false), 6000);
-      }
-    } catch {
-      // ignore
+      await resendEmailCode();
+      setResendEmailSuccess(true);
+      setTimeout(() => setResendEmailSuccess(false), 6000);
+    } catch (err: any) {
+      setGeneralError(err?.message || "Impossible de renvoyer le code de vérification.");
     } finally {
       setIsResendingEmail(false);
     }
@@ -695,14 +698,29 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
 
   // Ouvrir la modale en 2 étapes pour changer de numéro de téléphone
   const handleOpenChangePhoneModal = async () => {
-    setPhoneChangeStep(1);
     setPhoneChangeOtp(['', '', '', '', '', '']);
     setNewPhoneInput('');
     setPhoneChangeError(null);
     setPhoneChangeSuccess(false);
     setPhoneChangeSecondsLeft(300);
-    setPhoneChangeLoading(true);
     setShowPhoneOtpModal(true);
+
+    // Aucun numéro actuel (ex. compte Google) : pas de Telegram « actuel » où
+    // recevoir un code. On va directement à la saisie du numéro, qui sera
+    // confirmée sur Telegram (étape 3) via POST /phone/add.
+    if (!profile?.phone?.trim()) {
+      setPhoneChangeIsAddition(true);
+      setPhoneChangeChallengeId(null);
+      setPhoneChangeStep(2);
+      setPhoneChangeLoading(false);
+      return;
+    }
+
+    // Numéro existant : changement classique — code sur le Telegram actuel
+    // (étape 1), puis saisie du nouveau numéro (étape 2), puis Telegram (3).
+    setPhoneChangeIsAddition(false);
+    setPhoneChangeStep(1);
+    setPhoneChangeLoading(true);
 
     try {
       const data = await startPhoneChange();
@@ -775,22 +793,34 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
       return;
     }
 
-    if (!phoneChangeChallengeId) {
-      setPhoneChangeError('Session expirée. Veuillez recommencer.');
-      return;
-    }
-
     setPhoneChangeLoading(true);
 
     try {
+      if (phoneChangeIsAddition) {
+        // Ajout : aucun code « actuel » à vérifier, on crée directement le
+        // défi Telegram pour le numéro saisi (unique par compte, vérifié BDD).
+        const data = await startAddPhone(normalizedNewPhone);
+        setPhoneChangeStep2Id(data.step2ChallengeId);
+        setPhoneChangeDeepLink(data.deepLink);
+        setPhoneChangeStep(3);
+        return;
+      }
+
+      if (!phoneChangeChallengeId) {
+        setPhoneChangeError('Session expirée. Veuillez recommencer.');
+        return;
+      }
       const code = phoneChangeOtp.join('');
       const data = await verifyPhoneChange(phoneChangeChallengeId, code, normalizedNewPhone);
       setPhoneChangeStep2Id(data.step2ChallengeId);
       setPhoneChangeDeepLink(data.deepLink);
       setPhoneChangeStep(3);
     } catch (err: any) {
-      if (err.status === 409 || err.code === 'CONFLICT') {
+      if (err.status === 409 || err.code === 'CONFLICT' || err.code === 'PHONE_ALREADY_EXISTS') {
+        // 1 personne = 1 numéro : rester sur la saisie du numéro.
         setPhoneChangeError('Ce numéro de téléphone est déjà associé à un autre compte FORSA.');
+      } else if (phoneChangeIsAddition) {
+        setPhoneChangeError(err.message || "Impossible d'ajouter ce numéro. Veuillez réessayer.");
       } else {
         // Fix phone-change UX defect: keep user in the verification step so the error appears on the code field
         setPhoneChangeStep(1);
@@ -848,9 +878,11 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
         throw new Error(data?.error?.message || data?.message || 'Erreur lors de la mise à jour.');
       }
 
-      setEmail(newEmailInput.trim().toLowerCase());
+      // Le backend stocke l'adresse en `pending_email` tant que le code
+      // n'est pas confirmé : ne pas la présenter comme l'e-mail actif.
+      const candidate = newEmailInput.trim().toLowerCase();
       if (profile) {
-        const updated = { ...profile, email: newEmailInput.trim().toLowerCase(), emailVerified: false };
+        const updated = { ...profile, pendingEmail: candidate, emailVerified: false };
         setProfile(updated);
         localStorage.setItem('forsa_user', JSON.stringify(updated));
       }
@@ -887,6 +919,12 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
   const hasPhone = Boolean(profile?.phone && profile.phone.trim().length > 0);
   const isPhoneVerified = Boolean(profile?.phoneVerified && hasPhone);
   const isEmailVerified = Boolean(profile?.emailVerified);
+  // Anciens comptes (première version) : e-mail en attente de confirmation
+  // ou aucun e-mail du tout. Ils sont invités à le vérifier ICI, dans le
+  // profil — jamais bloqués sur /verify-email au login (téléphone/Telegram
+  // déjà vérifié par OTP).
+  const pendingEmail = (profile as UserProfile | null)?.pendingEmail || null;
+  const unverifiedEmailTarget = pendingEmail || profile?.email || null;
   const isProfileIncomplete = !profile?.fullName || !hasPhone;
   const isMerchant = profile?.role === 'MERCHANT' || (profile as any)?.roles?.includes('MERCHANT');
   const isMerchantVerified = Boolean(isMerchant && profile?.shop?.status === 'APPROVED');
@@ -1002,29 +1040,63 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
             </div>
           )}
 
-          {/* État E-mail non vérifié (Figma Frame 785:20789 - Bannière Vérifiez votre adresse e-mail) */}
-          {!isEmailVerified && profile?.email && (
+          {/* État E-mail non vérifié (Figma Frame 785:20789 - Bannière Vérifiez votre adresse e-mail).
+              Couvre aussi les anciens comptes : e-mail en attente (`pendingEmail`,
+              ex. inscription Telegram première version) ou aucun e-mail renseigné.
+              La vérification se fait ici, sans bloquer la connexion téléphone/Telegram. */}
+          {!isEmailVerified && (
             <div className="bg-[#fdf3d8] border-[1.5px] border-[#dbf0dd] rounded-ui-card p-[18px] flex items-center justify-between gap-4 w-full flex-wrap">
               <div className="flex items-center gap-[16px]">
                 <div className="size-[44px] rounded-full bg-[#edbd4d] flex items-center justify-center shrink-0">
                   <img src={figmaAlertCircle} alt="" className="size-[22px] text-[#0b2c25]" />
                 </div>
                 <div className="flex flex-col gap-[3px] text-[#0b2c25]">
-                  <p className="font-semibold text-[15px]">Vérifiez votre adresse e-mail</p>
+                  <p className="font-semibold text-[15px]">
+                    {unverifiedEmailTarget ? 'Vérifiez votre adresse e-mail' : 'Ajoutez et vérifiez votre adresse e-mail'}
+                  </p>
                   <p className="text-[12px] opacity-80">
-                    Un lien d'activation a été envoyé à <strong>{profile?.email}</strong>. Cliquez dessus pour valider votre compte.
+                    {unverifiedEmailTarget ? (
+                      <>
+                        Un lien/code d'activation a été envoyé à <strong>{unverifiedEmailTarget}</strong>. Cliquez dessus pour valider votre compte.
+                      </>
+                    ) : (
+                      'Votre compte n\'a pas encore d\'adresse e-mail confirmée (ancien compte). Ajoutez-la ici, puis confirmez le code reçu — votre connexion par téléphone/Telegram reste possible sans cette étape.'
+                    )}
                   </p>
                 </div>
               </div>
-              <div className="flex items-center gap-2.5 shrink-0">
-                <button
-                  type="button"
-                  onClick={handleResendEmail}
-                  disabled={isResendingEmail}
-                  className="h-[44px] px-5 bg-[#0b2c25] hover:bg-[#17664e] text-white text-[14px] font-semibold rounded-[12px] transition"
-                >
-                  {isResendingEmail ? 'Envoi...' : 'Renvoyer l’e-mail'}
-                </button>
+              <div className="flex items-center gap-2.5 shrink-0 flex-wrap">
+                {unverifiedEmailTarget ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => navigate('/verify-email')}
+                      className="h-[44px] px-5 bg-[#0b2c25] hover:bg-[#17664e] text-white text-[14px] font-semibold rounded-[12px] transition"
+                    >
+                      Vérifier mon e-mail
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleResendEmail}
+                      disabled={isResendingEmail}
+                      className="h-[44px] px-5 border border-[#0b2c25] text-[#0b2c25] hover:bg-[#0b2c25]/5 text-[14px] font-semibold rounded-[12px] transition disabled:opacity-50"
+                    >
+                      {isResendingEmail ? 'Envoi...' : 'Renvoyer l’e-mail'}
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNewEmailInput('');
+                      setEmailModalError(null);
+                      setShowEmailModal(true);
+                    }}
+                    className="h-[44px] px-5 bg-[#0b2c25] hover:bg-[#17664e] text-white text-[14px] font-semibold rounded-[12px] transition"
+                  >
+                    Ajouter un e-mail
+                  </button>
+                )}
               </div>
             </div>
           )}
@@ -1934,7 +2006,9 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
             : phoneChangeStep === 1
             ? 'Confirmez votre identité'
             : phoneChangeStep === 2
-            ? 'Votre nouveau mobile'
+            ? phoneChangeIsAddition
+              ? 'Ajoutez votre numéro'
+              : 'Votre nouveau mobile'
             : 'Confirmez sur votre Telegram'
         }
         description={
@@ -1943,8 +2017,12 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
             : phoneChangeStep === 1
             ? 'Code à 6 chiffres envoyé sur votre compte Telegram actuel'
             : phoneChangeStep === 2
-            ? 'Saisie de votre nouveau numéro mobile algérien'
-            : 'Liaison de votre nouveau numéro avec le bot Telegram'
+            ? phoneChangeIsAddition
+              ? 'Saisie de votre numéro mobile, confirmé ensuite sur Telegram'
+              : 'Saisie de votre nouveau numéro mobile algérien'
+            : phoneChangeIsAddition
+              ? 'Liaison de votre numéro avec le bot Telegram'
+              : 'Liaison de votre nouveau numéro avec le bot Telegram'
         }
       >
         <div className="w-full font-poppins flex flex-col items-center gap-[16px] py-1">
@@ -2052,13 +2130,15 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
 
                     <div className="flex flex-col gap-1">
                       <span className="text-[11px] font-bold text-[#17664E] uppercase tracking-wider">
-                        Étape 2 sur 2 · Nouveau numéro
+                        {phoneChangeIsAddition ? 'Ajout de votre numéro' : 'Étape 2 sur 2 · Nouveau numéro'}
                       </span>
                       <h3 className="text-[20px] font-semibold text-[#0b2c25] leading-tight">
-                        Votre nouveau mobile
+                        {phoneChangeIsAddition ? 'Ajoutez votre numéro' : 'Votre nouveau mobile'}
                       </h3>
                       <p className="text-[13px] text-[#0b2c25]/70 max-w-[380px] leading-relaxed">
-                        Entrez votre nouveau numéro mobile algérien. Vous le confirmerez ensuite dans Telegram.
+                        {phoneChangeIsAddition
+                          ? 'Entrez votre numéro mobile algérien (unique : 1 personne = 1 numéro). Vous le confirmerez ensuite dans Telegram en partageant ce numéro avec le bot.'
+                          : 'Entrez votre nouveau numéro mobile algérien. Vous le confirmerez ensuite dans Telegram.'}
                       </p>
                     </div>
 
@@ -2071,7 +2151,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
 
                     <div className="w-full max-w-[360px] space-y-1.5 text-left">
                       <label className="block text-xs font-semibold text-[#0b2c25]">
-                        Nouveau numéro de téléphone
+                        {phoneChangeIsAddition ? 'Numéro de téléphone' : 'Nouveau numéro de téléphone'}
                       </label>
                       <div className="flex items-center h-12 rounded-[12px] border border-[#dbf0dd] bg-white focus-within:border-[#0b2c25] px-3.5 transition">
                         <img src={figmaPhoneInput} alt="" className="size-4 mr-2 opacity-80" />
@@ -2096,10 +2176,17 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
                     <div className="flex items-center gap-3 pt-2 w-full">
                       <button
                         type="button"
-                        onClick={() => setPhoneChangeStep(1)}
+                        onClick={() => {
+                          if (phoneChangeIsAddition) {
+                            setShowPhoneOtpModal(false);
+                            setPhoneChangeError(null);
+                          } else {
+                            setPhoneChangeStep(1);
+                          }
+                        }}
                         className="flex-1 h-11 rounded-[12px] border border-gray-300 text-xs font-semibold text-gray-700 hover:bg-gray-50 cursor-pointer"
                       >
-                        Retour
+                        {phoneChangeIsAddition ? 'Annuler' : 'Retour'}
                       </button>
                       <button
                         type="submit"
@@ -2296,6 +2383,69 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
           </div>
         </div>
       )}
+      {/* ── MODALE AJOUT/CORRECTION E-MAIL (ancien compte sans e-mail confirmé) ── */}
+      <ResponsiveDialog
+        isOpen={showEmailModal}
+        onClose={() => {
+          setShowEmailModal(false);
+          setEmailModalError(null);
+        }}
+        title="Votre adresse e-mail"
+        description="Un code de confirmation à 6 chiffres sera envoyé à cette adresse. Elle ne devient active qu'après vérification — vous pouvez continuer à vous connecter par téléphone/Telegram en attendant."
+      >
+        <form
+          onSubmit={handleSaveNewEmail}
+          className="w-full font-poppins flex flex-col items-start gap-[16px] py-1"
+        >
+          {emailModalError && (
+            <div className="flex items-center gap-2 p-3 rounded-xl bg-ui-error-bg border border-ui-error/30 text-ui-error text-xs font-medium w-full text-left">
+              <img src={figmaAlertCircle} alt="" className="size-4 shrink-0" />
+              <span>{emailModalError}</span>
+            </div>
+          )}
+
+          <div className="w-full flex flex-col gap-[6px] text-left">
+            <label htmlFor="profile-new-email" className="text-[13px] font-semibold text-[#0b2c25]">
+              Adresse e-mail
+            </label>
+            <input
+              id="profile-new-email"
+              type="email"
+              autoComplete="email"
+              placeholder="exemple@domaine.dz"
+              value={newEmailInput}
+              onChange={(e) => setNewEmailInput(e.target.value)}
+              className="w-full h-[50px] rounded-[12px] border border-black/15 bg-white px-4 text-[15px] text-[#0b2c25] focus:border-2 focus:border-[#0b2c25] focus:outline-none transition"
+            />
+            {pendingEmail && (
+              <p className="text-[12px] text-[#0b2c25]/70">
+                Adresse en attente de confirmation : <strong>{pendingEmail}</strong>
+              </p>
+            )}
+          </div>
+
+          <div className="w-full flex items-center gap-[10px] pt-1">
+            <button
+              type="button"
+              onClick={() => {
+                setShowEmailModal(false);
+                setEmailModalError(null);
+              }}
+              className="flex-1 h-11 rounded-[12px] border border-[#0b2c25] text-[#0b2c25] hover:bg-[#0b2c25]/5 text-xs font-bold transition"
+            >
+              Annuler
+            </button>
+            <button
+              type="submit"
+              disabled={isUpdatingEmail || !newEmailInput.trim()}
+              className="flex-1 h-11 rounded-[12px] bg-[#0B2C25] hover:bg-[#17664E] text-white text-xs font-bold transition shadow-sm disabled:opacity-50"
+            >
+              {isUpdatingEmail ? 'Envoi...' : 'Envoyer le code'}
+            </button>
+          </div>
+        </form>
+      </ResponsiveDialog>
+
       {/* ── MODALE MODIFICATIONS NON ENREGISTRÉES ───────────────────────── */}
       <ResponsiveDialog
         isOpen={showUnsavedChangesModal}
