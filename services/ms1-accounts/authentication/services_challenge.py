@@ -21,7 +21,18 @@ _code_cache: OrderedDict[str, str] = OrderedDict()
 _code_cache_lock = threading.Lock()
 
 
+def _dev_otp_enabled() -> bool:
+    return bool(getattr(settings, "EXPOSE_DEV_OTP", False))
+
+
 def cache_challenge_code(challenge_id: str, code: str) -> None:
+    """Mémorise le code OTP pour les tests locaux uniquement.
+
+    En production, l'OTP ne doit jamais être exposé par l'API : il n'est
+    connaissable que via Telegram (MS5).
+    """
+    if not _dev_otp_enabled():
+        return
     with _code_cache_lock:
         _code_cache[str(challenge_id)] = code
         _code_cache.move_to_end(str(challenge_id))
@@ -77,8 +88,11 @@ def get_challenge_status(challenge_id: str) -> dict:
         current_status = ChallengeStatus.EXPIRED
         AuthChallenge.objects.filter(id=challenge.id).update(status=ChallengeStatus.EXPIRED)
 
-    with _code_cache_lock:
-        auto_code = _code_cache.get(str(challenge.id))
+    if _dev_otp_enabled():
+        with _code_cache_lock:
+            auto_code = _code_cache.get(str(challenge.id))
+    else:
+        auto_code = None
 
     payload = {
         "id": str(challenge.id),
@@ -91,10 +105,24 @@ def get_challenge_status(challenge_id: str) -> dict:
     return payload
 
 
-def verify_auth_challenge(challenge_id: str, input_code: str) -> dict:
+def verify_auth_challenge(
+    challenge_id: str,
+    input_code: str,
+    *,
+    expected_purpose: str | None = None,
+    allowed_purposes: set[str] | frozenset[str] | None = None,
+    expected_user_id: str | None = None,
+) -> dict:
     challenge = AuthChallenge.objects.filter(id=challenge_id).first()
     if challenge is None:
         raise NotFoundError("Défi d'authentification introuvable.")
+
+    if expected_purpose is not None and challenge.purpose != expected_purpose:
+        raise BadRequestError("Ce défi d'authentification n'est pas valide pour cette opération.")
+    if allowed_purposes is not None and challenge.purpose not in allowed_purposes:
+        raise BadRequestError("Ce défi d'authentification n'est pas valide pour cette opération.")
+    if expected_user_id is not None and str(challenge.user_id or "") != str(expected_user_id):
+        raise BadRequestError("Ce défi d'authentification ne correspond pas à votre compte.")
 
     now = timezone.now()
     if challenge.status == ChallengeStatus.VERIFIED:

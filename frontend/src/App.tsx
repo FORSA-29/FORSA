@@ -238,9 +238,9 @@ export const App: React.FC = () => {
           <Route path="/auth/social/exists" element={<SocialAccountExistsPage />} />
 
           {/* STATUTS & ACCÈS MARCHAND */}
-          <Route path="/merchant/status" element={<MerchantStatusPage />} />
-          <Route path="/merchant/documents" element={<MerchantDocumentsPage />} />
-          <Route path="/merchant/documents/resubmit" element={<DocumentResubmitPage />} />
+          <Route path="/merchant/status" element={<RequireRole><MerchantStatusPage /></RequireRole>} />
+          <Route path="/merchant/documents" element={<RequireRole><MerchantDocumentsPage /></RequireRole>} />
+          <Route path="/merchant/documents/resubmit" element={<RequireRole><DocumentResubmitPage /></RequireRole>} />
           <Route path="/account/suspended" element={<AccountSuspendedPage />} />
           <Route path="/403" element={<AccessDeniedPage />} />
           <Route path="/access-denied" element={<AccessDeniedPage />} />

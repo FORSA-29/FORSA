@@ -37,7 +37,9 @@ from ops.errors import (
 from ops.events import bus
 from ops.files import MAX_AVATAR_FILE_SIZE, has_image_signature
 from ops.hashing import hash_string
+from ops.passwords import validate_password_strength
 from ops.phone import is_valid_algerian_e164, normalize_to_e164
+from ops import ratelimit
 
 logger = logging.getLogger(__name__)
 _FILENAME_RE = re.compile(r"^[a-zA-Z0-9._-]+$")
@@ -82,15 +84,26 @@ class MeView(APIView):
             raise BadRequestError("Le nom doit comporter au moins 2 caractères")
 
         email_given = "email" in data
-        email_value = data.get("email")
-        formatted_email: str | None | object = ...
-        should_verify = False
+        pending_email_to_verify: str | None = None
         if email_given:
+            email_value = data.get("email")
             if email_value in (None, ""):
-                formatted_email = None
+                if user.email:
+                    raise BadRequestError(
+                        "La suppression de l'adresse e-mail n'est pas autorisée depuis cette route.",
+                        code="USE_EMAIL_CHANGE_ENDPOINT",
+                    )
             else:
                 formatted_email = _require_email(str(email_value)).lower().strip()
-                if (user.email or "") != formatted_email:
+                if (user.email or "").lower() != formatted_email:
+                    # Un e-mail déjà défini ne se modifie que via la procédure
+                    # sécurisée (mot de passe actuel + code envoyé au nouvel e-mail).
+                    if user.email:
+                        raise BadRequestError(
+                            "Utilisez POST /api/users/me/email/change avec votre mot de passe "
+                            "actuel pour modifier votre adresse e-mail.",
+                            code="USE_EMAIL_CHANGE_ENDPOINT",
+                        )
                     conflict = User.objects.filter(email__iexact=formatted_email).exclude(
                         id=user.id
                     )
@@ -98,7 +111,9 @@ class MeView(APIView):
                         raise ConflictError(
                             "Cette adresse e-mail est déjà utilisée par un autre compte."
                         )
-                    should_verify = True
+                    # Compte sans e-mail (inscription Telegram/Google) : on stocke
+                    # l'adresse en attente et on envoie un code de vérification.
+                    pending_email_to_verify = formatted_email
 
         prefs = getattr(user, "preferences", None)
         prefs_changes: dict[str, object] = {}
@@ -128,18 +143,9 @@ class MeView(APIView):
             if full_name is not None:
                 user.full_name = full_name.strip()
                 update_fields.append("full_name")
-            if email_given:
-                if formatted_email is None:
-                    user.email = None
-                    user.pending_email = None
-                    user.email_verified_at = None
-                    update_fields.extend(["email", "pending_email", "email_verified_at"])
-                elif should_verify:
-                    user.pending_email = str(formatted_email)
-                    update_fields.append("pending_email")
-                elif formatted_email != user.email:
-                    user.email = str(formatted_email)
-                    update_fields.append("email")
+            if pending_email_to_verify:
+                user.pending_email = pending_email_to_verify
+                update_fields.append("pending_email")
             if update_fields:
                 user.save(update_fields=update_fields)
 
@@ -157,10 +163,14 @@ class MeView(APIView):
                         setattr(prefs, field, value)
                     prefs.save(update_fields=list(prefs_changes))
 
-        if should_verify and formatted_email:
+        if pending_email_to_verify:
             from authentication.services_email import initiate_email_verification
 
-            initiate_email_verification(user.id, str(formatted_email))
+            initiate_email_verification(
+                user.id,
+                pending_email_to_verify,
+                locale=str(data.get("locale") or "fr"),
+            )
 
         refreshed = User.objects.select_related("shop", "preferences").get(id=user.id)
         return Response({"user": user_dict(refreshed)})
@@ -178,12 +188,21 @@ class PasswordUpdateView(APIView):
 
         current_password = request.data.get("currentPassword")
         new_password = request.data.get("newPassword")
-        if not isinstance(new_password, str) or len(new_password) < 6:
-            raise BadRequestError("Le mot de passe doit comporter au moins 6 caractères")
+        validate_password_strength(new_password, field="Le nouveau mot de passe")
 
-        if user.has_usable_password() and current_password:
-            if not user.check_password(str(current_password)):
+        # Un access token volé ne doit pas suffire à changer le mot de passe :
+        # le mot de passe actuel est obligatoire dès qu'il en existe un.
+        if user.has_usable_password():
+            if not isinstance(current_password, str) or not current_password:
+                raise BadRequestError(
+                    "Le mot de passe actuel est requis pour modifier le mot de passe."
+                )
+            if not user.check_password(current_password):
                 raise UnauthorizedError("Mot de passe actuel incorrect.")
+            if current_password == new_password:
+                raise BadRequestError(
+                    "Le nouveau mot de passe doit être différent du mot de passe actuel."
+                )
 
         user.set_password(new_password)
         user.save(update_fields=["password"])
@@ -204,10 +223,16 @@ class EmailChangeView(APIView):
         if not isinstance(raw_email, str) or not raw_email.strip():
             raise BadRequestError("Adresse e-mail requise.")
 
-        # Vérification optionnelle du mot de passe actuel, si le client l'envoie.
+        # Vérification obligatoire du mot de passe actuel si le compte en possède un :
+        # sans cela, un access token volé suffirait à détourner le compte via un
+        # e-mail contrôlé par l'attaquant.
         current_password = request.data.get("currentPassword")
-        if current_password:
-            if user.has_usable_password() and not user.check_password(str(current_password)):
+        if user.has_usable_password():
+            if not isinstance(current_password, str) or not current_password:
+                raise BadRequestError(
+                    "Votre mot de passe actuel est requis pour changer d'adresse e-mail."
+                )
+            if not user.check_password(current_password):
                 raise UnauthorizedError("Mot de passe actuel incorrect.")
 
         formatted_email = _require_email(raw_email.strip()).lower()
@@ -259,6 +284,14 @@ class PhoneChangeStartView(APIView):
                 "Aucun compte Telegram n'est lié à votre compte actuel pour recevoir "
                 "le code de confirmation."
             )
+
+        ratelimit.enforce(
+            "phone-change-start",
+            str(user.id),
+            limit=5,
+            window_seconds=900,
+            message="Trop de demandes de changement de numéro. Veuillez patienter.",
+        )
 
         code = f"{secrets.randbelow(900000) + 100000:06d}"
         nonce = secrets.token_hex(16)
@@ -337,7 +370,19 @@ class PhoneChangeVerifyView(APIView):
         if existing is not None and str(existing.id) != str(user.id):
             raise ConflictError("Ce numéro de téléphone est déjà associé à un autre compte.")
 
-        verify_auth_challenge(challenge_id, code)
+        ratelimit.enforce(
+            "phone-change-verify",
+            str(user.id),
+            limit=10,
+            window_seconds=900,
+            message="Trop de tentatives de vérification. Veuillez patienter avant de réessayer.",
+        )
+        verify_auth_challenge(
+            challenge_id,
+            code,
+            expected_purpose=ChallengePurpose.CONFIRM_SENSITIVE,
+            expected_user_id=str(user.id),
+        )
 
         step2 = create_auth_challenge(
             normalized_new_phone,
@@ -386,6 +431,8 @@ class AvatarUploadView(APIView):
             raise ApiError("La photo ne peut pas dépasser 2 Mo.", code="FILE_TOO_LARGE", status_code=400)
 
         data = uploaded.read()
+        if len(data) > MAX_AVATAR_FILE_SIZE:
+            raise ApiError("La photo ne peut pas dépasser 2 Mo.", code="FILE_TOO_LARGE", status_code=400)
         mime = uploaded.content_type or ""
         if mime not in {"image/jpeg", "image/png", "image/webp"}:
             raise ApiError("Seuls JPG, PNG et WebP sont acceptés.", code="INVALID_FILE_TYPE", status_code=400)
@@ -396,7 +443,7 @@ class AvatarUploadView(APIView):
                 status_code=400,
             )
 
-        ext = Path(uploaded.name or "").suffix.lower() or ".jpg"
+        ext = { "image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp" }.get(mime, ".jpg")
         avatar_id = secrets.token_hex(16)
         new_url = f"/api/users/avatars/{avatar_id}{ext}"
 
@@ -479,6 +526,14 @@ class SocialLinkGoogleView(APIView):
             raise UnauthorizedError("Token Google invalide ou expiré") from exc
         if response.status_code != 200 or payload.get("aud") != settings.GOOGLE_CLIENT_ID:
             raise UnauthorizedError("Token Google invalide ou expiré")
+        iss = payload.get("iss")
+        if iss and iss not in {"accounts.google.com", "https://accounts.google.com"}:
+            raise UnauthorizedError("Token Google invalide ou expiré")
+        if str(payload.get("email_verified", "")).lower() not in {"true", "1"}:
+            raise UnauthorizedError(
+                "L'adresse e-mail Google n'est pas vérifiée. "
+                "Veuillez vérifier votre adresse auprès de Google."
+            )
 
         google_id = payload.get("sub")
         if not google_id:

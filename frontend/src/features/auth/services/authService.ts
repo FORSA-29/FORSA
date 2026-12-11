@@ -486,7 +486,7 @@ export async function updateUserPassword(payload: { currentPassword?: string; ne
 
   if (!res.ok) {
     const errorData = await res.json().catch(() => ({}));
-    throw new Error(errorData.message || 'Impossible de mettre à jour le mot de passe.');
+    throw new Error(errorData?.error?.message || errorData?.message || 'Impossible de mettre à jour le mot de passe.');
   }
 
   return res.json();
@@ -658,6 +658,9 @@ export async function switchUserMode(targetRole: 'CUSTOMER' | 'MERCHANT'): Promi
     err.status = res.status;
     throw err;
   }
+  if (data?.accessToken) {
+    setAccessToken(data.accessToken);
+  }
   if (data?.user) {
     setStoredUser(data.user);
   }
@@ -730,6 +733,9 @@ export async function updateUserProfile(payload: {
   const data = await res.json().catch(() => null);
   if (!res.ok) {
     throw new Error(data?.message || data?.error?.message || 'Erreur lors de la mise à jour du profil.');
+  }
+  if (data?.accessToken) {
+    setAccessToken(data.accessToken);
   }
   if (data?.user) {
     setStoredUser(data.user);
@@ -832,7 +838,7 @@ export async function getShopVerification(): Promise<ShopVerificationStatus> {
   const res = await authFetch('/api/shops/me/verification', { method: 'GET' });
   const data = await res.json().catch(() => null);
   if (!res.ok) {
-    throw new Error(data?.message || 'Impossible de récupérer le statut de vérification.');
+    throw new Error(data?.error?.message || data?.message || 'Impossible de récupérer le statut de vérification.');
   }
   return data;
 }
@@ -845,7 +851,7 @@ export async function getShopDocuments(): Promise<{ documents: ShopDocumentItem[
   const res = await authFetch('/api/shops/me/documents', { method: 'GET' });
   const data = await res.json().catch(() => null);
   if (!res.ok) {
-    throw new Error(data?.message || 'Impossible de récupérer les documents.');
+    throw new Error(data?.error?.message || data?.message || 'Impossible de récupérer les documents.');
   }
   return data?.documents ? data : { documents: Array.isArray(data) ? data : [] };
 }
@@ -861,7 +867,7 @@ export async function uploadShopDocuments(formData: FormData): Promise<any> {
   });
   const data = await res.json().catch(() => null);
   if (!res.ok) {
-    throw new Error(data?.message || 'Erreur lors de l’envoi des documents.');
+    throw new Error(data?.error?.message || data?.message || 'Erreur lors de l’envoi des documents.');
   }
   return data;
 }

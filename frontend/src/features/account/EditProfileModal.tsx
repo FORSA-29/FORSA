@@ -38,7 +38,6 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
     try {
       await updateUserProfile({
         fullName: formData.fullName,
-        email: formData.email,
         preferredLocation: formData.address,
       });
       onSuccess(formData);

@@ -267,7 +267,7 @@ export const ChangePhoneModal: React.FC<ChangePhoneModalProps> = ({
               <a
                 href={deepLink}
                 target="_blank"
-                rel="noreferrer"
+                rel="noopener noreferrer"
                 className="w-full py-3 px-4 rounded-xl bg-[#229ED9] hover:bg-[#1e8ec3] text-white text-xs font-semibold flex items-center justify-center gap-2 shadow-xs transition"
               >
                 <ExternalLink className="size-4" />

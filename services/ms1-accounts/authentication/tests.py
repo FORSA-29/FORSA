@@ -1,14 +1,18 @@
 """Tests d'authentification, JWT RS256, Telegram OTP, refresh rotation et événements."""
 from __future__ import annotations
 
+from datetime import timedelta
+
 from django.test import TestCase
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from accounts.models import Role, User
-from authentication.models import AuthChallenge, ChallengeStatus
+from authentication.models import AuthChallenge, ChallengePurpose, ChallengeStatus
 from authentication.services_session import create_session
 from ops import consumers
 from ops.events import bus
+from ops.hashing import hash_string
 
 
 class AuthEndpointsTest(TestCase):
@@ -55,6 +59,32 @@ class AuthEndpointsTest(TestCase):
         self.assertEqual(replay.status_code, 401)
         rot_after = self.client.post("/api/auth/refresh", {"refreshToken": refresh2}, format="json")
         self.assertEqual(rot_after.status_code, 401)
+
+    def test_register_cannot_take_over_existing_passwordless_account(self) -> None:
+        User.objects.create_user(
+            email="telegram-only@forsa.dz",
+            password=None,
+            full_name="Compte Telegram",
+            phone_e164="+213660000088",
+            roles=[Role.CUSTOMER],
+        )
+
+        res = self.client.post(
+            "/api/auth/register",
+            {
+                "email": "telegram-only@forsa.dz",
+                "password": "Pirate123!",
+                "fullName": "Pirate",
+                "role": "CUSTOMER",
+            },
+            format="json",
+        )
+
+        self.assertEqual(res.status_code, 409)
+        self.assertEqual(res.json()["error"]["code"], "CONFLICT")
+        self.assertNotIn("accessToken", res.json())
+        user = User.objects.get(email="telegram-only@forsa.dz")
+        self.assertFalse(user.has_usable_password())
 
     def test_verify_email_token_alias_route_exists(self) -> None:
         user = User.objects.create_user(
@@ -145,3 +175,78 @@ class AuthEndpointsTest(TestCase):
         self.assertIn("BEGIN PUBLIC KEY", explicit_pem.content.decode())
         explicit_json = self.client.get("/api/auth/public-key?output=json")
         self.assertIn("BEGIN PUBLIC KEY", explicit_json.json()["publicKey"])
+
+    def test_telegram_verify_rejects_confirm_sensitive_and_spoofed_headers_and_email_overwrite(self) -> None:
+        user = User.objects.create_user(
+            email="protege@forsa.dz",
+            password="Password123!",
+            full_name="Protégé",
+            phone_e164="+213550998877",
+            email_verified_at=timezone.now(),
+            roles=[Role.CUSTOMER],
+        )
+        sensitive = AuthChallenge.objects.create(
+            phone=user.phone_e164,
+            purpose=ChallengePurpose.CONFIRM_SENSITIVE,
+            user_id=str(user.id),
+            code_hash=hash_string("112233"),
+            expires_at=timezone.now() + timedelta(minutes=5),
+            status=ChallengeStatus.PENDING,
+        )
+        blocked = self.client.post(
+            "/api/auth/telegram/verify",
+            {"challengeId": str(sensitive.id), "code": "112233"},
+            format="json",
+        )
+        self.assertEqual(blocked.status_code, 400)
+
+        login_ch = AuthChallenge.objects.create(
+            phone=user.phone_e164,
+            purpose=ChallengePurpose.LOGIN,
+            code_hash=hash_string("445566"),
+            expires_at=timezone.now() + timedelta(minutes=5),
+            status=ChallengeStatus.PENDING,
+        )
+        res = self.client.post(
+            "/api/auth/telegram/verify",
+            {"challengeId": str(login_ch.id), "code": "445566", "email": "pirate@forsa.dz"},
+            format="json",
+        )
+        self.assertEqual(res.status_code, 200)
+        user.refresh_from_db()
+        self.assertEqual(user.email, "protege@forsa.dz")
+        self.assertIsNotNone(user.email_verified_at)
+
+        recover_ch = AuthChallenge.objects.create(
+            phone="+213550776655",
+            purpose=ChallengePurpose.RECOVER_PHONE,
+            user_id=str(user.id),
+            code_hash=hash_string("778899"),
+            expires_at=timezone.now() + timedelta(minutes=5),
+            status=ChallengeStatus.PENDING,
+        )
+        rec = self.client.post(
+            "/api/auth/telegram/verify",
+            {"challengeId": str(recover_ch.id), "code": "778899"},
+            format="json",
+            HTTP_X_TELEGRAM_USER_ID="spoofed-tg-id",
+            HTTP_X_TELEGRAM_CHAT_ID="spoofed-chat-id",
+        )
+        self.assertEqual(rec.status_code, 200)
+        user.refresh_from_db()
+        self.assertNotEqual(user.telegram_user_id, "spoofed-tg-id")
+        self.assertNotEqual(user.telegram_chat_id, "spoofed-chat-id")
+
+    def test_revoke_session_rejects_malformed_uuid(self) -> None:
+        user = User.objects.create_user(
+            email="sess@forsa.dz",
+            password="Password123!",
+            full_name="Session Test",
+            phone_e164="+213550009911",
+            roles=[Role.CUSTOMER],
+        )
+        session = create_session(user)
+        client = APIClient()
+        client.credentials(HTTP_AUTHORIZATION=f"Bearer {session['accessToken']}")
+        res = client.delete("/api/auth/sessions/not-a-uuid")
+        self.assertEqual(res.status_code, 400)

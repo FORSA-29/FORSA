@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import {
   getCurrentUser,
   updateUserProfile,
+  updateUserPassword,
   getActiveSessions,
   revokeUserSession,
   AuthUser,
@@ -223,8 +224,9 @@ export const SecuritySettingsPage: React.FC = () => {
 
     setPasswordSaving(true);
     try {
-      await updateUserProfile({
-        password: newPassword,
+      await updateUserPassword({
+        currentPassword,
+        newPassword,
       });
       setShowPasswordModal(false);
       setShowSuccessModal(true);

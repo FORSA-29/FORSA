@@ -63,6 +63,12 @@ services:
       JWT_PRIVATE_KEY: ${JWT_PRIVATE_KEY}
       JWT_PUBLIC_KEY: ${JWT_PUBLIC_KEY}
       INTERNAL_API_KEY: ${INTERNAL_API_KEY:?INTERNAL_API_KEY est obligatoire}
+      # Sécurité Django en production (DEBUG=False)
+      SECRET_KEY: ${SECRET_KEY:?SECRET_KEY est obligatoire en production}
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS:-forsa.dz,www.forsa.dz,localhost,127.0.0.1}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-https://forsa.dz,https://www.forsa.dz}
+      # Derrière Traefik : lire X-Forwarded-For pour le rate limiting et l'audit
+      TRUST_PROXY_HEADERS: "true"
       # Telegram Bot Username (uniquement pour formater les deep links https://t.me/<username>?start=<nonce>)
       TELEGRAM_BOT_USERNAME: ${TELEGRAM_BOT_USERNAME:?TELEGRAM_BOT_USERNAME obligatoire en prod}
       # Géocodage Nominatim
@@ -107,6 +113,12 @@ services:
       JWT_PRIVATE_KEY: ${JWT_PRIVATE_KEY}
       JWT_PUBLIC_KEY: ${JWT_PUBLIC_KEY}
       INTERNAL_API_KEY: ${INTERNAL_API_KEY:?INTERNAL_API_KEY est obligatoire}
+      # Sécurité Django en production (DEBUG=False)
+      SECRET_KEY: ${SECRET_KEY:?SECRET_KEY est obligatoire en production}
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS:-forsa.dz,www.forsa.dz,localhost,127.0.0.1}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-https://forsa.dz,https://www.forsa.dz}
+      # Derrière Traefik : lire X-Forwarded-For pour le rate limiting et l'audit
+      TRUST_PROXY_HEADERS: "true"
       # Telegram Bot Username (uniquement pour formater les deep links https://t.me/<username>?start=<nonce>)
       TELEGRAM_BOT_USERNAME: ${TELEGRAM_BOT_USERNAME:?TELEGRAM_BOT_USERNAME obligatoire en prod}
       # Géocodage Nominatim

@@ -10,6 +10,7 @@ export const ChangeEmailPage: React.FC = () => {
   const user = getStoredUser();
 
   const [email, setEmail] = useState('');
+  const [currentPassword, setCurrentPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
@@ -20,6 +21,10 @@ export const ChangeEmailPage: React.FC = () => {
       setError('Veuillez entrer une adresse e-mail valide.');
       return;
     }
+    if (!currentPassword) {
+      setError('Veuillez saisir votre mot de passe actuel pour confirmer.');
+      return;
+    }
 
     setLoading(true);
     setError(null);
@@ -27,14 +32,15 @@ export const ChangeEmailPage: React.FC = () => {
       const res = await authFetch('/api/users/me/email/change', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: email.trim() }),
+        body: JSON.stringify({ email: email.trim(), currentPassword }),
       });
       const data = await res.json().catch(() => null);
       if (!res.ok) {
-        if (res.status === 409 || data?.code === 'EMAIL_ALREADY_EXISTS') {
+        const errCode = data?.error?.code || data?.code;
+        if (res.status === 409 || errCode === 'EMAIL_ALREADY_EXISTS') {
           throw new Error('Cette adresse e-mail est déjà associée à un autre compte.');
         }
-        throw new Error(data?.message || 'Erreur lors du changement d’e-mail.');
+        throw new Error(data?.error?.message || data?.message || 'Erreur lors du changement d’e-mail.');
       }
       setSent(true);
     } catch (err: any) {
@@ -80,6 +86,26 @@ export const ChangeEmailPage: React.FC = () => {
                     className="flex-1 bg-transparent border-none outline-none text-sm text-[#0b2c25]"
                   />
                 </div>
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <label className="text-xs font-semibold text-[#0b2c25]">
+                  Mot de passe actuel
+                </label>
+                <div className="flex items-center gap-3 border border-[rgba(11,44,37,0.22)] focus-within:border-[#17664e] rounded-xl px-4 h-12 bg-white transition">
+                  <input
+                    type="password"
+                    required
+                    autoComplete="current-password"
+                    placeholder="Votre mot de passe actuel"
+                    value={currentPassword}
+                    onChange={(e) => setCurrentPassword(e.target.value)}
+                    className="flex-1 bg-transparent border-none outline-none text-sm text-[#0b2c25]"
+                  />
+                </div>
+                <p className="text-[11px] text-[rgba(11,44,37,0.55)]">
+                  Pour votre sécurité, votre mot de passe est requis pour changer d’adresse e-mail.
+                </p>
               </div>
 
               <div className="flex flex-col gap-3 pt-2">

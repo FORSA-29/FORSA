@@ -219,3 +219,13 @@ class ShopEndpointsTest(TestCase):
         # Rôle effectif dérivé du mode merchant pour compatibilité requireRole MS3/MS4
         self.assertEqual(payload["role"], "MERCHANT")
         self.assertEqual(payload["mode"], "merchant")
+
+    def test_admin_document_download_non_uuid_filename_returns_404(self) -> None:
+        shop = Shop.objects.create(
+            user=self.merchant,
+            name="Boutique Docs",
+            address="4 Rue des Tests, Alger",
+            phone="+213551112288",
+        )
+        res = self.admin_client.get(f"/api/shops/{shop.id}/documents/inexistant.pdf")
+        self.assertEqual(res.status_code, 404)

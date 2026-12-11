@@ -19,7 +19,8 @@ from authentication.models import (
     RecoveryToken,
     RefreshToken,
 )
-from authentication.services_challenge import create_auth_challenge, hash_string
+from authentication.services_challenge import create_auth_challenge
+from ops.hashing import constant_time_compare, hash_string
 from ops.errors import (
     ApiError,
     BadRequestError,
@@ -136,7 +137,7 @@ def verify_recovery(email: str, code: str) -> dict:
             "Nombre maximal de tentatives dépassé. Veuillez refaire une demande."
         )
 
-    if hash_string(code) != challenge.code_hash:
+    if not constant_time_compare(hash_string(code), challenge.code_hash):
         AuthChallenge.objects.filter(id=challenge.id).update(attempts=challenge.attempts + 1)
         left = (challenge.max_attempts or 5) - (challenge.attempts + 1)
         raise BadRequestError(f"Code de récupération incorrect. Tentatives restantes : {left}")
@@ -169,6 +170,7 @@ def start_rebind_phone(recovery_token: str, new_phone: str) -> dict:
         token_record is None
         or token_record.used_at is not None
         or token_record.expires_at <= timezone.now()
+        or token_record.scope != "phone_recovery"
     ):
         raise UnauthorizedError("Token de récupération invalide ou expiré.")
 

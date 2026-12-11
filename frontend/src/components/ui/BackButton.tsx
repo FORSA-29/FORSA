@@ -10,6 +10,8 @@ export interface BackButtonProps {
    * Si absente, le bouton revient à la page précédente (historique).
    */
   to?: string;
+  /** Callback personnalisé au clic (prioritaire sur `to` / historique) */
+  onClick?: () => void;
   /** Taille du bouton */
   size?: 'sm' | 'md';
   className?: string;
@@ -22,13 +24,15 @@ export interface BackButtonProps {
 export const BackButton: React.FC<BackButtonProps> = ({
   label,
   to,
+  onClick,
   size = 'md',
   className,
 }) => {
   const navigate = useNavigate();
 
   const handleClick = () => {
-    if (to) navigate(to);
+    if (onClick) onClick();
+    else if (to) navigate(to);
     else navigate(-1);
   };
 

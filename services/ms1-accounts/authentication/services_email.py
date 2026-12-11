@@ -11,7 +11,7 @@ from accounts.models import log_audit
 from authentication.models import AuthChallenge, ChallengePurpose, ChallengeStatus
 from ops.errors import BadRequestError, RateLimitError
 from ops.events import bus
-from ops.hashing import hash_string
+from ops.hashing import constant_time_compare, hash_string
 
 
 def initiate_email_verification(user_id, email: str, locale: str = "fr") -> None:
@@ -72,7 +72,7 @@ def verify_email(user_id, code: str) -> bool:
             "Nombre maximal de tentatives dépassé. Veuillez demander un nouveau code."
         )
 
-    if hash_string(code) != challenge.code_hash:
+    if not constant_time_compare(hash_string(code), challenge.code_hash):
         AuthChallenge.objects.filter(id=challenge.id).update(attempts=challenge.attempts + 1)
         left = (challenge.max_attempts or 5) - (challenge.attempts + 1)
         raise BadRequestError(f"Code de vérification incorrect. Tentatives restantes : {left}")

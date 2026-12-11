@@ -4,12 +4,12 @@ from __future__ import annotations
 import logging
 import re
 import secrets
-import time
 import uuid
 from datetime import timedelta
 
 import requests as http
 from django.conf import settings
+from django.contrib.auth.hashers import check_password, make_password
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 from django.db import transaction
@@ -60,32 +60,15 @@ from ops.errors import (
 from ops.events import BrokerUnavailable, bus
 from ops.hashing import hash_string
 from ops.jwt_keys import build_token_payload, generate_access_token
+from ops.passwords import validate_password_strength
 from ops.phone import is_valid_algerian_e164, normalize_to_e164
+from ops import ratelimit
 
 logger = logging.getLogger(__name__)
 _UUID_RE = re.compile(r"^[0-9a-fA-F-]{36}$")
 _CODE_RE = re.compile(r"^\d{6}$")
-
-_ip_windows: dict[str, tuple[int, float]] = {}
-_verify_windows: dict[str, tuple[int, float]] = {}
-
-
-def _memory_limit(
-    store: dict[str, tuple[int, float]],
-    key: str,
-    max_hits: int,
-    window_seconds: int,
-    message: str,
-) -> None:
-    now = time.time()
-    hits, reset_at = store.get(key, (0, now))
-    if reset_at <= now:
-        hits, reset_at = 0, now + window_seconds
-    hits += 1
-    store[key] = (hits, reset_at)
-    if hits > max_hits:
-        retry_after = max(1, int(reset_at - now))
-        raise RateLimitError(message, headers={"Retry-After": str(retry_after)})
+# Hachage factice pour égaliser le temps de réponse d'un e-mail inconnu.
+_DUMMY_PASSWORD_HASH = make_password("forsa-timing-equalizer")
 
 
 def _require_email(value: str) -> str:
@@ -142,8 +125,28 @@ class LoginView(APIView):
         if not isinstance(password, str) or not password:
             raise BadRequestError("Le mot de passe est requis")
 
+        # Anti-bourrage d'identifiants : limite par IP et par e-mail, en toutes
+        # configurations (plus seulement en DEBUG).
+        ratelimit.enforce(
+            "login-ip",
+            client_ip(request),
+            limit=20,
+            window_seconds=300,
+            message="Trop de tentatives de connexion. Veuillez réessayer dans quelques minutes.",
+        )
+        ratelimit.enforce(
+            "login-email",
+            email,
+            limit=10,
+            window_seconds=300,
+            message="Trop de tentatives pour ce compte. Veuillez réessayer plus tard.",
+        )
+
         user = User.objects.select_related("shop", "preferences").filter(email__iexact=email).first()
         if user is None:
+            # Égalise le temps de réponse avec le cas « mot de passe incorrect »
+            # pour limiter l'énumération des adresses e-mail existantes.
+            check_password(password, _DUMMY_PASSWORD_HASH)
             raise UnauthorizedError("Adresse e-mail ou mot de passe incorrect.")
         if user.status in {"SUSPENDED", "DELETED"}:
             raise ForbiddenError("Ce compte a été suspendu ou supprimé.")
@@ -154,6 +157,8 @@ class LoginView(APIView):
             )
         if not user.check_password(password):
             raise UnauthorizedError("Adresse e-mail ou mot de passe incorrect.")
+
+        ratelimit.reset("login-email", email)
 
         session = create_session(user, request)
         log_audit(
@@ -188,30 +193,30 @@ class RegisterView(APIView):
         if not isinstance(email_raw, str) or not email_raw.strip():
             raise BadRequestError("Format email invalide")
         email = _require_email(email_raw.lower().strip())
-        if not isinstance(password, str) or len(password) < 6:
-            raise BadRequestError("Le mot de passe doit contenir au moins 6 caractères")
+        validate_password_strength(password)
         if not isinstance(full_name, str) or len(full_name.strip()) < 2:
             raise BadRequestError("Le nom complet est requis")
         if role is not None and role not in {"CUSTOMER", "MERCHANT"}:
             raise BadRequestError("Le rôle doit être CUSTOMER ou MERCHANT.")
 
+        ratelimit.enforce(
+            "register-ip",
+            client_ip(request),
+            limit=10,
+            window_seconds=3600,
+            message="Trop de créations de compte depuis cette adresse. Veuillez réessayer plus tard.",
+        )
+
         existing = User.objects.select_related("shop", "preferences").filter(email__iexact=email).first()
         if existing is not None:
-            if existing.has_usable_password():
-                raise ConflictError("Un compte existe déjà avec cette adresse e-mail.")
-            existing.set_password(password)
-            if full_name.strip():
-                existing.full_name = full_name.strip()
-            existing.save(update_fields=["password", "full_name"])
-            existing = User.objects.select_related("shop", "preferences").get(id=existing.id)
-            session = create_session(existing, request)
-            return Response(
-                {
-                    "user": auth_user_dict(existing),
-                    "accessToken": session["accessToken"],
-                    "refreshToken": session["refreshToken"],
-                    "expiresIn": session["expiresIn"],
-                }
+            # Ne jamais convertir un compte existant sans preuve de possession :
+            # un compte créé via Telegram/Google n'a pas de mot de passe utilisable
+            # et une simple inscription avec le même e-mail permettrait de le
+            # détourner (prise de contrôle de compte).
+            raise ConflictError(
+                "Un compte existe déjà avec cette adresse e-mail. Connectez-vous "
+                "avec votre mot de passe, via Telegram, ou utilisez la récupération "
+                "de compte."
             )
 
         requested_role = Role.MERCHANT if role == "MERCHANT" else Role.CUSTOMER
@@ -277,14 +282,13 @@ class TelegramStartView(APIView):
                 "Numéro de téléphone mobile algérien invalide (+213 5/6/7 xx xx xx)."
             )
 
-        if settings.DEBUG:
-            _memory_limit(
-                _ip_windows,
-                f"start:{client_ip(request) or 'unknown'}",
-                10,
-                600,
-                "Trop de demandes de vérification depuis cette IP (dev).",
-            )
+        ratelimit.enforce(
+            "telegram-start-ip",
+            client_ip(request),
+            limit=10,
+            window_seconds=600,
+            message="Trop de demandes de vérification depuis cette adresse. Veuillez patienter.",
+        )
 
         window_start = timezone.now() - timedelta(minutes=10)
         recent = AuthChallenge.objects.filter(phone=phone, created_at__gte=window_start)
@@ -369,17 +373,24 @@ class TelegramVerifyView(APIView):
         if email is not None and email != "":
             email = _require_email(str(email))
 
-        if settings.DEBUG:
-            _memory_limit(
-                _verify_windows,
-                f"verify:{client_ip(request) or 'unknown'}",
-                10,
-                300,
-                "Trop de tentatives de vérification. Veuillez patienter avant de réessayer.",
-            )
+        ratelimit.enforce(
+            "telegram-verify-ip",
+            client_ip(request),
+            limit=20,
+            window_seconds=300,
+            message="Trop de tentatives de vérification. Veuillez patienter avant de réessayer.",
+        )
 
         try:
-            verification = verify_auth_challenge(challenge_id, code)
+            verification = verify_auth_challenge(
+                challenge_id,
+                code,
+                allowed_purposes={
+                    ChallengePurpose.LOGIN,
+                    ChallengePurpose.REGISTER,
+                    ChallengePurpose.RECOVER_PHONE,
+                },
+            )
         except Exception as exc:
             log_audit(
                 action="AUTH_VERIFY_FAILED",
@@ -395,12 +406,10 @@ class TelegramVerifyView(APIView):
             raise BadRequestError("Numéro de téléphone manquant pour ce défi.")
 
         if challenge.purpose == ChallengePurpose.RECOVER_PHONE and challenge.user_id:
-            result = complete_phone_recovery(
-                challenge.user_id,
-                phone,
-                request.META.get("HTTP_X_TELEGRAM_USER_ID"),
-                request.META.get("HTTP_X_TELEGRAM_CHAT_ID"),
-            )
+            # Ne jamais lire X-Telegram-User-Id / X-Telegram-Chat-Id depuis des
+            # en-têtes HTTP non authentifiés : ces identifiants viennent
+            # uniquement du bot Telegram via RabbitMQ.
+            result = complete_phone_recovery(challenge.user_id, phone)
             return Response(
                 {
                     "success": True,
@@ -443,16 +452,15 @@ class TelegramVerifyView(APIView):
                 updates["status"] = "ACTIVE"
             if user.active_mode != target_mode:
                 updates["active_mode"] = target_mode
-            email_changed = False
-            if normalized_email and normalized_email != (user.email or ""):
-                updates["email"] = normalized_email
-                updates["email_verified_at"] = None
-                email_changed = True
+            pending_email_to_verify: str | None = None
+            if normalized_email and not user.email:
+                updates["pending_email"] = normalized_email
+                pending_email_to_verify = normalized_email
             if updates:
                 User.objects.filter(id=user.id).update(**updates)
                 user.refresh_from_db()
-                if email_changed and normalized_email:
-                    initiate_email_verification(user.id, normalized_email)
+            if pending_email_to_verify:
+                initiate_email_verification(user.id, pending_email_to_verify)
         else:
             is_new_user = True
             initial_roles = (
@@ -544,7 +552,8 @@ class RevokeSessionView(APIView):
     permission_classes = [IsAuthenticated]
 
     def delete(self, request, session_id: str):
-        if not revoke_session_by_id(request.user.id, session_id):
+        validated_id = _require_uuid(session_id, "Identifiant de session invalide")
+        if not revoke_session_by_id(request.user.id, validated_id):
             raise NotFoundError("Session introuvable ou déjà révoquée.")
         log_audit(
             user_id=str(request.user.id),
@@ -603,6 +612,13 @@ class EmailVerifyView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
+        ratelimit.enforce(
+            "email-verify-user",
+            str(request.user.id),
+            limit=15,
+            window_seconds=900,
+            message="Trop de tentatives de vérification. Veuillez patienter avant de réessayer.",
+        )
         verify_email(request.user.id, _require_code(request.data.get("code")))
         return Response(
             {
@@ -619,6 +635,13 @@ class EmailVerifyTokenView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, token: str):
+        ratelimit.enforce(
+            "email-verify-user",
+            str(request.user.id),
+            limit=15,
+            window_seconds=900,
+            message="Trop de tentatives de vérification. Veuillez patienter avant de réessayer.",
+        )
         verify_email(request.user.id, _require_code(token))
         return Response(
             {
@@ -651,6 +674,13 @@ class EmailResendPublicView(APIView):
         }
         if not email:
             return Response(generic)
+        ratelimit.enforce(
+            "email-resend-ip",
+            client_ip(request),
+            limit=10,
+            window_seconds=3600,
+            message="Trop de demandes de renvoi. Veuillez réessayer plus tard.",
+        )
         user = User.objects.filter(email__iexact=email, email_verified_at__isnull=True).first()
         if user is not None:
             try:
@@ -666,6 +696,13 @@ class RecoveryStartView(APIView):
 
     def post(self, request):
         email = _require_email(str(request.data.get("email") or ""))
+        ratelimit.enforce(
+            "recovery-ip",
+            client_ip(request),
+            limit=10,
+            window_seconds=3600,
+            message="Trop de demandes de récupération depuis cette adresse. Veuillez réessayer plus tard.",
+        )
         return Response(start_recovery(email), status=202)
 
 
@@ -676,6 +713,20 @@ class RecoveryVerifyView(APIView):
     def post(self, request):
         email = _require_email(str(request.data.get("email") or ""))
         code = _require_code(request.data.get("code"))
+        ratelimit.enforce(
+            "recovery-verify-ip",
+            client_ip(request),
+            limit=20,
+            window_seconds=900,
+            message="Trop de tentatives de vérification. Veuillez patienter avant de réessayer.",
+        )
+        ratelimit.enforce(
+            "recovery-verify-email",
+            email,
+            limit=10,
+            window_seconds=900,
+            message="Trop de tentatives pour ce compte. Veuillez refaire une demande plus tard.",
+        )
         return Response(verify_recovery(email, code))
 
 
@@ -684,6 +735,13 @@ class RecoveryRebindPhoneView(APIView):
     permission_classes = [AllowAny]
 
     def post(self, request):
+        ratelimit.enforce(
+            "recovery-rebind-ip",
+            client_ip(request),
+            limit=20,
+            window_seconds=900,
+            message="Trop de tentatives. Veuillez patienter avant de réessayer.",
+        )
         token = request.data.get("recoveryToken")
         new_phone = request.data.get("newPhone")
         if not isinstance(token, str) or not token:
@@ -705,6 +763,14 @@ class GoogleAuthView(APIView):
                 status_code=503,
             )
 
+        ratelimit.enforce(
+            "google-auth-ip",
+            client_ip(request),
+            limit=30,
+            window_seconds=300,
+            message="Trop de tentatives de connexion Google. Veuillez patienter.",
+        )
+
         id_token = request.data.get("idToken")
         if not isinstance(id_token, str) or not id_token:
             raise ApiError("Le token Google est requis.", code="MISSING_TOKEN", status_code=400)
@@ -721,6 +787,14 @@ class GoogleAuthView(APIView):
 
         if response.status_code != 200 or payload.get("aud") != settings.GOOGLE_CLIENT_ID:
             raise UnauthorizedError("Token Google invalide ou expiré")
+        iss = payload.get("iss")
+        if iss and iss not in {"accounts.google.com", "https://accounts.google.com"}:
+            raise UnauthorizedError("Token Google invalide ou expiré")
+        if str(payload.get("email_verified", "")).lower() not in {"true", "1"}:
+            raise UnauthorizedError(
+                "L'adresse e-mail Google n'est pas vérifiée. "
+                "Veuillez vérifier votre adresse auprès de Google."
+            )
 
         google_id = payload.get("sub")
         email = (payload.get("email") or "").lower()
@@ -737,9 +811,11 @@ class GoogleAuthView(APIView):
         )
         if account:
             user = account.user
-            if user.status == "SUSPENDED":
+            if user.status in {"SUSPENDED", "DELETED"}:
                 raise ApiError(
-                    "Votre compte est suspendu.", code="ACCOUNT_SUSPENDED", status_code=403
+                    "Votre compte a été suspendu ou supprimé.",
+                    code="ACCOUNT_SUSPENDED",
+                    status_code=403,
                 )
             session = create_session(user, request)
             return Response(

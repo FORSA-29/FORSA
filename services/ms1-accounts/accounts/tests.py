@@ -1,14 +1,18 @@
 """Tests unitaires et d'intégration pour les comptes utilisateurs (MS1)."""
 from __future__ import annotations
 
+from datetime import timedelta
+
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
 from django.test import TestCase
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from accounts.models import Role, User, UserPreferences
 from authentication.models import AuthChallenge, ChallengePurpose, ChallengeStatus
 from authentication.services_session import create_session
+from ops.hashing import hash_string
 
 
 class AccountEndpointsTest(TestCase):
@@ -59,13 +63,17 @@ class AccountEndpointsTest(TestCase):
         )
 
         conflict = self.client.post(
-            "/api/users/me/email/change", {"email": "autre@forsa.dz"}, format="json"
+            "/api/users/me/email/change",
+            {"email": "autre@forsa.dz", "currentPassword": "Password123!"},
+            format="json",
         )
         self.assertEqual(conflict.status_code, 409)
         self.assertEqual(conflict.json()["error"]["code"], "EMAIL_ALREADY_EXISTS")
 
         ok = self.client.post(
-            "/api/users/me/email/change", {"email": "Nouvelle@Forsa.dz"}, format="json"
+            "/api/users/me/email/change",
+            {"email": "Nouvelle@Forsa.dz", "currentPassword": "Password123!"},
+            format="json",
         )
         self.assertEqual(ok.status_code, 200)
         self.assertTrue(ok.json()["requiresVerification"])
@@ -80,6 +88,58 @@ class AccountEndpointsTest(TestCase):
                 status=ChallengeStatus.PENDING,
             ).exists()
         )
+
+    def test_email_change_requires_current_password(self) -> None:
+        res = self.client.post(
+            "/api/users/me/email/change", {"email": "sans-mot-de-passe@forsa.dz"}, format="json"
+        )
+        self.assertEqual(res.status_code, 400)
+        self.assertEqual(res.json()["error"]["code"], "BAD_REQUEST")
+
+    def test_profile_update_rejects_direct_email_change(self) -> None:
+        res = self.client.put(
+            "/api/users/me", {"email": "attaque@forsa.dz"}, format="json"
+        )
+        self.assertEqual(res.status_code, 400)
+        self.assertEqual(res.json()["error"]["code"], "USE_EMAIL_CHANGE_ENDPOINT")
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.email, "amine@forsa.dz")
+
+    def test_profile_update_allows_pending_email_for_passwordless_account(self) -> None:
+        telegram_user = User.objects.create_user(
+            email=None,
+            password=None,
+            full_name="Compte Telegram",
+            phone_e164="+213660000088",
+            roles=[Role.CUSTOMER],
+        )
+        session = create_session(telegram_user)
+        client = APIClient()
+        client.credentials(HTTP_AUTHORIZATION=f"Bearer {session['accessToken']}")
+
+        res = client.put(
+            "/api/users/me", {"email": "nouveau@forsa.dz"}, format="json"
+        )
+
+        self.assertEqual(res.status_code, 200)
+        telegram_user.refresh_from_db()
+        self.assertIsNone(telegram_user.email)
+        self.assertEqual(telegram_user.pending_email, "nouveau@forsa.dz")
+        self.assertTrue(
+            AuthChallenge.objects.filter(
+                user_id=str(telegram_user.id),
+                purpose=ChallengePurpose.EMAIL_VERIFY,
+                status=ChallengeStatus.PENDING,
+            ).exists()
+        )
+
+    def test_password_change_requires_current_password(self) -> None:
+        res = self.client.put(
+            "/api/users/me/password", {"newPassword": "Autre123!"}, format="json"
+        )
+        self.assertEqual(res.status_code, 400)
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password("Password123!"))
 
     def test_suspended_user_access_token_is_rejected_immediately(self) -> None:
         User.objects.filter(id=self.user.id).update(status="SUSPENDED")
@@ -102,6 +162,51 @@ class AccountEndpointsTest(TestCase):
 
         delete = self.client.delete("/api/users/me/avatar")
         self.assertEqual(delete.status_code, 200)
+
+    def test_phone_change_verify_rejects_wrong_purpose_or_other_user_challenge(self) -> None:
+        login_challenge = AuthChallenge.objects.create(
+            phone=self.user.phone_e164,
+            purpose=ChallengePurpose.LOGIN,
+            code_hash=hash_string("123456"),
+            expires_at=timezone.now() + timedelta(minutes=5),
+            status=ChallengeStatus.PENDING,
+        )
+        res_login = self.client.post(
+            "/api/users/me/phone/change/verify",
+            {
+                "challengeId": str(login_challenge.id),
+                "code": "123456",
+                "newPhone": "+213550112233",
+            },
+            format="json",
+        )
+        self.assertEqual(res_login.status_code, 400)
+
+        other = User.objects.create_user(
+            email="autre-tel@forsa.dz",
+            password="Password123!",
+            full_name="Autre Tel",
+            phone_e164="+213660000033",
+            roles=[Role.CUSTOMER],
+        )
+        other_challenge = AuthChallenge.objects.create(
+            phone=other.phone_e164,
+            purpose=ChallengePurpose.CONFIRM_SENSITIVE,
+            user_id=str(other.id),
+            code_hash=hash_string("654321"),
+            expires_at=timezone.now() + timedelta(minutes=5),
+            status=ChallengeStatus.PENDING,
+        )
+        res_other = self.client.post(
+            "/api/users/me/phone/change/verify",
+            {
+                "challengeId": str(other_challenge.id),
+                "code": "654321",
+                "newPhone": "+213550112233",
+            },
+            format="json",
+        )
+        self.assertEqual(res_other.status_code, 400)
 
     def test_groups_synced_and_seed_demo(self) -> None:
         self.assertTrue(self.user.groups.filter(name="CUSTOMER").exists())

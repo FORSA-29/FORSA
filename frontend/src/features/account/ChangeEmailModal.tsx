@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Mail, CheckCircle2, X, Send, Loader2 } from 'lucide-react';
 import {
-  updateUserProfile,
+  authFetch,
   verifyEmailCode,
   resendEmailCode,
 } from '../auth/services/authService';
@@ -21,6 +21,7 @@ export const ChangeEmailModal: React.FC<ChangeEmailModalProps> = ({
 }) => {
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [newEmail, setNewEmail] = useState('');
+  const [currentPassword, setCurrentPassword] = useState('');
   const [otpCode, setOtpCode] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -34,10 +35,26 @@ export const ChangeEmailModal: React.FC<ChangeEmailModalProps> = ({
       setError('Veuillez renseigner une adresse e-mail valide.');
       return;
     }
+    if (!currentPassword) {
+      setError('Veuillez saisir votre mot de passe actuel.');
+      return;
+    }
     setError('');
     setLoading(true);
     try {
-      await updateUserProfile({ email: newEmail });
+      const res = await authFetch('/api/users/me/email/change', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: newEmail.trim(), currentPassword }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        const errCode = data?.error?.code || data?.code;
+        if (res.status === 409 || errCode === 'EMAIL_ALREADY_EXISTS') {
+          throw new Error('Cette adresse e-mail est déjà associée à un autre compte.');
+        }
+        throw new Error(data?.error?.message || data?.message || 'Erreur lors de l’envoi de la demande.');
+      }
       setStep(2);
     } catch (err: any) {
       setError(err?.message || 'Erreur lors de l’envoi de la demande.');
@@ -82,6 +99,7 @@ export const ChangeEmailModal: React.FC<ChangeEmailModalProps> = ({
   const handleClose = () => {
     setStep(1);
     setNewEmail('');
+    setCurrentPassword('');
     setOtpCode('');
     setError('');
     setResendStatus('');
@@ -148,13 +166,27 @@ export const ChangeEmailModal: React.FC<ChangeEmailModalProps> = ({
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider text-[#0b2c25] mb-1">
                 Nouvelle adresse e-mail *
-              </label>
-              <input
+              </label>              <input
                 type="email"
                 required
                 value={newEmail}
                 onChange={(e) => setNewEmail(e.target.value)}
                 placeholder="nouvelle.adresse@exemple.dz"
+                className="w-full h-11 px-3.5 rounded-xl border border-[#dbf0dd] focus:border-[#17664e] focus:ring-2 focus:ring-[#17664e]/20 outline-none text-sm transition-all text-[#0b2c25]"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-[#0b2c25] mb-1">
+                Mot de passe actuel *
+              </label>
+              <input
+                type="password"
+                required
+                autoComplete="current-password"
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+                placeholder="Votre mot de passe actuel"
                 className="w-full h-11 px-3.5 rounded-xl border border-[#dbf0dd] focus:border-[#17664e] focus:ring-2 focus:ring-[#17664e]/20 outline-none text-sm transition-all text-[#0b2c25]"
               />
             </div>

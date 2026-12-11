@@ -1,6 +1,7 @@
 """Sessions : création, rotation et révocation des refresh tokens."""
 from __future__ import annotations
 
+import ipaddress
 import logging
 import re
 import secrets
@@ -19,12 +20,25 @@ logger = logging.getLogger(__name__)
 
 
 def client_ip(request) -> str | None:
+    """IP du client pour l'audit et le rate limiting.
+
+    ``X-Forwarded-For`` n'est lu que si ``TRUST_PROXY_HEADERS`` est activé
+    (déploiement derrière Traefik). On prend alors le dernier maillon, ajouté
+    par le proxy de confiance, et on vérifie qu'il s'agit bien d'une IP : un
+    client direct ne peut donc pas injecter une valeur arbitraire.
+    """
     if request is None:
         return None
-    forwarded = request.META.get("HTTP_X_FORWARDED_FOR")
-    if forwarded:
-        return forwarded.split(",")[0].strip()
-    return request.META.get("REMOTE_ADDR")
+    remote = request.META.get("REMOTE_ADDR")
+    if getattr(settings, "TRUST_PROXY_HEADERS", False):
+        forwarded = request.META.get("HTTP_X_FORWARDED_FOR")
+        if forwarded:
+            candidate = forwarded.split(",")[-1].strip()
+            try:
+                return str(ipaddress.ip_address(candidate))
+            except ValueError:
+                pass
+    return remote
 
 
 def parse_device_name(user_agent: str | None = None, device_header: str | None = None) -> str:

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import logging
 import re
+import uuid
 from pathlib import Path
 
 from django.conf import settings
@@ -96,9 +97,9 @@ def _validate_shop_payload(data: dict, *, partial: bool) -> dict:
             value = _optional_string(data, key)
             if key == "logoUrl" and value:
                 try:
-                    URLValidator()(value)
+                    URLValidator(schemes=["http", "https"])(value)
                 except ValidationError as exc:
-                    raise BadRequestError("logoUrl doit être une URL valide.") from exc
+                    raise BadRequestError("logoUrl doit être une URL HTTP(S) valide.") from exc
             result[field] = value
 
     if "openingHours" in data:
@@ -403,10 +404,15 @@ class AdminDocumentDownloadView(APIView):
         ):
             raise BadRequestError("Nom de document invalide.")
 
-        doc = (
-            ShopDocument.objects.filter(shop_id=shop_id, id=filename).first()
-            or ShopDocument.objects.filter(shop_id=shop_id, filename=filename).first()
-        )
+        doc = None
+        try:
+            doc_uuid = str(uuid.UUID(filename))
+        except ValueError:
+            doc_uuid = None
+        if doc_uuid is not None:
+            doc = ShopDocument.objects.filter(shop_id=shop_id, id=doc_uuid).first()
+        if doc is None:
+            doc = ShopDocument.objects.filter(shop_id=shop_id, filename=filename).first()
         if doc is None:
             raise NotFoundError("Document non trouvé.")
 
@@ -422,7 +428,10 @@ class AdminDocumentDownloadView(APIView):
                 raise NotFoundError("Fichier introuvable sur le volume de stockage.")
             response = HttpResponse(target.read_bytes(), content_type=doc.mime_type)
 
-        response["Content-Disposition"] = f'inline; filename="{doc.original_name}"'
+        safe_name = re.sub(
+            r"[^A-Za-z0-9._ -]", "_", (doc.original_name or doc.filename or "document")
+        )[:120]
+        response["Content-Disposition"] = f'inline; filename="{safe_name}"'
         return response
 
 

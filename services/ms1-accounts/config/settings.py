@@ -50,10 +50,23 @@ def env_duration_seconds(name: str, default: int) -> int:
 
 DJANGO_ENV = env("DJANGO_ENV", env("NODE_ENV", "development"))
 IS_TEST = "test" in sys.argv or DJANGO_ENV == "test"
-DEBUG = DJANGO_ENV != "production"
+PRODUCTION = DJANGO_ENV == "production"
+DEBUG = not PRODUCTION
 
-SECRET_KEY = env("SECRET_KEY", "forsa-ms1-django-dev-secret-change-me")
-ALLOWED_HOSTS = ["*"]
+_DEV_SECRET_KEY = "forsa-ms1-django-dev-secret-change-me"
+SECRET_KEY = env("SECRET_KEY")
+if not SECRET_KEY:
+    if PRODUCTION and not IS_TEST:
+        raise RuntimeError("[MS1-Env] SECRET_KEY est obligatoire en production.")
+    SECRET_KEY = _DEV_SECRET_KEY
+
+# En production, renseigner ALLOWED_HOSTS (liste séparée par des virgules) avec
+# le(s) domaine(s) exposé(s) par Traefik. En local, seuls localhost est accepté.
+ALLOWED_HOSTS = [
+    host.strip()
+    for host in (env("ALLOWED_HOSTS", "localhost,127.0.0.1,[::1],testserver") or "").split(",")
+    if host.strip()
+]
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -86,6 +99,7 @@ MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
+    "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
@@ -164,7 +178,14 @@ DATA_UPLOAD_MAX_MEMORY_SIZE = 6 * 1024 * 1024
 FILE_UPLOAD_MAX_MEMORY_SIZE = 6 * 1024 * 1024
 
 # ─── CORS ───────────────────────────────────────────────────────────────────────
-CORS_ALLOW_ALL_ORIGINS = True
+# Par défaut : ouvert uniquement en développement. En production, renseigner
+# CORS_ALLOWED_ORIGINS (ex. https://forsa.dz,https://www.forsa.dz).
+CORS_ALLOW_ALL_ORIGINS = env_bool("CORS_ALLOW_ALL_ORIGINS", DEBUG)
+CORS_ALLOWED_ORIGINS = [
+    origin.strip()
+    for origin in (env("CORS_ALLOWED_ORIGINS", "") or "").split(",")
+    if origin.strip()
+]
 CORS_ALLOW_HEADERS = [
     "accept",
     "authorization",
@@ -177,10 +198,30 @@ CORS_ALLOW_HEADERS = [
     "x-requested-with",
 ]
 
+# ─── En-têtes de sécurité / proxies ─────────────────────────────────────────────
+# Derrière Traefik, activer TRUST_PROXY_HEADERS=true pour lire X-Forwarded-For.
+# Laissé à false par défaut en production : l'en-tête est alors ignoré, ce qui
+# empêche un client direct de falsifier son IP (rate limiting / audit).
+TRUST_PROXY_HEADERS = env_bool("TRUST_PROXY_HEADERS", DEBUG)
+if not DEBUG:
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+SECURE_SSL_REDIRECT = env_bool("SECURE_SSL_REDIRECT", False)
+SESSION_COOKIE_SECURE = env_bool("SESSION_COOKIE_SECURE", not DEBUG)
+SESSION_COOKIE_HTTPONLY = True
+CSRF_COOKIE_SECURE = env_bool("CSRF_COOKIE_SECURE", not DEBUG)
+SECURE_HSTS_SECONDS = env_int("SECURE_HSTS_SECONDS", 31536000 if not DEBUG else 0)
+# À activer explicitement lorsque tous les sous-domaines sont servis en HTTPS.
+SECURE_HSTS_INCLUDE_SUBDOMAINS = env_bool("SECURE_HSTS_INCLUDE_SUBDOMAINS", False)
+SECURE_HSTS_PRELOAD = env_bool("SECURE_HSTS_PRELOAD", False)
+SECURE_CONTENT_TYPE_NOSNIFF = True
+SECURE_REFERRER_POLICY = "same-origin"
+X_FRAME_OPTIONS = "DENY"
+DATA_UPLOAD_MAX_NUMBER_FIELDS = env_int("DATA_UPLOAD_MAX_NUMBER_FIELDS", 200)
+
 # ─── REST Framework ─────────────────────────────────────────────────────────────
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": ["ops.auth.JwtAuthentication"],
-    "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.AllowAny"],
+    "DEFAULT_PERMISSION_CLASSES": ["ops.auth.IsAuthenticated"],
     "EXCEPTION_HANDLER": "ops.errors.drf_exception_handler",
     "UNAUTHENTICATED_USER": None,
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
@@ -230,6 +271,10 @@ SERVICE_HOST = env("SERVICE_HOST", "127.0.0.1")
 SERVICE_PORT = env_int("SERVICE_PORT", env_int("PORT", 3001))
 INSTANCE_ID = env("INSTANCE_ID", f"ms1-accounts-{SERVICE_HOST}-{SERVICE_PORT}")
 OTP_TTL_SECONDS = env_int("OTP_TTL_SECONDS", 300)
+# Expose le code OTP dans GET /auth/telegram/challenges/<id> (dev uniquement).
+# `DEBUG` vaut False pendant les tests Django : on autorise donc aussi l'exposition
+# en mode test. Jamais en production, même si la variable est mal configurée.
+EXPOSE_DEV_OTP = env_bool("EXPOSE_DEV_OTP", DEBUG or IS_TEST) and not PRODUCTION
 
 # ─── Métier ─────────────────────────────────────────────────────────────────────
 INTERNAL_API_KEY = env("INTERNAL_API_KEY", "dev-internal-key")
@@ -251,9 +296,13 @@ GEOCODER_USER_LIMIT_PER_MIN = env_int("GEOCODER_USER_LIMIT_PER_MIN", 10)
 
 # Fail-fast en production
 if not DEBUG and not IS_TEST:
+    if SECRET_KEY == _DEV_SECRET_KEY:
+        raise RuntimeError("[MS1-Env] SECRET_KEY doit être défini avec une valeur propre en production.")
+    if not env("DATABASE_URL") and not USE_SQLITE:
+        raise RuntimeError("[MS1-Env] DATABASE_URL est obligatoire en production.")
     if not env("TELEGRAM_BOT_USERNAME"):
         raise RuntimeError("[MS1-Env] TELEGRAM_BOT_USERNAME est obligatoire en production.")
-    if not env("INTERNAL_API_KEY"):
+    if env("INTERNAL_API_KEY") in (None, "", "dev-internal-key"):
         raise RuntimeError("[MS1-Env] INTERNAL_API_KEY est obligatoire en production.")
     if not env("JWT_PRIVATE_KEY") and not JWT_PRIVATE_KEY_PATH.exists():
         raise RuntimeError("[MS1-Env] Les clés RSA JWT sont obligatoires en production.")

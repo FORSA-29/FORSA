@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { BackButton } from '../../components/ui';
 import { useNavigate } from 'react-router-dom';
 import { Eye, EyeOff } from 'lucide-react';
-import { getCurrentUser, getStoredUser, updateUserProfile } from '../auth/services/authService';
+import { authFetch, getCurrentUser, getStoredUser } from '../auth/services/authService';
 import {
   figmaHeaderBell,
   figmaUnreadIndicator,
@@ -66,7 +66,19 @@ export const MerchantChangeEmailPage: React.FC = () => {
     }
     setError('');
     try {
-      await updateUserProfile({ email: newEmail.trim(), currentPassword: password });
+      const res = await authFetch('/api/users/me/email/change', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: newEmail.trim(), currentPassword: password }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        const errCode = data?.error?.code || data?.code;
+        if (res.status === 409 || errCode === 'EMAIL_ALREADY_EXISTS') {
+          throw new Error('Cette adresse e-mail est déjà associée à un autre compte.');
+        }
+        throw new Error(data?.error?.message || data?.message || 'Impossible de mettre à jour l’adresse e-mail.');
+      }
       setLinkSent(true);
     } catch (err: any) {
       setError(err?.message || 'Impossible de mettre à jour l’adresse e-mail.');

@@ -17,6 +17,7 @@ import {
   startPhoneChange,
   verifyPhoneChange,
   getTelegramChallengeStatus,
+  logout,
 } from '../auth/services/authService';
 import {
   defaultAvatar,
@@ -535,8 +536,6 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
         },
         body: JSON.stringify({
           fullName: fullName.trim(),
-          email: email.trim().toLowerCase(),
-          phone: phone ? extractAlgerianMobile9(phone) : undefined,
           preferredLocation: preferredLocation,
         }),
       });
@@ -866,12 +865,10 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
   };
 
   // Logout
-  const handleLogout = () => {
-    localStorage.removeItem('forsa_access_token');
+  const handleLogout = async () => {
+    await logout();
     localStorage.removeItem('token');
     localStorage.removeItem('forsa_auth_token');
-    localStorage.removeItem('forsa_refresh_token');
-    localStorage.removeItem('forsa_user');
     navigate('/login');
   };
 
@@ -904,31 +901,17 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
     <div className="min-h-screen bg-[#fffaf0] font-poppins text-[#0b2c25] pb-24">
       {/* ── WORKSPACE (FRAME 617:5056) ────────────────────────────────────── */}
       <div className="w-full max-w-[1140px] mx-auto px-4 sm:px-8 pt-[30px] pb-[28px]">
-        {/* Flèche retour vers Mon Profil (quand en mode édition) */}
+        {/* Bouton retour vers Mon Profil (quand en mode édition) */}
         {viewMode === 'edit' && (
-          <button
-            type="button"
+          <BackButton
+            label="Retour à mon profil"
+            size="sm"
+            className="mb-4"
             onClick={() => {
               if (initialMode === 'edit') navigate('/profile');
               else setViewMode('view');
             }}
-            className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-white hover:bg-[#0b2c25]/5 text-[#0b2c25] text-xs sm:text-sm font-semibold border-[1.5px] border-[#0b2c25] transition shadow-xs cursor-pointer mb-4 w-fit group"
-          >
-            <svg
-              width="18"
-              height="18"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              className="group-hover:-translate-x-0.5 transition-transform"
-            >
-              <path d="M19 12H5M12 19l-7-7 7-7" />
-            </svg>
-            <span>Retour à mon profil</span>
-          </button>
+          />
         )}
 
         {/* ── PAGE HEADER (FRAME 617:5057) ──────────────────────────────────── */}
@@ -1736,8 +1719,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
                     <button
                       type="button"
                       onClick={() => {
-                        setNewEmailInput(email);
-                        setShowEmailModal(true);
+                        navigate('/profile/email');
                       }}
                       className="text-[12px] font-semibold text-[#17664e] hover:underline shrink-0 cursor-pointer"
                     >
@@ -1865,8 +1847,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
                 {/* Changer l'e-mail */}
                 <div
                   onClick={() => {
-                    setNewEmailInput(email);
-                    setShowEmailModal(true);
+                    navigate('/profile/email');
                   }}
                   className="flex items-center gap-[12px] py-[12px] w-full cursor-pointer hover:bg-gray-50/60 rounded-[12px] px-1 transition"
                 >
