@@ -11,6 +11,51 @@ Microservice d'authentification, de gestion des comptes utilisateurs, des boutiq
 - **Service Discovery & Gateway** : Consul + Traefik v3
 - **Serveur WSGI** : Gunicorn
 
+## Démarrage local
+
+MS1 est une API Django : **Django ne sert pas le frontend React**. Pour voir le
+site, lancer MS1 et le frontend dans deux terminaux séparés.
+
+### 1. Base PostgreSQL locale
+
+Docker Desktop doit être démarré :
+
+```powershell
+# depuis la racine du dépôt
+docker compose --env-file infra/.env -f infra/nodes/node-ms1.yml up -d ms1-postgres
+```
+
+La base est exposée sur `127.0.0.1:5433` (voir `services/ms1-accounts/.env`).
+
+### 2. API Django
+
+```powershell
+cd services/ms1-accounts
+python manage.py migrate
+python manage.py seed_demo
+python manage.py runserver 127.0.0.1:3001
+```
+
+L'API répond sur [http://localhost:3001](http://localhost:3001) :
+`/health`, `/api/auth/login`, `/api/users/me`, `/api/shops/...`.
+
+> En local, `.env` contient `RABBITMQ_ENABLED=false` : le bus d'événements est
+> en mémoire. Pour consommer réellement RabbitMQ, démarrer l'infrastructure et
+> passer `RABBITMQ_ENABLED=true`. Le consommateur tourne alors dans le processus
+> Django ; `python manage.py start_consumer` reste disponible pour un worker
+> dédié.
+
+### 3. Frontend React
+
+```powershell
+cd frontend
+npm install
+npm run dev
+```
+
+Ouvrir [http://localhost:5173](http://localhost:5173). Le proxy Vite envoie
+`/api` vers MS1 (`http://localhost:3001`).
+
 ## Commandes utiles
 
 ```bash

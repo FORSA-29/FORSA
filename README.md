@@ -110,17 +110,57 @@ npm run dev:infra
 * **Management RabbitMQ :** [http://localhost:15672](http://localhost:15672) *(forsa / forsa_password ou guest / guest)*
 
 ### 3. Lancer les microservices
-```bash
-# MS1: Accounts & Shops (Hiba)
-npm run prisma:ms1
-npm run dev:ms1
 
-# MS2: Catalogue & Search (Lydia)
-cd services/ms2-catalogue && npm install && npm run dev
+#### MS1 — Accounts & Shops (Django + DRF)
 
-# Frontend React SPA
-cd frontend && npm install && npm run dev
+MS1 ne se lance plus avec `npm run dev:ms1` : l'ancienne version Node a été
+remplacée par Django. Il faut Python + PostgreSQL.
+
+```powershell
+# 1) Base PostgreSQL locale MS1 (Docker Desktop doit être démarré)
+docker compose --env-file infra/.env -f infra/nodes/node-ms1.yml up -d ms1-postgres
+
+# 2) Migrations + serveur Django
+cd services/ms1-accounts
+C:\Users\dell\.gemini\antigravity\brain\d3719280-32a6-49e3-877b-b3995edcda17\scratch\venv-ms1\Scripts\python.exe manage.py migrate
+C:\Users\dell\.gemini\antigravity\brain\d3719280-32a6-49e3-877b-b3995edcda17\scratch\venv-ms1\Scripts\python.exe manage.py runserver 127.0.0.1:3001
 ```
+
+Alternative Docker (PostgreSQL + 2 instances MS1) :
+
+```powershell
+docker compose --env-file infra/.env -f infra/nodes/node-ms1.yml up -d --build
+```
+
+> En local, `services/ms1-accounts/.env` contient `RABBITMQ_ENABLED=false` :
+> les événements passent par le bus mémoire. Pour tester les échanges
+> RabbitMQ, démarrer l'infrastructure et passer `RABBITMQ_ENABLED=true`.
+
+#### MS2 — Catalogue & Search (Lydia)
+
+```powershell
+cd services/ms2-catalogue
+npm install
+npm run dev
+```
+
+#### Frontend React SPA
+
+```powershell
+cd frontend
+npm install
+npm run dev
+```
+
+Le frontend est servi par Vite sur [http://localhost:5173](http://localhost:5173).
+Le proxy Vite envoie `/api` vers MS1 sur `http://localhost:3001`.
+
+> **Important :** Django ne sert pas le site React. Pour voir le site, il faut
+> lancer Django (API MS1) **et** le frontend (Vite) dans deux terminaux
+> différents. Sans MS2/MS3/MS4/MS5 démarrés, les pages catalogue,
+> réservations, trust et notifications ne fonctionneront pas ; le login, le
+> profil, les paramètres et le dépôt de dossier MS1 fonctionnent avec MS1 +
+> frontend uniquement.
 
 ---
 
