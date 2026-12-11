@@ -62,10 +62,18 @@ if not SECRET_KEY:
 
 # En production, renseigner ALLOWED_HOSTS (liste séparée par des virgules) avec
 # le(s) domaine(s) exposé(s) par Traefik. En local, seuls localhost est accepté.
+# `host.docker.internal` est inclus par défaut : les conteneurs voisins sur
+# l'hôte (ex. MS3 qui récupère la clé publique MS1) joignent MS1 via ce nom.
 ALLOWED_HOSTS = [
-    host.strip()
-    for host in (env("ALLOWED_HOSTS", "localhost,127.0.0.1,[::1],testserver") or "").split(",")
-    if host.strip()
+    host.strip().strip('"').strip("'")
+    for host in (
+        env(
+            "ALLOWED_HOSTS",
+            "localhost,127.0.0.1,[::1],testserver,host.docker.internal",
+        )
+        or ""
+    ).split(",")
+    if host.strip().strip('"').strip("'")
 ]
 
 INSTALLED_APPS = [

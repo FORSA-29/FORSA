@@ -105,6 +105,40 @@ function extractArray(json: unknown): Reservation[] {
   return [];
 }
 
+/**
+ * Traduit une réponse MS3 en erreur compréhensible pour l'utilisateur.
+ * Le message renvoyé par le backend (`{ error: { message } }`) est conservé,
+ * sauf pour les 404 où un libellé métier stable est préféré (« Erreur serveur
+ * MS3 (404) » n'aidait pas l'utilisateur sur la page détail).
+ */
+async function assertMs3Ok(res: Response): Promise<void> {
+  if (res.ok) return;
+
+  const body = (await res.json().catch(() => null)) as {
+    error?: { message?: string };
+    message?: string;
+  } | null;
+  const serverMessage = body?.error?.message || body?.message;
+
+  const fallbackByStatus: Record<number, string> = {
+    401: 'Votre session a expiré, reconnectez-vous.',
+    403: 'Accès refusé à cette ressource.',
+    404: 'Réservation introuvable.',
+    409: 'Cette réservation a déjà été traitée.',
+  };
+
+  const message =
+    res.status === 404
+      ? 'Réservation introuvable.'
+      : serverMessage && serverMessage.trim()
+        ? serverMessage
+        : fallbackByStatus[res.status] ??
+          (res.status >= 500
+            ? 'Service des réservations temporairement indisponible.'
+            : `Échec de la requête (HTTP ${res.status}).`);
+  throw new Error(message);
+}
+
 // ---------------------------------------------------------------------------
 // Mock data — available for testing/demo when requested via query param ?demo=mock
 // ---------------------------------------------------------------------------
@@ -271,9 +305,7 @@ export const ReservationsApi = {
         headers: { 'Content-Type': 'application/json' },
       });
 
-      if (!res.ok) {
-        throw new Error(`Erreur serveur MS3 (${res.status})`);
-      }
+      await assertMs3Ok(res);
 
       const json = await res.json();
       const list = extractArray(json);
@@ -299,9 +331,7 @@ export const ReservationsApi = {
       headers: { 'Content-Type': 'application/json' },
     });
 
-    if (!res.ok) {
-      throw new Error(`Erreur serveur MS3 (${res.status})`);
-    }
+    await assertMs3Ok(res);
 
     const reservation = unwrapObject(await res.json()) as unknown as Reservation;
     const [enriched] = await enrichReservations([reservation]);
@@ -314,9 +344,7 @@ export const ReservationsApi = {
       headers: { 'Content-Type': 'application/json' },
     });
 
-    if (!res.ok) {
-      throw new Error(`Erreur serveur MS3 (${res.status})`);
-    }
+    await assertMs3Ok(res);
 
     return extractArray(await res.json());
   },
@@ -344,9 +372,7 @@ export const ReservationsApi = {
       headers: { 'Content-Type': 'application/json' },
     });
 
-    if (!res.ok) {
-      throw new Error(`Erreur serveur MS3 (${res.status})`);
-    }
+    await assertMs3Ok(res);
 
     return extractArray(await res.json());
   },

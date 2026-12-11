@@ -17,7 +17,9 @@ x-ms3-common-env: &ms3-common-env
   LOG_LEVEL: ${LOG_LEVEL:-INFO}
   DATABASE_URL: ${DATABASE_URL:-postgresql://${POSTGRES_USER:-ms3_user}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}@ms3-db:5432/${POSTGRES_DB:-ms3_reservations}}
   INTERNAL_API_KEY: ${INTERNAL_API_KEY:?INTERNAL_API_KEY must be set}
-  MS1_PUBLIC_KEY_URL: ${MS1_PUBLIC_KEY_URL:-}
+  # Stack locale/isolée : MS1 tourne sur l'hôte (conteneurs MS1 publiés sur
+  # 3001/3002). Sur S0, définir MS1_PUBLIC_KEY_URL (ou le PEM MS1_JWT_PUBLIC_KEY).
+  MS1_PUBLIC_KEY_URL: ${MS1_PUBLIC_KEY_URL:-http://host.docker.internal:3001/api/auth/public-key}
   MS1_JWT_PUBLIC_KEY: ${MS1_JWT_PUBLIC_KEY:-}
   JWT_ISSUER: ${JWT_ISSUER:-forsa-ms1-accounts}
   KEY_REFRESH_COOLDOWN_MS: ${KEY_REFRESH_COOLDOWN_MS:-60000}
@@ -91,6 +93,9 @@ services:
     depends_on:
       ms3-api:
         condition: service_healthy
+    # Rôle non-HTTP : le HEALTHCHECK HTTP de l'image ne doit pas s'appliquer.
+    healthcheck:
+      test: ["NONE"]
     environment:
       <<: *ms3-common-env
       CONSUL_ENABLED: "false"
@@ -107,6 +112,9 @@ services:
     depends_on:
       ms3-api:
         condition: service_healthy
+    # Rôle non-HTTP : le HEALTHCHECK HTTP de l'image ne doit pas s'appliquer.
+    healthcheck:
+      test: ["NONE"]
     environment:
       <<: *ms3-common-env
       CONSUL_ENABLED: "false"
