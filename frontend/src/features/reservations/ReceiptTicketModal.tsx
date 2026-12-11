@@ -1,5 +1,7 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import type { Reservation } from './types';
+import { useMs1Profile, headerLocationLabel, headerInitials } from './useMs1Profile';
 import './ticket-animation.css';
 
 import IconHeaderLocation from './assets/icons/header-location.svg';
@@ -87,6 +89,15 @@ export const ReceiptTicketModal: React.FC<ReceiptTicketModalProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
 
+  // En-tête synchronisé avec le vrai profil MS1 (localisation + photo)
+  const profileUser = useMs1Profile(isOpen);
+  const locationLabel = headerLocationLabel(profileUser);
+  const avatarInitials = headerInitials(profileUser);
+  const [avatarError, setAvatarError] = useState(false);
+  useEffect(() => {
+    setAvatarError(false);
+  }, [profileUser?.avatarUrl]);
+
   if (!isOpen || !reservation) return null;
 
   const productName = reservation.offerTitle || 'Commande FORSA';
@@ -166,9 +177,9 @@ export const ReceiptTicketModal: React.FC<ReceiptTicketModalProps> = ({
       <div className="flex flex-col gap-[24px] pb-[28px] pt-[30px] px-[40px]">
         {/* ===== Page header — Figma 1:16543 ===== */}
         <div className="flex flex-row items-center justify-between gap-[24px] w-full">
-          <div className="flex min-w-px flex-1 flex-col gap-[3px] whitespace-nowrap text-[#0B2C25]">
+          <div className="flex min-w-px flex-1 flex-col gap-[3px] text-[#0B2C25]">
             <p className="text-[11px] font-normal">Mon espace / Mes réservations / Justificatif</p>
-            <p className="text-[48px] font-semibold">Justificatif de retrait</p>
+            <p className="text-[30px] xl:text-[48px] font-semibold break-words">Justificatif de retrait</p>
             <p className="text-[20px] font-normal">
               Présentez ce QR code au commerçant : lui seul confirme le retrait après votre règlement en magasin.
             </p>
@@ -195,20 +206,47 @@ export const ReceiptTicketModal: React.FC<ReceiptTicketModalProps> = ({
               </div>
               <span className="text-[13px] font-semibold text-[#0B2C25]">Mes réservations</span>
             </button>
-            <div className="flex items-center gap-[7px] pr-[12px]">
+            <Link
+              to="/profile/location"
+              title="Ma localisation"
+              aria-label="Ma localisation"
+              className="flex items-center gap-[7px] pr-[12px] cursor-pointer"
+            >
               <FigIcon src={IconHeaderLocation} size={18} inset="8.33% 12.49% 8.33% 12.5%" inner="-5% -5.56%" />
-              <span className="text-[12px] font-normal leading-[1.5] text-[#0B2C25] whitespace-nowrap">
-                Bab Ezzouar, Alger
+              <span className="text-[12px] font-normal leading-[1.5] text-[#0B2C25] truncate max-w-[160px]">
+                {locationLabel}
               </span>
-            </div>
-            <div className="relative flex size-[42px] shrink-0 items-center justify-center rounded-full">
+            </Link>
+            <Link
+              to="/notifications"
+              title="Notifications"
+              aria-label="Notifications"
+              className="relative flex size-[42px] shrink-0 items-center justify-center rounded-full cursor-pointer"
+            >
               <FigIcon src={IconHeaderBell} size={22} inset="8.33% 12.5%" inner="-4.09% -4.55%" />
               <div className="absolute left-[27px] top-[8px] size-[7px]">
                 <img src={IconHeaderDot} alt="" className="absolute inset-0 block size-full max-w-none" />
               </div>
-            </div>
-            {/* Avatar : photo fournie par le backend */}
-            <div className="flex size-[48px] shrink-0 items-center justify-center rounded-full bg-[#D9D9D9]" />
+            </Link>
+            {/* Avatar : photo du profil MS1 (initiales si aucune photo),
+                clic -> page profil */}
+            <Link
+              to="/profile"
+              title="Mon profil"
+              aria-label="Mon profil"
+              className="flex size-[48px] shrink-0 items-center justify-center rounded-full bg-[#D9D9D9] text-xs font-bold text-[#0B2C25] overflow-hidden cursor-pointer"
+            >
+              {profileUser?.avatarUrl && !avatarError ? (
+                <img
+                  src={profileUser.avatarUrl}
+                  alt={profileUser.fullName || 'Mon profil'}
+                  className="size-full rounded-full object-cover"
+                  onError={() => setAvatarError(true)}
+                />
+              ) : (
+                avatarInitials
+              )}
+            </Link>
           </div>
         </div>
 

@@ -3,9 +3,10 @@ import IconHeaderLocation from './assets/icons/header-location.svg';
 import IconHeaderBell from './assets/icons/header-bell.svg';
 import IconHeaderDot from './assets/icons/header-unread-dot.svg';
 import React, { useEffect, useState, useMemo, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import type { Reservation, ReservationStatus } from './types';
 import { ReservationsApi } from './services/reservationsApi';
+import { useMs1Profile, headerLocationLabel, headerInitials } from './useMs1Profile';
 import { CancelReservationModal } from './CancelReservationModal';
 import { CancelImpossibleModal } from './CancelImpossibleModal';
 import { ReservationSkeleton } from './ReservationSkeleton';
@@ -119,6 +120,14 @@ export const ReservationList: React.FC<ReservationListProps> = ({
   onReserve,
 }) => {
   const navigate = useNavigate();
+  // En-tête synchronisé avec le vrai profil MS1 (localisation + photo)
+  const profileUser = useMs1Profile(!previewMode);
+  const locationLabel = headerLocationLabel(profileUser);
+  const avatarInitials = headerInitials(profileUser);
+  const [avatarError, setAvatarError] = useState(false);
+  useEffect(() => {
+    setAvatarError(false);
+  }, [profileUser?.avatarUrl]);
   const [reservations, setReservations] = useState<Reservation[]>([]);
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -444,13 +453,13 @@ export const ReservationList: React.FC<ReservationListProps> = ({
       {/* ================================================================
           PAGE HEADER — Figma Desktop #1:15459 & Mobile #1:21226
           ================================================================ */}
-      <div className="flex items-center justify-between gap-4 md:gap-[24px]">
+      <div className="flex items-start justify-between gap-4 md:gap-[24px]">
         {/* Page introduction */}
         <div className="flex flex-col gap-[2px] md:gap-[3px] flex-1 min-w-0">
           <span className="font-poppins font-normal text-[11px] text-forsa-dark">
             Mon espace / Mes réservations
           </span>
-          <h1 className="font-poppins font-semibold text-[22px] md:text-[48px] leading-tight md:leading-[1.5em] tracking-[-0.0167em] text-forsa-dark">
+          <h1 className="font-poppins font-semibold text-[22px] md:text-[34px] xl:text-[48px] leading-tight md:leading-[1.5em] tracking-[-0.0167em] text-forsa-dark break-words">
             Mes réservations
           </h1>
           <p className="font-poppins font-normal text-[12px] md:text-[20px] leading-normal md:leading-[1.5em] text-[rgba(11,44,37,0.71)]">
@@ -459,9 +468,15 @@ export const ReservationList: React.FC<ReservationListProps> = ({
         </div>
 
         {/* Account actions — Figma #1:15464 & Mobile #1:21230 */}
-        <div className="flex items-center gap-2.5 md:gap-[14px] shrink-0">
-          {/* Current location - Desktop only */}
-          <div className="hidden md:flex items-center gap-[7px] pr-[12px]">
+        <div className="flex items-center gap-2.5 md:gap-[14px] shrink-0 pt-[2px] md:pt-[6px]">
+          {/* Current location - Desktop only : localisation du profil MS1,
+              clic -> page de localisation du profil */}
+          <Link
+            to="/profile/location"
+            title="Ma localisation"
+            aria-label="Ma localisation"
+            className="hidden md:flex items-center gap-[7px] pr-[12px] cursor-pointer"
+          >
             <div className="relative size-[18px] shrink-0 overflow-clip">
               <div className="absolute inset-[8.33%_12.49%_8.33%_12.5%]">
                 <div className="absolute inset-[-5%_-5.56%]">
@@ -469,15 +484,18 @@ export const ReservationList: React.FC<ReservationListProps> = ({
                 </div>
               </div>
             </div>
-            <span className="font-poppins font-normal text-[12px] leading-[1.5em] text-forsa-dark whitespace-nowrap">
-              Bab Ezzouar, Alger
+            <span className="font-poppins font-normal text-[12px] leading-[1.5em] text-forsa-dark truncate max-w-[170px]">
+              {locationLabel}
             </span>
-          </div>
+          </Link>
 
-          {/* Notifications entry - Mobile: white round 38x38 with red badge; Desktop: 42x42 with green dot */}
-          <div
+          {/* Notifications entry - Mobile: white round 38x38 with red badge; Desktop: 42x42 with green dot.
+              Clic -> page des notifications */}
+          <Link
+            to="/notifications"
             className="relative flex size-[38px] md:size-[42px] shrink-0 items-center justify-center rounded-full bg-white md:bg-transparent shadow-xs md:shadow-none border border-black/5 md:border-0 cursor-pointer"
             title="Notifications"
+            aria-label="Notifications"
           >
             <div className="relative size-[20px] md:size-[22px] shrink-0 overflow-clip">
               <div className="absolute inset-[8.33%_12.5%]">
@@ -487,15 +505,27 @@ export const ReservationList: React.FC<ReservationListProps> = ({
               </div>
             </div>
             <div className="absolute right-[4px] top-[4px] md:right-[8px] md:top-[8px] size-[10px] md:size-[7px] rounded-full bg-[#A3362B] md:bg-forsa-emerald border-2 md:border-[1.5px] border-white" />
-          </div>
+          </Link>
 
-          {/* Avatar - Desktop only */}
-          <div
-            className="hidden md:flex size-[48px] shrink-0 items-center justify-center rounded-full bg-[#D9D9D9] font-bold text-xs text-forsa-dark"
+          {/* Avatar - Desktop only : photo du profil MS1 (initiales si aucune
+              photo), clic -> page profil */}
+          <Link
+            to="/profile"
+            className="hidden md:flex size-[48px] shrink-0 items-center justify-center rounded-full bg-[#D9D9D9] font-bold text-xs text-forsa-dark overflow-hidden cursor-pointer"
             title="Mon profil"
+            aria-label="Mon profil"
           >
-            CL
-          </div>
+            {profileUser?.avatarUrl && !avatarError ? (
+              <img
+                src={profileUser.avatarUrl}
+                alt={profileUser.fullName || 'Mon profil'}
+                className="size-full rounded-full object-cover"
+                onError={() => setAvatarError(true)}
+              />
+            ) : (
+              avatarInitials
+            )}
+          </Link>
         </div>
       </div>
 
