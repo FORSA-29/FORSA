@@ -6,28 +6,33 @@ import { getAccessToken, getStoredRefreshToken, getStoredUser } from '../service
 export interface RequireRoleProps {
   /** Rôles acceptés (au moins un). ADMIN passe toujours. */
   roles?: string[];
+  /** Alias compatible avec MS4 (`allowedRoles`). */
+  allowedRoles?: string[];
+  /** Exige que la boutique du commerçant ait le statut `APPROVED`. */
+  requireApprovedShop?: boolean;
   /** Contenu protégé ; par défaut le <Outlet /> du routeur. */
   children?: React.ReactNode;
 }
 
 /**
- * Garde de route partagée MS1 / MS3 / MS4.
+ * Garde de route partagée MS1 / MS2 / MS3 / MS4 / MS5.
  *
  * - redirige vers /login si aucune session n'est disponible ;
  * - redirige vers /account/suspended pour un compte suspendu/supprimé ;
- * - redirige vers /403 si le rôle requis manque.
- *
- * La session est restaurée en amont par `restoreAuthSession()` (voir App.tsx),
- * ce qui permet de survivre à un rechargement de navigateur.
+ * - redirige vers /403 si le rôle requis manque ;
+ * - redirige vers /merchant/status si `requireApprovedShop` est actif et que
+ *   la boutique n'est pas `APPROVED`.
  */
-export const RequireRole: React.FC<RequireRoleProps> = ({ roles, children }) => {
+export const RequireRole: React.FC<RequireRoleProps> = ({
+  roles,
+  allowedRoles,
+  requireApprovedShop = false,
+  children,
+}) => {
   const location = useLocation();
   const token = getAccessToken();
   const user = getStoredUser();
 
-  // Le bootstrap de session tourne au niveau de l'App : si un refresh token
-  // existe encore, on laisse un instant l'écran de chargement plutôt que de
-  // déconnecter l'utilisateur à tort.
   if (!token && getStoredRefreshToken()) {
     return (
       <div className="flex min-h-screen items-center justify-center text-sm text-[#0b2c25]">
@@ -44,14 +49,23 @@ export const RequireRole: React.FC<RequireRoleProps> = ({ roles, children }) => 
     return <Navigate to="/account/suspended" replace />;
   }
 
-  const userRoles = user.roles || [];
+  const requiredRoles = roles ?? allowedRoles;
+  const userRoles = (user.roles || []).map((r) => r.toUpperCase());
   if (
-    roles &&
-    roles.length > 0 &&
-    !roles.some((role) => userRoles.includes(role)) &&
+    requiredRoles &&
+    requiredRoles.length > 0 &&
+    !requiredRoles.some((role) => userRoles.includes(role.toUpperCase())) &&
     !userRoles.includes('ADMIN')
   ) {
     return <Navigate to="/403" replace />;
+  }
+
+  if (
+    requireApprovedShop &&
+    !userRoles.includes('ADMIN') &&
+    user.shop?.verificationStatus !== 'APPROVED'
+  ) {
+    return <Navigate to="/merchant/status" replace />;
   }
 
   return <>{children ?? <Outlet />}</>;
