@@ -347,10 +347,16 @@ export async function verifyTelegramAuth(
 }
 
 export interface GoogleAuthResponse {
-  user: AuthUser;
-  accessToken: string;
-  refreshToken: string;
+  user?: AuthUser;
+  accessToken?: string;
+  refreshToken?: string;
   expiresIn?: number;
+  code?: string;
+  email?: string;
+  fullName?: string;
+  avatarUrl?: string;
+  googleId?: string;
+  message?: string;
 }
 
 /**
@@ -360,11 +366,14 @@ export interface GoogleAuthResponse {
  * strictement identique au flux Telegram.
  * L'idToken n'est jamais stocké ni consigné dans les logs.
  */
-export async function loginWithGoogle(idToken: string): Promise<GoogleAuthResponse> {
+export async function loginWithGoogle(
+  idToken: string,
+  role?: 'CUSTOMER' | 'MERCHANT'
+): Promise<GoogleAuthResponse> {
   const res = await fetch('/api/auth/google', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ idToken }),
+    body: JSON.stringify(role ? { idToken, role } : { idToken }),
   });
 
   let data: any = null;
@@ -379,15 +388,17 @@ export async function loginWithGoogle(idToken: string): Promise<GoogleAuthRespon
     const err: any = new Error(errorMsg);
     err.status = res.status;
     err.code = data?.error?.code || data?.code;
+    err.email = data?.email;
     throw err;
   }
 
-  // Stockage identique à verifyTelegramAuth
-  setAccessToken(data.accessToken);
-  if (data.refreshToken) {
+  if (data?.accessToken) {
+    setAccessToken(data.accessToken);
+  }
+  if (data?.refreshToken) {
     setStoredRefreshToken(data.refreshToken);
   }
-  if (data.user) {
+  if (data?.user) {
     setStoredUser(data.user);
   }
 

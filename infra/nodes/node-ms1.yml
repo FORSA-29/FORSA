@@ -71,6 +71,8 @@ services:
       TRUST_PROXY_HEADERS: "true"
       # Telegram Bot Username (uniquement pour formater les deep links https://t.me/<username>?start=<nonce>)
       TELEGRAM_BOT_USERNAME: ${TELEGRAM_BOT_USERNAME:?TELEGRAM_BOT_USERNAME obligatoire en prod}
+      # Google OAuth 2.0
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       # Géocodage Nominatim
       GEOCODER_USER_AGENT: ${GEOCODER_USER_AGENT:?GEOCODER_USER_AGENT valide obligatoire en prod}
       # Rate Limiting
@@ -121,6 +123,8 @@ services:
       TRUST_PROXY_HEADERS: "true"
       # Telegram Bot Username (uniquement pour formater les deep links https://t.me/<username>?start=<nonce>)
       TELEGRAM_BOT_USERNAME: ${TELEGRAM_BOT_USERNAME:?TELEGRAM_BOT_USERNAME obligatoire en prod}
+      # Google OAuth 2.0
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       # Géocodage Nominatim
       GEOCODER_USER_AGENT: ${GEOCODER_USER_AGENT:?GEOCODER_USER_AGENT valide obligatoire en prod}
       # Rate Limiting

@@ -73,14 +73,13 @@ export const LoginPage: React.FC = () => {
   const [, setAttemptsLeft] = useState<number | null>(null);
   const [isSuccess, setIsSuccess] = useState(false);
 
-  // Social Login (Google & Apple - Décisions Hyb)
+  // Social Login (Google & Apple)
   const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID || '';
   const [isGisReady, setIsGisReady] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [googleErrorLink, setGoogleErrorLink] = useState<{ text: string; href: string } | null>(null);
+  const googleButtonRef = useRef<HTMLDivElement | null>(null);
 
-  // Le bouton Google reste désactivé avec "Bientôt disponible" tant que VITE_GOOGLE_CLIENT_ID
-  // est vide ou que le script GIS n'a pas pu être chargé (pas de crash, pas d'erreur console).
   const isGoogleAvailable = Boolean(googleClientId.trim()) && isGisReady;
 
   const onGoogleCredentialRef = useRef<(cred: string) => Promise<void>>(() => Promise.resolve());
@@ -117,6 +116,18 @@ export const LoginPage: React.FC = () => {
       isMounted = false;
     };
   }, [googleClientId]);
+
+  useEffect(() => {
+    if (!isGisReady || googleLoading || !googleButtonRef.current) return;
+    if (!window.google?.accounts?.id?.renderButton) return;
+    googleButtonRef.current.innerHTML = '';
+    window.google.accounts.id.renderButton(googleButtonRef.current, {
+      type: 'standard',
+      theme: 'outline',
+      size: 'large',
+      width: 240,
+    });
+  }, [isGisReady, googleLoading]);
 
   useEffect(() => {
     if (searchParams.get('role') === 'merchant') setRole('MERCHANT');
@@ -472,7 +483,7 @@ export const LoginPage: React.FC = () => {
   };
 
   /**
-   * Câblage Google Identity Services (Lot G1 préparé)
+   * Câblage Google Identity Services
    */
   const onGoogleCredential = async (credential: string) => {
     setGoogleLoading(true);
@@ -480,13 +491,29 @@ export const LoginPage: React.FC = () => {
     setGoogleErrorLink(null);
 
     try {
-      const data = await loginWithGoogle(credential);
-      if (data.user?.status === 'SUSPENDED') {
+      const data = await loginWithGoogle(credential, role);
+      if (data.code === 'NEEDS_ROLE') {
+        navigate(`/auth/social/choose?email=${encodeURIComponent(data.email || '')}&provider=Google`);
+        return;
+      }
+      if (!data.user) {
+        setErrorMessage('Réponse inattendue de la connexion Google.');
+        return;
+      }
+      if (data.user.status === 'SUSPENDED' || data.user.status === 'DELETED') {
         navigate('/account/suspended');
         return;
       }
       handleAuthSuccess(data.user);
     } catch (err: any) {
+      if (err?.code === 'ACCOUNT_EXISTS') {
+        const space = role === 'MERCHANT' ? 'merchant' : 'client';
+        navigate(
+          `/auth/social/exists?email=${encodeURIComponent(err.email || '')}&provider=Google&role=${space}`,
+          { state: { googleIdToken: credential } }
+        );
+        return;
+      }
       const registerPath = role === 'MERCHANT' ? '/register?role=merchant' : '/register?role=client';
       const mapped = mapGoogleAuthError(err, registerPath);
       setErrorMessage(mapped.message);
@@ -503,11 +530,26 @@ export const LoginPage: React.FC = () => {
   });
 
   const handleGoogleLogin = () => {
-    if (!isGoogleAvailable || googleLoading) return;
+    if (googleLoading) return;
     setErrorMessage(null);
     setGoogleErrorLink(null);
+    if (!googleClientId.trim()) {
+      setErrorMessage('Connexion Google non configurée sur cet environnement.');
+      return;
+    }
     if (window.google?.accounts?.id) {
-      window.google.accounts.id.prompt();
+      window.google.accounts.id.prompt((notification: any) => {
+        if (notification?.isNotDisplayed?.() || notification?.isSkippedMoment?.()) {
+          const innerBtn = googleButtonRef.current?.querySelector<HTMLElement>('[role="button"]');
+          if (innerBtn) {
+            innerBtn.click();
+          } else {
+            setErrorMessage('La fenêtre Google n’a pas pu s’ouvrir. Vérifiez votre bloqueur de fenêtres.');
+          }
+        }
+      });
+    } else {
+      setErrorMessage('Le service Google est en cours de chargement, veuillez réessayer.');
     }
   };
 
@@ -757,21 +799,26 @@ export const LoginPage: React.FC = () => {
             {/* Boutons Sociaux Figma 1030:23501 */}
             <div className="flex gap-[12px] items-center w-full">
               {/* Google */}
-              <button
-                type="button"
-                disabled={!isGoogleAvailable || googleLoading}
-                onClick={isGoogleAvailable ? handleGoogleLogin : undefined}
-                aria-disabled={!isGoogleAvailable}
-                className="bg-[rgba(255,255,255,0.75)] hover:bg-white/90 border border-[rgba(11,44,37,0.25)] flex flex-1 gap-[10px] h-[52px] sm:h-[56px] items-center justify-center px-[16px] py-[14px] rounded-[16px] transition cursor-pointer text-[#0b2c25] font-semibold text-[14px]"
-              >
-                <img src={googleIcon} alt="Google" className="size-[20px]" />
-                <span className="text-[#0b2c25] font-semibold">Google</span>
-                {!isGoogleAvailable && (
-                  <span className="text-[10px] bg-[#eef7ec] border border-[#235347]/30 text-[#0b2c25] px-1.5 py-0.5 rounded-full font-medium">
-                    Bientôt
+              <div className="relative flex-1 overflow-hidden rounded-[16px]">
+                <button
+                  type="button"
+                  disabled={googleLoading}
+                  onClick={handleGoogleLogin}
+                  className="bg-[rgba(255,255,255,0.75)] hover:bg-white/90 border border-[rgba(11,44,37,0.25)] flex w-full gap-[10px] h-[52px] sm:h-[56px] items-center justify-center px-[16px] py-[14px] rounded-[16px] transition cursor-pointer text-[#0b2c25] font-semibold text-[14px] disabled:opacity-60"
+                >
+                  <img src={googleIcon} alt="Google" className="size-[20px]" />
+                  <span className="text-[#0b2c25] font-semibold">
+                    {googleLoading ? 'Connexion...' : 'Google'}
                   </span>
+                </button>
+                {isGoogleAvailable && !googleLoading && (
+                  <div
+                    ref={googleButtonRef}
+                    aria-hidden="true"
+                    className="absolute inset-0 opacity-0 flex items-center justify-center overflow-hidden cursor-pointer [&>div]:w-full [&>div]:h-full"
+                  />
                 )}
-              </button>
+              </div>
 
               {/* Apple */}
               <button

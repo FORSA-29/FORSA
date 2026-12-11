@@ -59,7 +59,7 @@ from ops.errors import (
 )
 from ops.events import BrokerUnavailable, bus
 from ops.hashing import hash_string
-from ops.jwt_keys import build_token_payload, generate_access_token
+from ops.jwt_keys import build_token_payload, effective_role, generate_access_token
 from ops.passwords import validate_password_strength
 from ops.phone import is_valid_algerian_e164, normalize_to_e164
 from ops import ratelimit
@@ -818,24 +818,15 @@ class GoogleAuthView(APIView):
                     status_code=403,
                 )
             session = create_session(user, request)
-            return Response(
+            user_payload = auth_user_dict(user)
+            user_payload.update(
                 {
-                    **session,
-                    "user": {
-                        "id": str(user.id),
-                        "email": user.email,
-                        "fullName": user.full_name,
-                        "phone": user.phone_e164,
-                        "roles": list(user.roles or []),
-                        "role": (user.roles or ["CUSTOMER"])[0],
-                        "activeMode": user.active_mode,
-                        "avatarUrl": user.avatar_url,
-                        "emailVerified": bool(user.email_verified_at),
-                        "phoneVerified": True,
-                        "needsPhone": not user.phone_e164,
-                    },
+                    "role": effective_role(user, list(user.roles or [])),
+                    "phoneVerified": True,
+                    "needsPhone": not user.phone_e164,
                 }
             )
+            return Response({**session, "user": user_payload})
 
         existing_user = User.objects.filter(email__iexact=email).first()
         if existing_user:
@@ -852,21 +843,32 @@ class GoogleAuthView(APIView):
             )
 
         if isinstance(role, str) and role in {"CUSTOMER", "MERCHANT"}:
-            assigned_role = "MERCHANT" if role == "MERCHANT" else "CUSTOMER"
+            assigned_role = Role.MERCHANT if role == "MERCHANT" else Role.CUSTOMER
+            initial_roles = (
+                [Role.CUSTOMER, Role.MERCHANT]
+                if assigned_role == Role.MERCHANT
+                else [Role.CUSTOMER]
+            )
             with transaction.atomic():
                 user = User.objects.create_user(
                     email=email,
                     full_name=full_name,
                     avatar_url=avatar_url,
-                    roles=[assigned_role],
-                    active_mode=assigned_role.lower(),
+                    roles=initial_roles,
+                    active_mode="merchant" if assigned_role == Role.MERCHANT else "customer",
                     email_verified_at=timezone.now(),
                     status="ACTIVE",
                 )
-                UserPreferences.objects.create(user=user)
+                UserPreferences.objects.create(
+                    user=user,
+                    search_radius_km=10,
+                    push_enabled=True,
+                    telegram_notifications=False,
+                )
                 SocialAccount.objects.create(
                     provider="GOOGLE", provider_user_id=google_id, user=user
                 )
+            user = User.objects.select_related("shop", "preferences").get(id=user.id)
             session = create_session(user, request)
             _publish_user_registered(
                 user_id=user.id,
@@ -874,21 +876,9 @@ class GoogleAuthView(APIView):
                 role=assigned_role,
                 full_name=user.full_name,
             )
-            return Response(
-                {
-                    **session,
-                    "user": {
-                        "id": str(user.id),
-                        "email": user.email,
-                        "fullName": user.full_name,
-                        "phone": user.phone_e164,
-                        "roles": list(user.roles or []),
-                        "activeMode": user.active_mode,
-                        "avatarUrl": user.avatar_url,
-                    },
-                },
-                status=201,
-            )
+            user_payload = auth_user_dict(user)
+            user_payload["needsPhone"] = True
+            return Response({**session, "user": user_payload}, status=201)
 
         return Response(
             {

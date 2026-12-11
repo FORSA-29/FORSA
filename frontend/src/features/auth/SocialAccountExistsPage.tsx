@@ -1,5 +1,10 @@
 import React, { useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import {
+  authFetch,
+  getPostLoginRedirect,
+  loginWithEmailPassword,
+} from './services/authService';
 import arrowRightIcon from '../../assets/icons/arrow-right.svg';
 import mailIcon from '../../assets/icons/input-mail.svg';
 import lockIcon from '../../assets/icons/input-lock.svg';
@@ -9,9 +14,11 @@ import roleMerchantIcon from '../../assets/icons/role-merchant-icon.svg';
 
 export const SocialAccountExistsPage: React.FC = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const [searchParams] = useSearchParams();
+  const googleIdToken = (location.state as { googleIdToken?: string } | null)?.googleIdToken;
 
-  const emailParam = searchParams.get('email') || 'amina@gmail.com';
+  const emailParam = searchParams.get('email') || '';
   const provider = searchParams.get('provider') || 'Google';
   const roleParam = searchParams.get('role') || 'client';
 
@@ -31,17 +38,27 @@ export const SocialAccountExistsPage: React.FC = () => {
     setLoading(true);
     setError(null);
     try {
-      // Appel API connexion standard ou lien social
-      const res = await fetch('/api/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: emailParam, password }),
-      });
-      const data = await res.json().catch(() => null);
-      if (!res.ok) {
-        throw new Error(data?.message || 'Mot de passe incorrect.');
+      const loginData = await loginWithEmailPassword(emailParam, password);
+      if (googleIdToken) {
+        const linkRes = await authFetch('/api/users/me/social/google', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ idToken: googleIdToken }),
+        });
+        if (!linkRes.ok) {
+          const linkBody = await linkRes.json().catch(() => null);
+          const linkCode = linkBody?.error?.code || linkBody?.code;
+          if (linkCode !== 'ALREADY_LINKED') {
+            throw new Error(
+              linkBody?.error?.message || linkBody?.message || 'Impossible de lier le compte Google.'
+            );
+          }
+        }
       }
-      navigate('/profile');
+      const requestedRole = roleParam === 'merchant' ? 'MERCHANT' : 'CUSTOMER';
+      navigate(loginData?.user ? getPostLoginRedirect(loginData.user, requestedRole) : '/profile', {
+        replace: true,
+      });
     } catch (err: any) {
       setError(err?.message || 'Identifiants invalides.');
     } finally {
