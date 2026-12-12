@@ -17,12 +17,12 @@ import {
 
 import { CatalogueApi } from '../services/api';
 import { MerchantDashboardData } from '../types';
+import { useMs1Profile, headerInitials } from '../../reservations/useMs1Profile';
 
 const ASSET =
   'https://www.figma.com/api/mcp/asset/cc438a28-a653-4f3c-af2f-672fcc42c3cb';
 
 const assets = {
-  avatar: `${ASSET}/6247d.png`,
   product: `${ASSET}/a9c3d.png`,
 };
 
@@ -282,6 +282,13 @@ const DeleteOfferModal: React.FC<DeleteOfferModalProps> = ({
 );
 
 export const MerchantDashboardPage: React.FC = () => {
+  // En-tête synchronisé avec le vrai profil MS1 (photo réelle, initiales en secours)
+  const profileUser = useMs1Profile();
+  const [avatarError, setAvatarError] = useState(false);
+  useEffect(() => {
+    setAvatarError(false);
+  }, [profileUser?.avatarUrl]);
+
   const [data, setData] = useState<MerchantDashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [offerToDelete, setOfferToDelete] =
@@ -402,19 +409,34 @@ export const MerchantDashboardPage: React.FC = () => {
           </div>
 
           <div className="flex shrink-0 items-center gap-[14px] pt-[2px]">
-            <button
-              type="button"
+            {/* Cloche -> page Notifications commerçant */}
+            <Link
+              to="/merchant/notifications"
               aria-label="Notifications"
-              className="flex h-[42px] w-[42px] items-center justify-center text-[#17233D]"
+              title="Notifications"
+              className="flex h-[42px] w-[42px] items-center justify-center rounded-full text-[#17233D] transition hover:bg-black/5"
             >
               <Bell size={34} strokeWidth={1.8} />
-            </button>
+            </Link>
 
-            <img
-              src={assets.avatar}
-              alt="Profil du commerce"
-              className="h-[48px] w-[48px] rounded-full object-cover"
-            />
+            {/* Avatar réel MS1 -> compte commerçant */}
+            <Link
+              to="/merchant/account"
+              aria-label="Mon compte"
+              title="Mon compte"
+              className="flex h-[48px] w-[48px] shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#0B2C25] text-sm font-bold text-white transition hover:opacity-90"
+            >
+              {profileUser?.avatarUrl && !avatarError ? (
+                <img
+                  src={profileUser.avatarUrl}
+                  alt={profileUser.fullName || 'Profil du commerce'}
+                  className="size-full object-cover"
+                  onError={() => setAvatarError(true)}
+                />
+              ) : (
+                headerInitials(profileUser)
+              )}
+            </Link>
           </div>
         </header>
 

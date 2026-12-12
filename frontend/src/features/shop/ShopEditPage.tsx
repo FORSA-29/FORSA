@@ -412,7 +412,7 @@ export const ShopEditPage: React.FC = () => {
         mobileSubtitle="Informations de votre commerce"
         onBack={() => navigate('/merchant/account')}
         hasNotifications
-        onNotificationClick={() => navigate('/merchant/account/preferences')}
+        onNotificationClick={() => navigate('/merchant/notifications')}
         userAvatar={{
           name: currentUser?.fullName || form.name || '?',
           src: currentUser?.avatarUrl,

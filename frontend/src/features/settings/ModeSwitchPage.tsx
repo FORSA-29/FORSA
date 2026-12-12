@@ -152,20 +152,24 @@ export const ModeSwitchPage: React.FC = () => {
           <div className="flex items-center gap-[14px] shrink-0 self-start sm:self-center" data-node-id="1:1904">
             {/* Cloche notification (1:1905) */}
             <div
-              onClick={() => navigate('/notifications')}
+              onClick={() => navigate(isMerchantSpace ? '/merchant/notifications' : '/notifications')}
               className="size-[28px] flex items-center justify-center cursor-pointer hover:opacity-80 transition"
               data-node-id="1:1905"
               title="Notifications"
+              role="button"
+              aria-label="Notifications"
             >
               <img src={figmaBell} alt="" className="size-full" />
             </div>
 
             {/* Avatar utilisateur Figma (1:1906) */}
             <div
-              onClick={() => navigate('/profile')}
+              onClick={() => navigate(isMerchantSpace ? '/merchant/account' : '/profile')}
               className="size-[48px] rounded-full bg-[#0b2c25] text-white border border-[#dbf0dd] flex items-center justify-center overflow-hidden shrink-0 cursor-pointer hover:opacity-90 transition font-semibold text-[15px]"
               data-node-id="1:1906"
               title="Mon profil"
+              role="button"
+              aria-label="Mon profil"
             >
               {userAvatar ? (
                 <img src={userAvatar} alt={displayName} className="size-full object-cover" />

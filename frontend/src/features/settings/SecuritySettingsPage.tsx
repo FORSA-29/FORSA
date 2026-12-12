@@ -281,7 +281,7 @@ export const SecuritySettingsPage: React.FC = () => {
           <div className="flex items-center gap-[14px] shrink-0 self-start md:self-center" data-node-id="994:20861">
             {/* Position actuelle dans le header (994:20862) */}
             <div
-              onClick={() => navigate('/location')}
+              onClick={() => navigate('/profile/location')}
               className="hidden sm:flex items-center gap-[7px] pr-[12px] cursor-pointer hover:opacity-80 transition"
               data-node-id="994:20862"
               title="Modifier ma localisation"

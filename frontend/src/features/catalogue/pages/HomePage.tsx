@@ -5,7 +5,6 @@ import { Link, useLocation as useRouterLocation } from 'react-router-dom';
 import {
   MapPin,
   Bell,
-  UserRound,
   ArrowRight,
   Clock,
   ShoppingBasket,
@@ -15,6 +14,7 @@ import {
 import { CatalogueApi } from '../services/api';
 import { Category, Offer, OfferFilterParams } from '../types';
 import { useLocation } from '../../../context/LocationContext';
+import { useMs1Profile, headerInitials } from '../../reservations/useMs1Profile';
 import HomeSearchControls from '../components/HomeSearchControls';
 
 const CATEGORY_IMAGES: Record<string, string> = {
@@ -164,6 +164,12 @@ const HomeOfferCard: React.FC<HomeOfferCardProps> = ({ offer }) => {
 
 export const HomePage: React.FC = () => {
   const { location, openModal } = useLocation();
+  // En-tête synchronisé avec le vrai profil MS1 (photo réelle, initiales en secours)
+  const profileUser = useMs1Profile();
+  const [avatarError, setAvatarError] = useState(false);
+  useEffect(() => {
+    setAvatarError(false);
+  }, [profileUser?.avatarUrl]);
 
   const [categories, setCategories] = useState<Category[]>([]);
   const [nearbyOffers, setNearbyOffers] = useState<Offer[]>([]);
@@ -293,44 +299,59 @@ export const HomePage: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-4">
-            <button
-              type="button"
-              onClick={openModal}
+            {/* Localisation réelle -> page « Ma localisation » (/profile/location) */}
+            <Link
+              to="/profile/location"
+              title="Modifier ma localisation"
+              aria-label="Modifier ma localisation"
               className="hidden items-center gap-2 text-xs font-medium text-[#0B2C25] sm:flex"
             >
               <MapPin size={18} />
               <span className="max-w-[160px] truncate">
                 {location.label}
               </span>
-            </button>
+            </Link>
 
-            <button
-              type="button"
+            {/* Cloche -> page Notifications */}
+            <Link
+              to="/notifications"
               aria-label="Notifications"
-              className="flex h-[45px] w-[45px] items-center justify-center rounded-full text-[#0B2C25]"
+              title="Notifications"
+              className="flex h-[45px] w-[45px] items-center justify-center rounded-full text-[#0B2C25] transition hover:bg-black/5"
             >
               <Bell size={22} />
-            </button>
+            </Link>
 
-            <button
-              type="button"
-              aria-label="Profil"
-              className="flex h-[45px] w-[45px] items-center justify-center rounded-full bg-[#E8E9DF] text-[#0B2C25]"
+            {/* Avatar réel MS1 -> profil */}
+            <Link
+              to="/profile"
+              aria-label="Mon profil"
+              title="Mon profil"
+              className="flex h-[45px] w-[45px] items-center justify-center overflow-hidden rounded-full bg-[#E8E9DF] text-xs font-bold text-[#0B2C25] transition hover:opacity-85"
             >
-              <UserRound size={21} />
-            </button>
+              {profileUser?.avatarUrl && !avatarError ? (
+                <img
+                  src={profileUser.avatarUrl}
+                  alt={profileUser.fullName || 'Mon profil'}
+                  className="size-full object-cover"
+                  onError={() => setAvatarError(true)}
+                />
+              ) : (
+                headerInitials(profileUser)
+              )}
+            </Link>
           </div>
         </section>
 
-        {/* MOBILE LOCATION */}
-        <button
-          type="button"
-          onClick={openModal}
+        {/* MOBILE LOCATION -> page « Ma localisation » */}
+        <Link
+          to="/profile/location"
+          aria-label="Modifier ma localisation"
           className="mb-5 flex w-full items-center gap-2 rounded-xl border border-[#EAE8E1] bg-white px-4 py-3 text-left text-xs text-[#0B2C25] sm:hidden"
         >
           <MapPin size={17} />
           <span className="truncate">{location.label}</span>
-        </button>
+        </Link>
 
         {/* SEARCH AND FILTERS */}
         <HomeSearchControls

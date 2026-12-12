@@ -1005,11 +1005,14 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
               <span>Paramètres</span>
             </button>
 
-            {/* Current Location (732:15081) */}
+            {/* Current Location (732:15081) : localisation réelle ->
+                page « Ma localisation » (/profile/location, jamais supprimée) */}
             <div
-              onClick={() => openModal()}
+              onClick={() => navigate('/profile/location')}
               className="hidden sm:flex items-center gap-[7px] pr-[12px] cursor-pointer hover:opacity-80 transition"
               title="Modifier ma localisation"
+              role="button"
+              aria-label="Modifier ma localisation"
             >
               <img src={figmaHeaderLocation} alt="" className="size-[18px] shrink-0" />
               <span className="text-[12px] font-normal text-[#0b2c25] leading-[1.5]">
@@ -1031,8 +1034,14 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
               />
             </div>
 
-            {/* Circular User Avatar Photo (732:15087) */}
-            <div className="relative size-[48px] rounded-full overflow-hidden shrink-0 border border-black/5 shadow-xs bg-[#0B2C25] text-white flex items-center justify-center font-bold text-sm">
+            {/* Circular User Avatar Photo (732:15087) : photo réelle, clic -> profil */}
+            <div
+              onClick={() => navigate('/profile')}
+              role="button"
+              aria-label="Mon profil"
+              title="Mon profil"
+              className="relative size-[48px] rounded-full overflow-hidden shrink-0 border border-black/5 shadow-xs bg-[#0B2C25] text-white flex items-center justify-center font-bold text-sm cursor-pointer hover:opacity-90 transition"
+            >
               {currentAvatar ? (
                 <img
                   src={currentAvatar}
@@ -1248,11 +1257,13 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
                       </button>
                     </div>
 
-                    {/* Localisation (756:21216) */}
+                    {/* Localisation (756:21216) : clic -> page « Ma localisation » */}
                     <div
-                      onClick={() => openModal()}
+                      onClick={() => navigate('/profile/location')}
                       className="flex items-center gap-[6px] cursor-pointer hover:opacity-80 transition"
                       title="Modifier ma localisation"
+                      role="button"
+                      aria-label="Modifier ma localisation"
                     >
                       <img src={figmaLocationPin} alt="" className="size-[16px] shrink-0" />
                       <span className="text-[14px] font-medium text-[#0b2c25]">
@@ -1421,11 +1432,13 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
                       </div>
                     </div>
 
-                    {/* Tuile Localisation préférée (756:21306) */}
+                    {/* Tuile Localisation préférée (756:21306) : clic -> page « Ma localisation » */}
                     <div
-                      onClick={() => openModal()}
+                      onClick={() => navigate('/profile/location')}
                       className="flex-1 bg-[#fffaf0] border border-[#e8ebdf] rounded-[16px] p-[16px] flex items-center gap-[14px] cursor-pointer hover:border-[#17664e]/40 transition group"
                       title="Modifier ma localisation"
+                      role="button"
+                      aria-label="Modifier ma localisation"
                     >
                       <div className="size-[44px] rounded-full bg-[#ebeee1] group-hover:bg-[#dbf0dd] flex items-center justify-center shrink-0 transition-colors">
                         <img src={figmaLocationTile} alt="" className="size-[22px]" />
@@ -1454,9 +1467,9 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
                   <div className="flex-1" />
                   <button
                     type="button"
-                    onClick={() => {
-                      openModal();
-                    }}
+                    onClick={() => navigate('/profile/location')}
+                    aria-label="Modifier ma zone de recherche"
+                    title="Modifier ma zone de recherche"
                     className="border border-[#0b2c25] hover:bg-[#ebeee1] flex items-center justify-center gap-[8px] pl-[14px] pr-[16px] py-[8px] rounded-[100px] text-[12px] font-semibold text-[#0b2c25] transition cursor-pointer"
                   >
                     <img src={figmaEditSmall} alt="" className="size-[16px]" />
@@ -1468,9 +1481,11 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
                 <div className="flex flex-col sm:flex-row items-center gap-[20px] w-full">
                   {/* Aperçu carte (876:25245) - 210x150 */}
                   <div
-                    onClick={() => openModal()}
+                    onClick={() => navigate('/profile/location')}
                     className="relative size-[150px] w-[210px] rounded-[16px] overflow-hidden shrink-0 cursor-pointer hover:opacity-90 transition"
                     title="Cliquer pour modifier ma zone de recherche"
+                    role="button"
+                    aria-label="Modifier ma zone de recherche"
                   >
                     <img
                       src={figmaFondDeCarte}
@@ -1665,10 +1680,13 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
                 {/* Séparateur */}
                 <div className="w-full h-px bg-[#ebeee1]" />
 
-                {/* Ligne Localisation */}
+                {/* Ligne Localisation : clic -> page « Ma localisation » */}
                 <div
-                  onClick={() => openModal()}
+                  onClick={() => navigate('/profile/location')}
                   className="flex items-center gap-[12px] py-[12px] w-full cursor-pointer hover:bg-gray-50/60 rounded-[12px] px-1 transition"
+                  title="Modifier ma localisation"
+                  role="button"
+                  aria-label="Modifier ma localisation"
                 >
                   <div className="size-[40px] rounded-full bg-[#ebeee1] flex items-center justify-center shrink-0">
                     <img src={figmaCardPin} alt="" className="size-[20px]" />

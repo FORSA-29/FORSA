@@ -37,14 +37,12 @@ export function useMs1Profile(enabled = true): AuthUser | null {
   return user;
 }
 
-/** Localisation affichée dans l'en-tête : préférence MS1 du profil réel. */
+/** Localisation affichée dans l'en-tête : préférence MS1 du profil réel.
+ *  Retourne '' si le profil n'en a pas : l'appelant complète alors avec la
+ *  localisation courante du LocationContext (jamais de ville fictive). */
 export function headerLocationLabel(user: AuthUser | null): string {
   const anyUser = user as (AuthUser & { preferredLocation?: string | null }) | null;
-  return (
-    user?.preferences?.preferredLocation ||
-    anyUser?.preferredLocation ||
-    'Bab Ezzouar, Alger'
-  );
+  return user?.preferences?.preferredLocation || anyUser?.preferredLocation || '';
 }
 
 /** Initiales de secours (aucune photo dans MS1) dérivées du nom réel. */

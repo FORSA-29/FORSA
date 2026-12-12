@@ -21,6 +21,7 @@ import { settingsClientRoutes, settingsMerchantRoutes } from './features/setting
 // [INTEGRATION MS2/MS3/MS4/MS5] : Importer ici uniquement les routes.tsx des autres équipes :
 import { catalogueClientRoutes, catalogueMerchantRoutes } from './features/catalogue/routes';
 import { reservationClientRoutes, reservationMerchantRoutes } from './features/reservations/routes';
+import { NotificationsPage } from './features/notifications/NotificationsPage';
 // import { trustClientRoutes, trustMerchantRoutes, trustAdminRoutes } from './features/trust/routes';
 // import { notificationClientRoutes } from './features/notifications/routes';
 
@@ -112,6 +113,7 @@ export const App: React.FC = () => {
               {settingsClientRoutes}
               {catalogueClientRoutes}
               {reservationClientRoutes}
+              <Route path="/notifications" element={<NotificationsPage />} />
               {/* [INTEGRATION] {trustClientRoutes} */}
               {/* [INTEGRATION] {notificationClientRoutes} */}
             </Route>
@@ -134,8 +136,9 @@ export const App: React.FC = () => {
               />
             )}
 
-            {/* REDIRECTIONS SÉCURISÉES EN MODE MS1 SEUL (à retirer lors de l'intégration MS5) */}
-            <Route path="/notifications" element={<Navigate to="/profile" replace />} />
+            {/* /notifications (client) est rendu dans l'espace client ci-dessus ;
+                /merchant/notifications dans les routes commerçant MS1. Le contenu
+                sera alimenté par MS5 quand il sera intégré à devops. */}
 
             {/* FALLBACK */}
             <Route path="*" element={<Navigate to="/" replace />} />

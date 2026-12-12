@@ -23,6 +23,7 @@ interface ExistingDocItem {
 
 export const DocumentResubmitPage: React.FC = () => {
   const navigate = useNavigate();
+  const storedUser = getStoredUser();
 
   // Fichiers nouvellement sélectionnés pour remplacement
   const [commercialRegisterFile, setCommercialRegisterFile] = useState<File | null>(null);
@@ -200,6 +201,11 @@ export const DocumentResubmitPage: React.FC = () => {
           subtitle="Téléversez vos justificatifs actualisés pour vérification par nos équipes"
           mobileSubtitle="Mettre à jour documents"
           onBack={() => navigate('/merchant/status')}
+          hasNotifications
+          userAvatar={{
+            name: storedUser?.fullName || '?',
+            src: storedUser?.avatarUrl,
+          }}
         />
 
         {error && (

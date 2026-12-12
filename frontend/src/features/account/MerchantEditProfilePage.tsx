@@ -138,16 +138,21 @@ export const MerchantEditProfilePage: React.FC = () => {
         <div className="flex items-center gap-4 pt-2" data-node-id="1:14355">
           <button
             type="button"
-            onClick={() => navigate('/merchant/account/preferences')}
+            onClick={() => navigate('/merchant/notifications')}
             className="relative size-[42px] rounded-full flex items-center justify-center cursor-pointer hover:bg-white/60 transition"
-            aria-label="Préférences & notifications"
+            aria-label="Notifications"
+            title="Notifications"
             data-node-id="1:14356"
           >
             <img src={figmaHeaderBell} alt="" className="size-[22px] shrink-0" />
             <img src={figmaUnreadIndicator} alt="" className="absolute top-[8px] left-[27px] size-[7px]" />
           </button>
-          <div
-            className="size-[48px] rounded-full bg-[#0B2C25] border border-black/5 flex items-center justify-center text-white font-bold text-sm shadow-xs overflow-hidden"
+          <button
+            type="button"
+            onClick={() => navigate('/merchant/account')}
+            aria-label="Mon compte"
+            title="Mon compte"
+            className="flex size-[48px] shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-full bg-[#0B2C25] border border-black/5 text-white font-bold text-sm shadow-xs transition hover:opacity-90"
             data-node-id="1:14357"
           >
             {avatarUrl ? (
@@ -155,7 +160,7 @@ export const MerchantEditProfilePage: React.FC = () => {
             ) : (
               getInitials(formData.shopName || formData.managerName)
             )}
-          </div>
+          </button>
         </div>
       </header>
 

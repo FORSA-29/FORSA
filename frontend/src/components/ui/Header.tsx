@@ -30,6 +30,8 @@ export interface HeaderProps {
   hasNotifications?: boolean;
   /** Callback clic notifications */
   onNotificationClick?: () => void;
+  /** Callback clic avatar (par défaut : profil de l'espace courant) */
+  onAvatarClick?: () => void;
   className?: string;
 }
 
@@ -49,18 +51,32 @@ export const Header: React.FC<HeaderProps> = ({
   userAvatar,
   hasNotifications,
   onNotificationClick,
+  onAvatarClick,
   className,
 }) => {
   const navigate = useNavigate();
 
+  // Cloche : page Notifications de l'espace courant (client ou commerçant).
   const handleBellClick =
     onNotificationClick ||
     (() => {
       const user = getStoredUser();
       if (user?.activeMode === 'merchant') {
-        navigate('/merchant/account/preferences');
+        navigate('/merchant/notifications');
       } else {
         navigate('/notifications');
+      }
+    });
+
+  // Avatar (photo réelle du profil MS1) : clic -> profil de l'espace courant.
+  const handleAvatarClick =
+    onAvatarClick ||
+    (() => {
+      const user = getStoredUser();
+      if (user?.activeMode === 'merchant') {
+        navigate('/merchant/account');
+      } else {
+        navigate('/profile');
       }
     });
 
@@ -97,7 +113,15 @@ export const Header: React.FC<HeaderProps> = ({
               </button>
             )}
             {userAvatar && (
-              <Avatar name={userAvatar.name} src={userAvatar.src} size={48} />
+              <button
+                type="button"
+                onClick={handleAvatarClick}
+                aria-label="Mon profil"
+                title="Mon profil"
+                className="shrink-0 cursor-pointer rounded-full transition hover:opacity-90"
+              >
+                <Avatar name={userAvatar.name} src={userAvatar.src} size={48} />
+              </button>
             )}
           </div>
         </div>

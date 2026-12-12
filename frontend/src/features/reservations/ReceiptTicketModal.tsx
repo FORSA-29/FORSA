@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { Reservation } from './types';
 import { useMs1Profile, headerLocationLabel, headerInitials } from './useMs1Profile';
+import { useLocation } from '../../context/LocationContext';
 import './ticket-animation.css';
 
 import IconHeaderLocation from './assets/icons/header-location.svg';
@@ -91,7 +92,9 @@ export const ReceiptTicketModal: React.FC<ReceiptTicketModalProps> = ({
 
   // En-tête synchronisé avec le vrai profil MS1 (localisation + photo)
   const profileUser = useMs1Profile(isOpen);
-  const locationLabel = headerLocationLabel(profileUser);
+  const { location: currentLocation } = useLocation();
+  // Localisation réelle : préférence MS1, sinon localisation courante du contexte
+  const locationLabel = headerLocationLabel(profileUser) || currentLocation.label;
   const avatarInitials = headerInitials(profileUser);
   const [avatarError, setAvatarError] = useState(false);
   useEffect(() => {

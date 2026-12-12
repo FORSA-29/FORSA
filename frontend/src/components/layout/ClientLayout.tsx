@@ -1,11 +1,15 @@
 
 import React from 'react';
 import { Link, Outlet } from 'react-router-dom';
-import { MapPin, UserRound } from 'lucide-react';
+import { Bell, MapPin } from 'lucide-react';
 import { MerchantSidebar } from './MerchantSidebar';
 import { LocationModal } from './LocationModal';
+import { useUserProfile } from '../../features/profile/useUserProfile';
 
 export const ClientLayout: React.FC = () => {
+  // Photo réelle du profil MS1 (initiales en secours) pour l'en-tête mobile.
+  const shared = useUserProfile();
+
   return (
     <div className="min-h-screen bg-[#FFFAF0] font-poppins text-[#0B2C25]">
       <LocationModal />
@@ -19,12 +23,28 @@ export const ClientLayout: React.FC = () => {
         </Link>
 
         <div className="flex items-center gap-5">
-          <Link to="/location" aria-label="Localisation">
+          {/* Localisation (réelle) -> page « Ma localisation » /profile/location */}
+          <Link to="/profile/location" aria-label="Modifier ma localisation" title="Modifier ma localisation">
             <MapPin size={21} />
           </Link>
 
-          <Link to="/profile" aria-label="Mon profil" className="hover:opacity-85 transition cursor-pointer">
-            <UserRound size={21} />
+          {/* Cloche -> page Notifications */}
+          <Link to="/notifications" aria-label="Notifications" title="Notifications" className="hover:opacity-85 transition">
+            <Bell size={21} />
+          </Link>
+
+          {/* Avatar réel -> profil */}
+          <Link
+            to="/profile"
+            aria-label="Mon profil"
+            title="Mon profil"
+            className="flex h-[32px] w-[32px] shrink-0 items-center justify-center overflow-hidden rounded-full bg-white/15 text-[11px] font-bold hover:opacity-85 transition"
+          >
+            {shared.userAvatar ? (
+              <img src={shared.userAvatar} alt={shared.displayName} className="size-full object-cover" />
+            ) : (
+              shared.initials
+            )}
           </Link>
         </div>
       </header>

@@ -314,11 +314,11 @@ function createShopIcon(shop: PartnerShop) {
 
 export const LocationPage: React.FC = () => {
   const navigate = useNavigate();
-  const { location, setLocation } = useLocation();
+  const { location, setLocation, openModal } = useLocation();
 
-  // State coordinates & address
+  // State coordinates & address (localisation réelle du contexte par défaut)
   const [coordinates, setCoordinates] = useState<[number, number]>([36.7118, 3.1818]);
-  const [address, setAddress] = useState('Bab Ezzouar, Alger');
+  const [address, setAddress] = useState(location.label || 'Bab Ezzouar, Alger');
   const [cityName, setCityName] = useState('Alger');
   const [radiusKm, setRadiusKm] = useState<number>(10);
 
@@ -612,19 +612,35 @@ export const LocationPage: React.FC = () => {
 
           {/* Actions utilisateur (1:17306) */}
           <div className="flex items-center gap-[14px] shrink-0 self-start md:self-center" data-node-id="1:17306">
-            {/* Current location pill (1:17307) */}
-            <div className="flex items-center gap-[7px] pr-[12px]" data-node-id="1:17307">
+            {/* Current location pill (1:17307) : localisation réelle, clic ->
+                popup « Choisir votre localisation » (cette page reste la page
+                complète « Ma localisation » /profile/location) */}
+            <button
+              type="button"
+              onClick={openModal}
+              className="flex cursor-pointer items-center gap-[7px] pr-[12px]"
+              data-node-id="1:17307"
+              title="Modifier ma localisation"
+              aria-label="Modifier ma localisation"
+            >
               <img src={figmaHeaderLocation} alt="" className="size-[18px]" data-node-id="1:17308" />
               <span className="text-[12px] font-normal text-[#0b2c25] whitespace-nowrap" data-node-id="1:17309">
                 {address}
               </span>
-            </div>
+            </button>
 
-            {/* Notifications entry (1:17310) */}
-            <div className="relative size-[42px] rounded-full flex items-center justify-center cursor-pointer hover:bg-black/5 transition" data-node-id="1:17310" title="Notifications">
+            {/* Notifications entry (1:17310) : cloche -> page Notifications */}
+            <button
+              type="button"
+              onClick={() => navigate('/notifications')}
+              className="relative flex size-[42px] cursor-pointer items-center justify-center rounded-full hover:bg-black/5 transition"
+              data-node-id="1:17310"
+              title="Notifications"
+              aria-label="Notifications"
+            >
               <img src={figmaHeaderBell} alt="Notifications" className="size-[22px]" data-node-id="1:17311" />
               <img src={figmaUnreadIndicator} alt="" className="absolute top-[8px] right-[10px] size-[7px]" data-node-id="1:17312" />
-            </div>
+            </button>
 
             {/* Profile Avatar (1:17313) : Affichage réel du compte connecté */}
             <div

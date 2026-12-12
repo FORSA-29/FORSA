@@ -7,6 +7,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import type { Reservation, ReservationStatus } from './types';
 import { ReservationsApi } from './services/reservationsApi';
 import { useMs1Profile, headerLocationLabel, headerInitials } from './useMs1Profile';
+import { useLocation } from '../../context/LocationContext';
 import { CancelReservationModal } from './CancelReservationModal';
 import { CancelImpossibleModal } from './CancelImpossibleModal';
 import { ReservationSkeleton } from './ReservationSkeleton';
@@ -122,7 +123,9 @@ export const ReservationList: React.FC<ReservationListProps> = ({
   const navigate = useNavigate();
   // En-tête synchronisé avec le vrai profil MS1 (localisation + photo)
   const profileUser = useMs1Profile(!previewMode);
-  const locationLabel = headerLocationLabel(profileUser);
+  const { location: currentLocation } = useLocation();
+  // Localisation réelle : préférence MS1, sinon localisation courante du contexte
+  const locationLabel = headerLocationLabel(profileUser) || currentLocation.label;
   const avatarInitials = headerInitials(profileUser);
   const [avatarError, setAvatarError] = useState(false);
   useEffect(() => {
