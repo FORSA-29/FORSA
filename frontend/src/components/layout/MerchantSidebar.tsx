@@ -2,6 +2,7 @@ import React from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { LayoutGrid } from 'lucide-react';
 import { logout } from '../../features/auth/services/authService';
+import { cartTotalQuantity, useCartItems } from '../../features/reservations/cart';
 import { CLIENT_NAV_ITEMS } from '../../navigation/client';
 import { MERCHANT_NAV_ITEMS } from '../../navigation/merchant';
 import type { SidebarNavItem } from '../../navigation/types';
@@ -23,6 +24,8 @@ export const MerchantSidebar: React.FC<MerchantSidebarProps> = ({
 }) => {
   const navigate = useNavigate();
   const location = useLocation();
+  const cartItems = useCartItems();
+  const cartCount = cartTotalQuantity(cartItems);
 
   const handleLogout = async () => {
     try {
@@ -97,6 +100,18 @@ export const MerchantSidebar: React.FC<MerchantSidebarProps> = ({
                     >
                       {item.label}
                     </span>
+
+                    {item.id === 'client-cart' && cartCount > 0 && (
+                      <span
+                        className={`ml-auto flex h-[20px] min-w-[20px] items-center justify-center rounded-full px-1.5 text-[11px] font-bold ${
+                          isActive
+                            ? 'bg-[#17664E] text-white'
+                            : 'bg-[#EDBD4D] text-[#0B2C25]'
+                        }`}
+                      >
+                        {cartCount}
+                      </span>
+                    )}
                   </NavLink>
 
                   {isActive && (

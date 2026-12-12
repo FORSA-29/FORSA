@@ -18,13 +18,12 @@ import {
   Minus,
   Plus,
   ShoppingCart,
+  Check,
 } from 'lucide-react';
 
 import { CatalogueApi } from '../services/api';
 import { Offer } from '../types';
-import ReservationDialog, {
-  type OfferDetail,
-} from '../../reservations/ReservationDialog';
+import { addToCart, useCartItems } from '../../reservations/cart';
 
 const formatPrice = (price: number) =>
   `${new Intl.NumberFormat('fr-FR').format(price)} DA`;
@@ -103,7 +102,8 @@ export const OfferDetailsPage: React.FC<OfferDetailsPageProps> = ({
   const [offer, setOffer] = useState<Offer | null>(null);
   const [loading, setLoading] = useState(true);
   const [quantity, setQuantity] = useState(1);
-  const [reservationDialogOpen, setReservationDialogOpen] = useState(false);
+  const [justAdded, setJustAdded] = useState(false);
+  const cartItems = useCartItems();
 
   const closePopup = () => {
     if (hasBackground) {
@@ -152,7 +152,7 @@ export const OfferDetailsPage: React.FC<OfferDetailsPageProps> = ({
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !reservationDialogOpen) {
+      if (event.key === 'Escape') {
         closePopup();
       }
     };
@@ -162,7 +162,7 @@ export const OfferDetailsPage: React.FC<OfferDetailsPageProps> = ({
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [hasBackground, navigate, reservationDialogOpen]);
+  }, [hasBackground, navigate]);
 
   const quantityAvailable = offer?.quantityAvailable ?? 0;
 
@@ -208,34 +208,33 @@ export const OfferDetailsPage: React.FC<OfferDetailsPageProps> = ({
     });
   };
 
-  // « Ajouter au panier » : ouvre le dialogue de réservation MS3. La
-  // confirmation dans le dialogue crée la réservation (POST /api/reservations)
-  // et affiche l'état « Ajouté à votre panier » avec le code de retrait ;
-  // la réservation apparaît ensuite dans « Mes réservations ».
+  // « Ajouter au panier » : range l'article (avec la quantité choisie) dans
+  // le panier, puis l'utilisateur peut continuer ses achats et ajouter
+  // d'autres articles. Rien n'est réservé tant qu'il n'a pas confirmé dans
+  // la page Panier — la confirmation y crée les réservations MS3.
+  const cartQuantityForOffer =
+    cartItems.find((item) => item.offerId === offer?.id)?.quantity ?? 0;
+
   const handleAddToCart = () => {
     if (!offer || isUnavailable) return;
-    setReservationDialogOpen(true);
+
+    addToCart({
+      offerId: offer.id,
+      shopId: offer.shopId,
+      offerTitle: offer.name,
+      shopName: offer.shop?.name,
+      shopAddress: offer.shop?.address,
+      photoUrl: photos[0]?.url,
+      unitPrice: offer.discountedPrice,
+      quantityAvailable,
+      quantity,
+    });
+
+    setJustAdded(true);
+    window.setTimeout(() => setJustAdded(false), 2000);
   };
 
-  const reservationOffer: OfferDetail | null = offer
-    ? {
-        id: offer.id,
-        name: offer.name,
-        categoryName: offer.category?.nameFr,
-        photoUrl: photos[0]?.url,
-        discountedPrice: offer.discountedPrice,
-        originalPrice: offer.originalPrice,
-        quantityAvailable,
-        description: offer.description,
-        shopId: offer.shopId,
-        shopName: offer.shop?.name || '',
-        shopAddress: offer.shop?.address,
-        shopRating: offer.shop?.averageRating,
-      }
-    : null;
-
   return (
-    <>
     <div
       className="fixed inset-0 z-[100] flex items-center justify-center bg-[rgba(65,65,65,0.42)] p-0 backdrop-blur-[3px] sm:p-4 lg:p-6"
       onMouseDown={(event) => {
@@ -808,13 +807,34 @@ export const OfferDetailsPage: React.FC<OfferDetailsPageProps> = ({
                     disabled={quantityAvailable === 0}
                     className="flex h-12 min-w-0 flex-1 items-center justify-center gap-[10px] rounded-[14px] bg-[#0B2C25] px-4 text-[14px] font-medium text-[#FFFAF0] transition hover:bg-[#17664E] disabled:cursor-not-allowed disabled:opacity-40"
                   >
-                    <ShoppingCart size={19} />
-                    Ajouter au panier
+                    {justAdded ? (
+                      <>
+                        <Check size={19} />
+                        Ajouté au panier
+                      </>
+                    ) : (
+                      <>
+                        <ShoppingCart size={19} />
+                        Ajouter au panier
+                      </>
+                    )}
                   </button>
                 </div>
 
                 <p className="mt-[10px] text-center text-[11px] text-[rgba(11,44,37,0.71)]">
                   Paiement sur place au retrait · {quantityAvailable} restants
+                  {cartQuantityForOffer > 0 && (
+                    <>
+                      {' · '}
+                      {cartQuantityForOffer} dans votre panier —{' '}
+                      <Link
+                        to="/panier"
+                        className="font-semibold text-[#17664E] underline"
+                      >
+                        confirmer
+                      </Link>
+                    </>
+                  )}
                 </p>
               </div>
             )
@@ -832,37 +852,6 @@ export const OfferDetailsPage: React.FC<OfferDetailsPageProps> = ({
         </button>
       </div>
     </div>
-
-    {/* DIALOGUE « AJOUTER AU PANIER » (MS3) : la confirmation crée la
-        réservation, visible ensuite dans « Mes réservations ». */}
-    <ReservationDialog
-      isOpen={reservationDialogOpen}
-      offer={reservationOffer}
-      initialQuantity={quantity}
-      onClose={() => setReservationDialogOpen(false)}
-      onReservationCreated={(res) => {
-        setOffer((prev) =>
-          prev
-            ? {
-                ...prev,
-                quantityAvailable: Math.max(
-                  0,
-                  prev.quantityAvailable - (res.quantity ?? 0),
-                ),
-              }
-            : prev,
-        );
-      }}
-      onViewReceipt={() => {
-        setReservationDialogOpen(false);
-        navigate('/reservations');
-      }}
-      onNavigateToReservations={() => {
-        setReservationDialogOpen(false);
-        navigate('/reservations');
-      }}
-    />
-    </>
   );
 };
 

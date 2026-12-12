@@ -2,6 +2,7 @@ import React from 'react';
 import { Route, useNavigate, useParams } from 'react-router-dom';
 
 import { RequireRole } from '../auth/components/RequireRole';
+import { CartPage } from './CartPage';
 import { MerchantReservationsPage } from './MerchantReservationsPage';
 import { MerchantQrPickupPage } from './MerchantQrPickupPage';
 import { ReservationDetail } from './ReservationDetail';
@@ -28,9 +29,10 @@ const ReservationDetailRoute: React.FC = () => {
   );
 };
 
-/** Espace client : liste (alias historique) + détail d'une réservation. */
+/** Espace client : panier + liste (alias historique) + détail d'une réservation. */
 export const reservationClientRoutes = (
   <>
+    <Route path="/panier" element={<CartPage />} />
     <Route path="/reservations" element={<ReservationScreen />} />
     <Route path="/my-reservations" element={<ReservationScreen />} />
     <Route path="/reservations/:id" element={<ReservationDetailRoute />} />
