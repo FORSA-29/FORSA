@@ -1,9 +1,8 @@
 import React from 'react';
-import { Route } from 'react-router-dom';
+import { Navigate, Route } from 'react-router-dom';
 
 import { RequireRole } from '../auth';
 import { HomePage } from './pages/HomePage';
-import { ExploreOffersPage } from './pages/ExploreOffersPage';
 import { OfferDetailsPage } from './pages/OfferDetailsPage';
 import type { OfferTrustPanelComponent } from './pages/OfferDetailsPage';
 import { ShopsMapViewPage } from './pages/ShopsMapViewPage';
@@ -31,8 +30,11 @@ export const createCatalogueClientRoutes = ({
   OfferTrustPanel,
 }: CatalogueRouteOptions = {}) => (
   <>
-    <Route path="/" element={<HomePage />} />
-    <Route path="/explore" element={<ExploreOffersPage />} />
+    {/* "/" reste sur RootRedirect (MS1) dans App.tsx : la home MS2 est sur /home */}
+    <Route path="/home" element={<HomePage />} />
+    {/* Page de résultats de recherche supprimée : recherche et filtres
+        s'appliquent sur place sur l'accueil. Ancien lien redirigé. */}
+    <Route path="/explore" element={<Navigate to="/home" replace />} />
     <Route
       path="/offers/:id"
       element={<OfferDetailsPage TrustPanel={OfferTrustPanel} />}

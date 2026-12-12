@@ -1,6 +1,8 @@
 // frontend/src/features/catalogue/components/CategorySlider.tsx
 import React from 'react';
 import { Category } from '../types';
+import { CategoryIcon } from './CategoryIcon';
+import { Sparkles } from '../../../components/ui/DsIcons';
 
 interface CategorySliderProps {
   categories: Category[];
@@ -25,7 +27,7 @@ export const CategorySlider: React.FC<CategorySliderProps> = ({
               : 'bg-white text-gray-700 border-gray-200 hover:border-emerald-300 hover:bg-emerald-50/50'
           }`}
         >
-          <span className="text-base">✨</span>
+          <Sparkles size={16} className="shrink-0" />
           <span>Tous les paniers</span>
         </button>
 
@@ -42,7 +44,7 @@ export const CategorySlider: React.FC<CategorySliderProps> = ({
                   : 'bg-white text-gray-700 border-gray-200 hover:border-emerald-300 hover:bg-emerald-50/50'
               }`}
             >
-              <span className="text-base">{cat.icon || '🛍️'}</span>
+              <CategoryIcon icon={cat.icon} name={cat.nameFr} size={16} />
               <span>{cat.nameFr}</span>
               <span className="text-[10px] opacity-75 font-normal">({cat.nameAr})</span>
             </button>

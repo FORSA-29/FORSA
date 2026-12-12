@@ -14,7 +14,6 @@ import { MerchantLayout } from './features/catalogue/components/MerchantLayout';
 import { ClientLayout } from './features/catalogue/components/ClientLayout';
 
 import { HomePage } from './features/catalogue/pages/HomePage';
-import { ExploreOffersPage } from './features/catalogue/pages/ExploreOffersPage';
 import { OfferDetailsPage } from './features/catalogue/pages/OfferDetailsPage';
 import { ShopsMapViewPage } from './features/catalogue/pages/ShopsMapViewPage';
 
@@ -61,7 +60,8 @@ const AppRoutes: React.FC = () => {
         {/* CLIENT LAYOUT */}
         <Route element={<ClientLayout />}>
           <Route path="/" element={<HomePage />} />
-          <Route path="/explore" element={<ExploreOffersPage />} />
+          {/* Page /explore supprimée dans devops : recherche et filtres sur l'accueil. */}
+          <Route path="/explore" element={<Navigate to="/" replace />} />
           <Route path="/offers/:id" element={<OfferDetailsPage />} />
           <Route path="/map" element={<ShopsMapViewPage />} />
         </Route>

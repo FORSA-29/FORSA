@@ -1,7 +1,7 @@
 // frontend/src/features/catalogue/components/Footer.tsx
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Heart, ShieldCheck, Leaf, Globe } from 'lucide-react';
+import { Heart, ShieldCheck, Leaf, Globe } from '../../../components/ui/DsIcons';
 
 export const Footer: React.FC = () => {
   return (
@@ -31,16 +31,16 @@ export const Footer: React.FC = () => {
             <h4 className="text-xs font-bold text-white uppercase tracking-wider mb-3">Pour les Clients</h4>
             <ul className="space-y-2 text-xs">
               <li>
-                <Link to="/explore" className="hover:text-emerald-400 transition">Explorer les paniers</Link>
+                <Link to="/home" className="hover:text-emerald-400 transition">Explorer les paniers</Link>
               </li>
               <li>
                 <Link to="/map" className="hover:text-emerald-400 transition">Carte interactive</Link>
               </li>
               <li>
-                <Link to="/explore?category=bakeries" className="hover:text-emerald-400 transition">Boulangeries du soir</Link>
+                <Link to="/home" className="hover:text-emerald-400 transition">Boulangeries du soir</Link>
               </li>
               <li>
-                <Link to="/explore?category=restaurants" className="hover:text-emerald-400 transition">Paniers restaurants</Link>
+                <Link to="/home" className="hover:text-emerald-400 transition">Paniers restaurants</Link>
               </li>
             </ul>
           </div>

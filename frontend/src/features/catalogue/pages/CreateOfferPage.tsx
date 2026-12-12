@@ -14,14 +14,14 @@ import {
   Minus,
   Plus,
   UploadCloud,
-  UserRound,
   Edit2,
   FileImage,
   ScanSearch,
-} from 'lucide-react';
+} from '../../../components/ui/DsIcons';
 
 import { CatalogueApi } from '../services/api';
 import { Category } from '../types';
+import { useMs1Profile, headerInitials } from '../../reservations/useMs1Profile';
 
 const inputClass =
   'w-full h-[42px] rounded-[12px] border border-black/15 bg-white px-4 text-[13px] text-[#0B2C25] outline-none focus:border-[#0B2C25] focus:ring-2 focus:ring-[#0B2C25]/10';
@@ -50,6 +50,12 @@ const formatDate = (value: string) => {
 
 export const CreateOfferPage: React.FC = () => {
   const navigate = useNavigate();
+  // En-tête synchronisé avec le vrai profil MS1 (photo réelle, initiales en secours)
+  const profileUser = useMs1Profile();
+  const [avatarError, setAvatarError] = useState(false);
+  useEffect(() => {
+    setAvatarError(false);
+  }, [profileUser?.avatarUrl]);
 
   // General state
   const [step, setStep] = useState(1);
@@ -71,8 +77,9 @@ export const CreateOfferPage: React.FC = () => {
   const [discountedPrice, setDiscountedPrice] = useState<number | ''>('');
   const [quantity, setQuantity] = useState(1);
   const [expiryDate, setExpiryDate] = useState(today());
-  const [pickupStart, setPickupStart] = useState('16:00');
-  const [pickupEnd, setPickupEnd] = useState('20:00');
+  // Aucun créneau pré-rempli codé en dur : le commerçant choisit ses horaires.
+  const [pickupStart, setPickupStart] = useState('');
+  const [pickupEnd, setPickupEnd] = useState('');
 
   // Packaging and date verification
   const [isPackaged, setIsPackaged] = useState(true);
@@ -230,6 +237,11 @@ export const CreateOfferPage: React.FC = () => {
         return false;
       }
 
+      if (!pickupStart || !pickupEnd) {
+        setError('Veuillez choisir les heures de début et de fin du créneau de retrait.');
+        return false;
+      }
+
       if (pickupEnd <= pickupStart) {
         setError(
           "L'heure de fin doit être après l'heure de début."
@@ -314,12 +326,12 @@ export const CreateOfferPage: React.FC = () => {
       : `${new Intl.NumberFormat('fr-FR').format(value)} DA`;
 
   return (
-    <div className="mx-auto w-full max-w-[1066px] pb-10 text-[#0B2C25]">
+    <div className="mx-auto w-full max-w-[1120px] pb-10 text-[#0B2C25]">
 
       {/* HEADER */}
       <header className="mb-7 flex items-start justify-between gap-5">
         <div>
-          <h1 className="font-poppins text-[clamp(30px,3.35vw,48px)] font-semibold leading-tight">
+          <h1 className="text-[26px] font-bold leading-tight tracking-tight sm:text-[30px] font-poppins">
             Ajouter une offre
           </h1>
 
@@ -329,17 +341,34 @@ export const CreateOfferPage: React.FC = () => {
         </div>
 
         <div className="mt-1 flex shrink-0 items-center gap-3">
-          <button
-            type="button"
+          {/* Cloche -> page Notifications commerçant */}
+          <Link
+            to="/merchant/notifications"
             aria-label="Notifications"
-            className="p-2"
+            title="Notifications"
+            className="flex items-center justify-center rounded-full p-2 transition hover:bg-black/5"
           >
             <Bell size={28} />
-          </button>
+          </Link>
 
-          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#E9E0D0]">
-            <UserRound size={23} />
-          </div>
+          {/* Avatar réel MS1 -> compte commerçant */}
+          <Link
+            to="/merchant/account"
+            aria-label="Mon compte"
+            title="Mon compte"
+            className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#E9E0D0] text-sm font-bold text-[#0B2C25] transition hover:opacity-90"
+          >
+            {profileUser?.avatarUrl && !avatarError ? (
+              <img
+                src={profileUser.avatarUrl}
+                alt={profileUser.fullName || 'Mon compte'}
+                className="size-full object-cover"
+                onError={() => setAvatarError(true)}
+              />
+            ) : (
+              headerInitials(profileUser)
+            )}
+          </Link>
         </div>
       </header>
 
@@ -882,7 +911,9 @@ export const CreateOfferPage: React.FC = () => {
                     Créneau de retrait
                   </span>
                   <strong className="font-medium">
-                    {pickupStart} – {pickupEnd}
+                    {pickupStart || pickupEnd
+                      ? `${pickupStart || '—'} – ${pickupEnd || '—'}`
+                      : 'À définir'}
                   </strong>
                 </div>
               </div>

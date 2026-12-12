@@ -13,18 +13,15 @@ import {
   Star,
   Clock3,
   Pencil,
-} from 'lucide-react';
+  Package,
+} from '../../../components/ui/DsIcons';
 
 import { CatalogueApi } from '../services/api';
 import { MerchantDashboardData } from '../types';
+import { useMs1Profile, headerInitials } from '../../reservations/useMs1Profile';
 
-const ASSET =
-  'https://www.figma.com/api/mcp/asset/cc438a28-a653-4f3c-af2f-672fcc42c3cb';
-
-const assets = {
-  avatar: `${ASSET}/6247d.png`,
-  product: `${ASSET}/a9c3d.png`,
-};
+// Aucune photo produit fictive : miniature réelle MS2 uniquement,
+// sinon un emplacement neutre « Aucune photo ».
 
 type DashboardOffer = MerchantDashboardData['recentOffers'][number];
 
@@ -105,12 +102,19 @@ const OfferCard: React.FC<OfferCardProps> = ({ offer, onDelete }) => {
 
   return (
     <article className="flex h-[330px] min-w-0 w-full flex-col rounded-[16px] bg-white p-[12px] shadow-[0px_4px_7px_rgba(0,0,0,0.06)]">
-      <div className="relative h-[140px] w-full shrink-0 overflow-hidden rounded-[12px]">
-        <img
-          src={offer.thumbnailUrl || assets.product}
-          alt={offer.name}
-          className="absolute inset-0 h-full w-full object-cover"
-        />
+      <div className="relative h-[140px] w-full shrink-0 overflow-hidden rounded-[12px] bg-[#EBEEE1]">
+        {offer.thumbnailUrl ? (
+          <img
+            src={offer.thumbnailUrl}
+            alt={offer.name}
+            className="absolute inset-0 h-full w-full object-cover"
+          />
+        ) : (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 text-[#78847F]">
+            <Package size={28} />
+            <span className="font-poppins text-[10px]">Aucune photo</span>
+          </div>
+        )}
 
         <Link
           to={`/merchant/edit-offer/${offer.id}`}
@@ -282,6 +286,13 @@ const DeleteOfferModal: React.FC<DeleteOfferModalProps> = ({
 );
 
 export const MerchantDashboardPage: React.FC = () => {
+  // En-tête synchronisé avec le vrai profil MS1 (photo réelle, initiales en secours)
+  const profileUser = useMs1Profile();
+  const [avatarError, setAvatarError] = useState(false);
+  useEffect(() => {
+    setAvatarError(false);
+  }, [profileUser?.avatarUrl]);
+
   const [data, setData] = useState<MerchantDashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [offerToDelete, setOfferToDelete] =
@@ -353,7 +364,7 @@ export const MerchantDashboardPage: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="mx-auto w-full max-w-[1066px] animate-pulse space-y-[50px]">
+      <div className="mx-auto w-full max-w-[1120px] animate-pulse space-y-[50px]">
         <div className="h-[112px] rounded-xl bg-[#F2EEE5]" />
         <div className="h-[108px] rounded-xl bg-white" />
         <div className="h-[330px] rounded-xl bg-white" />
@@ -363,7 +374,7 @@ export const MerchantDashboardPage: React.FC = () => {
 
   if (!data) {
     return (
-      <div className="mx-auto w-full max-w-[1066px] py-12 text-center font-poppins text-[#0B2C25]">
+      <div className="mx-auto w-full max-w-[1120px] text-center font-poppins text-[#0B2C25]">
         Impossible de charger les données du tableau de bord.
       </div>
     );
@@ -386,11 +397,11 @@ export const MerchantDashboardPage: React.FC = () => {
 
   return (
     <>
-      <div className="mx-auto w-full max-w-[1066px] min-w-0 pb-8">
+      <div className="mx-auto w-full max-w-[1120px] min-w-0 pb-8">
         <header className="flex w-full items-start justify-between gap-4">
           <div className="min-w-0 flex-1">
             <h1
-              className="overflow-hidden text-ellipsis whitespace-nowrap font-poppins text-[clamp(30px,3.35vw,48px)] font-semibold leading-[1.25] text-[#0B2C25]"
+              className="text-[26px] font-bold leading-tight tracking-tight sm:text-[30px] overflow-hidden text-ellipsis whitespace-nowrap font-poppins text-[#0B2C25]"
               title={`Bonjour, ${shopName} !`}
             >
               Bonjour, {shopName} !
@@ -402,19 +413,34 @@ export const MerchantDashboardPage: React.FC = () => {
           </div>
 
           <div className="flex shrink-0 items-center gap-[14px] pt-[2px]">
-            <button
-              type="button"
+            {/* Cloche -> page Notifications commerçant */}
+            <Link
+              to="/merchant/notifications"
               aria-label="Notifications"
-              className="flex h-[42px] w-[42px] items-center justify-center text-[#17233D]"
+              title="Notifications"
+              className="flex h-[42px] w-[42px] items-center justify-center rounded-full text-[#17233D] transition hover:bg-black/5"
             >
               <Bell size={34} strokeWidth={1.8} />
-            </button>
+            </Link>
 
-            <img
-              src={assets.avatar}
-              alt="Profil du commerce"
-              className="h-[48px] w-[48px] rounded-full object-cover"
-            />
+            {/* Avatar réel MS1 -> compte commerçant */}
+            <Link
+              to="/merchant/account"
+              aria-label="Mon compte"
+              title="Mon compte"
+              className="flex h-[48px] w-[48px] shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#0B2C25] text-sm font-bold text-white transition hover:opacity-90"
+            >
+              {profileUser?.avatarUrl && !avatarError ? (
+                <img
+                  src={profileUser.avatarUrl}
+                  alt={profileUser.fullName || 'Profil du commerce'}
+                  className="size-full object-cover"
+                  onError={() => setAvatarError(true)}
+                />
+              ) : (
+                headerInitials(profileUser)
+              )}
+            </Link>
           </div>
         </header>
 
@@ -452,7 +478,7 @@ export const MerchantDashboardPage: React.FC = () => {
         </section>
 
         <section className="mt-[50px]">
-          <h2 className="mb-[22px] font-poppins text-[32px] font-semibold leading-[1.35] text-[#0B2C25] sm:text-[36px]">
+          <h2 className="mb-[22px] font-poppins text-[20px] font-semibold text-[#0B2C25]">
             Vos offres du jour
           </h2>
 

@@ -1,8 +1,8 @@
 // frontend/src/features/catalogue/components/Navbar.tsx
 import React, { useState } from 'react';
 import { Link, useNavigate, useLocation as useRouterLocation } from 'react-router-dom';
-import { useLocation } from '../../../context/LocationContext';
-import { MapPin, Search, Store, ShoppingBag, LayoutDashboard, Menu, X } from 'lucide-react';
+import { useLocation, LOCATION_UNSET_LABEL } from '../../../context/LocationContext';
+import { MapPin, Search, Store, ShoppingBag, LayoutDashboard, Menu, X } from '../../../components/ui/DsIcons';
 
 export const Navbar: React.FC = () => {
   const { location, openModal } = useLocation();
@@ -16,9 +16,9 @@ export const Navbar: React.FC = () => {
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (searchQuery.trim()) {
-      navigate(`/explore?q=${encodeURIComponent(searchQuery.trim())}`);
+      navigate('/home');
     } else {
-      navigate('/explore');
+      navigate('/home');
     }
   };
 
@@ -48,7 +48,7 @@ export const Navbar: React.FC = () => {
             title="Modifier ma localisation"
           >
             <MapPin className="w-3.5 h-3.5 text-emerald-600 flex-shrink-0" />
-            <span className="truncate">{location.label}</span>
+            <span className="truncate">{location.label || LOCATION_UNSET_LABEL}</span>
           </button>
 
           {/* Search bar (Customer view) */}
@@ -107,9 +107,9 @@ export const Navbar: React.FC = () => {
             ) : (
               <>
                 <Link
-                  to="/explore"
+                  to="/home"
                   className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
-                    routerLocation.pathname === '/explore'
+                    routerLocation.pathname === '/home'
                       ? 'bg-emerald-50 text-emerald-700'
                       : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
                   }`}
@@ -159,7 +159,7 @@ export const Navbar: React.FC = () => {
             className="w-full flex items-center gap-2 px-3 py-2 rounded-xl bg-gray-50 text-xs font-medium text-gray-800"
           >
             <MapPin className="w-4 h-4 text-emerald-600" />
-            <span className="truncate">{location.label}</span>
+            <span className="truncate">{location.label || LOCATION_UNSET_LABEL}</span>
           </button>
 
           {!isMerchantArea && (
@@ -177,7 +177,7 @@ export const Navbar: React.FC = () => {
 
           <div className="pt-2 border-t border-gray-100 flex flex-col gap-1">
             <Link
-              to="/explore"
+              to="/home"
               onClick={() => setMobileMenuOpen(false)}
               className="px-3 py-2 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50"
             >

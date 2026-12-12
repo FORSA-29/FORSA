@@ -1,50 +1,27 @@
 
 import React, { useEffect, useState } from 'react';
-import {
-  Link,
-  useLocation as useRouterLocation,
-  useNavigate,
-} from 'react-router-dom';
+import { Link, useLocation as useRouterLocation } from 'react-router-dom';
 
 import {
   MapPin,
   Bell,
-  UserRound,
   ArrowRight,
   Clock,
-  ShoppingBasket,
   ChevronRight,
-} from 'lucide-react';
+  Sparkles,
+  Package,
+  CalendarCheck,
+} from '../../../components/ui/DsIcons';
 
 import { CatalogueApi } from '../services/api';
 import { Category, Offer, OfferFilterParams } from '../types';
-import { useLocation } from '../../../context/LocationContext';
+import { useLocation, LOCATION_UNSET_LABEL } from '../../../context/LocationContext';
+import { useMs1Profile, headerInitials } from '../../reservations/useMs1Profile';
 import HomeSearchControls from '../components/HomeSearchControls';
+import { CategoryIcon } from '../components/CategoryIcon';
 
-const CATEGORY_IMAGES: Record<string, string> = {
-  epicerie:
-    'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=160&q=80',
-  pâtisserie:
-    'https://images.unsplash.com/photo-1578985545062-69928b1d9587?auto=format&fit=crop&w=160&q=80',
-  patisserie:
-    'https://images.unsplash.com/photo-1578985545062-69928b1d9587?auto=format&fit=crop&w=160&q=80',
-  boulangerie:
-    'https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&fit=crop&w=160&q=80',
-  laitier:
-    'https://images.unsplash.com/photo-1563636619-e9143da7973b?auto=format&fit=crop&w=160&q=80',
-};
-
-const getCategoryImage = (category: Category) => {
-  const name = category.nameFr.toLowerCase();
-
-  const matchedKey = Object.keys(CATEGORY_IMAGES).find((key) =>
-    name.includes(key),
-  );
-
-  return matchedKey
-    ? CATEGORY_IMAGES[matchedKey]
-    : 'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=160&q=80';
-};
+// Aucune image de catégorie codée en dur : on affiche l'icône réelle
+// renvoyée par MS2 (category.icon), sinon les initiales de la catégorie.
 
 const formatPrice = (price: number) =>
   `${new Intl.NumberFormat('fr-FR').format(price)} DA`;
@@ -67,9 +44,8 @@ interface HomeOfferCardProps {
 const HomeOfferCard: React.FC<HomeOfferCardProps> = ({ offer }) => {
   const backgroundLocation = useRouterLocation();
 
-  const photo =
-    offer.photos?.[0]?.url ||
-    'https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&fit=crop&w=800&q=80';
+  // Photo réelle MS2 uniquement ; aucune photo stock de substitution.
+  const photo = offer.photos?.[0]?.url;
 
   const quantityAvailable = offer.quantityAvailable;
   const quantityInitial =
@@ -89,12 +65,19 @@ const HomeOfferCard: React.FC<HomeOfferCardProps> = ({ offer }) => {
       className="group flex min-w-0 flex-col rounded-[16px] bg-white p-[12px] shadow-[0px_4px_7px_rgba(0,0,0,0.06)] transition hover:-translate-y-1 hover:shadow-lg"
     >
       <div className="relative h-[125px] w-full overflow-hidden rounded-[12px] bg-[#F0EEE8]">
-        <img
-          src={photo}
-          alt={offer.name}
-          className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
-          loading="lazy"
-        />
+        {photo ? (
+          <img
+            src={photo}
+            alt={offer.name}
+            className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+            loading="lazy"
+          />
+        ) : (
+          <div className="flex h-full w-full flex-col items-center justify-center gap-1 text-[#78847F]">
+            <Package size={28} />
+            <span className="font-poppins text-[10px]">Aucune photo</span>
+          </div>
+        )}
 
         <span className="absolute left-[9px] top-[9px] rounded-[7px] bg-[#0B2C25] px-[10px] py-[6px] font-poppins text-[10px] font-bold text-white">
           -{offer.discountPercent}%
@@ -167,8 +150,13 @@ const HomeOfferCard: React.FC<HomeOfferCardProps> = ({ offer }) => {
 };
 
 export const HomePage: React.FC = () => {
-  const navigate = useNavigate();
   const { location, openModal } = useLocation();
+  // En-tête synchronisé avec le vrai profil MS1 (photo réelle, initiales en secours)
+  const profileUser = useMs1Profile();
+  const [avatarError, setAvatarError] = useState(false);
+  useEffect(() => {
+    setAvatarError(false);
+  }, [profileUser?.avatarUrl]);
 
   const [categories, setCategories] = useState<Category[]>([]);
   const [nearbyOffers, setNearbyOffers] = useState<Offer[]>([]);
@@ -185,6 +173,7 @@ export const HomePage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [retryCount, setRetryCount] = useState(0);
+  const [mapLoaded, setMapLoaded] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -262,47 +251,24 @@ export const HomePage: React.FC = () => {
 
   const mapUrl = `https://www.openstreetmap.org/export/embed.html?bbox=${mapBox}&layer=mapnik&marker=${location.lat}%2C${location.lng}`;
 
-  // Send the selected filters to the dedicated results page.
+  useEffect(() => {
+    setMapLoaded(false);
+  }, [mapUrl]);
+
+  // La page de résultats de recherche a été supprimée : les filtres du
+  // panneau s'appliquent sur place sur l'accueil (rechargement des offres
+  // via appliedFilters/selectedCategory dans l'effet de chargement).
   const handleApplyFilters = (
     nextFilters: OfferFilterParams,
     category?: string,
   ) => {
-    const params = new URLSearchParams();
-
-    const nextQuery = searchQuery.trim();
-
-    if (nextQuery) params.set('q', nextQuery);
-    if (category) params.set('category', category);
-
-    if (nextFilters.minPrice !== undefined) {
-      params.set('minPrice', String(nextFilters.minPrice));
-    }
-
-    if (nextFilters.maxPrice !== undefined) {
-      params.set('maxPrice', String(nextFilters.maxPrice));
-    }
-
-    if (nextFilters.minDiscount !== undefined) {
-      params.set('minDiscount', String(nextFilters.minDiscount));
-    }
-
-    if (nextFilters.available === false) {
-      params.set('available', 'false');
-    }
-
-    if (nextFilters.sort) {
-      params.set('sort', nextFilters.sort);
-    }
-
     setAppliedFilters(nextFilters);
     setSelectedCategory(category);
-
-    navigate(`/explore?${params.toString()}`);
   };
 
   return (
-    <div className="min-h-screen bg-[#FFFAF0] px-5 pb-32 pt-7 sm:px-8 lg:px-10">
-      <div className="mx-auto max-w-[1200px]">
+    <div className="min-h-screen bg-[#FFFAF0] pb-32">
+      <div className="mx-auto max-w-[1120px]">
         {/* HEADING */}
         <section className="mb-6 flex flex-wrap items-center justify-between gap-5">
           <div>
@@ -310,7 +276,7 @@ export const HomePage: React.FC = () => {
               Mon espace / Accueil
             </p>
 
-            <h1 className="text-[29px] font-semibold tracking-tight text-[#0B2C25] sm:text-[32px]">
+            <h1 className="text-[26px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0B2C25]">
               Bonjour !
             </h1>
 
@@ -320,44 +286,59 @@ export const HomePage: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-4">
-            <button
-              type="button"
-              onClick={openModal}
+            {/* Localisation réelle -> page « Ma localisation » (/profile/location) */}
+            <Link
+              to="/profile/location"
+              title="Modifier ma localisation"
+              aria-label="Modifier ma localisation"
               className="hidden items-center gap-2 text-xs font-medium text-[#0B2C25] sm:flex"
             >
               <MapPin size={18} />
               <span className="max-w-[160px] truncate">
-                {location.label}
+                {location.label || LOCATION_UNSET_LABEL}
               </span>
-            </button>
+            </Link>
 
-            <button
-              type="button"
+            {/* Cloche -> page Notifications */}
+            <Link
+              to="/notifications"
               aria-label="Notifications"
-              className="flex h-[45px] w-[45px] items-center justify-center rounded-full text-[#0B2C25]"
+              title="Notifications"
+              className="flex h-[45px] w-[45px] items-center justify-center rounded-full text-[#0B2C25] transition hover:bg-black/5"
             >
               <Bell size={22} />
-            </button>
+            </Link>
 
-            <button
-              type="button"
-              aria-label="Profil"
-              className="flex h-[45px] w-[45px] items-center justify-center rounded-full bg-[#E8E9DF] text-[#0B2C25]"
+            {/* Avatar réel MS1 -> profil */}
+            <Link
+              to="/profile"
+              aria-label="Mon profil"
+              title="Mon profil"
+              className="flex h-[45px] w-[45px] items-center justify-center overflow-hidden rounded-full bg-[#E8E9DF] text-xs font-bold text-[#0B2C25] transition hover:opacity-85"
             >
-              <UserRound size={21} />
-            </button>
+              {profileUser?.avatarUrl && !avatarError ? (
+                <img
+                  src={profileUser.avatarUrl}
+                  alt={profileUser.fullName || 'Mon profil'}
+                  className="size-full object-cover"
+                  onError={() => setAvatarError(true)}
+                />
+              ) : (
+                headerInitials(profileUser)
+              )}
+            </Link>
           </div>
         </section>
 
-        {/* MOBILE LOCATION */}
-        <button
-          type="button"
-          onClick={openModal}
+        {/* MOBILE LOCATION -> page « Ma localisation » */}
+        <Link
+          to="/profile/location"
+          aria-label="Modifier ma localisation"
           className="mb-5 flex w-full items-center gap-2 rounded-xl border border-[#EAE8E1] bg-white px-4 py-3 text-left text-xs text-[#0B2C25] sm:hidden"
         >
           <MapPin size={17} />
-          <span className="truncate">{location.label}</span>
-        </button>
+          <span className="truncate">{location.label || LOCATION_UNSET_LABEL}</span>
+        </Link>
 
         {/* SEARCH AND FILTERS */}
         <HomeSearchControls
@@ -373,16 +354,30 @@ export const HomePage: React.FC = () => {
         />
 
         {/* MAP */}
-        <section className="relative mb-6 h-[210px] overflow-hidden rounded-[22px] border border-[#E8E5DC] bg-[#E5E8D8] sm:h-[234px]">
+        <section className="relative mb-6 h-[210px] overflow-hidden rounded-[22px] border border-[#E8E5DC] bg-gradient-to-br from-[#E9EFE0] via-[#DFE8D2] to-[#CFE0CE] sm:h-[234px]">
+          {!mapLoaded && (
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-center">
+              <span className="flex h-11 w-11 animate-pulse items-center justify-center rounded-full bg-white/80 text-[#17664E] shadow-sm">
+                <MapPin size={20} />
+              </span>
+              <p className="text-[11px] font-medium text-[#536159]">
+                Chargement de la carte…
+              </p>
+            </div>
+          )}
+
           <iframe
             title="Carte des commerces à proximité"
             src={mapUrl}
-            className="h-full w-full border-0"
+            onLoad={() => setMapLoaded(true)}
+            className={`relative h-full w-full border-0 transition-opacity duration-500 ${
+              mapLoaded ? 'opacity-100' : 'opacity-0'
+            }`}
             loading="lazy"
             referrerPolicy="no-referrer"
           />
 
-          <div className="pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-[#0B2C25] px-4 py-2 text-xs font-semibold text-white shadow-lg">
+          <div className="pointer-events-none absolute bottom-4 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded-full bg-[#0B2C25] px-4 py-2 text-xs font-semibold text-white shadow-lg">
             {nearbyOffers.length > 0
               ? `${nearbyOffers.length} offres disponibles près de vous`
               : 'Découvrez les commerces près de vous'}
@@ -400,8 +395,8 @@ export const HomePage: React.FC = () => {
                 : 'border-[#E8E6DF] bg-white hover:border-[#A8C6AD]'
             }`}
           >
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#F0EDE2] text-lg">
-              🥖
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#F0EDE2] text-[#17664E]">
+              <Sparkles size={20} />
             </span>
 
             <span className="text-xs font-medium text-[#0B2C25]">
@@ -426,11 +421,9 @@ export const HomePage: React.FC = () => {
                   : 'border-[#E8E6DF] bg-white hover:border-[#A8C6AD]'
               }`}
             >
-              <img
-                src={getCategoryImage(category)}
-                alt=""
-                className="h-10 w-10 shrink-0 rounded-xl object-cover"
-              />
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#EBEEE1]">
+                <CategoryIcon icon={category.icon} name={category.nameFr} size={20} />
+              </span>
 
               <span className="truncate text-xs font-medium text-[#0B2C25]">
                 {category.nameFr}
@@ -485,7 +478,7 @@ export const HomePage: React.FC = () => {
             </div>
           ) : (
             <div className="rounded-2xl border border-dashed border-[#DCD9CF] bg-white p-10 text-center">
-              <ShoppingBasket
+              <Package
                 size={32}
                 className="mx-auto mb-3 text-[#8A9088]"
               />
@@ -513,7 +506,7 @@ export const HomePage: React.FC = () => {
         {/* BOTTOM RESERVATION BAR */}
         <section className="fixed bottom-3 left-3 right-3 z-30 flex min-h-[70px] items-center gap-3 rounded-[16px] bg-[#0B2C25] px-4 py-3 text-white shadow-xl md:left-[258px] md:right-10 md:px-5">
           <div className="flex h-[36px] w-[36px] shrink-0 items-center justify-center rounded-xl bg-[#FFFAF0] text-[#0B2C25]">
-            <ShoppingBasket size={20} />
+            <CalendarCheck size={20} />
           </div>
 
           <div className="min-w-0 flex-1">
@@ -525,10 +518,10 @@ export const HomePage: React.FC = () => {
           </div>
 
           <Link
-            to="/explore"
+            to="/reservations"
             className="flex shrink-0 items-center gap-2 text-xs font-semibold text-white"
           >
-            Explorer
+            Voir mes réservations
             <ChevronRight size={17} />
           </Link>
         </section>

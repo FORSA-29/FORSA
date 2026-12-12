@@ -13,7 +13,7 @@ import {
   SlidersHorizontal,
   Store,
   X,
-} from 'lucide-react';
+} from '../../../components/ui/DsIcons';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 
@@ -410,18 +410,18 @@ export const ShopsMapViewPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#FFFAF0] px-4 py-5 font-poppins text-[#0B2C25] sm:px-6 lg:px-8 lg:py-8">
-      <div className="mx-auto max-w-[1440px] space-y-5">
+    <div className="min-h-screen bg-[#FFFAF0] font-poppins text-[#0B2C25]">
+      <div className="mx-auto max-w-[1120px] space-y-5">
 
         {/* Page heading */}
         <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
           <div>
-            <h1 className="text-[22px] font-semibold tracking-tight text-[#0B2C25] sm:text-[28px]">
+            <h1 className="text-[26px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0B2C25]">
               Carte des commerces
             </h1>
 
             <p className="mt-1 text-[12px] text-[#0B2C25]/65 sm:text-sm">
-              Découvrez les commerces et leurs offres près de {location.label}
+              Découvrez les commerces et leurs offres près de {location.label || 'chez vous'}
             </p>
           </div>
 
