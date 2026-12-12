@@ -39,7 +39,8 @@ export const ProfileCard: React.FC<ProfileCardProps> = ({
   preferredLocation,
 }) => {
   const displayName = user?.fullName || (user?.phone ? user.phone : user?.email ? user.email.split('@')[0] : 'Mon Compte');
-  const displayLocation = preferredLocation || user?.preferences?.preferredLocation || user?.preferredLocation || 'Bab Ezzouar, Alger';
+  const displayLocation =
+    preferredLocation || user?.preferences?.preferredLocation || user?.preferredLocation || 'Localisation non définie';
   const isEmailVerified = user?.emailVerified !== false;
   const isPhoneVerified = user?.phoneVerified !== false;
   const initials = displayName

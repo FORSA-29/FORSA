@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight } from '../../components/ui/DsIcons';
 
 export const WelcomePage: React.FC = () => {
   return (

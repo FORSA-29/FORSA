@@ -1,7 +1,7 @@
 // frontend/src/features/catalogue/components/Footer.tsx
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Heart, ShieldCheck, Leaf, Globe } from 'lucide-react';
+import { Heart, ShieldCheck, Leaf, Globe } from '../../../components/ui/DsIcons';
 
 export const Footer: React.FC = () => {
   return (

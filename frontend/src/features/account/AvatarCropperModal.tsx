@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Camera, ZoomIn, ZoomOut, Check, X } from 'lucide-react';
+import { Camera, ZoomIn, ZoomOut, Check, X } from '../../components/ui/DsIcons';
 
 interface AvatarCropperModalProps {
   isOpen: boolean;

@@ -17,7 +17,7 @@ import {
   Edit2,
   FileImage,
   ScanSearch,
-} from 'lucide-react';
+} from '../../../components/ui/DsIcons';
 
 import { CatalogueApi } from '../services/api';
 import { Category } from '../types';
@@ -77,8 +77,9 @@ export const CreateOfferPage: React.FC = () => {
   const [discountedPrice, setDiscountedPrice] = useState<number | ''>('');
   const [quantity, setQuantity] = useState(1);
   const [expiryDate, setExpiryDate] = useState(today());
-  const [pickupStart, setPickupStart] = useState('16:00');
-  const [pickupEnd, setPickupEnd] = useState('20:00');
+  // Aucun créneau pré-rempli codé en dur : le commerçant choisit ses horaires.
+  const [pickupStart, setPickupStart] = useState('');
+  const [pickupEnd, setPickupEnd] = useState('');
 
   // Packaging and date verification
   const [isPackaged, setIsPackaged] = useState(true);
@@ -233,6 +234,11 @@ export const CreateOfferPage: React.FC = () => {
         setError(
           'La date de péremption ne peut pas être dans le passé.'
         );
+        return false;
+      }
+
+      if (!pickupStart || !pickupEnd) {
+        setError('Veuillez choisir les heures de début et de fin du créneau de retrait.');
         return false;
       }
 
@@ -905,7 +911,9 @@ export const CreateOfferPage: React.FC = () => {
                     Créneau de retrait
                   </span>
                   <strong className="font-medium">
-                    {pickupStart} – {pickupEnd}
+                    {pickupStart || pickupEnd
+                      ? `${pickupStart || '—'} – ${pickupEnd || '—'}`
+                      : 'À définir'}
                   </strong>
                 </div>
               </div>

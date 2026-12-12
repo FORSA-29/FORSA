@@ -1,4 +1,4 @@
-import { Home, LayoutDashboard, ListChecks, Map, Plus } from 'lucide-react';
+import { Home, LayoutDashboard, ListChecks, Map, Plus } from '../../components/ui/DsIcons';
 
 import type { SidebarNavItem } from '../../navigation/types';
 

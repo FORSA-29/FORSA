@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
-import { ArrowRight, Eye, EyeOff, Mail, Lock } from 'lucide-react';
+import { ArrowRight, Eye, EyeOff, Mail, Lock } from '../../components/ui/DsIcons';
 import {
   Button,
   Field,

@@ -94,7 +94,8 @@ export const ReceiptTicketModal: React.FC<ReceiptTicketModalProps> = ({
   const profileUser = useMs1Profile(isOpen);
   const { location: currentLocation } = useLocation();
   // Localisation réelle : préférence MS1, sinon localisation courante du contexte
-  const locationLabel = headerLocationLabel(profileUser) || currentLocation.label;
+  const locationLabel =
+    headerLocationLabel(profileUser) || currentLocation.label || 'Ma localisation à définir';
   const avatarInitials = headerInitials(profileUser);
   const [avatarError, setAvatarError] = useState(false);
   useEffect(() => {
@@ -105,27 +106,27 @@ export const ReceiptTicketModal: React.FC<ReceiptTicketModalProps> = ({
 
   const productName = reservation.offerTitle || 'Commande FORSA';
   const shopName = reservation.shopName || 'Commerce partenaire';
-  const shopDistance = reservation.shopDistance || 'Bab Ezzouar · 350 m';
+  const shopDistance = reservation.shopDistance || reservation.shopAddress || '';
   const totalNum = Math.round(parseFloat(reservation.totalPrice) || 0);
   const price = `${totalNum} DA`;
   const unitPrice =
     reservation.quantity > 0 ? `${Math.round(totalNum / reservation.quantity)} DA` : price;
   const unitsLabel = `${reservation.quantity} unité${reservation.quantity > 1 ? 's' : ''} × ${unitPrice}`;
-  const reservationNum = `FORSA-${(reservation.pickupCode || '3010').replace('-', '')}-${reservation.id
+  const reservationNum = `FORSA-${(reservation.pickupCode || reservation.id.slice(0, 6)).replace('-', '')}-${reservation.id
     .slice(-3)
     .toUpperCase()}`;
 
   const start = new Date(reservation.pickupStart);
   const end = new Date(reservation.pickupEnd);
   const created = new Date(reservation.createdAt);
-  const startStr = isValid(start) ? hhmm(start) : '16:00';
-  const endStr = isValid(end) ? hhmm(end) : '20:00';
+  const startStr = isValid(start) ? hhmm(start) : '—';
+  const endStr = isValid(end) ? hhmm(end) : '—';
   const slotStr = `${startStr} – ${endStr}`;
   const retraitDate = isValid(start)
     ? `${pad(start.getDate())}/${pad(start.getMonth() + 1)}/${start.getFullYear()}`
     : '';
   const retraitLine = `RETRAIT : ${retraitDate ? `${retraitDate} · ` : ''}${slotStr}`;
-  const createdLine = isValid(created) ? `${dayLabel(created)} · ${hhmm(created)}` : 'Hier · 18:42';
+  const createdLine = isValid(created) ? `${dayLabel(created)} · ${hhmm(created)}` : '';
 
   // Temps restant + progression (carte sombre)
   const now = Date.now();
@@ -287,7 +288,7 @@ export const ReceiptTicketModal: React.FC<ReceiptTicketModalProps> = ({
                       <div className="absolute left-[33.6px] top-[72px] flex w-[280.8px] flex-col items-center gap-[2.4px] text-center">
                         <p className="max-w-full truncate text-[24px] font-bold text-[#17664E]">{productName}</p>
                         <p className="max-w-full truncate text-[13.2px] font-normal text-[rgba(11,44,37,0.71)]">
-                          {shopName} · {shopDistance}
+                          {[shopName, shopDistance].filter(Boolean).join(' · ')}
                         </p>
                       </div>
 

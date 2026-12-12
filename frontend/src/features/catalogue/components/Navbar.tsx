@@ -1,8 +1,8 @@
 // frontend/src/features/catalogue/components/Navbar.tsx
 import React, { useState } from 'react';
 import { Link, useNavigate, useLocation as useRouterLocation } from 'react-router-dom';
-import { useLocation } from '../../../context/LocationContext';
-import { MapPin, Search, Store, ShoppingBag, LayoutDashboard, Menu, X } from 'lucide-react';
+import { useLocation, LOCATION_UNSET_LABEL } from '../../../context/LocationContext';
+import { MapPin, Search, Store, ShoppingBag, LayoutDashboard, Menu, X } from '../../../components/ui/DsIcons';
 
 export const Navbar: React.FC = () => {
   const { location, openModal } = useLocation();
@@ -48,7 +48,7 @@ export const Navbar: React.FC = () => {
             title="Modifier ma localisation"
           >
             <MapPin className="w-3.5 h-3.5 text-emerald-600 flex-shrink-0" />
-            <span className="truncate">{location.label}</span>
+            <span className="truncate">{location.label || LOCATION_UNSET_LABEL}</span>
           </button>
 
           {/* Search bar (Customer view) */}
@@ -159,7 +159,7 @@ export const Navbar: React.FC = () => {
             className="w-full flex items-center gap-2 px-3 py-2 rounded-xl bg-gray-50 text-xs font-medium text-gray-800"
           >
             <MapPin className="w-4 h-4 text-emerald-600" />
-            <span className="truncate">{location.label}</span>
+            <span className="truncate">{location.label || LOCATION_UNSET_LABEL}</span>
           </button>
 
           {!isMerchantArea && (

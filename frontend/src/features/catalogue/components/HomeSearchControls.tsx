@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Search, SlidersHorizontal, X } from 'lucide-react';
+import { Package, Search, SlidersHorizontal, X } from '../../../components/ui/DsIcons';
 
 import { Category, Offer, OfferFilterParams } from '../types';
 import OfferFilterDrawer from './OfferFilterDrawer';
@@ -156,14 +156,17 @@ const HomeSearchControls: React.FC<HomeSearchControlsProps> = ({
                       }}
                       className="flex items-center gap-3 rounded-[11px] px-2 py-2 text-left transition hover:bg-[#EBEEE1]"
                     >
-                      <img
-                        src={
-                          offer.photos?.[0]?.url ||
-                          'https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&fit=crop&w=120&q=80'
-                        }
-                        alt=""
-                        className="h-10 w-10 shrink-0 rounded-[9px] object-cover"
-                      />
+                      {offer.photos?.[0]?.url ? (
+                        <img
+                          src={offer.photos[0].url}
+                          alt=""
+                          className="h-10 w-10 shrink-0 rounded-[9px] object-cover"
+                        />
+                      ) : (
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[9px] bg-[#EBEEE1] text-[#78847F]">
+                          <Package size={18} />
+                        </span>
+                      )}
 
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-[12px] font-semibold text-[#0B2C25]">

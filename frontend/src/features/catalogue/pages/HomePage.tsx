@@ -9,38 +9,18 @@ import {
   Clock,
   ShoppingBasket,
   ChevronRight,
-} from 'lucide-react';
+  Croissant,
+} from '../../../components/ui/DsIcons';
 
 import { CatalogueApi } from '../services/api';
 import { Category, Offer, OfferFilterParams } from '../types';
-import { useLocation } from '../../../context/LocationContext';
+import { useLocation, LOCATION_UNSET_LABEL } from '../../../context/LocationContext';
 import { useMs1Profile, headerInitials } from '../../reservations/useMs1Profile';
 import HomeSearchControls from '../components/HomeSearchControls';
+import { CategoryIcon } from '../components/CategoryIcon';
 
-const CATEGORY_IMAGES: Record<string, string> = {
-  epicerie:
-    'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=160&q=80',
-  pâtisserie:
-    'https://images.unsplash.com/photo-1578985545062-69928b1d9587?auto=format&fit=crop&w=160&q=80',
-  patisserie:
-    'https://images.unsplash.com/photo-1578985545062-69928b1d9587?auto=format&fit=crop&w=160&q=80',
-  boulangerie:
-    'https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&fit=crop&w=160&q=80',
-  laitier:
-    'https://images.unsplash.com/photo-1563636619-e9143da7973b?auto=format&fit=crop&w=160&q=80',
-};
-
-const getCategoryImage = (category: Category) => {
-  const name = category.nameFr.toLowerCase();
-
-  const matchedKey = Object.keys(CATEGORY_IMAGES).find((key) =>
-    name.includes(key),
-  );
-
-  return matchedKey
-    ? CATEGORY_IMAGES[matchedKey]
-    : 'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=160&q=80';
-};
+// Aucune image de catégorie codée en dur : on affiche l'icône réelle
+// renvoyée par MS2 (category.icon), sinon les initiales de la catégorie.
 
 const formatPrice = (price: number) =>
   `${new Intl.NumberFormat('fr-FR').format(price)} DA`;
@@ -63,9 +43,8 @@ interface HomeOfferCardProps {
 const HomeOfferCard: React.FC<HomeOfferCardProps> = ({ offer }) => {
   const backgroundLocation = useRouterLocation();
 
-  const photo =
-    offer.photos?.[0]?.url ||
-    'https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&fit=crop&w=800&q=80';
+  // Photo réelle MS2 uniquement ; aucune photo stock de substitution.
+  const photo = offer.photos?.[0]?.url;
 
   const quantityAvailable = offer.quantityAvailable;
   const quantityInitial =
@@ -85,12 +64,19 @@ const HomeOfferCard: React.FC<HomeOfferCardProps> = ({ offer }) => {
       className="group flex min-w-0 flex-col rounded-[16px] bg-white p-[12px] shadow-[0px_4px_7px_rgba(0,0,0,0.06)] transition hover:-translate-y-1 hover:shadow-lg"
     >
       <div className="relative h-[125px] w-full overflow-hidden rounded-[12px] bg-[#F0EEE8]">
-        <img
-          src={photo}
-          alt={offer.name}
-          className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
-          loading="lazy"
-        />
+        {photo ? (
+          <img
+            src={photo}
+            alt={offer.name}
+            className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+            loading="lazy"
+          />
+        ) : (
+          <div className="flex h-full w-full flex-col items-center justify-center gap-1 text-[#78847F]">
+            <ShoppingBasket size={28} />
+            <span className="font-poppins text-[10px]">Aucune photo</span>
+          </div>
+        )}
 
         <span className="absolute left-[9px] top-[9px] rounded-[7px] bg-[#0B2C25] px-[10px] py-[6px] font-poppins text-[10px] font-bold text-white">
           -{offer.discountPercent}%
@@ -308,7 +294,7 @@ export const HomePage: React.FC = () => {
             >
               <MapPin size={18} />
               <span className="max-w-[160px] truncate">
-                {location.label}
+                {location.label || LOCATION_UNSET_LABEL}
               </span>
             </Link>
 
@@ -350,7 +336,7 @@ export const HomePage: React.FC = () => {
           className="mb-5 flex w-full items-center gap-2 rounded-xl border border-[#EAE8E1] bg-white px-4 py-3 text-left text-xs text-[#0B2C25] sm:hidden"
         >
           <MapPin size={17} />
-          <span className="truncate">{location.label}</span>
+          <span className="truncate">{location.label || LOCATION_UNSET_LABEL}</span>
         </Link>
 
         {/* SEARCH AND FILTERS */}
@@ -408,8 +394,8 @@ export const HomePage: React.FC = () => {
                 : 'border-[#E8E6DF] bg-white hover:border-[#A8C6AD]'
             }`}
           >
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#F0EDE2] text-lg">
-              🥖
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#F0EDE2] text-[#17664E]">
+              <Croissant size={20} />
             </span>
 
             <span className="text-xs font-medium text-[#0B2C25]">
@@ -434,11 +420,9 @@ export const HomePage: React.FC = () => {
                   : 'border-[#E8E6DF] bg-white hover:border-[#A8C6AD]'
               }`}
             >
-              <img
-                src={getCategoryImage(category)}
-                alt=""
-                className="h-10 w-10 shrink-0 rounded-xl object-cover"
-              />
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#EBEEE1]">
+                <CategoryIcon icon={category.icon} name={category.nameFr} size={20} />
+              </span>
 
               <span className="truncate text-xs font-medium text-[#0B2C25]">
                 {category.nameFr}

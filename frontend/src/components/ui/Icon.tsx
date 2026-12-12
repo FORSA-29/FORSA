@@ -20,6 +20,40 @@ import iconWifioff from '../../assets/icons/figma/boutique-wifioff.svg';
 import iconBell from '../../assets/icons/figma/boutique-bell.svg';
 import iconInfo from '../../assets/icons/information-circle.svg';
 import iconUser from '../../assets/icons/input-user.svg';
+// Jeu DS FORSA (assets/icons/ds) — même style que les icônes Figma ci-dessus
+// (trait #0B2C25, 1.8, caps ronds). Source unique pour tout le site.
+import iconSearch from '../../assets/icons/ds/search.svg';
+import iconCart from '../../assets/icons/ds/cart.svg';
+import iconCartWhite from '../../assets/icons/ds/cart-white.svg';
+import iconQr from '../../assets/icons/ds/qr.svg';
+import iconPackage from '../../assets/icons/ds/package.svg';
+import iconSliders from '../../assets/icons/ds/sliders.svg';
+import iconHeart from '../../assets/icons/ds/heart.svg';
+import iconGlobe from '../../assets/icons/ds/globe.svg';
+import iconMenu from '../../assets/icons/ds/menu.svg';
+import iconStar from '../../assets/icons/ds/star.svg';
+import iconStarFill from '../../assets/icons/ds/star-fill.svg';
+import iconBellWhite from '../../assets/icons/ds/bell-white.svg';
+import iconPinWhite from '../../assets/icons/ds/pin-white.svg';
+import iconHome from '../../assets/icons/ds/home.svg';
+import iconNavigation from '../../assets/icons/ds/navigation.svg';
+import iconMapDs from '../../assets/icons/ds/map.svg';
+import iconGrid from '../../assets/icons/ds/grid.svg';
+import iconListChecks from '../../assets/icons/ds/list-checks.svg';
+import iconWallet from '../../assets/icons/ds/wallet.svg';
+import iconTag from '../../assets/icons/ds/tag.svg';
+import iconMinus from '../../assets/icons/ds/minus.svg';
+import iconPlus from '../../assets/icons/ds/plus.svg';
+import iconSend from '../../assets/icons/ds/send.svg';
+import iconExternal from '../../assets/icons/ds/external.svg';
+import iconLaptop from '../../assets/icons/ds/laptop.svg';
+import iconEyeOff from '../../assets/icons/ds/eye-off.svg';
+import iconZoomIn from '../../assets/icons/ds/zoom-in.svg';
+import iconZoomOut from '../../assets/icons/ds/zoom-out.svg';
+import iconRotate from '../../assets/icons/ds/rotate.svg';
+import iconAlertTriangle from '../../assets/icons/ds/alert-triangle.svg';
+import iconSave from '../../assets/icons/ds/save.svg';
+import iconChevronRight from '../../assets/icons/ds/chevron-right.svg';
 
 export const iconMap = {
   building: iconBuilding,
@@ -45,6 +79,45 @@ export const iconMap = {
   bell: iconBell,
   info: iconInfo,
   user: iconUser,
+  // --- Jeu DS FORSA (assets/icons/ds) ---
+  search: iconSearch,
+  cart: iconCart,
+  'cart-white': iconCartWhite,
+  qr: iconQr,
+  package: iconPackage,
+  sliders: iconSliders,
+  'sliders-horizontal': iconSliders,
+  heart: iconHeart,
+  globe: iconGlobe,
+  menu: iconMenu,
+  star: iconStar,
+  'star-fill': iconStarFill,
+  'bell-white': iconBellWhite,
+  'pin-white': iconPinWhite,
+  home: iconHome,
+  navigation: iconNavigation,
+  map: iconMapDs,
+  grid: iconGrid,
+  'layout-grid': iconGrid,
+  'layout-dashboard': iconGrid,
+  'list-checks': iconListChecks,
+  wallet: iconWallet,
+  tag: iconTag,
+  minus: iconMinus,
+  plus: iconPlus,
+  send: iconSend,
+  external: iconExternal,
+  'external-link': iconExternal,
+  laptop: iconLaptop,
+  'eye-off': iconEyeOff,
+  'zoom-in': iconZoomIn,
+  'zoom-out': iconZoomOut,
+  rotate: iconRotate,
+  'rotate-ccw': iconRotate,
+  refreshIcon: iconRefresh,
+  'alert-triangle': iconAlertTriangle,
+  save: iconSave,
+  'chevron-right': iconChevronRight,
 } as const;
 
 export type IconName = keyof typeof iconMap;

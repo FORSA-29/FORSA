@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { RefreshCw, User, X, Loader2, ArrowRight } from 'lucide-react';
+import { RefreshCw, User, X, Loader2, ArrowRight } from '../../components/ui/DsIcons';
 import { switchUserMode } from '../auth/services/authService';
 
 interface ModeSwitchModalProps {

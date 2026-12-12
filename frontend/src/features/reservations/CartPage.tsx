@@ -9,10 +9,11 @@ import {
   Check,
   Minus,
   Plus,
+  ShoppingBasket,
   ShoppingCart,
   Trash2,
   X,
-} from 'lucide-react';
+} from '../../components/ui/DsIcons';
 
 import {
   cartTotalPrice,
@@ -307,8 +308,8 @@ const CartRow: React.FC<CartRowProps> = ({ item, error, disabled }) => (
           className="h-[64px] w-[64px] shrink-0 rounded-[12px] object-cover"
         />
       ) : (
-        <span className="flex h-[64px] w-[64px] shrink-0 items-center justify-center rounded-[12px] bg-[#EBEEE1] text-[22px]">
-          🧺
+        <span className="flex h-[64px] w-[64px] shrink-0 items-center justify-center rounded-[12px] bg-[#EBEEE1] text-[#17664E]">
+          <ShoppingBasket size={28} />
         </span>
       )}
 

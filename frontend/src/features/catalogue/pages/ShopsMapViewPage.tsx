@@ -13,7 +13,7 @@ import {
   SlidersHorizontal,
   Store,
   X,
-} from 'lucide-react';
+} from '../../../components/ui/DsIcons';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 
@@ -421,7 +421,7 @@ export const ShopsMapViewPage: React.FC = () => {
             </h1>
 
             <p className="mt-1 text-[12px] text-[#0B2C25]/65 sm:text-sm">
-              Découvrez les commerces et leurs offres près de {location.label}
+              Découvrez les commerces et leurs offres près de {location.label || 'chez vous'}
             </p>
           </div>
 

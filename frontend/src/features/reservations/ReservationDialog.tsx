@@ -7,6 +7,7 @@ import IconLocation from './assets/icons/location-05.svg';
 import IconStar from './assets/icons/Icône star.svg';
 import IconHandBag from './assets/icons/Icône hand-bag-01.svg';
 import IconQrCode from './assets/icons/Icône qr-code.svg';
+import { Store, X, Package } from '../../components/ui/DsIcons';
 
 export interface ReservationCreateParams {
   shopId: string;
@@ -206,7 +207,7 @@ export const ReservationDialog: React.FC<ReservationDialogProps> = ({
           className="absolute top-4 right-4 z-30 flex items-center justify-center w-10 h-10 rounded-full bg-white border border-[#0B2C25]/10 shadow-[0px_4px_16px_rgba(11,44,37,0.12)] text-[#0B2C25] hover:bg-gray-50 active:scale-95 transition-all cursor-pointer"
           aria-label="Fermer"
         >
-          ✕
+          <X size={18} />
         </button>
 
         {/* ============================================================
@@ -222,7 +223,7 @@ export const ReservationDialog: React.FC<ReservationDialogProps> = ({
             />
           ) : (
             <div className="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-[#E2ECE5] to-[#C7DED0] p-6 text-center">
-              <span className="text-4xl mb-2">🥖</span>
+              <Package size={40} className="text-[#17664E] mb-2" />
               <span className="font-semibold text-[15px] text-[#0B2C25]">Photo de l’offre</span>
               <span className="text-[12px] text-[#0B2C25]/70">{offer.name}</span>
             </div>
@@ -248,12 +249,16 @@ export const ReservationDialog: React.FC<ReservationDialogProps> = ({
           <div className="flex-1 overflow-y-auto p-5 sm:p-7 flex flex-col gap-4">
             {/* Tag catégorie & Localisation (Figma #717:14977) */}
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="px-2.5 py-1 rounded-full bg-[#DBF0DD] text-[#17664E] font-medium text-[11px]">
-                {offer.categoryName || 'Boulangerie & Pâtisserie'}
-              </span>
-              <span className="text-[12px] text-[rgba(11,44,37,0.7)]">
-                {offer.shopAddress || offer.shopDistance || 'Bab Ezzouar · 100 m'}
-              </span>
+              {offer.categoryName && (
+                <span className="px-2.5 py-1 rounded-full bg-[#DBF0DD] text-[#17664E] font-medium text-[11px]">
+                  {offer.categoryName}
+                </span>
+              )}
+              {(offer.shopAddress || offer.shopDistance) && (
+                <span className="text-[12px] text-[rgba(11,44,37,0.7)]">
+                  {[offer.shopAddress, offer.shopDistance].filter(Boolean).join(' · ')}
+                </span>
+              )}
             </div>
 
             {/* Titre de l'offre (Figma #717:14981) */}
@@ -281,11 +286,12 @@ export const ReservationDialog: React.FC<ReservationDialogProps> = ({
               )}
             </div>
 
-            {/* Description (Figma #717:14989) */}
-            <p className="text-[13.5px] text-[rgba(11,44,37,0.75)] leading-relaxed">
-              {offer.description ||
-                'Produits artisanaux frais préparés aujourd’hui. Un geste gourmand sauvé du gaspillage, à moitié prix.'}
-            </p>
+            {/* Description réelle de l'offre (MS2) — rien si le commerçant n'en a pas fourni */}
+            {offer.description && (
+              <p className="text-[13.5px] text-[rgba(11,44,37,0.75)] leading-relaxed">
+                {offer.description}
+              </p>
+            )}
 
             {/* Créneau de retrait (Figma #717:14990) */}
             <div className="flex items-center gap-3 p-3.5 sm:p-4 rounded-[14px] bg-[#DBF0DD]">
@@ -297,7 +303,7 @@ export const ReservationDialog: React.FC<ReservationDialogProps> = ({
                 <span className="font-poppins font-semibold text-[16px] sm:text-[18px] text-[#0B2C25]">
                   {offer.pickupStart && offer.pickupEnd
                     ? `${offer.pickupStart.slice(11, 16)} – ${offer.pickupEnd.slice(11, 16)}`
-                    : '13:00 – 13:45'}
+                    : 'Horaire communiqué par la boutique'}
                 </span>
               </div>
             </div>
@@ -305,18 +311,26 @@ export const ReservationDialog: React.FC<ReservationDialogProps> = ({
             {/* Carte commerçant (Figma #717:14996) */}
             <div className="flex items-center justify-between p-3.5 rounded-[14px] bg-white border border-[#0B2C25]/10 shadow-xs">
               <div className="flex items-center gap-3">
-                <div className="flex items-center justify-center w-11 h-11 rounded-[10px] bg-[#EEF7EC] text-[#17664E] font-bold text-sm shrink-0">
-                  🏪
+                <div className="flex items-center justify-center w-11 h-11 rounded-[10px] bg-[#EEF7EC] text-[#17664E] shrink-0">
+                  <Store size={22} />
                 </div>
                 <div className="flex flex-col">
                   <span className="font-poppins font-semibold text-[14px] text-[#0B2C25] uppercase tracking-wide">
                     {offer.shopName}
                   </span>
-                  <div className="flex items-center gap-1.5 text-[11px] text-[rgba(11,44,37,0.7)]">
-                    <img src={IconStar} alt="" className="w-3 h-3" />
-                    <span>{offer.shopRating || '4.8'}</span>
-                    <span>· {offer.shopReviewCount || '63'} avis</span>
-                  </div>
+                  {(typeof offer.shopRating === 'number' || typeof offer.shopReviewCount === 'number') && (
+                    <div className="flex items-center gap-1.5 text-[11px] text-[rgba(11,44,37,0.7)]">
+                      {typeof offer.shopRating === 'number' && (
+                        <>
+                          <img src={IconStar} alt="" className="w-3 h-3" />
+                          <span>{offer.shopRating.toFixed(1)}</span>
+                        </>
+                      )}
+                      {typeof offer.shopReviewCount === 'number' && (
+                        <span>· {offer.shopReviewCount} avis</span>
+                      )}
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
@@ -328,11 +342,13 @@ export const ReservationDialog: React.FC<ReservationDialogProps> = ({
               </div>
               <div className="flex flex-col flex-1 min-w-0">
                 <span className="font-poppins font-semibold text-[13px] text-[#0B2C25] truncate">
-                  {offer.shopAddress || 'Bab Ezzouar · Quartier des affaires'}
+                  {offer.shopAddress || 'Adresse non précisée par la boutique'}
                 </span>
-                <span className="text-[11px] text-[rgba(11,44,37,0.7)]">
-                  {offer.shopDistance || '100 m'}
-                </span>
+                {offer.shopDistance && (
+                  <span className="text-[11px] text-[rgba(11,44,37,0.7)]">
+                    {offer.shopDistance}
+                  </span>
+                )}
               </div>
             </div>
 

@@ -3,7 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { CatalogueApi } from '../services/api';
 import { Category, Offer } from '../types';
-import { ArrowLeft, Sparkles, AlertCircle, Save } from 'lucide-react';
+import { ArrowLeft, Sparkles, AlertCircle, Save } from '../../../components/ui/DsIcons';
 
 export const EditOfferPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -174,7 +174,7 @@ export const EditOfferPage: React.FC = () => {
                 >
                   {categories.map((c) => (
                     <option key={c.id} value={c.id}>
-                      {c.icon} {c.nameFr}
+                      {c.nameFr}
                     </option>
                   ))}
                 </select>

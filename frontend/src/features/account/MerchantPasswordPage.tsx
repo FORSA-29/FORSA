@@ -6,7 +6,7 @@ import {
   Check,
   Eye,
   EyeOff,
-} from 'lucide-react';
+} from '../../components/ui/DsIcons';
 import {
   figmaHeaderBell,
   figmaUnreadIndicator,

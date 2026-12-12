@@ -17,7 +17,7 @@ import {
   ShoppingBag,
   Wallet,
   X,
-} from 'lucide-react';
+} from '../../components/ui/DsIcons';
 import { BackButton } from '../../components/ui';
 import { ReservationsApi } from './services/reservationsApi';
 import type { Reservation, ReservationStatus } from './types';

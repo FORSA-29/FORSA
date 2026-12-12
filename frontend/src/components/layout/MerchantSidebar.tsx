@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { LayoutGrid } from 'lucide-react';
+import { LayoutGrid } from '../ui/DsIcons';
 import { logout } from '../../features/auth/services/authService';
 import { cartTotalQuantity, useCartItems } from '../../features/reservations/cart';
 import { CLIENT_NAV_ITEMS } from '../../navigation/client';

@@ -1,4 +1,4 @@
-import { CalendarCheck, QrCode } from 'lucide-react';
+import { CalendarCheck, QrCode } from '../../components/ui/DsIcons';
 
 import type { SidebarNavItem } from '../../navigation/types';
 

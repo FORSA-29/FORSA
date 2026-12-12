@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Check } from 'lucide-react';
+import { Check } from '../../components/ui/DsIcons';
 import { authFetch, getStoredUser } from '../auth/services/authService';
 import {
   Header,
@@ -47,7 +47,8 @@ const EMPTY_FORM: ShopFormValues = {
  */
 function extractHours(openingHours: any): { openTime: string; closeTime: string } {
   if (!openingHours || typeof openingHours !== 'object') {
-    return { openTime: '08:00', closeTime: '20:00' };
+    // Aucun horaire codé en dur : vide tant que la boutique n'en a pas défini.
+    return { openTime: '', closeTime: '' };
   }
   if (typeof openingHours.open === 'string' && typeof openingHours.close === 'string') {
     return { openTime: openingHours.open, closeTime: openingHours.close };
@@ -57,7 +58,7 @@ function extractHours(openingHours: any): { openTime: string; closeTime: string 
       return { openTime: openingHours[day].open, closeTime: openingHours[day].close };
     }
   }
-  return { openTime: '08:00', closeTime: '20:00' };
+  return { openTime: '', closeTime: '' };
 }
 
 
@@ -529,14 +530,14 @@ export const ShopEditPage: React.FC = () => {
                       leftIcon={<Icon name="clock" size={20} />}
                       value={form.openTime}
                       onChange={(e) => handleFieldChange('openTime', e.target.value)}
-                      placeholder="08:00"
+                      placeholder="HH:MM"
                     />
                     <Field
                       label="Fermeture"
                       leftIcon={<Icon name="clock" size={20} />}
                       value={form.closeTime}
                       onChange={(e) => handleFieldChange('closeTime', e.target.value)}
-                      placeholder="20:00"
+                      placeholder="HH:MM"
                     />
                   </div>
                 </div>

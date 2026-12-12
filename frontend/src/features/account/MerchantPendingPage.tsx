@@ -1,7 +1,7 @@
 import React from 'react';
 import { BackButton } from '../../components/ui';
 import { Link, useNavigate } from 'react-router-dom';
-import { Check, Clock } from 'lucide-react';
+import { Check, Clock } from '../../components/ui/DsIcons';
 import iconeBell from '../../assets/icons/figma/icone-bell.svg';
 import { useMs1Profile, headerInitials } from '../reservations/useMs1Profile';
 

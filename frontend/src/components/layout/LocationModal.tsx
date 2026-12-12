@@ -1,7 +1,7 @@
 // frontend/src/features/catalogue/components/LocationModal.tsx
 import React, { useState, useEffect, useRef } from 'react';
 import { useLocation } from '../../context/LocationContext';
-import { MapPin, Navigation, Search, X, Check, ChevronDown } from 'lucide-react';
+import { MapPin, Navigation, Search, X, Check, ChevronDown } from '../ui/DsIcons';
 import L from 'leaflet';
 import { updateUserProfile } from '../../features/auth/services/authService';
 
@@ -70,6 +70,7 @@ export const LocationModal: React.FC = () => {
   const { location, setLocation, isModalOpen, closeModal, requestCurrentPosition } = useLocation();
   const [addressInput, setAddressInput] = useState('');
   const [loadingGeo, setLoadingGeo] = useState(false);
+  const [geoError, setGeoError] = useState('');
   const [savingBackend, setSavingBackend] = useState(false);
   const [selectedWilayaCode, setSelectedWilayaCode] = useState('');
   const [wilayaOpen, setWilayaOpen] = useState(false);
@@ -140,8 +141,17 @@ export const LocationModal: React.FC = () => {
 
   const handleUseCurrentPosition = async () => {
     setLoadingGeo(true);
+    setGeoError('');
     try {
       await requestCurrentPosition();
+    } catch (err) {
+      // Message adapté (refus / timeout / contexte non sécurisé) affiché
+      // dans la modale, dans le design system — pas d'alerte navigateur.
+      setGeoError(
+        err instanceof Error
+          ? err.message
+          : 'Impossible de récupérer votre position. Vous pouvez saisir une adresse manuellement.'
+      );
     } finally {
       setLoadingGeo(false);
     }
@@ -241,6 +251,11 @@ export const LocationModal: React.FC = () => {
                 >
                   {loadingGeo ? 'Localisation en cours…' : 'Me géolocaliser'}
                 </button>
+                {geoError && (
+                  <p className="mt-2 text-[12px] leading-normal text-[#A34A42]" role="alert">
+                    {geoError}
+                  </p>
+                )}
               </div>
             </div>
           </div>
@@ -333,7 +348,7 @@ export const LocationModal: React.FC = () => {
               <input
                 id="forsa-location-address"
                 type="text"
-                placeholder="Ex : Bab El Oued, Alger…"
+                placeholder="Ex : votre quartier, votre wilaya…"
                 value={addressInput}
                 onChange={(e) => {
                   setAddressInput(e.target.value);

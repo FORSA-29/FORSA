@@ -8,6 +8,7 @@ import type { Reservation, ReservationStatus } from './types';
 import { ReservationsApi } from './services/reservationsApi';
 import { useMs1Profile, headerLocationLabel, headerInitials } from './useMs1Profile';
 import { useLocation } from '../../context/LocationContext';
+import { X } from '../../components/ui/DsIcons';
 import { CancelReservationModal } from './CancelReservationModal';
 import { CancelImpossibleModal } from './CancelImpossibleModal';
 import { ReservationSkeleton } from './ReservationSkeleton';
@@ -96,6 +97,7 @@ interface DisplayData {
   dateLabel: string;
   progressLabel?: string;
   progressPercent?: number;
+  pickupEndLabel?: string;
   infoBox?: string;
   actions: ActionDef[];
 }
@@ -125,7 +127,8 @@ export const ReservationList: React.FC<ReservationListProps> = ({
   const profileUser = useMs1Profile(!previewMode);
   const { location: currentLocation } = useLocation();
   // Localisation réelle : préférence MS1, sinon localisation courante du contexte
-  const locationLabel = headerLocationLabel(profileUser) || currentLocation.label;
+  const locationLabel =
+    headerLocationLabel(profileUser) || currentLocation.label || 'Ma localisation à définir';
   const avatarInitials = headerInitials(profileUser);
   const [avatarError, setAvatarError] = useState(false);
   useEffect(() => {
@@ -277,41 +280,30 @@ export const ReservationList: React.FC<ReservationListProps> = ({
       const price = `${Math.round(parseFloat(r.totalPrice) || 0)} DA`;
       const dateText = formatPickupDate(r.pickupStart, r.pickupEnd);
 
-      const productName =
-        r.offerTitle ||
-        (r.id === 'res-1'
-          ? 'Pain complet'
-          : r.id === 'res-2'
-            ? 'Part de gâteau au chocolat'
-            : r.id === 'res-3'
-              ? 'Le panier laitier'
-              : r.id === 'res-4'
-                ? 'Farine'
-                : `Réservation #${r.id.slice(0, 6)}`);
+      // Valeurs réelles uniquement (MS3 + enrichissement MS2) : aucun nom,
+      // aucune distance codés en dur. Dernier recours honnête : l'identifiant
+      // réel de la réservation si MS2 ne peut pas fournir le titre.
+      const productName = r.offerTitle || `Réservation #${r.id.slice(0, 6)}`;
 
-      const shopName =
-        r.shopName ||
-        (r.id === 'res-1'
-          ? 'La Boulangerie'
-          : r.id === 'res-2'
-            ? 'Pâtisserie Nour'
-            : r.id === 'res-3'
-              ? 'Laiterie Atlas'
-              : r.id === 'res-4'
-                ? 'Épicerie El Baraka'
-                : 'Commerçant');
+      const shopName = r.shopName || 'Boutique partenaire';
 
-      const shopDistance =
-        r.shopDistance ||
-        (r.id === 'res-1'
-          ? 'Bab Ezzouar'
-          : r.id === 'res-2'
-            ? '350 m'
-            : r.id === 'res-3'
-              ? '650 m'
-              : r.id === 'res-4'
-                ? '500 m'
-                : 'Alger');
+      const shopDistance = r.shopDistance || r.shopAddress || '';
+
+      const timeOf = (value?: string | null) => {
+        if (!value) return '';
+        const date = new Date(value);
+        return Number.isNaN(date.getTime())
+          ? ''
+          : date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+      };
+      const dayOf = (value?: string | null) => {
+        if (!value) return '';
+        const date = new Date(value);
+        return Number.isNaN(date.getTime())
+          ? ''
+          : date.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' });
+      };
+      const pickupEndLabel = timeOf(r.pickupEnd);
 
       const quantity = `${r.quantity} unité${r.quantity > 1 ? 's' : ''}`;
 
@@ -327,8 +319,11 @@ export const ReservationList: React.FC<ReservationListProps> = ({
           status: r.status,
           badgeLabel: isReady ? 'Ticket prêt' : 'En attente',
           dateLabel: dateText,
-          progressLabel: 'Ticket généré · à retirer avant 20:00',
+          progressLabel: pickupEndLabel
+            ? `Ticket généré · à retirer avant ${pickupEndLabel}`
+            : 'Ticket généré · à retirer pendant le créneau',
           progressPercent: 50,
+          pickupEndLabel,
           actions: [
             {
               id: 'qr',
@@ -357,7 +352,7 @@ export const ReservationList: React.FC<ReservationListProps> = ({
           price,
           status: r.status,
           badgeLabel: 'Retirée',
-          dateLabel: `${r.pickedUpAt ? new Date(r.pickedUpAt).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' }) : '29/10'} · ticket scanné`,
+          dateLabel: `${dayOf(r.pickedUpAt) || dayOf(r.pickupEnd) || 'Retrait confirmé'} · ticket scanné`,
           progressLabel: 'Retiré · ticket scanné',
           progressPercent: 100,
           actions: [
@@ -395,8 +390,10 @@ export const ReservationList: React.FC<ReservationListProps> = ({
         status: r.status,
         badgeLabel: badgeText,
         dateLabel: isExpired
-          ? 'Aujourd\u2019hui · retrait expiré à 20:00'
-          : `${r.cancelledAt ? new Date(r.cancelledAt).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' }) : '28/10'} · annulée avant le retrait`,
+          ? timeOf(r.expiredAt) || timeOf(r.pickupEnd)
+            ? `Aujourd’hui · retrait expiré à ${timeOf(r.expiredAt) || timeOf(r.pickupEnd)}`
+            : 'Créneau de retrait expiré'
+          : `${dayOf(r.cancelledAt) || dayOf(r.pickupStart) || 'Annulation enregistrée'} · annulée avant le retrait`,
         infoBox: isRefused
           ? 'Refusée par le commerçant · aucun montant dû'
           : isExpired
@@ -447,8 +444,9 @@ export const ReservationList: React.FC<ReservationListProps> = ({
           <button
             onClick={() => setNotification(null)}
             className="text-xs font-bold opacity-60 hover:opacity-100 ml-2"
+            aria-label="Fermer la notification"
           >
-            ✕
+            <X size={14} />
           </button>
         </div>
       )}
@@ -1293,7 +1291,7 @@ const ReservationRowItem: React.FC<ReservationRowItemProps> = ({
           </div>
 
           <span className="font-poppins font-normal text-[11px] text-[rgba(11,44,37,0.72)] truncate">
-            {d.shopName} · {d.shopDistance}
+            {[d.shopName, d.shopDistance].filter(Boolean).join(' · ')}
           </span>
 
           <div className="flex items-center gap-[5px] min-w-0">
@@ -1319,7 +1317,9 @@ const ReservationRowItem: React.FC<ReservationRowItemProps> = ({
                 ? 'Annulée · aucun montant dû'
                 : d.status === 'PICKED_UP'
                 ? 'Retiré · donnez votre avis'
-                : 'Ticket prêt · avant 20:00'}
+                : d.pickupEndLabel
+                  ? `Ticket prêt · avant ${d.pickupEndLabel}`
+                  : 'Ticket prêt · créneau sur le ticket'}
             </span>
           </div>
         </div>
@@ -1407,7 +1407,7 @@ const ReservationRowItem: React.FC<ReservationRowItemProps> = ({
           </div>
 
           <span className="font-poppins font-normal text-[11px] text-[rgba(11,44,37,0.71)] truncate">
-            {d.shopName} · {d.shopDistance} · {d.quantity}
+            {[d.shopName, d.shopDistance, d.quantity].filter(Boolean).join(' · ')}
           </span>
 
           <span className="font-poppins font-semibold text-[11px] text-forsa-dark truncate">

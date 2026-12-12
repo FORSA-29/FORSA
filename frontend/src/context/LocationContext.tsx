@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import { getCurrentPositionRobust } from '../utils/geolocation';
 
 export interface UserLocation {
   lat: number;
@@ -17,10 +18,16 @@ interface LocationContextType {
   permissionRequested: boolean;
 }
 
+// Libellé affiché quand l'utilisateur n'a encore défini aucune localisation.
+// Aucune ville n'est jamais inventée : sans préférence réelle (MS1/stockage),
+// le libellé reste vide et l'interface invite à définir la localisation.
+export const LOCATION_UNSET_LABEL = 'Ma localisation à définir';
+
+// Centre géographique par défaut de la carte uniquement (aucun libellé associé).
 const DEFAULT_LOCATION: UserLocation = {
   lat: 36.7186,
   lng: 3.0034,
-  label: 'Draria, Alger',
+  label: '',
   radiusKm: 10,
 };
 
@@ -69,7 +76,7 @@ export const LocationProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     const fullLoc: UserLocation = {
       lat: loc.lat || 36.7186,
       lng: loc.lng || 3.0034,
-      label: loc.label || 'Draria, Alger',
+      label: loc.label || '',
       radiusKm: loc.radiusKm || 10,
     };
     setLocationState(fullLoc);
@@ -93,31 +100,17 @@ export const LocationProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   const requestCurrentPosition = async (): Promise<void> => {
     setPermissionRequested(true);
-    if (!navigator.geolocation) {
-      alert('La géolocalisation n’est pas supportée par votre navigateur.');
-      return;
-    }
-
-    return new Promise((resolve, reject) => {
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          const newLoc = {
-            lat: pos.coords.latitude,
-            lng: pos.coords.longitude,
-            label: 'Ma position actuelle',
-          };
-          setLocation(newLoc);
-          setIsModalOpen(false);
-          resolve();
-        },
-        (err) => {
-          console.warn('Geolocation denied or failed', err);
-          alert('Impossible de récupérer votre position. Vous pouvez saisir une adresse manuellement.');
-          reject(err);
-        },
-        { enableHighAccuracy: true, timeout: 10000 }
-      );
-    });
+    // Accès robuste : timeout réaliste + réessai (voir utils/geolocation).
+    // En cas d'échec, GeoPositionError remonte à l'appelant (modale) qui
+    // affiche le message adapté — plus d'alert() ni d'échec silencieux.
+    const pos = await getCurrentPositionRobust();
+    const newLoc = {
+      lat: pos.coords.latitude,
+      lng: pos.coords.longitude,
+      label: 'Ma position actuelle',
+    };
+    setLocation(newLoc);
+    setIsModalOpen(false);
   };
 
   return (

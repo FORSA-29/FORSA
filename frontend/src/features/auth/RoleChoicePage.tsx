@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight } from '../../components/ui/DsIcons';
 
 export const RoleChoicePage: React.FC = () => {
   const navigate = useNavigate();

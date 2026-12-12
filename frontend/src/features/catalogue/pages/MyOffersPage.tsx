@@ -3,7 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CatalogueApi } from '../services/api';
 import { Offer, OfferStatus } from '../types';
-import { Plus, Edit, Trash2, Eye, Clock, AlertCircle } from 'lucide-react';
+import { Plus, Edit, Trash2, Eye, Clock, AlertCircle, Package } from '../../../components/ui/DsIcons';
 
 export const MyOffersPage: React.FC = () => {
   const [offers, setOffers] = useState<Offer[]>([]);
@@ -110,11 +110,17 @@ export const MyOffersPage: React.FC = () => {
                   <tr key={offer.id} className="hover:bg-gray-50/60 transition">
                     <td className="py-4 px-6 font-bold text-gray-900 flex items-center gap-3">
                       <div className="w-12 h-12 rounded-xl bg-gray-100 overflow-hidden flex-shrink-0 border border-gray-100">
-                        <img
-                          src={offer.photos?.[0]?.url || 'https://images.unsplash.com/photo-1555507036-ab1f4038808a?auto=format&fit=crop&w=400&q=80'}
-                          alt=""
-                          className="w-full h-full object-cover"
-                        />
+                        {offer.photos?.[0]?.url ? (
+                          <img
+                            src={offer.photos[0].url}
+                            alt={offer.name}
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          <div className="flex h-full w-full items-center justify-center text-[8px] text-gray-400">
+                            Aucune photo
+                          </div>
+                        )}
                       </div>
                       <div>
                         <div className="font-bold text-gray-900">{offer.name}</div>
@@ -194,7 +200,7 @@ export const MyOffersPage: React.FC = () => {
         </div>
       ) : (
         <div className="bg-white rounded-3xl border border-dashed border-gray-200 p-12 text-center space-y-3">
-          <span className="text-4xl">📦</span>
+          <Package size={40} className="mx-auto text-[#17664E]" />
           <h3 className="text-sm font-bold text-gray-900">Aucune offre trouvée dans cette catégorie</h3>
           <p className="text-xs text-gray-500 max-w-sm mx-auto">
             Créez une annonce pour mettre vos invendus à disposition des clients dès aujourd'hui.

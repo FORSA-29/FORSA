@@ -1,4 +1,4 @@
-import { LayoutGrid, CalendarCheck, Plus, Star, User, QrCode, ListChecks } from 'lucide-react';
+import { LayoutGrid, CalendarCheck, Plus, Star, User, QrCode, ListChecks } from '../components/ui/DsIcons';
 import figmaHomeIcon from '../assets/figma/9e225c0b-6f87-4cb1-876e-9ea6af6f371e.svg';
 import figmaTicketIcon from '../assets/figma/f0618755-608f-4874-a5c7-e017f510e768.svg';
 import figmaNotifIcon from '../assets/figma/a7a4461d-7dcd-4c2f-9cac-c0d6f9f7b534.svg';

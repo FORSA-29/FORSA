@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { User, X, Check, Loader2 } from 'lucide-react';
+import { User, X, Check, Loader2 } from '../../components/ui/DsIcons';
 import { updateUserProfile } from '../auth/services/authService';
 
 interface EditProfileModalProps {
@@ -111,7 +111,7 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
               required
               value={formData.address}
               onChange={(e) => setFormData({ ...formData, address: e.target.value })}
-              placeholder="Ex : Boumerdès, Algérie"
+              placeholder="Ex : votre quartier, votre wilaya"
               className="w-full h-11 px-3.5 rounded-xl border border-[#dbf0dd] focus:border-[#17664e] focus:ring-2 focus:ring-[#17664e]/20 outline-none text-sm text-[#0b2c25]"
             />
           </div>

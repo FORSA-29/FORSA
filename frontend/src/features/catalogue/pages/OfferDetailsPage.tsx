@@ -14,12 +14,12 @@ import {
   Star,
   Store,
   ShoppingBag,
-  Flag,
   Minus,
   Plus,
   ShoppingCart,
   Check,
-} from 'lucide-react';
+  Package,
+} from '../../../components/ui/DsIcons';
 
 import { CatalogueApi } from '../services/api';
 import { Offer } from '../types';
@@ -53,21 +53,6 @@ const formatPickupTime = (dateString?: string) => {
     minute: '2-digit',
   });
 };
-
-const reviews = [
-  {
-    initials: 'SM',
-    name: 'Sarah M.',
-    rating: 5,
-    comment: 'Très frais, retrait rapide et commerçant adorable.',
-  },
-  {
-    initials: 'KB',
-    name: 'Karim B.',
-    rating: 4,
-    comment: 'Bon rapport qualité/prix, je recommande.',
-  },
-];
 
 export interface OfferTrustPanelProps {
   offerId: string;
@@ -180,16 +165,8 @@ export const OfferDetailsPage: React.FC<OfferDetailsPageProps> = ({
       ),
   );
 
-  const photos =
-    offer?.photos && offer.photos.length > 0
-      ? offer.photos
-      : [
-          {
-            id: 'default',
-            url: 'https://images.unsplash.com/photo-1555507036-ab1f4038808a?auto=format&fit=crop&w=1200&q=85',
-            sortOrder: 0,
-          },
-        ];
+  // Photos réelles MS2 uniquement ; aucune photo stock de substitution.
+  const photos = offer?.photos ?? [];
 
   const savings = offer
     ? offer.originalPrice - offer.discountedPrice
@@ -255,11 +232,18 @@ export const OfferDetailsPage: React.FC<OfferDetailsPageProps> = ({
             <div className="h-full w-full animate-pulse bg-[#EBEEE1]" />
           ) : (
             <>
-              <img
-                src={photos[0]?.url}
-                alt={offer?.name || 'Photo du produit'}
-                className="absolute inset-0 h-full w-full object-cover"
-              />
+              {photos[0]?.url ? (
+                <img
+                  src={photos[0].url}
+                  alt={offer?.name || 'Photo du produit'}
+                  className="absolute inset-0 h-full w-full object-cover"
+                />
+              ) : (
+                <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-[#78847F]">
+                  <Package size={40} />
+                  <span className="text-[12px]">Aucune photo fournie par la boutique</span>
+                </div>
+              )}
 
               {offer && (
                 <div
@@ -277,9 +261,11 @@ export const OfferDetailsPage: React.FC<OfferDetailsPageProps> = ({
                 </div>
               )}
 
-              <div className="absolute bottom-[20px] left-1/2 -translate-x-1/2 rounded-full bg-[#FFFAF0] px-3 py-[5px] text-[12px] font-medium text-[#0B2C25]">
-                1 / {photos.length}
-              </div>
+              {photos.length > 0 && (
+                <div className="absolute bottom-[20px] left-1/2 -translate-x-1/2 rounded-full bg-[#FFFAF0] px-3 py-[5px] text-[12px] font-medium text-[#0B2C25]">
+                  1 / {photos.length}
+                </div>
+              )}
             </>
           )}
         </section>
@@ -290,11 +276,18 @@ export const OfferDetailsPage: React.FC<OfferDetailsPageProps> = ({
           <div className="relative h-[220px] shrink-0 overflow-hidden bg-[#EBEEE1] sm:hidden">
             {!loading && (
               <>
-                <img
-                  src={photos[0]?.url}
-                  alt={offer?.name || 'Photo du produit'}
-                  className="h-full w-full object-cover"
-                />
+                {photos[0]?.url ? (
+                  <img
+                    src={photos[0].url}
+                    alt={offer?.name || 'Photo du produit'}
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <div className="flex h-full w-full flex-col items-center justify-center gap-2 text-[#78847F]">
+                    <Package size={36} />
+                    <span className="text-[12px]">Aucune photo fournie par la boutique</span>
+                  </div>
+                )}
 
                 {offer && (
                   <div
@@ -312,9 +305,11 @@ export const OfferDetailsPage: React.FC<OfferDetailsPageProps> = ({
                   </div>
                 )}
 
-                <div className="absolute bottom-4 left-1/2 -translate-x-1/2 rounded-full bg-[#FFFAF0] px-3 py-[5px] text-[12px] text-[#0B2C25]">
-                  1 / {photos.length}
-                </div>
+                {photos.length > 0 && (
+                  <div className="absolute bottom-4 left-1/2 -translate-x-1/2 rounded-full bg-[#FFFAF0] px-3 py-[5px] text-[12px] text-[#0B2C25]">
+                    1 / {photos.length}
+                  </div>
+                )}
               </>
             )}
           </div>
@@ -668,68 +663,36 @@ export const OfferDetailsPage: React.FC<OfferDetailsPageProps> = ({
 
                       <div className="h-px flex-1 bg-[rgba(11,44,37,0.15)]" />
 
-                      <div className="flex shrink-0 items-center gap-[2px]">
-                        {Array.from({ length: 5 }).map((_, index) => (
-                          <Star
-                            key={index}
-                            size={13}
-                            fill="#EDBD4D"
-                            stroke="#EDBD4D"
-                          />
-                        ))}
-                      </div>
-
+                      {/* Note réelle de la boutique (MS2) uniquement :
+                          aucune étoile ni avis fictifs. Les avis vérifiés
+                          arriveront via le panneau MS4 (OfferTrustPanel). */}
                       {typeof shopRating === 'number' && (
-                        <span className="shrink-0 text-[12px] text-[rgba(11,44,37,0.71)]">
-                          {shopRating.toFixed(1)}
-                        </span>
+                        <>
+                          <div className="flex shrink-0 items-center gap-[2px]">
+                            {Array.from({ length: 5 }).map((_, index) => {
+                              const filled = Math.round(shopRating) > index;
+                              return (
+                                <Star
+                                  key={index}
+                                  size={13}
+                                  fill={filled ? '#EDBD4D' : 'none'}
+                                  stroke="#EDBD4D"
+                                />
+                              );
+                            })}
+                          </div>
+                          <span className="shrink-0 text-[12px] text-[rgba(11,44,37,0.71)]">
+                            {shopRating.toFixed(1)}
+                          </span>
+                        </>
                       )}
                     </div>
 
-                    {reviews.map((review) => (
-                      <div
-                        key={review.initials}
-                        className="flex items-start gap-3 rounded-[14px] border border-[rgba(11,44,37,0.10)] bg-white p-[14px]"
-                      >
-                        <div className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full bg-[#DBF0DD] text-[11px] font-semibold text-[#17664E]">
-                          {review.initials}
-                        </div>
-
-                        <div className="flex min-w-0 flex-col gap-[3px]">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <p className="text-[13px] font-semibold text-[#0B2C25]">
-                              {review.name}
-                            </p>
-
-                            <div className="flex items-center gap-[2px]">
-                              {Array.from({ length: 5 }).map((_, index) => (
-                                <Star
-                                  key={index}
-                                  size={11}
-                                  fill={
-                                    index < review.rating ? '#EDBD4D' : 'none'
-                                  }
-                                  stroke="#EDBD4D"
-                                />
-                              ))}
-                            </div>
-                          </div>
-
-                          <p className="text-[12px] leading-normal text-[rgba(11,44,37,0.71)]">
-                            {review.comment}
-                          </p>
-                        </div>
-                      </div>
-                    ))}
-
-                    {/* REPORT OFFER */}
-                    <button
-                      type="button"
-                      className="flex w-fit items-center gap-[6px] pb-1 text-[12px] text-[rgba(11,44,37,0.71)] underline"
-                    >
-                      <Flag size={15} />
-                      Signaler cette offre
-                    </button>
+                    <p className="rounded-[14px] border border-[rgba(11,44,37,0.10)] bg-white p-[14px] text-[12px] leading-relaxed text-[rgba(11,44,37,0.71)]">
+                      Aucun avis client publié pour le moment. Les avis des
+                      clients ayant retiré cette offre apparaîtront ici dès
+                      qu’ils seront disponibles.
+                    </p>
                   </>
                 )}
 

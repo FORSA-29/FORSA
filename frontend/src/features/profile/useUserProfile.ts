@@ -38,17 +38,19 @@ export function getSharedUser(): SharedProfile {
     const name = u?.fullName || u?.name || (u?.phone ? u.phone : 'Mon Compte');
     const email = u?.email || '';
     const phone = u?.phone || u?.phoneE164 || '';
+    // Localisation réelle uniquement (préférence MS1 ou choix stocké) ;
+    // aucune ville par défaut codée en dur : chaîne vide si non définie.
     const preferredLocation =
       u?.preferences?.preferredLocation ||
       u?.preferredLocation ||
       (() => {
         try {
           const loc = localStorage.getItem('forsa_user_location');
-          if (loc) return JSON.parse(loc).label;
+          if (loc) return JSON.parse(loc).label || '';
         } catch {}
-        return 'Draria, Alger';
+        return '';
       })() ||
-      'Draria, Alger';
+      '';
 
     const parts = name.trim().split(/\s+/).filter(Boolean);
     const initials =
@@ -73,7 +75,7 @@ export function getSharedUser(): SharedProfile {
       userAvatar: null,
       initials: 'MC',
       phone: '',
-      preferredLocation: 'Draria, Alger',
+      preferredLocation: '',
     };
   }
 }

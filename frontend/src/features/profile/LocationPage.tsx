@@ -13,6 +13,7 @@ import 'leaflet/dist/leaflet.css';
 import { useLocation, UserLocation } from '../../context/LocationContext';
 import { updateUserProfile } from '../auth/services/authService';
 import { useUserProfile, updateSharedUser } from './useUserProfile';
+import { getCurrentPositionRobust, geoErrorMessage } from '../../utils/geolocation';
 
 // ==========================================
 // ASSETS FIGMA OFFICIELS (Figma 6Slu8bHRqAS15EwIYASlLv)
@@ -26,13 +27,6 @@ import figmaRayon from '../../assets/figma/23a69f27-79e3-4500-abc6-e2f458600e3d.
 import figmaMaPosition from '../../assets/figma/2886e062-bec0-4677-aad9-bbb528bd883c.svg';
 import figmaSearch from '../../assets/figma/de9ac998-8508-4334-83dc-3331579bbc6b.svg';
 import figmaFloatingLocate from '../../assets/figma/57678dbb-51b0-41a5-90e2-b7fb4bcdcfde.svg';
-
-// Partner shop marker photos (Figma 1:17604 - 1:17614)
-import figmaPhotoProduit0 from '../../assets/figma/18d124f8-a3cf-4b4e-a95d-c964e5ef704d.png';
-import figmaPhotoProduit1 from '../../assets/figma/e87362f7-bb77-4c50-a0fa-18f78b1ad1cd.png';
-import figmaPhotoProduit2 from '../../assets/figma/d36ce700-d1e4-4874-8aa8-4996994c4e85.png';
-import figmaPhotoProduit3 from '../../assets/figma/3e94b4e0-da8e-4b31-8114-ad0db444152a.png';
-import figmaPhotoProduit4 from '../../assets/figma/c23161b5-3257-408f-b8c4-45a029c9f8ea.png';
 
 // Panneau (Figma 1:17625)
 import figmaSavedLocPastille from '../../assets/figma/99638bd6-f8e7-4d2f-9614-99aa4edebeac.svg';
@@ -177,8 +171,8 @@ const ALGERIA_COMMUNES: CommuneInfo[] = [
 
 function getNearestCommuneOrWilaya(lat: number, lng: number): { address: string; city: string } {
   let bestDist = Infinity;
-  let bestName = 'Draria';
-  let bestWilaya = 'Alger';
+  let bestName = '';
+  let bestWilaya = '';
 
   for (const c of ALGERIA_COMMUNES) {
     const d = Math.hypot(c.lat - lat, c.lng - lng);
@@ -221,7 +215,8 @@ async function reverseGeocodeCoords(lat: number, lng: number): Promise<{ address
       const data = await res.json();
       const a = data.address || {};
       const suburb = a.suburb || a.neighbourhood || a.quarter || a.city_district || a.town || a.village;
-      const city = a.city || a.county || a.state || 'Alger';
+      const city =
+        a.city || a.county || a.state || getNearestCommuneOrWilaya(lat, lng).city;
       if (suburb) {
         return { address: `${suburb}, ${city}`, city };
       }
@@ -234,25 +229,6 @@ async function reverseGeocodeCoords(lat: number, lng: number): Promise<{ address
   }
   return getNearestCommuneOrWilaya(lat, lng);
 }
-
-// Commerces partenaires de démonstration (repères Figma 1:17603 - 1:17614)
-interface PartnerShop {
-  id: string;
-  name: string;
-  photo: string;
-  lat: number;
-  lng: number;
-  isActive?: boolean;
-}
-
-const DEFAULT_SHOPS: PartnerShop[] = [
-  { id: '1', name: 'Pâtisserie Nour', photo: figmaPhotoProduit0, lat: 36.7210, lng: 3.1750 },
-  { id: '2', name: 'La Boulangerie', photo: figmaPhotoProduit1, lat: 36.7150, lng: 3.1890, isActive: true },
-  { id: '3', name: 'Laiterie Atlas', photo: figmaPhotoProduit2, lat: 36.7080, lng: 3.1950 },
-  { id: '4', name: 'Épicerie El Baraka', photo: figmaPhotoProduit3, lat: 36.7020, lng: 3.1720 },
-  { id: '5', name: 'Boulangerie du Parc', photo: figmaPhotoProduit4, lat: 36.7000, lng: 3.1860 },
-  { id: '6', name: 'Pâtisserie Rose', photo: figmaPhotoProduit0, lat: 36.6950, lng: 3.1790 },
-];
 
 // Helper to recenter map
 function ChangeView({ center }: { center: [number, number] }) {
@@ -280,46 +256,14 @@ const userPinIcon = L.icon({
   iconAnchor: [12, 12],
 });
 
-// Create custom leaflet shop marker
-function createShopIcon(shop: PartnerShop) {
-  if (shop.isActive) {
-    return L.divIcon({
-      className: 'custom-shop-pin-active',
-      html: `
-        <div style="position: relative; width: 76px; height: 76px;">
-          <div style="position: absolute; top: -32px; left: 50%; transform: translateX(-50%); background: #0b2c25; color: white; font-family: 'Poppins', sans-serif; font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 10px; white-space: nowrap; box-shadow: 0 2px 6px rgba(0,0,0,0.2);">
-            ${shop.name}
-          </div>
-          <div style="width: 76px; height: 76px; border-radius: 38px; background: white; border: 4px solid #17664e; box-shadow: 0 3px 6px rgba(0,0,0,0.22); overflow: hidden; display: flex; align-items: center; justify-content: center;">
-            <img src="${shop.photo}" alt="${shop.name}" style="width: 62px; height: 62px; border-radius: 31px; object-fit: cover;" />
-          </div>
-        </div>
-      `,
-      iconSize: [76, 76],
-      iconAnchor: [38, 38],
-    });
-  }
-
-  return L.divIcon({
-    className: 'custom-shop-pin',
-    html: `
-      <div style="width: 60px; height: 60px; border-radius: 30px; background: white; box-shadow: 0 3px 5px rgba(0,0,0,0.2); overflow: hidden; display: flex; align-items: center; justify-content: center;">
-        <img src="${shop.photo}" alt="${shop.name}" style="width: 50px; height: 50px; border-radius: 25px; object-fit: cover;" />
-      </div>
-    `,
-    iconSize: [60, 60],
-    iconAnchor: [30, 30],
-  });
-}
-
 export const LocationPage: React.FC = () => {
   const navigate = useNavigate();
   const { location, setLocation, openModal } = useLocation();
 
   // State coordinates & address (localisation réelle du contexte par défaut)
   const [coordinates, setCoordinates] = useState<[number, number]>([36.7118, 3.1818]);
-  const [address, setAddress] = useState(location.label || 'Bab Ezzouar, Alger');
-  const [cityName, setCityName] = useState('Alger');
+  const [address, setAddress] = useState(location.label || '');
+  const [cityName, setCityName] = useState('');
   const [radiusKm, setRadiusKm] = useState<number>(10);
 
   // Authenticated user identity (synchronisé avec Mon Profil)
@@ -331,6 +275,12 @@ export const LocationPage: React.FC = () => {
   // Modals state (exact Figma nodes)
   const [showConsentModal, setShowConsentModal] = useState(false);       // 1:17692 / 1:18086
   const [showDeniedModal, setShowDeniedModal] = useState(false);         // 1:18096 / 1:18490
+  // Message d'échec de géolocalisation adapté à la cause réelle
+  // (refus navigateur / timeout / contexte non sécurisé) — voir utils/geolocation.
+  const [geoDeniedMessage, setGeoDeniedMessage] = useState(
+    'Aucune position n’a été collectée. Saisissez une adresse, ou autorisez la localisation dans les réglages de votre navigateur.'
+  );
+  const [locatingNow, setLocatingNow] = useState(false);
   const [showAddressModal, setShowAddressModal] = useState(false);       // 1:18507 / 1:18901
   const [showWilayaModal, setShowWilayaModal] = useState(false);         // 58 Wilayas Selector
   const [showMapUnavailableModal, setShowMapUnavailableModal] = useState(false); // 1:18936 / 1:19330
@@ -356,7 +306,11 @@ export const LocationPage: React.FC = () => {
       if (stored) {
         const u = JSON.parse(stored);
         const prefLoc = u.preferences?.preferredLocation || u.preferredLocation;
-        if (prefLoc) setAddress(prefLoc);
+        if (prefLoc) {
+          setAddress(prefLoc);
+          const cityPart = prefLoc.split(',').pop()?.trim();
+          if (cityPart) setCityName(cityPart);
+        }
         if (u.preferences?.searchRadiusKm) setRadiusKm(u.preferences.searchRadiusKm);
         if (u.city) setCityName(u.city);
       }
@@ -370,6 +324,8 @@ export const LocationPage: React.FC = () => {
       }
       if (location.label) {
         setAddress(location.label);
+        const cityPart = location.label.split(',').pop()?.trim();
+        if (cityPart) setCityName(cityPart);
       }
       if (location.radiusKm) {
         setRadiusKm(location.radiusKm);
@@ -440,31 +396,32 @@ export const LocationPage: React.FC = () => {
   };
 
   // Trigger browser geolocation with reverse geocoding
-  const handleExecuteGeolocation = () => {
+  // Accès robuste : l'ancien appel (haute précision + timeout 4 s) expirait
+  // presque toujours sur PC sans GPS. Voir utils/geolocation.ts.
+  const handleExecuteGeolocation = async () => {
     setShowConsentModal(false);
-    if (!navigator.geolocation) {
-      // Fallback gracieux à Draria, Alger
-      const draria = ALGERIA_COMMUNES[0];
-      setCityName('Alger');
-      syncLocationEverywhere('Draria, Daïra Draria', radiusKm, [draria.lat, draria.lng]);
-      return;
+    setShowDeniedModal(false);
+    setLocatingNow(true);
+    try {
+      const pos = await getCurrentPositionRobust();
+      const lat = pos.coords.latitude;
+      const lng = pos.coords.longitude;
+      const resolved = await reverseGeocodeCoords(lat, lng);
+      setCityName(resolved.city);
+      syncLocationEverywhere(resolved.address, radiusKm, [lat, lng]);
+    } catch (err) {
+      // Aucune adresse fictive n'est enregistrée : message adapté à la cause
+      // réelle (refus / timeout / indisponible / contexte non sécurisé).
+      const kind = (err as { kind?: string })?.kind;
+      setGeoDeniedMessage(
+        kind === 'denied' || kind === 'timeout' || kind === 'unavailable' || kind === 'unsupported'
+          ? geoErrorMessage(kind)
+          : 'Aucune position n’a été collectée. Saisissez une adresse, ou autorisez la localisation dans les réglages de votre navigateur.'
+      );
+      setShowDeniedModal(true);
+    } finally {
+      setLocatingNow(false);
     }
-    navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        const lat = pos.coords.latitude;
-        const lng = pos.coords.longitude;
-        const resolved = await reverseGeocodeCoords(lat, lng);
-        setCityName(resolved.city);
-        syncLocationEverywhere(resolved.address, radiusKm, [lat, lng]);
-      },
-      () => {
-        // En cas de refus permission ou timeout localhost, basculer directement sur Draria
-        const draria = ALGERIA_COMMUNES[0];
-        setCityName('Alger');
-        syncLocationEverywhere('Draria, Daïra Draria', radiusKm, [draria.lat, draria.lng]);
-      },
-      { timeout: 4000, enableHighAccuracy: true }
-    );
   };
 
   // Submit address search in modal (Figma 1:18507)
@@ -625,7 +582,7 @@ export const LocationPage: React.FC = () => {
             >
               <img src={figmaHeaderLocation} alt="" className="size-[18px]" data-node-id="1:17308" />
               <span className="text-[12px] font-normal text-[#0b2c25] whitespace-nowrap" data-node-id="1:17309">
-                {address}
+                {address || 'Ma localisation à définir'}
               </span>
             </button>
 
@@ -725,20 +682,9 @@ export const LocationPage: React.FC = () => {
                   {/* Repère Position Actuelle (Figma imgMaPosition 1:17618) */}
                   <Marker position={coordinates} icon={userPinIcon} />
 
-                  {/* Repères Commerces Partenaires (Figma 1:17603 - 1:17614) */}
-                  {DEFAULT_SHOPS.map((shop) => (
-                    <Marker
-                      key={shop.id}
-                      position={[shop.lat, shop.lng]}
-                      icon={createShopIcon(shop)}
-                      eventHandlers={{
-                        click: () => {
-                          setCoordinates([shop.lat, shop.lng]);
-                          setAddress(`${shop.name}, Alger`);
-                        }
-                      }}
-                    />
-                  ))}
+                  {/* Aucun repère commerce fictif : seuls la zone de recherche
+                      et la position de l'utilisateur (réelle) sont affichés.
+                      Les vrais commerces sont sur la page Carte (MS2). */}
                 </MapContainer>
               ) : (
                 /* Fallback Plan du quartier si indisponible (Figma 1:17317 - 1:17318) */
@@ -746,7 +692,7 @@ export const LocationPage: React.FC = () => {
                   <img src={figmaFondDeCarte} alt="Plan du quartier" className="size-full object-cover" />
                   <div className="absolute top-[92px] left-[197px] text-[12px] font-medium text-[#6c7a6e]/85">Jardin public</div>
                   <div className="absolute top-[275px] left-[425px] text-[12px] font-medium text-[#6c7a6e]/85">Square des Oliviers</div>
-                  <div className="absolute top-[488px] left-[282px] text-[12px] font-medium text-[#6c7a6e]/85">Bab Ezzouar</div>
+                  <div className="absolute top-[488px] left-[282px] text-[12px] font-medium text-[#6c7a6e]/85">{address || 'Ma position'}</div>
                   <div className="absolute top-[618px] left-[83px] text-[12px] font-medium text-[#6c7a6e]/85">Parc central</div>
                 </div>
               )}
@@ -809,7 +755,7 @@ export const LocationPage: React.FC = () => {
                 </div>
                 <div className="flex-1 flex flex-col gap-[2px] min-w-0" data-node-id="1:17634">
                   <p className="text-[15px] font-semibold text-[#0b2c25] truncate" data-node-id="1:17635">
-                    {address}
+                    {address || 'Ma localisation à définir'}
                   </p>
                   <p className="text-[12px] font-normal text-[#0b2c25]/80" data-node-id="1:17636">
                     Localisation préférée actuelle
@@ -1110,7 +1056,7 @@ export const LocationPage: React.FC = () => {
 
               {/* Description (1:18498) */}
               <p className="text-[14px] font-medium text-[#0b2c25] leading-relaxed" data-node-id="1:18498">
-                Aucune position n’a été collectée. Saisissez une adresse, ou autorisez la localisation dans les réglages de votre navigateur.
+                {geoDeniedMessage}
               </p>
 
               {/* Actions (1:18499) */}
@@ -1138,7 +1084,7 @@ export const LocationPage: React.FC = () => {
                 >
                   <img src={figmaDeniedRefresh} alt="" className="size-[18px]" data-node-id="1:18504" />
                   <span className="text-[14px] font-semibold" data-node-id="1:18505">
-                    Réessayer
+                    {locatingNow ? 'Localisation en cours…' : 'Réessayer'}
                   </span>
                 </button>
               </div>
@@ -1207,7 +1153,7 @@ export const LocationPage: React.FC = () => {
                     setModalAddressInput(e.target.value);
                     if (modalAddressError) setModalAddressError(false);
                   }}
-                  placeholder="Ex: Draria, Alger, Bab Ezzouar..."
+                  placeholder="Ex : votre quartier, votre wilaya..."
                   className="flex-1 bg-transparent border-none outline-hidden text-[14px] font-medium text-[#0b2c25] placeholder:text-[#0b2c25]/50"
                   data-node-id="1:18914"
                 />

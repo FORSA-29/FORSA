@@ -123,7 +123,7 @@ export const SettingsPage: React.FC = () => {
             >
               <img src={figmaHeaderLocation} alt="" className="size-[18px] shrink-0" />
               <span className="font-normal text-[12px] text-[#0b2c25] leading-[1.5] max-w-[150px] truncate">
-                {preferredLocation}
+                {preferredLocation || 'Ma localisation à définir'}
               </span>
             </div>
 

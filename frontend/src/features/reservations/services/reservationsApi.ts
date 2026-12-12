@@ -154,7 +154,7 @@ export const MOCK_RESERVATIONS: Reservation[] = [
     offerId: 'offer-1',
     offerTitle: 'Pain complet',
     shopName: 'La Boulangerie',
-    shopDistance: 'Bab Ezzouar',
+    shopDistance: '',
     quantity: 2,
     totalPrice: '360.00',
     status: 'ACCEPTED',
@@ -178,7 +178,7 @@ export const MOCK_RESERVATIONS: Reservation[] = [
     offerId: 'offer-2',
     offerTitle: 'Part de gâteau au chocolat',
     shopName: 'Pâtisserie Nour',
-    shopDistance: '350 m',
+    shopDistance: '',
     quantity: 1,
     totalPrice: '180.00',
     status: 'ACCEPTED',
@@ -202,7 +202,7 @@ export const MOCK_RESERVATIONS: Reservation[] = [
     offerId: 'offer-3',
     offerTitle: 'Le panier laitier',
     shopName: 'Laiterie Atlas',
-    shopDistance: '650 m',
+    shopDistance: '',
     quantity: 1,
     totalPrice: '100.00',
     status: 'PICKED_UP',
@@ -226,7 +226,7 @@ export const MOCK_RESERVATIONS: Reservation[] = [
     offerId: 'offer-4',
     offerTitle: 'Farine',
     shopName: 'Épicerie El Baraka',
-    shopDistance: '500 m',
+    shopDistance: '',
     quantity: 1,
     totalPrice: '60.00',
     status: 'CANCELLED',
@@ -253,7 +253,7 @@ export const MOCK_EXPIRED_RESERVATIONS: Reservation[] = [
     offerId: 'offer-1',
     offerTitle: 'Pain complet',
     shopName: 'La Boulangerie',
-    shopDistance: 'Bab Ezzouar',
+    shopDistance: '',
     quantity: 2,
     totalPrice: '360.00',
     status: 'EXPIRED',
@@ -285,8 +285,9 @@ export const ReservationsApi = {
    * the UI can display the Figma error state.
    */
   async getMyReservationsDetailed(): Promise<ReservationsApiResponse> {
-    // Check URL parameters for explicit demo preview
-    if (typeof window !== 'undefined') {
+    // Prévisualisations démo explicites, uniquement en développement :
+    // en production/build normal, aucune donnée fictive n'est jamais servie.
+    if (import.meta.env.DEV && typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
       const demo = params.get('demo') || params.get('state');
       if (demo === 'empty') {
@@ -349,7 +350,9 @@ export const ReservationsApi = {
 
     await assertMs3Ok(res);
 
-    return extractArray(await res.json());
+    // Données réelles enrichies depuis MS2 (titre d'offre, boutique, photo) :
+    // jamais de repli sur un identifiant ou une valeur codée en dur.
+    return enrichReservations(extractArray(await res.json()));
   },
 
   /** POST /api/reservations/:id/accept */
@@ -377,7 +380,7 @@ export const ReservationsApi = {
 
     await assertMs3Ok(res);
 
-    return extractArray(await res.json());
+    return enrichReservations(extractArray(await res.json()));
   },
 
   /** POST /api/reservations/pickup — confirm pickup by QR/pickup code */
@@ -515,6 +518,7 @@ export const ReservationsApi = {
       // Demo-only fallback. In normal mode a network failure must surface as an
       // error, never as a fake successful reservation.
       const demo =
+        import.meta.env.DEV &&
         typeof window !== 'undefined' &&
         new URLSearchParams(window.location.search).get('demo') === 'mock';
 
@@ -531,18 +535,19 @@ export const ReservationsApi = {
         customerEmail: 'client@forsa.dz',
         shopId: params.shopId,
         offerId: params.offerId,
-        offerTitle: params.offerTitle || 'Panier Surprise Viennoiseries & Pains',
-        shopName: params.shopName || 'Le Moulin Doré',
+        offerTitle: params.offerTitle || 'Offre réservée (démo)',
+        shopName: params.shopName || 'Boutique (démo)',
         shopAddress: params.shopAddress,
-        shopDistance: params.shopDistance || 'Bab Ezzouar · 350 m',
+        shopDistance: params.shopDistance || params.shopAddress || '',
         photoUrl: params.photoUrl,
         quantity: params.quantity,
-        totalPrice: `${((params.unitPrice || 450) * params.quantity).toFixed(2)}`,
+        totalPrice: `${((params.unitPrice || 0) * params.quantity).toFixed(2)}`,
         status: 'PENDING',
         pickupCode: `FRS-${Math.random().toString(36).substring(2, 6).toUpperCase()}`,
         qrCodeData: null,
-        pickupStart: params.pickupStart || new Date(new Date().setHours(18, 0, 0, 0)).toISOString(),
-        pickupEnd: params.pickupEnd || new Date(new Date().setHours(19, 30, 0, 0)).toISOString(),
+        pickupStart: params.pickupStart || new Date().toISOString(),
+        pickupEnd:
+          params.pickupEnd || new Date(Date.now() + 2 * 3600 * 1000).toISOString(),
         acceptedAt: null,
         refusedAt: null,
         cancelledAt: null,

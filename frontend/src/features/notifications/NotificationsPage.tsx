@@ -5,7 +5,7 @@
 // dès son branchement, sans changer de route.
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Bell } from 'lucide-react';
+import { Bell } from '../../components/ui/DsIcons';
 
 export const NotificationsPage: React.FC = () => {
   const { pathname } = useLocation();

@@ -21,26 +21,15 @@ export const ExpiredBanner: React.FC<ExpiredBannerProps> = ({
   reservation,
   onExploreOffers,
 }) => {
-  const productName =
-    reservation?.offerTitle ||
-    (reservation?.id === 'res-1'
-      ? 'Pain complet'
-      : reservation?.id === 'res-2'
-        ? 'Part de gâteau au chocolat'
-        : reservation?.id === 'res-3'
-          ? 'Le panier laitier'
-          : reservation?.id === 'res-4'
-            ? 'Farine'
-            : 'Pain complet');
+  const productName = reservation?.offerTitle || 'votre réservation';
 
   const formattedHour = (() => {
-    if (!reservation?.pickupEnd) return '20:00';
-    try {
-      const d = new Date(reservation.pickupEnd);
-      return d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
-    } catch {
-      return '20:00';
-    }
+    const raw = reservation?.expiredAt || reservation?.pickupEnd;
+    if (!raw) return '';
+    const d = new Date(raw);
+    return Number.isNaN(d.getTime())
+      ? ''
+      : d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
   })();
 
   const handleExplore = () => {
@@ -71,7 +60,8 @@ export const ExpiredBanner: React.FC<ExpiredBannerProps> = ({
             Réservation expirée
           </span>
           <p className="font-poppins font-normal text-[13px] text-[rgba(11,44,37,0.75)] leading-normal">
-            Vous n’avez pas retiré « {productName} » avant {formattedHour}. Le stock a été remis en vente,
+            Vous n’avez pas retiré « {productName} »
+            {formattedHour ? ` avant ${formattedHour}` : ''}. Le stock a été remis en vente,
             aucun montant n’est dû.
           </p>
         </div>

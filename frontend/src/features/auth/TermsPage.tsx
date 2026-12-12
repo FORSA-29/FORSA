@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
-import { ArrowLeft, ShieldCheck, FileText, Lock } from 'lucide-react';
+import { ArrowLeft, ShieldCheck, FileText, Lock } from '../../components/ui/DsIcons';
 
 export const TermsPage: React.FC = () => {
   const navigate = useNavigate();

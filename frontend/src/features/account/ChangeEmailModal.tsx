@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Mail, CheckCircle2, X, Send, Loader2 } from 'lucide-react';
+import { Mail, CheckCircle2, X, Send, Loader2 } from '../../components/ui/DsIcons';
 import {
   authFetch,
   verifyEmailCode,

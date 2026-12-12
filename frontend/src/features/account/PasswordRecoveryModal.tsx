@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Lock, Mail, CheckCircle2, X, Send, Loader2, KeyRound } from 'lucide-react';
+import { Lock, Mail, CheckCircle2, X, Send, Loader2, KeyRound } from '../../components/ui/DsIcons';
 import { startEmailRecovery, verifyEmailRecovery } from '../auth/services/authService';
 
 interface PasswordRecoveryModalProps {

@@ -1,7 +1,7 @@
 // frontend/src/features/catalogue/components/FilterSidebar.tsx
 import React from 'react';
 import { Category, OfferFilterParams } from '../types';
-import { SlidersHorizontal, RotateCcw, ChevronDown } from 'lucide-react';
+import { SlidersHorizontal, RotateCcw, ChevronDown } from '../../../components/ui/DsIcons';
 
 interface FilterSidebarProps {
   categories: Category[];
@@ -48,7 +48,7 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
             <option value="">Toutes les catégories</option>
             {categories.map((c) => (
               <option key={c.id} value={c.slug}>
-                {c.icon} {c.nameFr}
+                {c.nameFr}
               </option>
             ))}
           </select>

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { BackButton } from '../../components/ui';
 import { useNavigate } from 'react-router-dom';
-import { Eye, EyeOff } from 'lucide-react';
+import { Eye, EyeOff } from '../../components/ui/DsIcons';
 import { authFetch, getCurrentUser, getStoredUser } from '../auth/services/authService';
 import {
   figmaHeaderBell,

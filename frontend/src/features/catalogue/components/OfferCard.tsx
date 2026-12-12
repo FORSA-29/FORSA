@@ -2,8 +2,9 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { Offer } from '../types';
-import { Clock, MapPin, Star, Package } from 'lucide-react';
+import { Clock, MapPin, Star, Package } from '../../../components/ui/DsIcons';
 import { useLocation } from '../../../context/LocationContext';
+import { CategoryIcon } from './CategoryIcon';
 
 interface OfferCardProps {
   offer: Offer;
@@ -34,10 +35,9 @@ export const OfferCard: React.FC<OfferCardProps> = ({ offer }) => {
   const isToday = expiryDate.toDateString() === new Date().toDateString();
   const timeString = expiryDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
+  // Photo réelle MS2 uniquement ; aucune photo stock de substitution.
   const photoUrl =
-    offer.photos && offer.photos.length > 0
-      ? offer.photos[0].url
-      : 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=800&q=80';
+    offer.photos && offer.photos.length > 0 ? offer.photos[0].url : undefined;
 
   const stockRatio = (offer.quantityAvailable / (offer.quantityInitial || offer.quantityAvailable || 1)) * 100;
   const isLowStock = offer.quantityAvailable <= 3;
@@ -49,12 +49,19 @@ export const OfferCard: React.FC<OfferCardProps> = ({ offer }) => {
     >
       {/* Image container */}
       <div className="relative h-48 w-full bg-gray-100 overflow-hidden">
-        <img
-          src={photoUrl}
-          alt={offer.name}
-          className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
-          loading="lazy"
-        />
+        {photoUrl ? (
+          <img
+            src={photoUrl}
+            alt={offer.name}
+            className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
+            loading="lazy"
+          />
+        ) : (
+          <div className="flex h-full w-full flex-col items-center justify-center gap-1 text-gray-400">
+            <Package size={32} />
+            <span className="text-[10px]">Aucune photo</span>
+          </div>
+        )}
 
         {/* Gradient overlay */}
         <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-80" />
@@ -67,7 +74,7 @@ export const OfferCard: React.FC<OfferCardProps> = ({ offer }) => {
         {/* Category Badge */}
         {offer.category && (
           <div className="absolute top-3 right-3 bg-white/90 backdrop-blur-md text-gray-800 text-[11px] font-semibold px-2.5 py-1 rounded-full shadow-sm flex items-center gap-1">
-            <span>{offer.category.icon}</span>
+            <CategoryIcon icon={offer.category.icon} name={offer.category.nameFr} size={13} />
             <span>{offer.category.nameFr}</span>
           </div>
         )}
@@ -98,10 +105,12 @@ export const OfferCard: React.FC<OfferCardProps> = ({ offer }) => {
             <span className="font-medium text-gray-600 truncate max-w-[180px]">
               {offer.shop?.name || 'Commerce partenaire'}
             </span>
-            <div className="flex items-center gap-1 text-amber-500 font-semibold">
-              <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
-              <span>{offer.shop?.averageRating?.toFixed(1) || '4.8'}</span>
-            </div>
+            {typeof offer.shop?.averageRating === 'number' && (
+              <div className="flex items-center gap-1 text-amber-500 font-semibold">
+                <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
+                <span>{offer.shop.averageRating.toFixed(1)}</span>
+              </div>
+            )}
           </div>
 
           {/* Offer title */}

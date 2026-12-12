@@ -13,18 +13,15 @@ import {
   Star,
   Clock3,
   Pencil,
-} from 'lucide-react';
+  Package,
+} from '../../../components/ui/DsIcons';
 
 import { CatalogueApi } from '../services/api';
 import { MerchantDashboardData } from '../types';
 import { useMs1Profile, headerInitials } from '../../reservations/useMs1Profile';
 
-const ASSET =
-  'https://www.figma.com/api/mcp/asset/cc438a28-a653-4f3c-af2f-672fcc42c3cb';
-
-const assets = {
-  product: `${ASSET}/a9c3d.png`,
-};
+// Aucune photo produit fictive : miniature réelle MS2 uniquement,
+// sinon un emplacement neutre « Aucune photo ».
 
 type DashboardOffer = MerchantDashboardData['recentOffers'][number];
 
@@ -105,12 +102,19 @@ const OfferCard: React.FC<OfferCardProps> = ({ offer, onDelete }) => {
 
   return (
     <article className="flex h-[330px] min-w-0 w-full flex-col rounded-[16px] bg-white p-[12px] shadow-[0px_4px_7px_rgba(0,0,0,0.06)]">
-      <div className="relative h-[140px] w-full shrink-0 overflow-hidden rounded-[12px]">
-        <img
-          src={offer.thumbnailUrl || assets.product}
-          alt={offer.name}
-          className="absolute inset-0 h-full w-full object-cover"
-        />
+      <div className="relative h-[140px] w-full shrink-0 overflow-hidden rounded-[12px] bg-[#EBEEE1]">
+        {offer.thumbnailUrl ? (
+          <img
+            src={offer.thumbnailUrl}
+            alt={offer.name}
+            className="absolute inset-0 h-full w-full object-cover"
+          />
+        ) : (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 text-[#78847F]">
+            <Package size={28} />
+            <span className="font-poppins text-[10px]">Aucune photo</span>
+          </div>
+        )}
 
         <Link
           to={`/merchant/edit-offer/${offer.id}`}

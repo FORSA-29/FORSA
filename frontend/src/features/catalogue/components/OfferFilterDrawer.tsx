@@ -12,7 +12,7 @@ import {
   RotateCcw,
   Tag,
   X,
-} from 'lucide-react';
+} from '../../../components/ui/DsIcons';
 
 import { Category, OfferFilterParams } from '../types';
 

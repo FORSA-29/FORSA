@@ -1,7 +1,7 @@
 
 import React from 'react';
 import { Link, Outlet } from 'react-router-dom';
-import { Bell, MapPin, Store } from 'lucide-react';
+import { Bell, MapPin, Store } from '../ui/DsIcons';
 import { MerchantSidebar } from './MerchantSidebar';
 import { LocationModal } from './LocationModal';
 import { useUserProfile } from '../../features/profile/useUserProfile';

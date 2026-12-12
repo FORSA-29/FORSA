@@ -6,6 +6,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import { UserProfile } from './types';
 import { useLocation } from '../../context/LocationContext';
 import { useUserProfile, updateSharedUser } from './useUserProfile';
+import { getCurrentPositionRobust, GeoPositionError } from '../../utils/geolocation';
 import {
   ResponsiveDialog,
   Button,
@@ -138,7 +139,8 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
         if (parsed.label) return parsed.label;
       }
     } catch {}
-    return 'Bab Ezzouar, Alger';
+    // Aucune localisation codée en dur : chaîne vide si l'utilisateur n'en a pas défini.
+    return '';
   });
   const [phoneError, setPhoneError] = useState<string | null>(null);
   const [emailError, setEmailError] = useState<string | null>(null);
@@ -239,6 +241,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
   // Location Modal State (Zone de recherche)
   const [showLocationModal, setShowLocationModal] = useState(false);
   const [newLocationInput, setNewLocationInput] = useState('');
+  const [locationGeoError, setLocationGeoError] = useState('');
 
   // Resend Email State
   const [resendEmailSuccess, setResendEmailSuccess] = useState(false);
@@ -1016,7 +1019,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
             >
               <img src={figmaHeaderLocation} alt="" className="size-[18px] shrink-0" />
               <span className="text-[12px] font-normal text-[#0b2c25] leading-[1.5]">
-                {preferredLocation}
+                {preferredLocation || 'Ma localisation à définir'}
               </span>
             </div>
 
@@ -1267,7 +1270,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
                     >
                       <img src={figmaLocationPin} alt="" className="size-[16px] shrink-0" />
                       <span className="text-[14px] font-medium text-[#0b2c25]">
-                        {preferredLocation}
+                        {preferredLocation || 'Ma localisation à définir'}
                       </span>
                     </div>
 
@@ -1446,7 +1449,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
                       <div className="flex flex-col gap-[3px] min-w-0">
                         <p className="text-[11px] font-normal text-[#0b2c25]">Localisation préférée</p>
                         <p className="text-[14px] font-semibold text-[#0b2c25] truncate">
-                          {preferredLocation}
+                          {preferredLocation || 'Ma localisation à définir'}
                         </p>
                       </div>
                     </div>
@@ -1529,7 +1532,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
                       <div className="flex items-center gap-[6px]">
                         <img src={figmaLocationPin} alt="" className="size-[16px] shrink-0" />
                         <span className="text-[14px] font-semibold text-[#0b2c25]">
-                          {preferredLocation}
+                          {preferredLocation || 'Ma localisation à définir'}
                         </span>
                       </div>
                     </div>
@@ -1908,7 +1911,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
                       onChange={(event) =>
                         setPreferredLocation(event.target.value)
                       }
-                      placeholder="Ex : Bab Ezzouar, Alger"
+                      placeholder="Ex : votre quartier, votre wilaya"
                       aria-label="Localisation préférée"
                       className="flex-1 min-w-0 bg-transparent text-[14px] font-medium text-[#0b2c25] outline-none placeholder:text-[#8a9088]"
                     />
@@ -2345,7 +2348,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
                   type="text"
                   value={newLocationInput}
                   onChange={(e) => setNewLocationInput(e.target.value)}
-                  placeholder="Ex: Bab Ezzouar, Alger"
+                  placeholder="Ex : votre quartier, votre wilaya"
                   className="w-full h-12 px-4 rounded-[12px] border border-[#78847F] text-sm focus:outline-none focus:border-[#17664E]"
                 />
               </div>
@@ -2353,50 +2356,58 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
               <button
                 type="button"
                 onClick={async () => {
-                  if (navigator.geolocation) {
-                    navigator.geolocation.getCurrentPosition(
-                      async (pos) => {
-                        const lat = pos.coords.latitude;
-                        const lng = pos.coords.longitude;
-                        let label = '';
-                        try {
-                          const res = await fetch(
-                            `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lng}&localityLanguage=fr`
-                          );
-                          if (res.ok) {
-                            const data = await res.json();
-                            const loc = data.locality || data.city || data.principalSubdivision;
-                            const reg = data.principalSubdivision
-                              ? data.principalSubdivision.replace(/wilaya d['’e\s]*/i, '').trim()
-                              : data.city || '';
-                            if (loc && reg && loc.toLowerCase() !== reg.toLowerCase()) {
-                              label = `${loc}, ${reg}`;
-                            } else if (loc) {
-                              label = loc;
-                            }
-                          }
-                        } catch {}
-                        if (!label) {
-                          label = `Position (${lat.toFixed(3)}, ${lng.toFixed(3)})`;
+                  setLocationGeoError('');
+                  try {
+                    // Accès robuste (voir utils/geolocation) : timeout réaliste
+                    // + réessai haute précision, au lieu d'un échec silencieux.
+                    const pos = await getCurrentPositionRobust();
+                    const lat = pos.coords.latitude;
+                    const lng = pos.coords.longitude;
+                    let label = '';
+                    try {
+                      const res = await fetch(
+                        `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lng}&localityLanguage=fr`
+                      );
+                      if (res.ok) {
+                        const data = await res.json();
+                        const loc = data.locality || data.city || data.principalSubdivision;
+                        const reg = data.principalSubdivision
+                          ? data.principalSubdivision.replace(/wilaya d['’e\s]*/i, '').trim()
+                          : data.city || '';
+                        if (loc && reg && loc.toLowerCase() !== reg.toLowerCase()) {
+                          label = `${loc}, ${reg}`;
+                        } else if (loc) {
+                          label = loc;
                         }
-                        setLocation({ lat, lng, label });
-                        setPreferredLocation(label);
-                        localStorage.setItem('forsa_user_location', JSON.stringify({ lat, lng, label }));
-                        setShowLocationModal(false);
-                      },
-                      () => {
-                        setShowLocationModal(false);
-                      },
-                      { timeout: 7000, enableHighAccuracy: false, maximumAge: 60000 }
-                    );
-                  } else {
+                      }
+                    } catch {}
+                    if (!label) {
+                      label = `Position (${lat.toFixed(3)}, ${lng.toFixed(3)})`;
+                    }
+                    setLocation({ lat, lng, label });
+                    setPreferredLocation(label);
+                    localStorage.setItem('forsa_user_location', JSON.stringify({ lat, lng, label }));
                     setShowLocationModal(false);
+                  } catch (err) {
+                    // La modale reste ouverte avec la cause réelle ; l'utilisateur
+                    // peut réessayer ou saisir son adresse à la main.
+                    setLocationGeoError(
+                      err instanceof GeoPositionError || err instanceof Error
+                        ? err.message
+                        : 'Impossible de récupérer votre position. Saisissez votre adresse à la main.'
+                    );
                   }
                 }}
                 className="w-full text-xs text-[#17664E] font-semibold hover:underline flex items-center justify-center gap-1.5 py-1"
               >
                 <span>Utiliser ma géolocalisation actuelle</span>
               </button>
+
+              {locationGeoError && (
+                <p className="text-[12px] leading-normal text-[#A34A42]" role="alert">
+                  {locationGeoError}
+                </p>
+              )}
 
               <div className="flex items-center gap-3 pt-2">
                 <button
