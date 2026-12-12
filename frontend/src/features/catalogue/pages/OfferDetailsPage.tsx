@@ -22,6 +22,9 @@ import {
 
 import { CatalogueApi } from '../services/api';
 import { Offer } from '../types';
+import ReservationDialog, {
+  type OfferDetail,
+} from '../../reservations/ReservationDialog';
 
 const formatPrice = (price: number) =>
   `${new Intl.NumberFormat('fr-FR').format(price)} DA`;
@@ -100,6 +103,7 @@ export const OfferDetailsPage: React.FC<OfferDetailsPageProps> = ({
   const [offer, setOffer] = useState<Offer | null>(null);
   const [loading, setLoading] = useState(true);
   const [quantity, setQuantity] = useState(1);
+  const [reservationDialogOpen, setReservationDialogOpen] = useState(false);
 
   const closePopup = () => {
     if (hasBackground) {
@@ -148,7 +152,7 @@ export const OfferDetailsPage: React.FC<OfferDetailsPageProps> = ({
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
+      if (event.key === 'Escape' && !reservationDialogOpen) {
         closePopup();
       }
     };
@@ -158,7 +162,7 @@ export const OfferDetailsPage: React.FC<OfferDetailsPageProps> = ({
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [hasBackground, navigate]);
+  }, [hasBackground, navigate, reservationDialogOpen]);
 
   const quantityAvailable = offer?.quantityAvailable ?? 0;
 
@@ -204,12 +208,34 @@ export const OfferDetailsPage: React.FC<OfferDetailsPageProps> = ({
     });
   };
 
+  // « Ajouter au panier » : ouvre le dialogue de réservation MS3. La
+  // confirmation dans le dialogue crée la réservation (POST /api/reservations)
+  // et affiche l'état « Ajouté à votre panier » avec le code de retrait ;
+  // la réservation apparaît ensuite dans « Mes réservations ».
   const handleAddToCart = () => {
-    // Cart integration will be connected when the cart module is available.
-    // This button currently reproduces the active-offer Figma interface.
+    if (!offer || isUnavailable) return;
+    setReservationDialogOpen(true);
   };
 
+  const reservationOffer: OfferDetail | null = offer
+    ? {
+        id: offer.id,
+        name: offer.name,
+        categoryName: offer.category?.nameFr,
+        photoUrl: photos[0]?.url,
+        discountedPrice: offer.discountedPrice,
+        originalPrice: offer.originalPrice,
+        quantityAvailable,
+        description: offer.description,
+        shopId: offer.shopId,
+        shopName: offer.shop?.name || '',
+        shopAddress: offer.shop?.address,
+        shopRating: offer.shop?.averageRating,
+      }
+    : null;
+
   return (
+    <>
     <div
       className="fixed inset-0 z-[100] flex items-center justify-center bg-[rgba(65,65,65,0.42)] p-0 backdrop-blur-[3px] sm:p-4 lg:p-6"
       onMouseDown={(event) => {
@@ -738,7 +764,7 @@ export const OfferDetailsPage: React.FC<OfferDetailsPageProps> = ({
                 </button>
 
                 <Link
-                  to="/explore"
+                  to="/home"
                   className="mt-2 flex h-12 w-full items-center justify-center rounded-[14px] bg-[#0B2C25] px-4 text-[13px] font-semibold text-white transition hover:bg-[#17664E]"
                 >
                   Voir les offres disponibles
@@ -806,6 +832,37 @@ export const OfferDetailsPage: React.FC<OfferDetailsPageProps> = ({
         </button>
       </div>
     </div>
+
+    {/* DIALOGUE « AJOUTER AU PANIER » (MS3) : la confirmation crée la
+        réservation, visible ensuite dans « Mes réservations ». */}
+    <ReservationDialog
+      isOpen={reservationDialogOpen}
+      offer={reservationOffer}
+      initialQuantity={quantity}
+      onClose={() => setReservationDialogOpen(false)}
+      onReservationCreated={(res) => {
+        setOffer((prev) =>
+          prev
+            ? {
+                ...prev,
+                quantityAvailable: Math.max(
+                  0,
+                  prev.quantityAvailable - (res.quantity ?? 0),
+                ),
+              }
+            : prev,
+        );
+      }}
+      onViewReceipt={() => {
+        setReservationDialogOpen(false);
+        navigate('/reservations');
+      }}
+      onNavigateToReservations={() => {
+        setReservationDialogOpen(false);
+        navigate('/reservations');
+      }}
+    />
+    </>
   );
 };
 

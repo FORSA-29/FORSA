@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useRef, useState, useEffect } from 'react';
 import type { Reservation } from './types';
 import { ReservationsApi } from './services/reservationsApi';
 import IconTick from './assets/icons/Icône tick-02.svg';
@@ -49,6 +49,8 @@ export interface OfferDetail {
 interface ReservationDialogProps {
   isOpen: boolean;
   offer: OfferDetail | null;
+  /** Quantité présélectionnée (ex. choisie sur la page détail de l'offre). */
+  initialQuantity?: number;
   onClose: () => void;
   onSuccess?: (reservation: Reservation) => void;
   onReservationCreated?: (reservation: Reservation) => void;
@@ -69,6 +71,7 @@ interface ReservationDialogProps {
 export const ReservationDialog: React.FC<ReservationDialogProps> = ({
   isOpen,
   offer,
+  initialQuantity,
   onClose,
   onSuccess,
   onReservationCreated,
@@ -81,17 +84,31 @@ export const ReservationDialog: React.FC<ReservationDialogProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [isSuccess, setIsSuccess] = useState(false);
   const [createdReservation, setCreatedReservation] = useState<Reservation | null>(null);
+  const lastResetOfferIdRef = useRef<string | null>(null);
 
-  // Reset when dialog opens with a new offer
+  // Reset when the dialog opens for a NEW offer only. The parent may pass a
+  // new offer object on every render (and updates quantityAvailable after a
+  // successful reservation) — resetting on object identity would wipe the
+  // success state (« Ajouté à votre panier ») right after creation.
   useEffect(() => {
-    if (isOpen) {
-      setQuantity(1);
-      setLoading(false);
-      setError(null);
-      setIsSuccess(false);
-      setCreatedReservation(null);
+    if (!isOpen) {
+      lastResetOfferIdRef.current = null;
+      return;
     }
-  }, [isOpen, offer]);
+    if (!offer || lastResetOfferIdRef.current === offer.id) return;
+
+    lastResetOfferIdRef.current = offer.id;
+    setQuantity(
+      Math.max(
+        1,
+        Math.min(initialQuantity ?? 1, offer.quantityAvailable || 1),
+      ),
+    );
+    setLoading(false);
+    setError(null);
+    setIsSuccess(false);
+    setCreatedReservation(null);
+  }, [isOpen, offer, initialQuantity]);
 
   // Handle escape key
   useEffect(() => {

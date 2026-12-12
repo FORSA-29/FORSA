@@ -1,10 +1,6 @@
 
 import React, { useEffect, useState } from 'react';
-import {
-  Link,
-  useLocation as useRouterLocation,
-  useNavigate,
-} from 'react-router-dom';
+import { Link, useLocation as useRouterLocation } from 'react-router-dom';
 
 import {
   MapPin,
@@ -167,7 +163,6 @@ const HomeOfferCard: React.FC<HomeOfferCardProps> = ({ offer }) => {
 };
 
 export const HomePage: React.FC = () => {
-  const navigate = useNavigate();
   const { location, openModal } = useLocation();
 
   const [categories, setCategories] = useState<Category[]>([]);
@@ -267,42 +262,15 @@ export const HomePage: React.FC = () => {
     setMapLoaded(false);
   }, [mapUrl]);
 
-  // Send the selected filters to the dedicated results page.
+  // La page de résultats de recherche a été supprimée : les filtres du
+  // panneau s'appliquent sur place sur l'accueil (rechargement des offres
+  // via appliedFilters/selectedCategory dans l'effet de chargement).
   const handleApplyFilters = (
     nextFilters: OfferFilterParams,
     category?: string,
   ) => {
-    const params = new URLSearchParams();
-
-    const nextQuery = searchQuery.trim();
-
-    if (nextQuery) params.set('q', nextQuery);
-    if (category) params.set('category', category);
-
-    if (nextFilters.minPrice !== undefined) {
-      params.set('minPrice', String(nextFilters.minPrice));
-    }
-
-    if (nextFilters.maxPrice !== undefined) {
-      params.set('maxPrice', String(nextFilters.maxPrice));
-    }
-
-    if (nextFilters.minDiscount !== undefined) {
-      params.set('minDiscount', String(nextFilters.minDiscount));
-    }
-
-    if (nextFilters.available === false) {
-      params.set('available', 'false');
-    }
-
-    if (nextFilters.sort) {
-      params.set('sort', nextFilters.sort);
-    }
-
     setAppliedFilters(nextFilters);
     setSelectedCategory(category);
-
-    navigate(`/explore?${params.toString()}`);
   };
 
   return (
@@ -544,10 +512,10 @@ export const HomePage: React.FC = () => {
           </div>
 
           <Link
-            to="/explore"
+            to="/reservations"
             className="flex shrink-0 items-center gap-2 text-xs font-semibold text-white"
           >
-            Explorer
+            Voir mes réservations
             <ChevronRight size={17} />
           </Link>
         </section>

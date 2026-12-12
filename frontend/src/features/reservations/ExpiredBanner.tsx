@@ -47,7 +47,7 @@ export const ExpiredBanner: React.FC<ExpiredBannerProps> = ({
     if (onExploreOffers) {
       onExploreOffers();
     } else if (typeof window !== 'undefined') {
-      window.location.href = '/explore';
+      window.location.href = '/home';
     }
   };
 

@@ -417,7 +417,7 @@ export const ReservationList: React.FC<ReservationListProps> = ({
   const handleExploreOffers = () => {
     // Reservations now start from a real offer detail page (POST MS3 with the
     // actual offerId/shopId) instead of a hardcoded demo offer.
-    navigate('/explore');
+    navigate('/home');
   };
 
   const handleViewHistory = () => {

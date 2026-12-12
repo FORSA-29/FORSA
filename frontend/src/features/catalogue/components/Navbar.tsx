@@ -16,9 +16,9 @@ export const Navbar: React.FC = () => {
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (searchQuery.trim()) {
-      navigate(`/explore?q=${encodeURIComponent(searchQuery.trim())}`);
+      navigate('/home');
     } else {
-      navigate('/explore');
+      navigate('/home');
     }
   };
 
@@ -107,9 +107,9 @@ export const Navbar: React.FC = () => {
             ) : (
               <>
                 <Link
-                  to="/explore"
+                  to="/home"
                   className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
-                    routerLocation.pathname === '/explore'
+                    routerLocation.pathname === '/home'
                       ? 'bg-emerald-50 text-emerald-700'
                       : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
                   }`}
@@ -177,7 +177,7 @@ export const Navbar: React.FC = () => {
 
           <div className="pt-2 border-t border-gray-100 flex flex-col gap-1">
             <Link
-              to="/explore"
+              to="/home"
               onClick={() => setMobileMenuOpen(false)}
               className="px-3 py-2 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50"
             >

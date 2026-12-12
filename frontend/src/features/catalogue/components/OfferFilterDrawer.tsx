@@ -1,8 +1,7 @@
 // frontend/src/features/catalogue/components/OfferFilterDrawer.tsx
-// Panneau Filtres partage entre l'accueil (HomeSearchControls) et la page de
-// resultats de recherche (ExploreOffersPage). Avant, seul l'accueil avait ce
-// panneau : le bouton Filtres des resultats naviguait vers l'accueil au lieu
-// de l'ouvrir. Le tri est une liste d'options cochables (pas de <select> natif,
+// Panneau Filtres de l'accueil (HomeSearchControls). La page de resultats
+// de recherche a ete supprimee : recherche et filtres s'appliquent sur place
+// sur l'accueil. Le tri est une liste d'options cochables (pas de <select> natif,
 // dont la liste deroulante Windows est bleue et impossible a styler).
 import React, { useEffect, useState } from 'react';
 import {

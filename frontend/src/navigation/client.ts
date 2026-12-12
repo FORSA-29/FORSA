@@ -3,7 +3,6 @@ import figmaMapIcon from '../assets/figma/ddf326c2-b2dd-4123-a59a-3b82fac59a37.s
 import figmaTicketIcon from '../assets/figma/f0618755-608f-4874-a5c7-e017f510e768.svg';
 import figmaNotifIcon from '../assets/figma/a7a4461d-7dcd-4c2f-9cac-c0d6f9f7b534.svg';
 import figmaUserIcon from '../assets/figma/f9c4915d-f279-49a6-8045-cf83c226b9bc.svg';
-import { Search } from 'lucide-react';
 import type { SidebarNavItem } from './types';
 
 /**
@@ -26,14 +25,6 @@ export const CLIENT_NAV_ITEMS: SidebarNavItem[] = [
     svgIcon: figmaHomeIcon,
     to: '/home',
     isActive: (pathname) => pathname === '/home',
-  },
-  {
-    id: 'client-explore',
-    label: 'Explorer',
-    icon: Search,
-    to: '/explore',
-    isActive: (pathname) =>
-      pathname.startsWith('/explore') || pathname.startsWith('/offers/'),
   },
   {
     id: 'client-map',

@@ -1,4 +1,4 @@
-import { Home, LayoutDashboard, ListChecks, Map, Plus, Search } from 'lucide-react';
+import { Home, LayoutDashboard, ListChecks, Map, Plus } from 'lucide-react';
 
 import type { SidebarNavItem } from '../../navigation/types';
 
@@ -13,14 +13,6 @@ export const catalogueClientNav: SidebarNavItem[] = [
     icon: Home,
     to: '/home',
     isActive: (pathname) => pathname === '/home',
-  },
-  {
-    id: 'catalogue-client-explore',
-    label: 'Explorer',
-    icon: Search,
-    to: '/explore',
-    isActive: (pathname) =>
-      pathname.startsWith('/explore') || pathname.startsWith('/offers/'),
   },
   {
     id: 'catalogue-client-map',

@@ -405,6 +405,14 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
     fetchProfile();
   }, []);
 
+  // Si la localisation change via la popup (carte, accueil...), refléter le
+  // nouveau libellé hors mode édition, sans écraser la saisie en cours.
+  useEffect(() => {
+    if (viewMode === 'view' && location?.label) {
+      setPreferredLocation(location.label);
+    }
+  }, [location?.label, viewMode]);
+
   // Timer pour la modale de changement de numéro
   useEffect(() => {
     let timer: any = null;
@@ -565,6 +573,16 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
       setProfile(updatedUser);
       setInitialProfile(updatedUser);
       updateSharedUser(updatedUser);
+
+      // Synchroniser aussi la localisation globale (contexte + localStorage) :
+      // sans cela, au prochain chargement du profil, l'ancien libellé
+      // (forsa_user_location) écrase celui qui vient d'être enregistré.
+      setLocation({
+        lat: location.lat,
+        lng: location.lng,
+        label: preferredLocation.trim() || location.label,
+        radiusKm: location.radiusKm,
+      });
       setSaveSuccess('Modifications enregistrées avec succès !');
 
       // Return to view mode
@@ -989,7 +1007,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
 
             {/* Current Location (732:15081) */}
             <div
-              onClick={() => navigate('/location')}
+              onClick={() => openModal()}
               className="hidden sm:flex items-center gap-[7px] pr-[12px] cursor-pointer hover:opacity-80 transition"
               title="Modifier ma localisation"
             >
@@ -1232,7 +1250,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
 
                     {/* Localisation (756:21216) */}
                     <div
-                      onClick={() => navigate('/location')}
+                      onClick={() => openModal()}
                       className="flex items-center gap-[6px] cursor-pointer hover:opacity-80 transition"
                       title="Modifier ma localisation"
                     >
@@ -1405,7 +1423,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
 
                     {/* Tuile Localisation préférée (756:21306) */}
                     <div
-                      onClick={() => navigate('/location')}
+                      onClick={() => openModal()}
                       className="flex-1 bg-[#fffaf0] border border-[#e8ebdf] rounded-[16px] p-[16px] flex items-center gap-[14px] cursor-pointer hover:border-[#17664e]/40 transition group"
                       title="Modifier ma localisation"
                     >
@@ -1437,7 +1455,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
                   <button
                     type="button"
                     onClick={() => {
-                      navigate('/location');
+                      openModal();
                     }}
                     className="border border-[#0b2c25] hover:bg-[#ebeee1] flex items-center justify-center gap-[8px] pl-[14px] pr-[16px] py-[8px] rounded-[100px] text-[12px] font-semibold text-[#0b2c25] transition cursor-pointer"
                   >
@@ -1450,7 +1468,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
                 <div className="flex flex-col sm:flex-row items-center gap-[20px] w-full">
                   {/* Aperçu carte (876:25245) - 210x150 */}
                   <div
-                    onClick={() => navigate('/location')}
+                    onClick={() => openModal()}
                     className="relative size-[150px] w-[210px] rounded-[16px] overflow-hidden shrink-0 cursor-pointer hover:opacity-90 transition"
                     title="Cliquer pour modifier ma zone de recherche"
                   >
@@ -1649,7 +1667,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
 
                 {/* Ligne Localisation */}
                 <div
-                  onClick={() => navigate('/location')}
+                  onClick={() => openModal()}
                   className="flex items-center gap-[12px] py-[12px] w-full cursor-pointer hover:bg-gray-50/60 rounded-[12px] px-1 transition"
                 >
                   <div className="size-[40px] rounded-full bg-[#ebeee1] flex items-center justify-center shrink-0">
@@ -1866,12 +1884,19 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
                   <label className="text-[12px] font-semibold text-[#0b2c25]">Localisation préférée</label>
                   <div className="w-full h-[48px] bg-[#fffaf0] border-[1.5px] border-[#78847f] rounded-[12px] px-[14px] flex items-center gap-[10px]">
                     <img src={figmaLocationInput} alt="" className="size-[18px] shrink-0" />
-                    <span className="flex-1 text-[14px] font-medium text-[#0b2c25] truncate">
-                      {preferredLocation}
-                    </span>
+                    <input
+                      type="text"
+                      value={preferredLocation}
+                      onChange={(event) =>
+                        setPreferredLocation(event.target.value)
+                      }
+                      placeholder="Ex : Bab Ezzouar, Alger"
+                      aria-label="Localisation préférée"
+                      className="flex-1 min-w-0 bg-transparent text-[14px] font-medium text-[#0b2c25] outline-none placeholder:text-[#8a9088]"
+                    />
                     <button
                       type="button"
-                      onClick={() => navigate('/location')}
+                      onClick={() => openModal()}
                       className="text-[12px] font-semibold text-[#17664e] hover:underline shrink-0 cursor-pointer"
                     >
                       Modifier
