@@ -19,7 +19,7 @@ import { profileClientRoutes } from './features/profile/routes';
 import { settingsClientRoutes, settingsMerchantRoutes } from './features/settings/routes';
 
 // [INTEGRATION MS2/MS3/MS4/MS5] : Importer ici uniquement les routes.tsx des autres équipes :
-// import { catalogueClientRoutes, catalogueMerchantRoutes } from './features/catalogue/routes';
+import { catalogueClientRoutes, catalogueMerchantRoutes } from './features/catalogue/routes';
 import { reservationClientRoutes, reservationMerchantRoutes } from './features/reservations/routes';
 // import { trustClientRoutes, trustMerchantRoutes, trustAdminRoutes } from './features/trust/routes';
 // import { notificationClientRoutes } from './features/notifications/routes';
@@ -101,7 +101,7 @@ export const App: React.FC = () => {
               {accountMerchantRoutes}
               {shopMerchantRoutes}
               {settingsMerchantRoutes}
-              {/* [INTEGRATION] {catalogueMerchantRoutes} */}
+              {catalogueMerchantRoutes}
               {reservationMerchantRoutes}
               {/* [INTEGRATION] {trustMerchantRoutes} */}
             </Route>
@@ -110,7 +110,7 @@ export const App: React.FC = () => {
             <Route element={<RequireRole><ClientLayout /></RequireRole>}>
               {profileClientRoutes}
               {settingsClientRoutes}
-              {/* [INTEGRATION] {catalogueClientRoutes} */}
+              {catalogueClientRoutes}
               {reservationClientRoutes}
               {/* [INTEGRATION] {trustClientRoutes} */}
               {/* [INTEGRATION] {notificationClientRoutes} */}
@@ -134,11 +134,8 @@ export const App: React.FC = () => {
               />
             )}
 
-            {/* REDIRECTIONS SÉCURISÉES EN MODE MS1 SEUL (à retirer lors de l'intégration MS2/MS3/MS5) */}
+            {/* REDIRECTIONS SÉCURISÉES EN MODE MS1 SEUL (à retirer lors de l'intégration MS5) */}
             <Route path="/notifications" element={<Navigate to="/profile" replace />} />
-            <Route path="/explore" element={<Navigate to="/welcome" replace />} />
-            <Route path="/map" element={<Navigate to="/welcome" replace />} />
-            <Route path="/offers/*" element={<Navigate to="/welcome" replace />} />
 
             {/* FALLBACK */}
             <Route path="*" element={<Navigate to="/" replace />} />

@@ -71,8 +71,11 @@ class ConsulRegistrationTests(TestCase):
 
     @override_settings(DEBUG=False, SERVICE_ADDRESS="")
     def test_production_requires_service_address_without_hardcoded_fallback(self) -> None:
-        with self.assertRaises(RuntimeError):
-            consul.get_service_address()
+        # get_service_address() falls back to os.environ : neutraliser aussi
+        # l'environnement du process (le test doit passer même SERVICE_ADDRESS défini).
+        with patch.dict("os.environ", {"SERVICE_ADDRESS": ""}):
+            with self.assertRaises(RuntimeError):
+                consul.get_service_address()
 
     @override_settings(
         CONSUL_ENABLED=True,

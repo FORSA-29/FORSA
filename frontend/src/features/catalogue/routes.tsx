@@ -31,7 +31,8 @@ export const createCatalogueClientRoutes = ({
   OfferTrustPanel,
 }: CatalogueRouteOptions = {}) => (
   <>
-    <Route path="/" element={<HomePage />} />
+    {/* "/" reste sur RootRedirect (MS1) dans App.tsx : la home MS2 est sur /home */}
+    <Route path="/home" element={<HomePage />} />
     <Route path="/explore" element={<ExploreOffersPage />} />
     <Route
       path="/offers/:id"

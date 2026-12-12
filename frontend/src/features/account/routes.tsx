@@ -16,7 +16,7 @@ import { AccountDangerPage } from '../settings';
 export const accountMerchantRoutes = (
   <>
     <Route path="/merchant" element={<Navigate to="/merchant/account" replace />} />
-    <Route path="/merchant/dashboard" element={<Navigate to="/merchant/account" replace />} />
+    {/* /merchant/dashboard est rendu par MS2 (catalogueMerchantRoutes) */}
     <Route path="/merchant/account" element={<MerchantAccountPage />} />
     <Route path="/merchant/account/pending" element={<MerchantPendingPage />} />
     <Route path="/merchant/account/edit-profile" element={<MerchantEditProfilePage />} />

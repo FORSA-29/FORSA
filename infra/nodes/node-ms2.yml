@@ -1,0 +1,164 @@
+# ==============================================================================
+# FORSA (WAMS) — Nœud MS2 (Catalogue & Search — Django, instances API + workers)
+# ==============================================================================
+# MS2 Django (services/ms2-catalogue-django) :
+#   - ms2-catalogue  : Gunicorn WSGI (config.wsgi), s'enregistre dans Consul
+#                      (tags Traefik : /api/offers, /api/categories, /api/merchant,
+#                       /media — /internal jamais exposé). Le nom de service
+#                      `ms2-catalogue` est utilisé par MS3 (MS2_URL=http://ms2-catalogue:3002).
+#   - ms2-consumers  : consumers RabbitMQ (shop.*, merchant.*, offer.date_verified,
+#                      reservation.picked_up), réplica unique
+#   - ms2-expiration : job d'expiration des offres (expire_offers --loop, 60 s)
+# Base PostgreSQL 16 locale exclusive de MS2 (1 base isolée par microservice).
+# Infra partagée (Consul, RabbitMQ, Traefik, MS1) sur S0 — variables obligatoires.
+#
+# Lancement (depuis la racine du dépôt, .env infra chargé) :
+#   docker compose -f infra/nodes/node-ms2.yml up -d --build
+#
+# Note mono-hôte (test local) : MS1 instance 2 écoute aussi sur 3002 par défaut
+# (MS1_2_PORT). Sur une seule machine, ne démarrer qu'une instance MS1 ou
+# surcharger MS1_2_PORT/MS2_PORT.
+# ==============================================================================
+
+x-ms2-env: &ms2-env
+  DEBUG: "false"
+  DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?DJANGO_SECRET_KEY must be set}
+  ALLOWED_HOSTS: ${ALLOWED_HOSTS:-*}
+  SERVICE_NAME: ms2-catalogue
+  LOG_LEVEL: ${LOG_LEVEL:-INFO}
+  DATABASE_URL: postgresql://${MS2_POSTGRES_USER:-ms2_user}:${MS2_POSTGRES_PASSWORD:?MS2_POSTGRES_PASSWORD must be set}@ms2-postgres:5432/${MS2_POSTGRES_DB:-ms2_catalogue}
+  INTERNAL_API_KEY: ${INTERNAL_API_KEY:?INTERNAL_API_KEY must be set}
+  # Vérification JWT RS256 (MS1) — URL publique OU PEM statique, jamais les deux vides en prod
+  MS1_PUBLIC_KEY_URL: ${MS1_PUBLIC_KEY_URL:-}
+  MS1_JWT_PUBLIC_KEY: ${MS1_JWT_PUBLIC_KEY:-}
+  JWT_ISSUER: ${JWT_ISSUER:-forsa-ms1-accounts}
+  KEY_REFRESH_COOLDOWN_MS: ${KEY_REFRESH_COOLDOWN_MS:-60000}
+  # MS1 key fetch (si MS1_PUBLIC_KEY_URL est défini)
+  MS1_KEY_FETCH_TIMEOUT_SECONDS: ${MS1_KEY_FETCH_TIMEOUT_SECONDS:-5}
+  RABBITMQ_URL: ${RABBITMQ_URL:?RABBITMQ_URL must be set}
+  RABBITMQ_EXCHANGE: ${RABBITMQ_EXCHANGE:-forsa.events}
+  RABBITMQ_DLX: ${RABBITMQ_DLX:-forsa.events.dlx}
+  CORS_ORIGIN: ${CORS_ORIGIN:-*}
+  # URL publique préfixée aux photos uploadées (gateway/Traefik sur S0)
+  MEDIA_BASE_URL: ${MEDIA_BASE_URL:-http://localhost:3002/media}
+  UPLOAD_DIR: /app/uploads
+  MAX_FILE_SIZE_MB: ${MAX_FILE_SIZE_MB:-5}
+
+services:
+  # ============================================================================
+  # Base de données PostgreSQL 16 locale — propriété exclusive de MS2
+  # ============================================================================
+  ms2-postgres:
+    image: postgres:16-alpine
+    container_name: forsa-ms2-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${MS2_POSTGRES_DB:-ms2_catalogue}
+      POSTGRES_USER: ${MS2_POSTGRES_USER:-ms2_user}
+      POSTGRES_PASSWORD: ${MS2_POSTGRES_PASSWORD:?MS2_POSTGRES_PASSWORD must be set}
+    ports:
+      # Exposé uniquement sur la machine hôte (psql / inspection), pas sur le LAN
+      - "127.0.0.1:${MS2_POSTGRES_PORT:-5435}:5432"
+    volumes:
+      - ms2_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${MS2_POSTGRES_USER:-ms2_user} -d ${MS2_POSTGRES_DB:-ms2_catalogue}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    networks:
+      - forsa-network
+
+  # ============================================================================
+  # API HTTP (Gunicorn) — seule instance enregistrée dans Consul/Traefik
+  # ============================================================================
+  ms2-catalogue:
+    build:
+      context: ../../services/ms2-catalogue-django
+      dockerfile: Dockerfile
+    image: forsa-ms2-catalogue-django:latest
+    container_name: forsa-ms2-catalogue
+    restart: unless-stopped
+    ports:
+      - "${MS2_PORT:-3002}:3002"
+    depends_on:
+      ms2-postgres:
+        condition: service_healthy
+    environment:
+      <<: *ms2-env
+      HOST: 0.0.0.0
+      PORT: 3002
+      # SERVICE_ADDRESS doit être l'IP de S2 accessible depuis S0 (jamais localhost)
+      SERVICE_ADDRESS: ${SERVICE_ADDRESS:?SERVICE_ADDRESS (IP de S2) must be set}
+      CONSUL_ENABLED: ${CONSUL_ENABLED:-true}
+      CONSUL_HOST: ${CONSUL_HOST:?CONSUL_HOST must be set}
+      CONSUL_PORT: ${CONSUL_PORT:-8500}
+      GUNICORN_WORKERS: ${GUNICORN_WORKERS:-2}
+      GUNICORN_THREADS: ${GUNICORN_THREADS:-4}
+    volumes:
+      - ms2_uploads:/app/uploads
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os, urllib.request; urllib.request.urlopen(f'http://127.0.0.1:{os.environ.get(\"PORT\", \"3002\")}/health/live', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      start_period: 20s
+      retries: 5
+    networks:
+      - forsa-network
+
+  # ============================================================================
+  # Consumers RabbitMQ (shop.created/updated/status_changed/rating_updated,
+  # merchant.approved/rejected/suspended/reactivated, offer.date_verified,
+  # reservation.picked_up) — réplica unique
+  # ============================================================================
+  ms2-consumers:
+    build:
+      context: ../../services/ms2-catalogue-django
+      dockerfile: Dockerfile
+    image: forsa-ms2-catalogue-django:latest
+    container_name: forsa-ms2-consumers
+    restart: unless-stopped
+    command: ["consumers"]
+    depends_on:
+      ms2-catalogue:
+        condition: service_healthy
+    # Rôle non-HTTP : le HEALTHCHECK HTTP de l'image ne doit pas s'appliquer.
+    healthcheck:
+      test: ["NONE"]
+    environment:
+      <<: *ms2-env
+      CONSUL_ENABLED: "false"
+    networks:
+      - forsa-network
+
+  # ============================================================================
+  # Job d'expiration (expire_offers --loop, intervalle 60 s par défaut)
+  # ============================================================================
+  ms2-expiration:
+    build:
+      context: ../../services/ms2-catalogue-django
+      dockerfile: Dockerfile
+    image: forsa-ms2-catalogue-django:latest
+    container_name: forsa-ms2-expiration
+    restart: unless-stopped
+    command: ["expiration"]
+    depends_on:
+      ms2-catalogue:
+        condition: service_healthy
+    # Rôle non-HTTP : le HEALTHCHECK HTTP de l'image ne doit pas s'appliquer.
+    healthcheck:
+      test: ["NONE"]
+    environment:
+      <<: *ms2-env
+      CONSUL_ENABLED: "false"
+      EXPIRATION_INTERVAL_SECONDS: ${EXPIRATION_INTERVAL_SECONDS:-60}
+    networks:
+      - forsa-network
+
+networks:
+  forsa-network:
+    external: true
+
+volumes:
+  ms2_postgres_data:
+  ms2_uploads:

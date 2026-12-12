@@ -18,7 +18,9 @@ export default defineConfig({
       // MS2 — Catalogue & Offres
       '/api/offers': { target: ms2Target, changeOrigin: true },
       '/api/categories': { target: ms2Target, changeOrigin: true },
+      '/api/merchant': { target: ms2Target, changeOrigin: true },
       '/api/catalogue': { target: ms2Target, changeOrigin: true },
+      '/media': { target: ms2Target, changeOrigin: true },
       // MS3 — Réservations
       '/api/reservations': { target: ms3Target, changeOrigin: true },
       // MS4 — Trust, Avis, Signalements & Admin

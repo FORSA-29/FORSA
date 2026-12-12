@@ -11,8 +11,8 @@ export const catalogueClientNav: SidebarNavItem[] = [
     id: 'catalogue-client-home',
     label: 'Accueil',
     icon: Home,
-    to: '/',
-    isActive: (pathname) => pathname === '/',
+    to: '/home',
+    isActive: (pathname) => pathname === '/home',
   },
   {
     id: 'catalogue-client-explore',
