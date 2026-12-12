@@ -6,6 +6,9 @@ body validation where the Express middleware chain did so (401/403 vs 400).
 
 from __future__ import annotations
 
+from decimal import Decimal, InvalidOperation
+
+from django.db import transaction
 from django.db.models import Prefetch
 
 from common.api import created, no_content, ok
@@ -15,8 +18,8 @@ from common.errors import ApiError
 from common.pagination import StandardResultsSetPagination
 from common.validation import raise_validation_error
 
-from .models import Reservation, ReservationStatus, ReservationStatusHistory
-from .presenters import reservation_to_dict
+from .models import CartItem, Reservation, ReservationStatus, ReservationStatusHistory
+from .presenters import cart_item_to_dict, reservation_to_dict
 from .serializers import (
     CreateReservationSerializer,
     PickupByCodeSerializer,
@@ -143,6 +146,91 @@ class MyReservationsView(EnvelopeAPIView):
         return paginator.get_paginated_response(
             [reservation_to_dict(r, include_history=True) for r in page]
         )
+
+
+def _parse_cart_items(raw) -> list[dict]:
+    """Validate a whole-cart payload (PUT replacement semantics)."""
+    if not isinstance(raw, list):
+        raise _bad_request("items doit être un tableau")
+    if len(raw) > 100:
+        raise _bad_request("Panier trop volumineux (100 articles maximum)")
+    parsed: dict[str, dict] = {}
+    for entry in raw:
+        if not isinstance(entry, dict):
+            raise _bad_request("Chaque article du panier doit être un objet")
+        offer_id = entry.get("offerId")
+        shop_id = entry.get("shopId")
+        if not isinstance(offer_id, str) or not offer_id.strip():
+            raise _bad_request("offerId est requis pour chaque article")
+        if not isinstance(shop_id, str) or not shop_id.strip():
+            raise _bad_request("shopId est requis pour chaque article")
+        quantity = entry.get("quantity", 1)
+        if isinstance(quantity, bool) or not isinstance(quantity, int) or quantity < 1:
+            raise _bad_request("quantity doit être un entier >= 1")
+        quantity_available = entry.get("quantityAvailable", 0)
+        if (
+            isinstance(quantity_available, bool)
+            or not isinstance(quantity_available, int)
+            or quantity_available < 0
+        ):
+            raise _bad_request("quantityAvailable doit être un entier >= 0")
+        if quantity_available > 0:
+            quantity = min(quantity, quantity_available)
+        quantity = min(quantity, 999)
+        try:
+            unit_price = Decimal(str(entry.get("unitPrice", 0)))
+        except InvalidOperation as exc:
+            raise _bad_request("unitPrice doit être un nombre") from exc
+        if unit_price < 0:
+            raise _bad_request("unitPrice ne peut pas être négatif")
+
+        def _opt_str(key: str):
+            value = entry.get(key)
+            return value if isinstance(value, str) and value else None
+
+        parsed[offer_id] = {
+            "offer_id": offer_id,
+            "shop_id": shop_id,
+            "offer_title": entry.get("offerTitle") if isinstance(entry.get("offerTitle"), str) else "",
+            "shop_name": _opt_str("shopName"),
+            "shop_address": _opt_str("shopAddress"),
+            "photo_url": _opt_str("photoUrl"),
+            "unit_price": unit_price,
+            "quantity_available": quantity_available,
+            "quantity": quantity,
+        }
+    return list(parsed.values())
+
+
+class MyCartView(EnvelopeAPIView):
+    """GET/PUT/DELETE /api/reservations/cart — customer's server-side cart.
+
+    The cart follows the account (MS1 user id), so every browser/device of
+    the same customer sees the same cart. PUT replaces the whole cart (the
+    frontend store is optimistic and debounces writes).
+    """
+
+    def get(self, request):
+        claims = require_customer(request)
+        items = CartItem.objects.filter(customer_id=claims.sub).order_by("created_at")
+        return ok({"items": [cart_item_to_dict(item) for item in items]})
+
+    def put(self, request):
+        claims = require_customer(request)
+        body = request.data if isinstance(request.data, dict) else {}
+        parsed = _parse_cart_items(body.get("items"))
+        with transaction.atomic():
+            CartItem.objects.filter(customer_id=claims.sub).delete()
+            CartItem.objects.bulk_create(
+                [CartItem(customer_id=claims.sub, **fields) for fields in parsed]
+            )
+        items = CartItem.objects.filter(customer_id=claims.sub).order_by("created_at")
+        return ok({"items": [cart_item_to_dict(item) for item in items]})
+
+    def delete(self, request):
+        claims = require_customer(request)
+        CartItem.objects.filter(customer_id=claims.sub).delete()
+        return ok({"items": []})
 
 
 class ShopReservationsView(EnvelopeAPIView):

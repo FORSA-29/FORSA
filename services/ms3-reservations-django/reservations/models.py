@@ -193,3 +193,48 @@ class CustomerNoShow(models.Model):
 
     def __str__(self) -> str:  # noqa: D105
         return f"{self.customer_id} no-shows={self.total_no_shows}"
+
+
+class CartItem(models.Model):
+    """Server-side cart row (per MS1 customer).
+
+    The cart used to live only in browser localStorage, so the same account
+    had a different cart in every browser. Persisting it here (keyed by the
+    MS1 user id from the JWT) makes the cart follow the account. Snapshot
+    fields (title/price/shop) mirror the frontend CartItem shape; stock is
+    revalidated by MS3/MS2 at reservation confirmation time.
+    """
+
+    id = models.TextField(primary_key=True, default=generate_uuid, editable=False)
+    customer_id = models.TextField(db_column="customerId")
+    offer_id = models.TextField(db_column="offerId")
+    shop_id = models.TextField(db_column="shopId")
+    offer_title = models.TextField(db_column="offerTitle")
+    shop_name = models.TextField(db_column="shopName", null=True, blank=True)
+    shop_address = models.TextField(db_column="shopAddress", null=True, blank=True)
+    photo_url = models.TextField(db_column="photoUrl", null=True, blank=True)
+    unit_price = models.DecimalField(
+        max_digits=10, decimal_places=2, db_column="unitPrice"
+    )
+    quantity_available = models.IntegerField(default=0, db_column="quantityAvailable")
+    quantity = models.IntegerField()
+    created_at = TimestampField(
+        default=timezone.now, db_default=current_timestamp(), editable=False,
+        db_column="createdAt",
+    )
+    updated_at = TimestampField(auto_now=True, db_column="updatedAt")
+
+    class Meta:
+        db_table = "cart_items"
+        ordering = ["created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["customer_id", "offer_id"], name="cart_items_customer_offer_uq"
+            )
+        ]
+        indexes = [
+            models.Index(fields=["customer_id"], name="cart_items_customer_idx"),
+        ]
+
+    def __str__(self) -> str:  # noqa: D105
+        return f"{self.customer_id} cart {self.offer_id} x{self.quantity}"

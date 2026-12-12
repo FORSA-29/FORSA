@@ -15,6 +15,7 @@ urlpatterns = [
     re_path(r"^api/reservations/shop/history/?$", views.ShopHistoryView.as_view(), name="reservations-shop-history"),
     re_path(r"^api/reservations/shop/?$", views.ShopReservationsView.as_view(), name="reservations-shop"),
     re_path(r"^api/reservations/mine/?$", views.MyReservationsView.as_view(), name="reservations-mine"),
+    re_path(r"^api/reservations/cart/?$", views.MyCartView.as_view(), name="reservations-cart"),
     re_path(r"^api/reservations/pickup/?$", views.PickupByCodeView.as_view(), name="reservations-pickup-code"),
     re_path(r"^api/reservations/(?P<reservation_id>[^/]+)/cancel/?$", views.CancelReservationView.as_view(), name="reservations-cancel"),
     re_path(r"^api/reservations/(?P<reservation_id>[^/]+)/accept/?$", views.AcceptReservationView.as_view(), name="reservations-accept"),

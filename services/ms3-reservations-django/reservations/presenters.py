@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from common.values import iso_z, js_number
 
-from .models import Reservation
+from .models import CartItem, Reservation
 
 
 def status_history_to_dict(row) -> dict:
@@ -56,3 +56,17 @@ def reservation_to_dict(reservation: Reservation, *, include_history: bool = Fal
         history = reservation.status_history.all().order_by("created_at")
         data["statusHistory"] = [status_history_to_dict(row) for row in history]
     return data
+
+
+def cart_item_to_dict(row: CartItem) -> dict:
+    return {
+        "offerId": row.offer_id,
+        "shopId": row.shop_id,
+        "offerTitle": row.offer_title,
+        "shopName": row.shop_name,
+        "shopAddress": row.shop_address,
+        "photoUrl": row.photo_url,
+        "unitPrice": float(row.unit_price) if row.unit_price is not None else 0,
+        "quantityAvailable": row.quantity_available,
+        "quantity": row.quantity,
+    }
