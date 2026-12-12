@@ -50,6 +50,7 @@ export const MerchantSidebar: React.FC<MerchantSidebarProps> = ({
 
           <nav className="mt-[60px] flex flex-col gap-[3px] pl-[20px]" data-node-id="72:20540">
             {CLIENT_NAV_ITEMS.map((item) => {
+              const Icon = item.icon || LayoutGrid;
               const isActive = isNavItemActive(item, location.pathname);
 
               return (
@@ -71,13 +72,20 @@ export const MerchantSidebar: React.FC<MerchantSidebarProps> = ({
                     }`}
                   >
                     <div className="size-[18px] shrink-0 flex items-center justify-center">
-                      {item.svgIcon && (
+                      {item.svgIcon ? (
                         <img
                           src={item.svgIcon}
                           alt=""
                           className={`size-[18px] object-contain ${
                             isActive ? 'brightness-0' : 'brightness-0 invert'
                           }`}
+                        />
+                      ) : (
+                        <Icon
+                          className={`size-[18px] shrink-0 ${
+                            isActive ? 'text-[#0b2c25]' : 'text-white'
+                          }`}
+                          strokeWidth={1.75}
                         />
                       )}
                     </div>
