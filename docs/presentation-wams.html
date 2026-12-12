@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>FORSA — Présentation WAMS 2026</title>
+<style>
+  @page { size: 297mm 210mm; margin: 0; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --green: #143d2a;
+    --green-soft: #1f5a3e;
+    --cream: #f7f4ea;
+    --paper: #fffdf6;
+    --gold: #b9a45f;
+    --ink: #1c2b22;
+    --muted: #5d6b60;
+  }
+  body { font-family: "Segoe UI", Arial, sans-serif; color: var(--ink); background: #d9d4c6; }
+  .slide {
+    width: 297mm; height: 210mm; background: var(--paper); position: relative;
+    padding: 18mm 20mm 16mm; overflow: hidden; page-break-after: always;
+    display: flex; flex-direction: column; margin: 0 auto;
+  }
+  .slide:last-child { page-break-after: auto; }
+  .slide::after {
+    content: ""; position: absolute; left: 0; top: 0; width: 5mm; height: 100%;
+    background: var(--green);
+  }
+  .kicker { font-size: 10pt; letter-spacing: 2.4px; text-transform: uppercase;
+            color: var(--gold); font-weight: 700; margin-bottom: 3mm; }
+  h1 { font-size: 34pt; line-height: 1.1; color: var(--green); font-weight: 800; letter-spacing: -0.5px; }
+  h2 { font-size: 23pt; line-height: 1.15; color: var(--green); font-weight: 800; margin-bottom: 6mm; }
+  h3 { font-size: 12.5pt; color: var(--green); margin-bottom: 2mm; }
+  p, li { font-size: 12pt; line-height: 1.5; }
+  .muted { color: var(--muted); }
+  .rule { height: 1px; background: #d8d0bc; margin: 6mm 0; }
+  .foot { position: absolute; bottom: 9mm; left: 20mm; right: 20mm;
+          display: flex; justify-content: space-between; font-size: 9pt; color: var(--muted);
+          border-top: 1px solid #e3dcc8; padding-top: 2.5mm; }
+  .num { font-weight: 700; color: var(--green); }
+
+  /* cover */
+  .cover { background: var(--green); color: var(--cream); justify-content: center; }
+  .cover::after { background: var(--gold); }
+  .cover h1 { color: var(--paper); font-size: 58pt; letter-spacing: -1.5px; }
+  .cover .sub { font-size: 16pt; color: #d9e5dc; margin-top: 5mm; max-width: 210mm; }
+  .cover .meta { margin-top: 22mm; font-size: 10.5pt; color: #b8ccbf; line-height: 1.9; }
+  .cover .badge { display: inline-block; border: 1px solid #6f8f7a; color: #d9e5dc;
+                  padding: 2mm 4mm; border-radius: 2mm; font-size: 9.5pt; letter-spacing: 1.6px;
+                  text-transform: uppercase; margin-bottom: 8mm; }
+  .cover .foot { color: #9fb6a7; border-top-color: #2d5a43; }
+
+  /* layout helpers */
+  .cols { display: flex; gap: 10mm; flex: 1; min-height: 0; }
+  .col { flex: 1; min-width: 0; }
+  .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm; }
+  .card { background: var(--cream); border-radius: 2.5mm; padding: 5mm 6mm; border-left: 3px solid var(--gold); }
+  .card h3 { margin-bottom: 1.5mm; }
+  .card p { font-size: 10.5pt; color: #33443a; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 10.5pt; }
+  th { text-align: left; background: var(--green); color: #fff; padding: 2.4mm 3mm; font-weight: 600; }
+  td { padding: 2.4mm 3mm; border-bottom: 1px solid #e3dcc8; vertical-align: top; }
+  tr:nth-child(even) td { background: var(--cream); }
+  td.ok { color: #17603c; font-weight: 700; white-space: nowrap; }
+  td.part { color: #9a6b12; font-weight: 700; white-space: nowrap; }
+
+  .big-list { list-style: none; }
+  .big-list li { display: flex; gap: 4mm; margin-bottom: 4mm; font-size: 11.5pt; }
+  .big-list .n { flex: 0 0 8mm; height: 8mm; border-radius: 50%; background: var(--green);
+                 color: var(--paper); font-size: 10pt; font-weight: 700; display: flex;
+                 align-items: center; justify-content: center; }
+  .diagram { font-family: "Cascadia Mono", Consolas, monospace; font-size: 8.3pt;
+             line-height: 1.35; background: var(--cream); border-radius: 2.5mm;
+             padding: 5mm; white-space: pre; color: #24402f; }
+  .stats { display: flex; gap: 6mm; margin-top: 4mm; }
+  .stat { flex: 1; border-top: 2px solid var(--green); padding-top: 3mm; }
+  .stat .v { font-size: 26pt; font-weight: 800; color: var(--green); line-height: 1; }
+  .stat .l { font-size: 9.5pt; color: var(--muted); margin-top: 1.5mm; }
+  .pill { display: inline-block; background: #e7efe9; color: var(--green); border-radius: 99px;
+          padding: 1mm 3mm; font-size: 9pt; font-weight: 600; margin: 0 1.5mm 1.5mm 0; }
+  .source { font-size: 8.5pt; color: var(--muted); margin-top: auto; }
+  code { font-family: "Cascadia Mono", Consolas, monospace; font-size: 9.5pt; background: var(--cream);
+         padding: 0.4mm 1.4mm; border-radius: 1mm; }
+  .end { justify-content: center; align-items: flex-start; background: var(--green); color: var(--cream); }
+  .end h1 { color: var(--paper); font-size: 44pt; }
+  .end p { color: #cfe0d5; font-size: 14pt; margin-top: 5mm; }
+  .end .foot { color: #9fb6a7; border-top-color: #2d5a43; }
+</style>
+</head>
+<body>
+
+<!-- 1 — Couverture -->
+<section class="slide cover">
+  <div class="badge">Projet WAMS 2026 — ING4 GL</div>
+  <h1>FORSA</h1>
+  <div class="sub">Plateforme solidaire anti-gaspillage alimentaire<br>Pipeline microservices complet</div>
+  <div class="meta">
+    UMBB — Faculté des Sciences · Département d'Informatique<br>
+    Branche de référence : <strong>devops</strong> · 12 décembre 2026
+  </div>
+  <div class="foot"><span>FORSA — WAMS 2026</span><span>1 / 12</span></div>
+</section>
+
+<!-- 2 — Contexte -->
+<section class="slide">
+  <div class="kicker">Contexte</div>
+  <h2>Le gaspillage alimentaire, un problème de coordination</h2>
+  <div class="cols">
+    <div class="col">
+      <h3>Le constat</h3>
+      <p>Chaque soir, boulangeries, épiceries et restaurants jettent des invendus encore consommables. Les clients, eux, cherchent des prix accessibles à proximité.</p>
+      <div class="rule"></div>
+      <h3>La problématique</h3>
+      <p>Coordonner en temps réel un catalogue à <strong>stock limité</strong>, des <strong>réservations concurrentes</strong> et une <strong>confirmation de retrait</strong>, sans survente ni double retrait.</p>
+    </div>
+    <div class="col">
+      <h3>La réponse FORSA</h3>
+      <ul class="big-list">
+        <li><span class="n">1</span><span>Catalogue d'offres géolocalisées avec fenêtre de retrait.</span></li>
+        <li><span class="n">2</span><span>Réservation immédiate avec code unique <code>FRS-XXXX</code>.</span></li>
+        <li><span class="n">3</span><span>Retrait par QR code ou code, historique marchand.</span></li>
+        <li><span class="n">4</span><span>Stock synchronisé par événements, jamais par appel bloquant.</span></li>
+      </ul>
+    </div>
+  </div>
+  <div class="foot"><span>Contexte & problématique</span><span>2 / 12</span></div>
+</section>
+
+<!-- 3 — Utilisateurs -->
+<section class="slide">
+  <div class="kicker">Besoins métier</div>
+  <h2>Trois rôles, trois parcours</h2>
+  <div class="cards">
+    <div class="card">
+      <h3>Client</h3>
+      <p>Découvrir les offres proches, filtrer par catégorie, réserver un panier, retrouver son code de retrait et son justificatif.</p>
+    </div>
+    <div class="card">
+      <h3>Commerçant</h3>
+      <p>Publier des offres, gérer le stock, accepter ou refuser les réservations, valider un retrait par QR/code, consulter l'historique.</p>
+    </div>
+    <div class="card">
+      <h3>Administrateur</h3>
+      <p>Valider les boutiques et leurs documents, suspendre un compte, superviser les offres soumises à modération.</p>
+    </div>
+    <div class="card">
+      <h3>Contraintes non fonctionnelles</h3>
+      <p>Sécurité centralisée, cohérence du stock, tolérance aux pannes, déploiement multi-serveurs, interface responsive.</p>
+    </div>
+  </div>
+  <div class="source">Référence : cahier des charges WAMS 2026, §1 et §2.</div>
+  <div class="foot"><span>Utilisateurs cibles</span><span>3 / 12</span></div>
+</section>
+
+<!-- 4 — Architecture -->
+<section class="slide">
+  <div class="kicker">Architecture</div>
+  <h2>Microservices, découverte et messagerie</h2>
+  <div class="cols">
+    <div class="col" style="flex:1.15">
+      <div class="diagram">          Navigateur — SPA React / Vite
+                        │  /api/*   /media/*
+                 ┌──────▼──────┐
+                 │ Traefik v3  │  provider : consulcatalog
+                 └──┬────┬───┬──┘
+          ┌─────────┘    │   └──────────┐
+    ┌─────▼─────┐  ┌─────▼─────┐  ┌────▼──────────┐
+    │ MS1       │  │ MS2       │  │ MS3           │
+    │ Comptes   │  │ Catalogue │  │ Réservations  │
+    │ Django    │  │ Django    │  │ Django        │
+    │ :3001     │  │ :3002     │  │ :3003         │
+    └─────┬─────┘  └─────┬─────┘  └────┬──────────┘
+    ┌─────▼─────┐  ┌─────▼─────┐  ┌────▼──────────┐
+    │PostgreSQL │  │PostgreSQL │  │ PostgreSQL    │
+    └───────────┘  └───────────┘  └───────────────┘
+          └────────────┬──────────────┘
+             ┌─────────▼─────────┐
+             │ RabbitMQ  +  DLX  │
+             └───────────────────┘</div>
+    </div>
+    <div class="col">
+      <h3>Principes</h3>
+      <ul class="big-list">
+        <li><span class="n">1</span><span><strong>Une base par service</strong> : aucune jointure inter-services.</span></li>
+        <li><span class="n">2</span><span><strong>API REST</strong> uniquement, contrats stables et testés.</span></li>
+        <li><span class="n">3</span><span><strong>Événements</strong> pour la cohérence du stock.</span></li>
+        <li><span class="n">4</span><span><strong>Consul</strong> : enregistrement et health checks automatiques.</span></li>
+      </ul>
+    </div>
+  </div>
+  <div class="source">Django 5.2 + DRF pour les trois APIs · découverte Consul · routage Traefik · événements RabbitMQ pour le stock.</div>
+  <div class="foot"><span>Architecture microservices</span><span>4 / 12</span></div>
+</section>
+
+<!-- 5 — Conformité -->
+<section class="slide">
+  <div class="kicker">Conformité</div>
+  <h2>Les 7 contraintes du sujet, couvertes</h2>
+  <table>
+    <thead><tr><th style="width:38%">Contrainte</th><th>Mise en œuvre</th><th style="width:16%">État</th></tr></thead>
+    <tbody>
+      <tr><td>2.1 API REST métier</td><td>CRUD + endpoints métier (offres, réservations, boutiques)</td><td class="ok">Conforme</td></tr>
+      <tr><td>2.2 Authentification dédiée</td><td>MS1 émetteur unique, JWT RS256, rôles CUSTOMER/MERCHANT/ADMIN</td><td class="ok">Conforme</td></tr>
+      <tr><td>2.3 UI consommant l'API</td><td>SPA React 19, login, switch-mode, appels réels MS1/MS2/MS3</td><td class="ok">Conforme</td></tr>
+      <tr><td>2.4 RabbitMQ</td><td>6 flux métier, queues durables, retry puis DLQ après 3 essais</td><td class="ok">Conforme</td></tr>
+      <tr><td>2.5 Consul</td><td>3 services enregistrés, health checks HTTP, vérifié en live</td><td class="ok">Conforme</td></tr>
+      <tr><td>2.6 Traefik</td><td>Routage dynamique consulcatalog, rate limiting, /internal non exposé</td><td class="ok">Conforme</td></tr>
+      <tr><td>2.7 Multi-serveurs</td><td>Un fichier Compose par nœud, réseau externe, IP routables</td><td class="part">Prêt, à prouver</td></tr>
+    </tbody>
+  </table>
+  <div class="source">Audit détaillé : <code>docs/rapports/audit-conformite-wams.md</code>.</div>
+  <div class="foot"><span>Conformité au cahier des charges</span><span>5 / 12</span></div>
+</section>
+
+<!-- 6 — Sécurité -->
+<section class="slide">
+  <div class="kicker">Sécurité</div>
+  <h2>Une identité, des permissions par service</h2>
+  <div class="cols">
+    <div class="col">
+      <h3>Authentification</h3>
+      <ul class="big-list">
+        <li><span class="n">1</span><span>MS1 signe en <strong>RS256</strong> (clé privée jamais partagée).</span></li>
+        <li><span class="n">2</span><span>MS2/MS3 vérifient via la clé publique, cache + rotation.</span></li>
+        <li><span class="n">3</span><span><code>HS256</code>, <code>none</code> et jetons sans <code>kid</code> rejetés.</span></li>
+        <li><span class="n">4</span><span>Appels internes : JWT + <code>X-Internal-Api-Key</code>.</span></li>
+      </ul>
+    </div>
+    <div class="col">
+      <h3>Règles métier sensibles</h3>
+      <div class="card" style="margin-bottom:4mm">
+        <h3>Google</h3>
+        <p>Aucune création de compte : e-mail inconnu → 404, non vérifié → 403, compte lié → connexion.</p>
+      </div>
+      <div class="card" style="margin-bottom:4mm">
+        <h3>Téléphone</h3>
+        <p>Numéro unique. Changement : code sur l'ancien numéro puis confirmation Telegram du nouveau.</p>
+      </div>
+      <div class="card">
+        <h3>E-mail</h3>
+        <p>La vérification ne bloque jamais le login ; l'invite apparaît dans le profil.</p>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><span>Sécurité & authentification</span><span>6 / 12</span></div>
+</section>
+
+<!-- 7 — Asynchrone -->
+<section class="slide">
+  <div class="kicker">Asynchrone</div>
+  <h2>Le stock reste cohérent, même en cas de panne</h2>
+  <table>
+    <thead><tr><th style="width:30%">Événement</th><th style="width:18%">Flux</th><th>Effet métier</th></tr></thead>
+    <tbody>
+      <tr><td><code>shop.*</code></td><td>MS1 → MS2</td><td>Projection boutique, coordonnées, <code>locationCleared</code></td></tr>
+      <tr><td><code>offer.*</code></td><td>MS2 → MS3</td><td>Disponibilité, fenêtre de retrait, épuisement</td></tr>
+      <tr><td><code>reservation.*</code></td><td>MS3 → MS2</td><td>Réserve, consomme ou libère le stock</td></tr>
+      <tr><td><code>account.status.changed</code></td><td>MS1 → MS2/MS3</td><td>Suspension ou réactivation d'un compte</td></tr>
+    </tbody>
+  </table>
+  <div class="stats">
+    <div class="stat"><div class="v">3</div><div class="l">tentatives avant DLQ</div></div>
+    <div class="stat"><div class="v">100 %</div><div class="l">acquittement manuel</div></div>
+    <div class="stat"><div class="v">DLX</div><div class="l">file d'échec dédiée</div></div>
+    <div class="stat"><div class="v">X-Request-Id</div><div class="l">traçabilité de bout en bout</div></div>
+  </div>
+  <div class="source">Contrat complet : <code>docs/events.md</code> · workers en commandes Django conteneurisées.</div>
+  <div class="foot"><span>Communication asynchrone</span><span>7 / 12</span></div>
+</section>
+
+<!-- 8 — Frontend -->
+<section class="slide">
+  <div class="kicker">Interface</div>
+  <h2>Une expérience unique, sans donnée inventée</h2>
+  <div class="cols">
+    <div class="col">
+      <h3>Parcours client</h3>
+      <p>Accueil → recherche et filtres → fiche offre → panier → confirmation (une réservation par article) → mes réservations → justificatif avec QR.</p>
+      <div class="rule"></div>
+      <h3>Parcours marchand</h3>
+      <p>Tableau de bord → mes offres → création/édition → réservations à traiter → retrait par QR ou code → historique.</p>
+    </div>
+    <div class="col">
+      <h3>Exigences tenues</h3>
+      <div>
+        <span class="pill">Design system unique</span>
+        <span class="pill">Icônes maison</span>
+        <span class="pill">Données API réelles</span>
+        <span class="pill">Marges et titres unifiés</span>
+        <span class="pill">Géolocalisation robuste</span>
+        <span class="pill">Responsive</span>
+      </div>
+      <div class="rule"></div>
+      <p class="muted">Aucune valeur codée en dur : prix, stocks, notes, photos et villes proviennent exclusivement des APIs. Les mocks éventuels sont limités au mode développement.</p>
+    </div>
+  </div>
+  <div class="foot"><span>Application web</span><span>8 / 12</span></div>
+</section>
+
+<!-- 9 — Déploiement -->
+<section class="slide">
+  <div class="kicker">Déploiement</div>
+  <h2>Un nœud par service</h2>
+  <table>
+    <thead><tr><th style="width:14%">Nœud</th><th style="width:30%">Compose</th><th>Contenu</th><th style="width:20%">Ports</th></tr></thead>
+    <tbody>
+      <tr><td><strong>S0</strong></td><td><code>node-infra.yml</code></td><td>Consul, RabbitMQ, Traefik</td><td>80, 8080, 8500, 5672</td></tr>
+      <tr><td><strong>S1</strong></td><td><code>node-ms1.yml</code></td><td>MS1 ×2 + PostgreSQL</td><td>3001, 3012</td></tr>
+      <tr><td><strong>S2</strong></td><td><code>node-ms2.yml</code></td><td>MS2 API, consumers, expiration + PostgreSQL</td><td>3002</td></tr>
+      <tr><td><strong>S3</strong></td><td><code>node-ms3.yml</code></td><td>MS3 API, consumers, expiration + PostgreSQL</td><td>3003</td></tr>
+      <tr><td><strong>S4</strong></td><td><code>node-frontend.yml</code></td><td>Build Vite + nginx, proxy /api et /media</td><td>8081</td></tr>
+    </tbody>
+  </table>
+  <div class="cols" style="flex:0; margin-top:5mm">
+    <div class="col">
+      <h3>Vérifications</h3>
+      <p><code>docker ps</code> par nœud · <code>consul members</code> · <code>curl /api/categories</code> via Traefik · UI RabbitMQ.</p>
+    </div>
+    <div class="col">
+      <h3>Sécurité des secrets</h3>
+      <p><code>infra/.env</code> ignoré par Git ; <code>.env.example</code> ne contient que des placeholders <code>CHANGE_ME</code>.</p>
+    </div>
+  </div>
+  <div class="foot"><span>Déploiement multi-serveurs</span><span>9 / 12</span></div>
+</section>
+
+<!-- 10 — Tests -->
+<section class="slide">
+  <div class="kicker">Qualité</div>
+  <h2>Ce qui est vérifié, automatiquement</h2>
+  <div class="stats">
+    <div class="stat"><div class="v">24</div><div class="l">tests MS1 — comptes & auth</div></div>
+    <div class="stat"><div class="v">262</div><div class="l">tests MS2 — catalogue & stock</div></div>
+    <div class="stat"><div class="v">18</div><div class="l">tests MS3 — réservations</div></div>
+    <div class="stat"><div class="v">0</div><div class="l">échec sur les 3 suites</div></div>
+  </div>
+  <div class="rule"></div>
+  <div class="cols" style="flex:0">
+    <div class="col">
+      <h3>Couvert</h3>
+      <p>Contrats d'API, JWT RS256 et rotation de clé, algorithmes interdits, permissions par rôle, idempotence des consommateurs, retry/DLQ, cycle réservation → retrait, expiration, seed.</p>
+    </div>
+    <div class="col">
+      <h3>Vérifié manuellement</h3>
+      <p>Parcours client et marchand complets, retrait par QR/code, affichage avec données réelles, cohérence des marges et titres sur 18 pages, aucune erreur console.</p>
+    </div>
+  </div>
+  <div class="foot"><span>Tests & validation</span><span>10 / 12</span></div>
+</section>
+
+<!-- 11 — Limites -->
+<section class="slide">
+  <div class="kicker">Bilan</div>
+  <h2>Limites assumées et prochaines étapes</h2>
+  <table>
+    <thead><tr><th style="width:32%">Point</th><th>État</th><th style="width:34%">Évolution</th></tr></thead>
+    <tbody>
+      <tr><td>Preuve multi-serveurs</td><td>Architecture prête, démo locale mono-machine</td><td>Déployer sur 3–4 VM, versionner les captures</td></tr>
+      <tr><td>MS4 — avis et notes</td><td>Absent (non exigé)</td><td>Événement <code>shop.rating_updated</code> déjà consommé par MS2</td></tr>
+      <tr><td>MS5 — notifications</td><td>Version Django en cours</td><td>Intégrer après stabilisation (profil Compose prévu)</td></tr>
+      <tr><td>Load balancing MS1</td><td>2 instances déclarées</td><td>Activer la 2ᵉ instance sur S1 (port 3012)</td></tr>
+    </tbody>
+  </table>
+  <div class="source">Aucun manque fonctionnel bloquant sur les 7 contraintes du sujet.</div>
+  <div class="foot"><span>Limites & évolutions</span><span>11 / 12</span></div>
+</section>
+
+<!-- 12 — Fin -->
+<section class="slide end">
+  <div class="kicker">Merci</div>
+  <h1>Questions ?</h1>
+  <p>FORSA — pipeline microservices complet<br>Django · RabbitMQ · Consul · Traefik · React</p>
+  <div class="foot"><span>FORSA — WAMS 2026</span><span>12 / 12</span></div>
+</section>
+
+</body>
+</html>
