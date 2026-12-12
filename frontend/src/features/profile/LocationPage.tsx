@@ -281,6 +281,7 @@ export const LocationPage: React.FC = () => {
     'Aucune position n’a été collectée. Saisissez une adresse, ou autorisez la localisation dans les réglages de votre navigateur.'
   );
   const [locatingNow, setLocatingNow] = useState(false);
+  const [geoApproximate, setGeoApproximate] = useState(false); // position déduite de l'IP
   const [showAddressModal, setShowAddressModal] = useState(false);       // 1:18507 / 1:18901
   const [showWilayaModal, setShowWilayaModal] = useState(false);         // 58 Wilayas Selector
   const [showMapUnavailableModal, setShowMapUnavailableModal] = useState(false); // 1:18936 / 1:19330
@@ -406,10 +407,24 @@ export const LocationPage: React.FC = () => {
       const pos = await getCurrentPositionRobust();
       const lat = pos.coords.latitude;
       const lng = pos.coords.longitude;
-      const resolved = await reverseGeocodeCoords(lat, lng);
-      setCityName(resolved.city);
-      syncLocationEverywhere(resolved.address, radiusKm, [lat, lng]);
+      // `source === 'ip'` : le navigateur a refusé/expiré, la position vient
+      // du réseau (précision ~10-25 km mesurée). On n'affirme alors aucune
+      // commune : le reverse-geocode nommerait le point estimé, pas
+      // l'utilisateur (incident réel : « Kouba »/« Bougara » affichés comme
+      // sa position). Libellé générique + repère déplaçable. Le nom du lieu
+      // n'est utilisé que pour le vrai GPS du navigateur.
+      const approximate = pos.source === 'ip';
+      setGeoApproximate(approximate);
+      if (approximate) {
+        setCityName('');
+        syncLocationEverywhere('Position approximative (réseau)', radiusKm, [lat, lng]);
+      } else {
+        const resolved = await reverseGeocodeCoords(lat, lng);
+        setCityName(resolved.city);
+        syncLocationEverywhere(resolved.address, radiusKm, [lat, lng]);
+      }
     } catch (err) {
+      setGeoApproximate(false);
       // Aucune adresse fictive n'est enregistrée : message adapté à la cause
       // réelle (refus / timeout / indisponible / contexte non sécurisé).
       const kind = (err as { kind?: string })?.kind;
@@ -929,9 +944,16 @@ export const LocationPage: React.FC = () => {
               data-name="Information"
             >
               <img src={figmaBannerInfoCircle} alt="" className="size-[22px] shrink-0" data-node-id="1:17685" />
-              <p className="text-[12px] font-normal text-[#17664e] leading-snug" data-node-id="1:17686">
-                Votre localisation nous aide à vous proposer des offres proches de chez vous. Elle n’est jamais partagée.
-              </p>
+              <div className="flex flex-col gap-[4px]">
+                <p className="text-[12px] font-normal text-[#17664e] leading-snug" data-node-id="1:17686">
+                  Votre localisation nous aide à vous proposer des offres proches de chez vous. Elle n’est jamais partagée.
+                </p>
+                {geoApproximate && (
+                  <p className="text-[12px] font-normal text-[#17664e] leading-snug" data-name="Position approximative">
+                    Position approximative (réseau) : le navigateur n’a pas partagé le GPS — ce n’est pas votre position exacte. Déplacez le repère sur la carte pour ajuster, ou autorisez la position pour ce site.
+                  </p>
+                )}
+              </div>
             </div>
 
             {/* ACTIONS : Annuler / Enregistrer (Figma 1:17687) */}

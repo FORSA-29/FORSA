@@ -2363,6 +2363,10 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
                     const pos = await getCurrentPositionRobust();
                     const lat = pos.coords.latitude;
                     const lng = pos.coords.longitude;
+                    // `source === 'ip'` : le navigateur a refusé/expiré, la
+                    // position vient du réseau (précision ville) — libellé
+                    // honnête si le reverse-geocode ci-dessous ne nomme rien.
+                    const approximate = pos.source === 'ip';
                     let label = '';
                     try {
                       const res = await fetch(
@@ -2381,8 +2385,14 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
                         }
                       }
                     } catch {}
+                    // Position IP : ne jamais affirmer une commune déduite du
+                    // reverse-geocode d'une coordonnée réseau approximative
+                    // (erreur possible de plusieurs km, cf. onglet localisation).
+                    if (approximate) label = '';
                     if (!label) {
-                      label = `Position (${lat.toFixed(3)}, ${lng.toFixed(3)})`;
+                      label = approximate
+                        ? 'Position approximative (réseau)'
+                        : `Position (${lat.toFixed(3)}, ${lng.toFixed(3)})`;
                     }
                     setLocation({ lat, lng, label });
                     setPreferredLocation(label);

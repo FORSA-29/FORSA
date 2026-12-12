@@ -23,13 +23,31 @@ interface LocationContextType {
 // le libellé reste vide et l'interface invite à définir la localisation.
 export const LOCATION_UNSET_LABEL = 'Ma localisation à définir';
 
-// Centre géographique par défaut de la carte uniquement (aucun libellé associé).
+// Centre initial de la vue carte quand l'utilisateur n'a encore défini
+// aucune localisation. Jamais présenté comme sa position (label '' ->
+// l'interface affiche « Ma localisation à définir ») et jamais combiné à un
+// libellé de ville inventé : aucune coordonnée codée en dur ne doit
+// prétendre localiser l'utilisateur.
 const DEFAULT_LOCATION: UserLocation = {
   lat: 36.7186,
   lng: 3.0034,
   label: '',
   radiusKm: 10,
 };
+
+function hasValidCoords(lat: unknown, lng: unknown): boolean {
+  return (
+    typeof lat === 'number' &&
+    typeof lng === 'number' &&
+    Number.isFinite(lat) &&
+    Number.isFinite(lng) &&
+    lat >= -90 &&
+    lat <= 90 &&
+    lng >= -180 &&
+    lng <= 180 &&
+    !(lat === 0 && lng === 0)
+  );
+}
 
 const LocationContext = createContext<LocationContextType | undefined>(undefined);
 
@@ -39,32 +57,22 @@ export const LocationProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
-        if (parsed.label) {
+        const lat = Number(parsed.lat);
+        const lng = Number(parsed.lng);
+        // Un libellé sans coordonnées valides ne doit jamais être « réparé »
+        // avec des coordonnées codées en dur : on ignore cette entrée et
+        // l'utilisateur est invité à définir sa localisation.
+        if (parsed.label && hasValidCoords(lat, lng)) {
           return {
-            lat: parsed.lat || 36.7186,
-            lng: parsed.lng || 3.0034,
+            lat,
+            lng,
             label: parsed.label,
             radiusKm: parsed.radiusKm || 10,
           };
         }
       } catch {
-        // fallback
+        // fallback : aucune localisation définie
       }
-    }
-    const userSaved = localStorage.getItem('forsa_user');
-    if (userSaved) {
-      try {
-        const u = JSON.parse(userSaved);
-        const pref = u.preferences?.preferredLocation || u.preferredLocation;
-        if (pref) {
-          return {
-            lat: 36.7186,
-            lng: 3.0034,
-            label: pref,
-            radiusKm: u.preferences?.searchRadiusKm || 10,
-          };
-        }
-      } catch {}
     }
     return DEFAULT_LOCATION;
   });
@@ -73,9 +81,11 @@ export const LocationProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [permissionRequested, setPermissionRequested] = useState(false);
 
   const setLocation = (loc: UserLocation) => {
+    // Coordonnées invalides : on conserve la position courante plutôt que
+    // d'inventer des coordonnées codées en dur.
     const fullLoc: UserLocation = {
-      lat: loc.lat || 36.7186,
-      lng: loc.lng || 3.0034,
+      lat: hasValidCoords(loc.lat, loc.lng) ? loc.lat : location.lat,
+      lng: hasValidCoords(loc.lat, loc.lng) ? loc.lng : location.lng,
       label: loc.label || '',
       radiusKm: loc.radiusKm || 10,
     };
@@ -104,10 +114,11 @@ export const LocationProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     // En cas d'échec, GeoPositionError remonte à l'appelant (modale) qui
     // affiche le message adapté — plus d'alert() ni d'échec silencieux.
     const pos = await getCurrentPositionRobust();
+    const approximate = pos.source === 'ip';
     const newLoc = {
       lat: pos.coords.latitude,
       lng: pos.coords.longitude,
-      label: 'Ma position actuelle',
+      label: approximate ? 'Position approximative (réseau)' : 'Ma position actuelle',
     };
     setLocation(newLoc);
     setIsModalOpen(false);
