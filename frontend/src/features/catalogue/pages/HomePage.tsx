@@ -7,9 +7,10 @@ import {
   Bell,
   ArrowRight,
   Clock,
-  ShoppingBasket,
   ChevronRight,
-  Croissant,
+  Sparkles,
+  Package,
+  CalendarCheck,
 } from '../../../components/ui/DsIcons';
 
 import { CatalogueApi } from '../services/api';
@@ -73,7 +74,7 @@ const HomeOfferCard: React.FC<HomeOfferCardProps> = ({ offer }) => {
           />
         ) : (
           <div className="flex h-full w-full flex-col items-center justify-center gap-1 text-[#78847F]">
-            <ShoppingBasket size={28} />
+            <Package size={28} />
             <span className="font-poppins text-[10px]">Aucune photo</span>
           </div>
         )}
@@ -395,7 +396,7 @@ export const HomePage: React.FC = () => {
             }`}
           >
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#F0EDE2] text-[#17664E]">
-              <Croissant size={20} />
+              <Sparkles size={20} />
             </span>
 
             <span className="text-xs font-medium text-[#0B2C25]">
@@ -477,7 +478,7 @@ export const HomePage: React.FC = () => {
             </div>
           ) : (
             <div className="rounded-2xl border border-dashed border-[#DCD9CF] bg-white p-10 text-center">
-              <ShoppingBasket
+              <Package
                 size={32}
                 className="mx-auto mb-3 text-[#8A9088]"
               />
@@ -505,7 +506,7 @@ export const HomePage: React.FC = () => {
         {/* BOTTOM RESERVATION BAR */}
         <section className="fixed bottom-3 left-3 right-3 z-30 flex min-h-[70px] items-center gap-3 rounded-[16px] bg-[#0B2C25] px-4 py-3 text-white shadow-xl md:left-[258px] md:right-10 md:px-5">
           <div className="flex h-[36px] w-[36px] shrink-0 items-center justify-center rounded-xl bg-[#FFFAF0] text-[#0B2C25]">
-            <ShoppingBasket size={20} />
+            <CalendarCheck size={20} />
           </div>
 
           <div className="min-w-0 flex-1">

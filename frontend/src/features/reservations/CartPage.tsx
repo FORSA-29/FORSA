@@ -9,7 +9,7 @@ import {
   Check,
   Minus,
   Plus,
-  ShoppingBasket,
+  Package,
   ShoppingCart,
   Trash2,
   X,
@@ -309,7 +309,7 @@ const CartRow: React.FC<CartRowProps> = ({ item, error, disabled }) => (
         />
       ) : (
         <span className="flex h-[64px] w-[64px] shrink-0 items-center justify-center rounded-[12px] bg-[#EBEEE1] text-[#17664E]">
-          <ShoppingBasket size={28} />
+          <Package size={28} />
         </span>
       )}
 
