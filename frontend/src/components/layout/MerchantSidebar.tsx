@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { LayoutGrid } from '../ui/DsIcons';
-import { logout } from '../../features/auth/services/authService';
+import { logout, getAccessToken, getStoredUser } from '../../features/auth/services/authService';
 import { cartTotalQuantity, useCartItems } from '../../features/reservations/cart';
 import { CLIENT_NAV_ITEMS } from '../../navigation/client';
 import { MERCHANT_NAV_ITEMS } from '../../navigation/merchant';
@@ -26,6 +26,9 @@ export const MerchantSidebar: React.FC<MerchantSidebarProps> = ({
   const location = useLocation();
   const cartItems = useCartItems();
   const cartCount = cartTotalQuantity(cartItems);
+  // Visiteur (consultation catalogue publique) : pas de session à fermer,
+  // on propose la connexion à la place du bouton « Déconnexion ».
+  const hasSession = Boolean(getAccessToken() && getStoredUser());
 
   const handleLogout = async () => {
     try {
@@ -135,15 +138,24 @@ export const MerchantSidebar: React.FC<MerchantSidebarProps> = ({
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={handleLogout}
-            className="w-[164px] h-[46.2px] rounded-[10.79px] bg-white hover:bg-stone-50 text-[#0b2c25] font-semibold text-[13.87px] flex items-center gap-[13px] pl-[21px] pr-[14px] transition cursor-pointer shadow-xs"
-            data-node-id="72:20569"
-          >
-            <img src={figmaLogoutIcon} alt="" className="size-[18.5px] shrink-0" />
-            <span>Déconnexion</span>
-          </button>
+          {hasSession ? (
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="w-[164px] h-[46.2px] rounded-[10.79px] bg-white hover:bg-stone-50 text-[#0b2c25] font-semibold text-[13.87px] flex items-center gap-[13px] pl-[21px] pr-[14px] transition cursor-pointer shadow-xs"
+              data-node-id="72:20569"
+            >
+              <img src={figmaLogoutIcon} alt="" className="size-[18.5px] shrink-0" />
+              <span>Déconnexion</span>
+            </button>
+          ) : (
+            <Link
+              to="/login"
+              className="w-[164px] h-[46.2px] rounded-[10.79px] bg-white hover:bg-stone-50 text-[#0b2c25] font-semibold text-[13.87px] flex items-center justify-center transition shadow-xs"
+            >
+              <span>Se connecter</span>
+            </Link>
+          )}
         </div>
       </aside>
     );
