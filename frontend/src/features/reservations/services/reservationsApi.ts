@@ -1,12 +1,100 @@
 // frontend/src/features/reservations/services/reservationsApi.ts
 // API layer for MS3 reservations — native fetch, strictly aligned with backend MS3
 import type { Reservation, ReservationsApiResponse } from '../types';
+import { authFetch } from '../../auth/services/authService';
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3003';
+// Chemins relatifs par défaut : routés par le proxy Vite (dev) et Traefik (prod).
+// VITE_MS3_API_BASE_URL ne sert qu'au développement isolé de cette branche.
+const API_BASE = (import.meta.env.VITE_MS3_API_BASE_URL ?? '').replace(/\/+$/, '');
 
-/** Retrieve the JWT token from localStorage (same convention as auth & catalogue API). */
-function getToken(): string | null {
-  return localStorage.getItem('token');
+/**
+ * Unwrap a single-object MS3/MS2 response.
+ * Django MS3 wraps payloads in `{ data: {...} }` (MS2 parity) while the
+ * Node MS3 returned the bare object — accept both shapes.
+ */
+function unwrapObject(json: unknown): Record<string, unknown> {
+  if (json && typeof json === 'object') {
+    const obj = json as Record<string, unknown>;
+    const inner = obj.data;
+    if (inner && typeof inner === 'object' && !Array.isArray(inner)) {
+      return inner as Record<string, unknown>;
+    }
+    return obj;
+  }
+  return {};
+}
+
+// ---------------------------------------------------------------------------
+// MS2 enrichment (best effort)
+// MS3 stores only IDs (shopId/offerId). The display fields shown on the
+// customer list, detail and receipt (offer title, shop name/address —
+// cahier F3.26) come from the public MS2 offer, fetched read-only here.
+// ---------------------------------------------------------------------------
+const MS2_BASE_CANDIDATES: Array<string | undefined> = [
+  import.meta.env.VITE_MS2_API_BASE_URL,
+  '',
+];
+
+type OfferEnrichment = Partial<Pick<Reservation, 'offerTitle' | 'shopName' | 'shopAddress' | 'shopDistance' | 'photoUrl'>>;
+const offerEnrichmentCache = new Map<string, Promise<OfferEnrichment>>();
+
+function fetchOfferEnrichment(offerId: string): Promise<OfferEnrichment> {
+  const cached = offerEnrichmentCache.get(offerId);
+  if (cached) return cached;
+
+  const promise = (async (): Promise<OfferEnrichment> => {
+    for (const base of MS2_BASE_CANDIDATES) {
+      if (base === undefined) continue;
+      try {
+        const timeoutSignal = (AbortSignal as any).timeout?.(2500) as AbortSignal | undefined;
+        const res = await fetch(`${base}/api/offers/${encodeURIComponent(offerId)}`, {
+          signal: timeoutSignal,
+          headers: { 'Content-Type': 'application/json' },
+        });
+        if (!res.ok) continue;
+        const offer = unwrapObject(await res.json()) as Record<string, any>;
+        const shop = (offer.shop ?? {}) as Record<string, any>;
+        const enrichment: OfferEnrichment = {};
+        const title = offer.name || offer.title;
+        if (title) enrichment.offerTitle = String(title);
+        if (shop.name) enrichment.shopName = String(shop.name);
+        if (shop.address) enrichment.shopAddress = String(shop.address);
+        const offerPhotos = (offer.photos ?? []) as Array<Record<string, any>>;
+        if (offerPhotos[0]?.url) enrichment.photoUrl = String(offerPhotos[0].url);
+        if (offer.distance !== undefined && offer.distance !== null) {
+          enrichment.shopDistance = String(offer.distance);
+        }
+        return enrichment;
+      } catch {
+        /* try the next candidate base */
+      }
+    }
+    return {};
+  })();
+
+  offerEnrichmentCache.set(offerId, promise);
+  return promise;
+}
+
+async function enrichReservations(list: Reservation[]): Promise<Reservation[]> {
+  return Promise.all(
+    list.map(async (item) => {
+      const needsEnrichment = !item.offerTitle || !item.shopName || !item.shopAddress || !item.photoUrl;
+      const enrich: OfferEnrichment = needsEnrichment
+        ? await fetchOfferEnrichment(item.offerId)
+        : {};
+      const found = IN_MEMORY_MOCKS.find((m) => m.id === item.id);
+      return {
+        ...item,
+        offerTitle: item.offerTitle || found?.offerTitle || enrich.offerTitle,
+        shopName: item.shopName || found?.shopName || enrich.shopName,
+        shopAddress: item.shopAddress || found?.shopAddress || enrich.shopAddress,
+        shopDistance:
+          item.shopDistance || found?.shopDistance || enrich.shopDistance || enrich.shopAddress || '',
+        photoUrl: item.photoUrl || enrich.photoUrl,
+      };
+    })
+  );
 }
 
 /** Normalise backend response: may wrap in { items }, { data }, or return a bare array. */
@@ -18,6 +106,40 @@ function extractArray(json: unknown): Reservation[] {
     if (Array.isArray(obj.data)) return obj.data as Reservation[];
   }
   return [];
+}
+
+/**
+ * Traduit une réponse MS3 en erreur compréhensible pour l'utilisateur.
+ * Le message renvoyé par le backend (`{ error: { message } }`) est conservé,
+ * sauf pour les 404 où un libellé métier stable est préféré (« Erreur serveur
+ * MS3 (404) » n'aidait pas l'utilisateur sur la page détail).
+ */
+async function assertMs3Ok(res: Response): Promise<void> {
+  if (res.ok) return;
+
+  const body = (await res.json().catch(() => null)) as {
+    error?: { message?: string };
+    message?: string;
+  } | null;
+  const serverMessage = body?.error?.message || body?.message;
+
+  const fallbackByStatus: Record<number, string> = {
+    401: 'Votre session a expiré, reconnectez-vous.',
+    403: 'Accès refusé à cette ressource.',
+    404: 'Réservation introuvable.',
+    409: 'Cette réservation a déjà été traitée.',
+  };
+
+  const message =
+    res.status === 404
+      ? 'Réservation introuvable.'
+      : serverMessage && serverMessage.trim()
+        ? serverMessage
+        : fallbackByStatus[res.status] ??
+          (res.status >= 500
+            ? 'Service des réservations temporairement indisponible.'
+            : `Échec de la requête (HTTP ${res.status}).`);
+  throw new Error(message);
 }
 
 // ---------------------------------------------------------------------------
@@ -32,7 +154,7 @@ export const MOCK_RESERVATIONS: Reservation[] = [
     offerId: 'offer-1',
     offerTitle: 'Pain complet',
     shopName: 'La Boulangerie',
-    shopDistance: 'Bab Ezzouar',
+    shopDistance: '',
     quantity: 2,
     totalPrice: '360.00',
     status: 'ACCEPTED',
@@ -56,7 +178,7 @@ export const MOCK_RESERVATIONS: Reservation[] = [
     offerId: 'offer-2',
     offerTitle: 'Part de gâteau au chocolat',
     shopName: 'Pâtisserie Nour',
-    shopDistance: '350 m',
+    shopDistance: '',
     quantity: 1,
     totalPrice: '180.00',
     status: 'ACCEPTED',
@@ -80,7 +202,7 @@ export const MOCK_RESERVATIONS: Reservation[] = [
     offerId: 'offer-3',
     offerTitle: 'Le panier laitier',
     shopName: 'Laiterie Atlas',
-    shopDistance: '650 m',
+    shopDistance: '',
     quantity: 1,
     totalPrice: '100.00',
     status: 'PICKED_UP',
@@ -104,7 +226,7 @@ export const MOCK_RESERVATIONS: Reservation[] = [
     offerId: 'offer-4',
     offerTitle: 'Farine',
     shopName: 'Épicerie El Baraka',
-    shopDistance: '500 m',
+    shopDistance: '',
     quantity: 1,
     totalPrice: '60.00',
     status: 'CANCELLED',
@@ -131,7 +253,7 @@ export const MOCK_EXPIRED_RESERVATIONS: Reservation[] = [
     offerId: 'offer-1',
     offerTitle: 'Pain complet',
     shopName: 'La Boulangerie',
-    shopDistance: 'Bab Ezzouar',
+    shopDistance: '',
     quantity: 2,
     totalPrice: '360.00',
     status: 'EXPIRED',
@@ -163,8 +285,9 @@ export const ReservationsApi = {
    * the UI can display the Figma error state.
    */
   async getMyReservationsDetailed(): Promise<ReservationsApiResponse> {
-    // Check URL parameters for explicit demo preview
-    if (typeof window !== 'undefined') {
+    // Prévisualisations démo explicites, uniquement en développement :
+    // en production/build normal, aucune donnée fictive n'est jamais servie.
+    if (import.meta.env.DEV && typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
       const demo = params.get('demo') || params.get('state');
       if (demo === 'empty') {
@@ -182,29 +305,15 @@ export const ReservationsApi = {
     }
 
     try {
-      const token = getToken();
-      const res = await fetch(`${API_BASE}/api/reservations/mine`, {
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
+      const res = await authFetch(`${API_BASE}/api/reservations/mine`, {
+        headers: { 'Content-Type': 'application/json' },
       });
 
-      if (!res.ok) {
-        throw new Error(`Erreur serveur MS3 (${res.status})`);
-      }
+      await assertMs3Ok(res);
 
       const json = await res.json();
       const list = extractArray(json);
-      const enrichedList = list.map((item) => {
-        const found = IN_MEMORY_MOCKS.find((m) => m.id === item.id);
-        return {
-          ...item,
-          offerTitle: item.offerTitle || found?.offerTitle,
-          shopName: item.shopName || found?.shopName,
-          shopDistance: item.shopDistance || found?.shopDistance || 'Bab Ezzouar · 350 m',
-        };
-      });
+      const enrichedList = await enrichReservations(list);
       return { data: enrichedList, isFallback: false };
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Connexion impossible au back-end';
@@ -222,47 +331,35 @@ export const ReservationsApi = {
 
   /** GET /api/reservations/:id — returns one reservation */
   async getReservationById(id: string): Promise<Reservation> {
-    const token = getToken();
-    const res = await fetch(`${API_BASE}/api/reservations/${encodeURIComponent(id)}`, {
-      headers: {
-        'Content-Type': 'application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
+    const res = await authFetch(`${API_BASE}/api/reservations/${encodeURIComponent(id)}`, {
+      headers: { 'Content-Type': 'application/json' },
     });
 
-    if (!res.ok) {
-      throw new Error(`Erreur serveur MS3 (${res.status})`);
-    }
+    await assertMs3Ok(res);
 
-    return (await res.json()) as Reservation;
+    const reservation = unwrapObject(await res.json()) as unknown as Reservation;
+    const [enriched] = await enrichReservations([reservation]);
+    return enriched ?? reservation;
   },
 
   /** GET /api/reservations/shop — merchant reservations */
   async getShopReservations(): Promise<Reservation[]> {
-    const token = getToken();
-    const res = await fetch(`${API_BASE}/api/reservations/shop`, {
-      headers: {
-        'Content-Type': 'application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
+    const res = await authFetch(`${API_BASE}/api/reservations/shop`, {
+      headers: { 'Content-Type': 'application/json' },
     });
 
-    if (!res.ok) {
-      throw new Error(`Erreur serveur MS3 (${res.status})`);
-    }
+    await assertMs3Ok(res);
 
-    return extractArray(await res.json());
+    // Données réelles enrichies depuis MS2 (titre d'offre, boutique, photo) :
+    // jamais de repli sur un identifiant ou une valeur codée en dur.
+    return enrichReservations(extractArray(await res.json()));
   },
 
   /** POST /api/reservations/:id/accept */
   async acceptReservation(id: string): Promise<void> {
-    const token = getToken();
-    const res = await fetch(`${API_BASE}/api/reservations/${encodeURIComponent(id)}/accept`, {
+    const res = await authFetch(`${API_BASE}/api/reservations/${encodeURIComponent(id)}/accept`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
+      headers: { 'Content-Type': 'application/json' },
     });
 
     if (!res.ok) {
@@ -277,30 +374,20 @@ export const ReservationsApi = {
 
   /** GET /api/reservations/shop/history — merchant reservation history */
   async getShopHistory(): Promise<Reservation[]> {
-    const token = getToken();
-    const res = await fetch(`${API_BASE}/api/reservations/shop/history`, {
-      headers: {
-        'Content-Type': 'application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
+    const res = await authFetch(`${API_BASE}/api/reservations/shop/history`, {
+      headers: { 'Content-Type': 'application/json' },
     });
 
-    if (!res.ok) {
-      throw new Error(`Erreur serveur MS3 (${res.status})`);
-    }
+    await assertMs3Ok(res);
 
-    return extractArray(await res.json());
+    return enrichReservations(extractArray(await res.json()));
   },
 
   /** POST /api/reservations/pickup — confirm pickup by QR/pickup code */
   async pickupByCode(code: string): Promise<void> {
-    const token = getToken();
-    const res = await fetch(`${API_BASE}/api/reservations/pickup`, {
+    const res = await authFetch(`${API_BASE}/api/reservations/pickup`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ pickupCode: code, code }),
     });
 
@@ -316,13 +403,9 @@ export const ReservationsApi = {
 
   /** POST /api/reservations/:id/refuse */
   async refuseReservation(id: string, reason?: string): Promise<void> {
-    const token = getToken();
-    const res = await fetch(`${API_BASE}/api/reservations/${encodeURIComponent(id)}/refuse`, {
+    const res = await authFetch(`${API_BASE}/api/reservations/${encodeURIComponent(id)}/refuse`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(reason ? { reason } : {}),
     });
 
@@ -342,14 +425,10 @@ export const ReservationsApi = {
    * Returns isForbidden: true if HTTP 403 occurs (already picked up or expired).
    */
   async cancelReservation(id: string): Promise<{ success: boolean; error?: string; isForbidden?: boolean }> {
-    const token = getToken();
     try {
-      const res = await fetch(`${API_BASE}/api/reservations/${id}/cancel`, {
+      const res = await authFetch(`${API_BASE}/api/reservations/${id}/cancel`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
+        headers: { 'Content-Type': 'application/json' },
       });
 
       if (!res.ok) {
@@ -397,17 +476,14 @@ export const ReservationsApi = {
     shopName?: string;
     shopAddress?: string;
     shopDistance?: string;
+    photoUrl?: string;
     pickupStart?: string;
     pickupEnd?: string;
   }): Promise<{ success: boolean; data?: Reservation; error?: string }> {
-    const token = getToken();
     try {
-      const res = await fetch(`${API_BASE}/api/reservations`, {
+      const res = await authFetch(`${API_BASE}/api/reservations`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           shopId: params.shopId,
           offerId: params.offerId,
@@ -425,19 +501,33 @@ export const ReservationsApi = {
         return { success: false, error: msg };
       }
 
-      const created = (await res.json()) as Reservation;
+      const created = unwrapObject(await res.json()) as unknown as Reservation;
       const enriched: Reservation = {
         ...created,
-        offerTitle: created.offerTitle || params.offerTitle || 'Panier Surprise Viennoiseries & Pains',
-        shopName: created.shopName || params.shopName || 'Le Moulin Doré',
-        shopAddress: params.shopAddress,
-        shopDistance: created.shopDistance || params.shopDistance || 'Bab Ezzouar · 350 m',
-        pickupStart: created.pickupStart || params.pickupStart || new Date().toISOString(),
-        pickupEnd: created.pickupEnd || params.pickupEnd || new Date(Date.now() + 4 * 3600000).toISOString(),
+        offerTitle: created.offerTitle || params.offerTitle,
+        shopName: created.shopName || params.shopName,
+        shopAddress: created.shopAddress || params.shopAddress,
+        shopDistance: created.shopDistance || params.shopDistance,
+        photoUrl: created.photoUrl || params.photoUrl,
+        pickupStart: created.pickupStart,
+        pickupEnd: created.pickupEnd,
       };
       IN_MEMORY_MOCKS.unshift(enriched);
       return { success: true, data: enriched };
-    } catch {
+    } catch (err: unknown) {
+      // Demo-only fallback. In normal mode a network failure must surface as an
+      // error, never as a fake successful reservation.
+      const demo =
+        import.meta.env.DEV &&
+        typeof window !== 'undefined' &&
+        new URLSearchParams(window.location.search).get('demo') === 'mock';
+
+      if (!demo) {
+        const message = err instanceof Error ? err.message : 'Connexion impossible au back-end';
+        console.warn('[MS3 ReservationsApi] Création échouée :', message);
+        return { success: false, error: `Réservation impossible : ${message}` };
+      }
+
       // Offline fallback: simulate creation in in-memory list
       const newMock: Reservation = {
         id: `res-${Date.now()}`,
@@ -445,17 +535,19 @@ export const ReservationsApi = {
         customerEmail: 'client@forsa.dz',
         shopId: params.shopId,
         offerId: params.offerId,
-        offerTitle: params.offerTitle || 'Panier Surprise Viennoiseries & Pains',
-        shopName: params.shopName || 'Le Moulin Doré',
+        offerTitle: params.offerTitle || 'Offre réservée (démo)',
+        shopName: params.shopName || 'Boutique (démo)',
         shopAddress: params.shopAddress,
-        shopDistance: params.shopDistance || 'Bab Ezzouar · 350 m',
+        shopDistance: params.shopDistance || params.shopAddress || '',
+        photoUrl: params.photoUrl,
         quantity: params.quantity,
-        totalPrice: `${((params.unitPrice || 450) * params.quantity).toFixed(2)}`,
+        totalPrice: `${((params.unitPrice || 0) * params.quantity).toFixed(2)}`,
         status: 'PENDING',
         pickupCode: `FRS-${Math.random().toString(36).substring(2, 6).toUpperCase()}`,
         qrCodeData: null,
-        pickupStart: params.pickupStart || new Date(new Date().setHours(18, 0, 0, 0)).toISOString(),
-        pickupEnd: params.pickupEnd || new Date(new Date().setHours(19, 30, 0, 0)).toISOString(),
+        pickupStart: params.pickupStart || new Date().toISOString(),
+        pickupEnd:
+          params.pickupEnd || new Date(Date.now() + 2 * 3600 * 1000).toISOString(),
         acceptedAt: null,
         refusedAt: null,
         cancelledAt: null,

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { BackButton } from '../../components/ui';
 import { ReservationsApi } from './services/reservationsApi';
 import { CancelReservationModal } from './CancelReservationModal';
 import type { Reservation } from './types';
@@ -49,10 +50,20 @@ export const ReservationDetail: React.FC<ReservationDetailProps> = ({ reservatio
   const canCancel = reservation.status === 'PENDING' || reservation.status === 'ACCEPTED';
 
   return (
-    <div>
-      <h2 className="font-poppins font-medium text-lg mb-4">Détails de la réservation</h2>
+    <div className="mx-auto w-full max-w-[1120px]">
+      <h2 className="mb-4 font-poppins text-[26px] font-bold leading-tight tracking-tight sm:text-[30px]">Détails de la réservation</h2>
 
       {reservation.offerTitle && <p>{reservation.offerTitle}</p>}
+      {reservation.photoUrl && (
+        <img
+          src={reservation.photoUrl}
+          alt={reservation.offerTitle || 'Photo de l’article'}
+          className="mt-2 mb-3 h-[140px] w-full max-w-[320px] rounded-[16px] object-cover"
+          onError={(event) => {
+            event.currentTarget.style.display = 'none';
+          }}
+        />
+      )}
       {reservation.pickupCode && <p>Code de retrait : {reservation.pickupCode}</p>}
       {reservation.qrCodeData && (
         <img
@@ -83,7 +94,7 @@ export const ReservationDetail: React.FC<ReservationDetailProps> = ({ reservatio
         </button>
       )}
 
-      <button className="mt-4 px-4 py-2 bg-gray-300 rounded" onClick={onBack}>Retour</button>
+      <BackButton label="Retour" onClick={onBack} className="mt-4" />
 
       <CancelReservationModal
         isOpen={cancelling}

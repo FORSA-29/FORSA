@@ -33,6 +33,7 @@ export interface Reservation {
   shopName?: string;
   shopDistance?: string;
   shopAddress?: string;
+  photoUrl?: string;
 
   quantity: number;
   totalPrice: string; // Decimal from backend

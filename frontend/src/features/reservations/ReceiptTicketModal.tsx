@@ -1,5 +1,9 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import type { Reservation } from './types';
+import { useMs1Profile, headerLocationLabel, headerInitials } from './useMs1Profile';
+import { useLocation } from '../../context/LocationContext';
+import { BackButton } from '../../components/ui';
 import './ticket-animation.css';
 
 import IconHeaderLocation from './assets/icons/header-location.svg';
@@ -12,7 +16,6 @@ import ImgTicketDots from './assets/receipt/ticket-dots.svg';
 import ImgTicketQr from './assets/receipt/ticket-qr.svg';
 import ImgPrinterLed from './assets/receipt/printer-led.svg';
 import ImgStatusTick from './assets/receipt/status-tick.svg';
-import ImgArrowLeft from './assets/receipt/arrow-left.svg';
 import ImgDarkTick from './assets/receipt/dark-tick.svg';
 import ImgDarkClock from './assets/receipt/dark-clock.svg';
 import ImgTrackCheck from './assets/receipt/track-check-circle.svg';
@@ -79,13 +82,31 @@ export const ReceiptTicketModal: React.FC<ReceiptTicketModalProps> = ({
   onCancel,
 }) => {
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) return undefined;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    // Verrouille le scroll de fond : seul le justificatif défile (pas de double barre).
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      document.body.style.overflow = previousOverflow;
+    };
   }, [isOpen, onClose]);
+
+  // En-tête synchronisé avec le vrai profil MS1 (localisation + photo)
+  const profileUser = useMs1Profile(isOpen);
+  const { location: currentLocation } = useLocation();
+  // Localisation réelle : préférence MS1, sinon localisation courante du contexte
+  const locationLabel =
+    headerLocationLabel(profileUser) || currentLocation.label || 'Ma localisation à définir';
+  const avatarInitials = headerInitials(profileUser);
+  const [avatarError, setAvatarError] = useState(false);
+  useEffect(() => {
+    setAvatarError(false);
+  }, [profileUser?.avatarUrl]);
 
   if (!isOpen || !reservation) return null;
 
@@ -210,58 +231,65 @@ export const ReceiptTicketModal: React.FC<ReceiptTicketModalProps> = ({
 
   return (
     <div
-      className="fixed inset-y-0 right-0 left-[238px] z-20 overflow-y-auto bg-[#FFFAF0] font-poppins"
+      className="receipt-modal-scroll fixed inset-y-0 right-0 left-0 z-[80] overflow-y-auto overflow-x-hidden bg-[#FFFAF0] font-poppins md:left-[238px]"
       role="dialog"
       aria-modal="true"
     >
-      <div className="flex flex-col gap-[24px] pb-[28px] pt-[30px] px-[40px]">
+      <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-[24px] pb-[40px] pt-[30px] px-4 sm:px-8">
         {/* ===== Page header — Figma 1:16543 ===== */}
-        <div className="flex flex-row items-center justify-between gap-[24px] w-full">
-          <div className="flex min-w-px flex-1 flex-col gap-[3px] whitespace-nowrap text-[#0B2C25]">
-            <p className="text-[11px] font-normal">Mon espace / Mes réservations / Justificatif</p>
-            <p className="text-[48px] font-semibold">Justificatif de retrait</p>
-            <p className="text-[20px] font-normal">
+        <div className="flex w-full flex-row flex-wrap items-center justify-between gap-[16px]">
+          <div className="flex min-w-[260px] flex-1 flex-col gap-[3px] text-[#0B2C25]">
+            <p className="text-[12px] font-medium text-[#7B8178]">Mon espace / Mes réservations / Justificatif</p>
+            <h1 className="text-[26px] font-bold leading-tight tracking-tight sm:text-[30px]">Justificatif de retrait</h1>
+            <p className="max-w-[560px] text-[14px] leading-relaxed text-[#68756E]">
               {isPending
                 ? 'Votre QR code sera activé dès que le commerçant confirmera votre réservation. Présentez-le ensuite en magasin pour le retrait.'
                 : 'Présentez ce QR code au commerçant : lui seul confirme le retrait après votre règlement en magasin.'}
             </p>
           </div>
-          <div className="flex shrink-0 items-center gap-[14px]">
-            <button
-              type="button"
-              onClick={onClose}
-              className="flex h-[42px] cursor-pointer items-center justify-center gap-[8px] rounded-[12px] border border-[#78847F] px-[16px]"
+          <div className="flex shrink-0 flex-wrap items-center gap-[14px]">
+            <BackButton label="Mes réservations" onClick={onClose} size="md" />
+            <Link
+              to="/profile/location"
+              title="Ma localisation"
+              aria-label="Ma localisation"
+              className="flex items-center gap-[7px] pr-[12px] cursor-pointer"
             >
-              <div className="relative size-[16px] shrink-0 overflow-clip">
-                <div
-                  className="absolute flex items-center justify-center inset-[29.17%_16.66%_29.16%_16.67%]"
-                  style={{ containerType: 'size' }}
-                >
-                  <div className="-rotate-90 flex-none h-[16px] w-[16px]">
-                    <div className="relative size-full">
-                      <div className="absolute inset-[-7.04%_-11.25%_-7.02%_-11.26%]">
-                        <img src={ImgArrowLeft} alt="" className="block size-full max-w-none" />
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-              <span className="text-[13px] font-semibold text-[#0B2C25]">Mes réservations</span>
-            </button>
-            <div className="flex items-center gap-[7px] pr-[12px]">
               <FigIcon src={IconHeaderLocation} size={18} inset="8.33% 12.49% 8.33% 12.5%" inner="-5% -5.56%" />
-              <span className="text-[12px] font-normal leading-[1.5] text-[#0B2C25] whitespace-nowrap">
-                Ma localisation à définir
+              <span className="text-[12px] font-normal leading-[1.5] text-[#0B2C25] truncate max-w-[160px]">
+                {locationLabel}
               </span>
-            </div>
-            <div className="relative flex size-[42px] shrink-0 items-center justify-center rounded-full">
+            </Link>
+            <Link
+              to="/notifications"
+              title="Notifications"
+              aria-label="Notifications"
+              className="relative flex size-[42px] shrink-0 items-center justify-center rounded-full cursor-pointer"
+            >
               <FigIcon src={IconHeaderBell} size={22} inset="8.33% 12.5%" inner="-4.09% -4.55%" />
               <div className="absolute left-[27px] top-[8px] size-[7px]">
                 <img src={IconHeaderDot} alt="" className="absolute inset-0 block size-full max-w-none" />
               </div>
-            </div>
-            {/* Avatar : photo fournie par le backend */}
-            <div className="flex size-[48px] shrink-0 items-center justify-center rounded-full bg-[#D9D9D9]" />
+            </Link>
+            {/* Avatar : photo du profil MS1 (initiales si aucune photo),
+                clic -> page profil */}
+            <Link
+              to="/profile"
+              title="Mon profil"
+              aria-label="Mon profil"
+              className="flex size-[48px] shrink-0 items-center justify-center rounded-full bg-[#D9D9D9] text-xs font-bold text-[#0B2C25] overflow-hidden cursor-pointer"
+            >
+              {profileUser?.avatarUrl && !avatarError ? (
+                <img
+                  src={profileUser.avatarUrl}
+                  alt={profileUser.fullName || 'Mon profil'}
+                  className="size-full rounded-full object-cover"
+                  onError={() => setAvatarError(true)}
+                />
+              ) : (
+                avatarInitials
+              )}
+            </Link>
           </div>
         </div>
 
@@ -299,13 +327,23 @@ export const ReceiptTicketModal: React.FC<ReceiptTicketModalProps> = ({
                       <div className="absolute left-[33.6px] top-[72px] flex w-[280.8px] flex-col items-center gap-[2.4px] text-center">
                         <p className="max-w-full truncate text-[24px] font-bold text-[#17664E]">{productName}</p>
                         <p className="max-w-full truncate text-[13.2px] font-normal text-[rgba(11,44,37,0.71)]">
-                          {shopName} · {shopDistance}
+                          {[shopName, shopDistance].filter(Boolean).join(' · ')}
                         </p>
                       </div>
 
-                      {/* Photo du produit : fournie par le backend (gris en attendant) */}
-                      {/* TODO-FIGMA : brancher la vraie photo du produit */}
-                      <div className="absolute left-[33.6px] top-[142.8px] h-[100.8px] w-[280.8px] rounded-[16.8px] bg-[#D9D9D9]" />
+                      {/* Photo du produit : vraie photo MS2 enrichie sur la réservation */}
+                      <div className="absolute left-[33.6px] top-[142.8px] h-[100.8px] w-[280.8px] overflow-hidden rounded-[16.8px] bg-[#D9D9D9]">
+                        {reservation.photoUrl && (
+                          <img
+                            src={reservation.photoUrl}
+                            alt={productName}
+                            className="h-full w-full object-cover"
+                            onError={(event) => {
+                              event.currentTarget.style.display = 'none';
+                            }}
+                          />
+                        )}
+                      </div>
 
                       <Dots top={255.6} />
                       <p className="absolute left-[174px] top-[267.6px] w-[280.8px] -translate-x-1/2 text-center text-[13.2px] font-medium text-[#0B2C25]">

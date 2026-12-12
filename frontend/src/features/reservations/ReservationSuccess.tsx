@@ -1,4 +1,5 @@
 import React from 'react';
+import { BackButton } from '../../components/ui';
 import type { Reservation } from './types';
 
 interface ReservationSuccessProps {
@@ -18,8 +19,8 @@ function formatPickupWindow(reservation: Reservation): string {
 
 export const ReservationSuccess: React.FC<ReservationSuccessProps> = ({ onBack, reservation }) => {
   return (
-    <div className="text-center">
-      <h2 className="font-poppins font-medium text-lg mb-4">Réservation créée avec succès</h2>
+    <div className="mx-auto w-full max-w-[1120px] text-center">
+      <h2 className="mb-4 font-poppins text-[26px] font-bold leading-tight tracking-tight sm:text-[30px]">Réservation créée avec succès</h2>
       <p>Votre réservation a été enregistrée.</p>
 
       {reservation && (
@@ -45,9 +46,7 @@ export const ReservationSuccess: React.FC<ReservationSuccessProps> = ({ onBack, 
         </div>
       )}
 
-      <button onClick={onBack} className="mt-4 px-4 py-2 bg-blue-500 text-white rounded">
-        Retour à la liste
-      </button>
+      <BackButton label="Retour à la liste" onClick={onBack} className="mt-4" />
     </div>
   );
 };

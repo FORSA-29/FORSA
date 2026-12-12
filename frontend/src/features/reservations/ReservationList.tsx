@@ -3,8 +3,12 @@ import IconHeaderLocation from './assets/icons/header-location.svg';
 import IconHeaderBell from './assets/icons/header-bell.svg';
 import IconHeaderDot from './assets/icons/header-unread-dot.svg';
 import React, { useEffect, useState, useMemo, useCallback } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import type { Reservation, ReservationStatus } from './types';
 import { ReservationsApi } from './services/reservationsApi';
+import { useMs1Profile, headerLocationLabel, headerInitials } from './useMs1Profile';
+import { useLocation } from '../../context/LocationContext';
+import { X } from '../../components/ui/DsIcons';
 import { CancelReservationModal } from './CancelReservationModal';
 import { CancelImpossibleModal } from './CancelImpossibleModal';
 import { ReservationSkeleton } from './ReservationSkeleton';
@@ -93,6 +97,7 @@ interface DisplayData {
   dateLabel: string;
   progressLabel?: string;
   progressPercent?: number;
+  pickupEndLabel?: string;
   infoBox?: string;
   actions: ActionDef[];
 }
@@ -117,6 +122,18 @@ export const ReservationList: React.FC<ReservationListProps> = ({
   previewReservations,
   onReserve,
 }) => {
+  const navigate = useNavigate();
+  // En-tête synchronisé avec le vrai profil MS1 (localisation + photo)
+  const profileUser = useMs1Profile(!previewMode);
+  const { location: currentLocation } = useLocation();
+  // Localisation réelle : préférence MS1, sinon localisation courante du contexte
+  const locationLabel =
+    headerLocationLabel(profileUser) || currentLocation.label || 'Ma localisation à définir';
+  const avatarInitials = headerInitials(profileUser);
+  const [avatarError, setAvatarError] = useState(false);
+  useEffect(() => {
+    setAvatarError(false);
+  }, [profileUser?.avatarUrl]);
   const [reservations, setReservations] = useState<Reservation[]>([]);
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -263,42 +280,14 @@ export const ReservationList: React.FC<ReservationListProps> = ({
       const price = `${Math.round(parseFloat(r.totalPrice) || 0)} DA`;
       const dateText = formatPickupDate(r.pickupStart, r.pickupEnd);
 
-      const productName =
-        r.offerTitle ||
-        (r.id === 'res-1'
-          ? 'Pain complet'
-          : r.id === 'res-2'
-            ? 'Part de gâteau au chocolat'
-            : r.id === 'res-3'
-              ? 'Le panier laitier'
-              : r.id === 'res-4'
-                ? 'Farine'
-                : `Réservation #${r.id.slice(0, 6)}`);
+      // Valeurs réelles uniquement (MS3 + enrichissement MS2) : aucun nom,
+      // aucune distance codés en dur. Dernier recours honnête : l'identifiant
+      // réel de la réservation si MS2 ne peut pas fournir le titre.
+      const productName = r.offerTitle || `Réservation #${r.id.slice(0, 6)}`;
 
-      const shopName =
-        r.shopName ||
-        (r.id === 'res-1'
-          ? 'La Boulangerie'
-          : r.id === 'res-2'
-            ? 'Pâtisserie Nour'
-            : r.id === 'res-3'
-              ? 'Laiterie Atlas'
-              : r.id === 'res-4'
-                ? 'Épicerie El Baraka'
-                : 'Commerçant');
+      const shopName = r.shopName || 'Boutique partenaire';
 
-      const shopDistance =
-        r.shopDistance ||
-        r.shopAddress ||
-        (r.id === 'res-1'
-          ? 'Bab Ezzouar'
-          : r.id === 'res-2'
-            ? '350 m'
-            : r.id === 'res-3'
-              ? '650 m'
-              : r.id === 'res-4'
-                ? '500 m'
-                : '');
+      const shopDistance = r.shopDistance || r.shopAddress || '';
 
       const timeOf = (value?: string | null) => {
         if (!value) return '';
@@ -306,6 +295,13 @@ export const ReservationList: React.FC<ReservationListProps> = ({
         return Number.isNaN(date.getTime())
           ? ''
           : date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+      };
+      const dayOf = (value?: string | null) => {
+        if (!value) return '';
+        const date = new Date(value);
+        return Number.isNaN(date.getTime())
+          ? ''
+          : date.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' });
       };
       const pickupEndLabel = timeOf(r.pickupEnd);
 
@@ -329,6 +325,7 @@ export const ReservationList: React.FC<ReservationListProps> = ({
               : 'Ticket généré · à retirer pendant le créneau'
             : 'En attente de confirmation du commerçant',
           progressPercent: isReady ? 75 : 25,
+          pickupEndLabel,
           actions: [
             {
               id: 'qr',
@@ -357,7 +354,7 @@ export const ReservationList: React.FC<ReservationListProps> = ({
           price,
           status: r.status,
           badgeLabel: 'Retirée',
-          dateLabel: `${r.pickedUpAt ? new Date(r.pickedUpAt).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' }) : '29/10'} · ticket scanné`,
+          dateLabel: `${dayOf(r.pickedUpAt) || dayOf(r.pickupEnd) || 'Retrait confirmé'} · ticket scanné`,
           progressLabel: 'Retiré · ticket scanné',
           progressPercent: 100,
           actions: [
@@ -395,8 +392,10 @@ export const ReservationList: React.FC<ReservationListProps> = ({
         status: r.status,
         badgeLabel: badgeText,
         dateLabel: isExpired
-          ? 'Aujourd\u2019hui · retrait expiré à 20:00'
-          : `${r.cancelledAt ? new Date(r.cancelledAt).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' }) : '28/10'} · annulée avant le retrait`,
+          ? timeOf(r.expiredAt) || timeOf(r.pickupEnd)
+            ? `Aujourd’hui · retrait expiré à ${timeOf(r.expiredAt) || timeOf(r.pickupEnd)}`
+            : 'Créneau de retrait expiré'
+          : `${dayOf(r.cancelledAt) || dayOf(r.pickupStart) || 'Annulation enregistrée'} · annulée avant le retrait`,
         infoBox: isRefused
           ? 'Refusée par le commerçant · aucun montant dû'
           : isExpired
@@ -418,7 +417,9 @@ export const ReservationList: React.FC<ReservationListProps> = ({
 
   // Navigation handlers
   const handleExploreOffers = () => {
-    setIsReservationDialogOpen(true);
+    // Reservations now start from a real offer detail page (POST MS3 with the
+    // actual offerId/shopId) instead of a hardcoded demo offer.
+    navigate('/home');
   };
 
   const handleViewHistory = () => {
@@ -430,7 +431,7 @@ export const ReservationList: React.FC<ReservationListProps> = ({
 
 
   return (
-    <div className="w-full flex flex-col gap-[16px] md:gap-[24px] p-4 sm:p-6 md:p-[30px_40px_28px] min-h-screen bg-forsa-cream font-poppins">
+    <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-[16px] font-poppins md:gap-[24px]">
       {/* Toast Notification */}
       {notification && (
         <div
@@ -445,8 +446,9 @@ export const ReservationList: React.FC<ReservationListProps> = ({
           <button
             onClick={() => setNotification(null)}
             className="text-xs font-bold opacity-60 hover:opacity-100 ml-2"
+            aria-label="Fermer la notification"
           >
-            ✕
+            <X size={14} />
           </button>
         </div>
       )}
@@ -454,13 +456,13 @@ export const ReservationList: React.FC<ReservationListProps> = ({
       {/* ================================================================
           PAGE HEADER — Figma Desktop #1:15459 & Mobile #1:21226
           ================================================================ */}
-      <div className="flex items-center justify-between gap-4 md:gap-[24px]">
+      <div className="flex items-start justify-between gap-4 md:gap-[24px]">
         {/* Page introduction */}
         <div className="flex flex-col gap-[2px] md:gap-[3px] flex-1 min-w-0">
           <span className="font-poppins font-normal text-[11px] text-forsa-dark">
             Mon espace / Mes réservations
           </span>
-          <h1 className="font-poppins font-semibold text-[22px] md:text-[48px] leading-tight md:leading-[1.5em] tracking-[-0.0167em] text-forsa-dark">
+          <h1 className="text-[26px] font-bold leading-tight tracking-tight sm:text-[30px] font-poppins text-forsa-dark break-words">
             Mes réservations
           </h1>
           <p className="font-poppins font-normal text-[12px] md:text-[20px] leading-normal md:leading-[1.5em] text-[rgba(11,44,37,0.71)]">
@@ -469,9 +471,15 @@ export const ReservationList: React.FC<ReservationListProps> = ({
         </div>
 
         {/* Account actions — Figma #1:15464 & Mobile #1:21230 */}
-        <div className="flex items-center gap-2.5 md:gap-[14px] shrink-0">
-          {/* Current location - Desktop only */}
-          <div className="hidden md:flex items-center gap-[7px] pr-[12px]">
+        <div className="flex items-center gap-2.5 md:gap-[14px] shrink-0 pt-[2px] md:pt-[6px]">
+          {/* Current location - Desktop only : localisation du profil MS1,
+              clic -> page de localisation du profil */}
+          <Link
+            to="/profile/location"
+            title="Ma localisation"
+            aria-label="Ma localisation"
+            className="hidden md:flex items-center gap-[7px] pr-[12px] cursor-pointer"
+          >
             <div className="relative size-[18px] shrink-0 overflow-clip">
               <div className="absolute inset-[8.33%_12.49%_8.33%_12.5%]">
                 <div className="absolute inset-[-5%_-5.56%]">
@@ -479,15 +487,18 @@ export const ReservationList: React.FC<ReservationListProps> = ({
                 </div>
               </div>
             </div>
-            <span className="font-poppins font-normal text-[12px] leading-[1.5em] text-forsa-dark whitespace-nowrap">
-              Bab Ezzouar, Alger
+            <span className="font-poppins font-normal text-[12px] leading-[1.5em] text-forsa-dark truncate max-w-[170px]">
+              {locationLabel}
             </span>
-          </div>
+          </Link>
 
-          {/* Notifications entry - Mobile: white round 38x38 with red badge; Desktop: 42x42 with green dot */}
-          <div
+          {/* Notifications entry - Mobile: white round 38x38 with red badge; Desktop: 42x42 with green dot.
+              Clic -> page des notifications */}
+          <Link
+            to="/notifications"
             className="relative flex size-[38px] md:size-[42px] shrink-0 items-center justify-center rounded-full bg-white md:bg-transparent shadow-xs md:shadow-none border border-black/5 md:border-0 cursor-pointer"
             title="Notifications"
+            aria-label="Notifications"
           >
             <div className="relative size-[20px] md:size-[22px] shrink-0 overflow-clip">
               <div className="absolute inset-[8.33%_12.5%]">
@@ -497,15 +508,27 @@ export const ReservationList: React.FC<ReservationListProps> = ({
               </div>
             </div>
             <div className="absolute right-[4px] top-[4px] md:right-[8px] md:top-[8px] size-[10px] md:size-[7px] rounded-full bg-[#A3362B] md:bg-forsa-emerald border-2 md:border-[1.5px] border-white" />
-          </div>
+          </Link>
 
-          {/* Avatar - Desktop only */}
-          <div
-            className="hidden md:flex size-[48px] shrink-0 items-center justify-center rounded-full bg-[#D9D9D9] font-bold text-xs text-forsa-dark"
+          {/* Avatar - Desktop only : photo du profil MS1 (initiales si aucune
+              photo), clic -> page profil */}
+          <Link
+            to="/profile"
+            className="hidden md:flex size-[48px] shrink-0 items-center justify-center rounded-full bg-[#D9D9D9] font-bold text-xs text-forsa-dark overflow-hidden cursor-pointer"
             title="Mon profil"
+            aria-label="Mon profil"
           >
-            CL
-          </div>
+            {profileUser?.avatarUrl && !avatarError ? (
+              <img
+                src={profileUser.avatarUrl}
+                alt={profileUser.fullName || 'Mon profil'}
+                className="size-full rounded-full object-cover"
+                onError={() => setAvatarError(true)}
+              />
+            ) : (
+              avatarInitials
+            )}
+          </Link>
         </div>
       </div>
 
@@ -577,10 +600,23 @@ export const ReservationList: React.FC<ReservationListProps> = ({
                     </div>
                   </div>
 
-                  {/* Photo produit */}
-                  <div className="size-[60px] rounded-[14px] bg-[#D9D9D9] shrink-0 flex items-center justify-center text-[10px] text-gray-500 font-medium">
-                    Photo
-                  </div>
+                  {/* Photo produit (MS2, enrichie par reservationsApi) */}
+                  {nextPickup.photoUrl ? (
+                    <div className="relative size-[60px] overflow-hidden rounded-[14px] bg-[#D9D9D9] shrink-0">
+                      <img
+                        src={nextPickup.photoUrl}
+                        alt={nextPickup.offerTitle || 'Photo de l’article'}
+                        className="absolute inset-0 h-full w-full object-cover"
+                        onError={(event) => {
+                          event.currentTarget.style.display = 'none';
+                        }}
+                      />
+                    </div>
+                  ) : (
+                    <div className="size-[60px] rounded-[14px] bg-[#D9D9D9] shrink-0 flex items-center justify-center text-[10px] text-gray-500 font-medium">
+                      Photo
+                    </div>
+                  )}
 
                   {/* Code de retrait & QR */}
                   <div className="flex flex-col items-center gap-[3px] p-[6px] bg-forsa-cream border border-[#DBF0DD] rounded-[14px] shrink-0">
@@ -588,7 +624,7 @@ export const ReservationList: React.FC<ReservationListProps> = ({
                       <img src={IconMotifQR} alt="QR Code" className="size-[56px]" />
                     </div>
                     <span className="font-poppins font-semibold text-[10px] text-forsa-dark tracking-wide">
-                      {nextPickup.pickupCode || 'FRS-7K29'}
+                      {nextPickup.pickupCode || '—'}
                     </span>
                   </div>
                 </div>
@@ -1139,24 +1175,7 @@ export const ReservationList: React.FC<ReservationListProps> = ({
           ================================================================ */}
       <ReservationDialog
         isOpen={isReservationDialogOpen}
-        offer={selectedOfferForDialog || {
-          id: 'off-bakery-01',
-          name: 'Panier Surprise Viennoiseries & Pains',
-          categoryName: 'Boulangerie & Pâtisserie',
-          photoUrl: 'https://images.unsplash.com/photo-1509440159596-0249088772ff?w=600&auto=format&fit=crop&q=80',
-          discountedPrice: 450,
-          originalPrice: 1200,
-          quantityAvailable: 4,
-          description: 'Composé de baguettes artisanales, croissants au beurre et pains au chocolat dorés du jour, invendus mais préparés avec soin le matin même.',
-          pickupStart: '18:00',
-          pickupEnd: '19:30',
-          shopId: 'shop-01',
-          shopName: 'Le Moulin Doré',
-          shopAddress: '14 Rue Didouche Mourad, Alger',
-          shopDistance: '350m',
-          shopRating: 4.8,
-          shopReviewCount: 142,
-        }}
+        offer={selectedOfferForDialog}
         onClose={() => setIsReservationDialogOpen(false)}
         onReservationCreated={(newRes) => {
           setReservations((prev) => [newRes, ...prev.filter((r) => r.id !== newRes.id)]);
@@ -1236,12 +1255,27 @@ const ReservationRowItem: React.FC<ReservationRowItemProps> = ({
           MOBILE ROW ITEM (< md) — Exact Figma #1:21307 (EL-415b4029)
           ================================================================ */}
       <div className="flex md:hidden items-center justify-between gap-[10px] p-[10px] bg-forsa-cream border border-[#DBF0DD] rounded-[16px] w-full min-w-0">
-        {/* Photo produit: 52x52, r12 */}
-        <div
-          className={`size-[52px] rounded-[12px] bg-[#D9D9D9] shrink-0 flex items-center justify-center text-[10px] text-gray-500 font-medium ${photoOpacity}`}
-        >
-          Photo
-        </div>
+        {/* Photo produit: 52x52, r12 (MS2, enrichie par reservationsApi) */}
+        {reservation.photoUrl ? (
+          <div
+            className={`relative size-[52px] overflow-hidden rounded-[12px] bg-[#D9D9D9] shrink-0 ${photoOpacity}`}
+          >
+            <img
+              src={reservation.photoUrl}
+              alt={d.productName}
+              className="absolute inset-0 h-full w-full object-cover"
+              onError={(event) => {
+                event.currentTarget.style.display = 'none';
+              }}
+            />
+          </div>
+        ) : (
+          <div
+            className={`size-[52px] rounded-[12px] bg-[#D9D9D9] shrink-0 flex items-center justify-center text-[10px] text-gray-500 font-medium ${photoOpacity}`}
+          >
+            Photo
+          </div>
+        )}
 
         {/* Détails: Titre + Prix, Commerce, Statut */}
         <div className="flex-1 flex flex-col gap-[2px] min-w-0">
@@ -1259,7 +1293,7 @@ const ReservationRowItem: React.FC<ReservationRowItemProps> = ({
           </div>
 
           <span className="font-poppins font-normal text-[11px] text-[rgba(11,44,37,0.72)] truncate">
-            {d.shopName} · {d.shopDistance}
+            {[d.shopName, d.shopDistance].filter(Boolean).join(' · ')}
           </span>
 
           <div className="flex items-center gap-[5px] min-w-0">
@@ -1285,7 +1319,9 @@ const ReservationRowItem: React.FC<ReservationRowItemProps> = ({
                 ? 'Annulée · aucun montant dû'
                 : d.status === 'PICKED_UP'
                 ? 'Retiré · donnez votre avis'
-                : 'Ticket prêt · avant 20:00'}
+                : d.pickupEndLabel
+                  ? `Ticket prêt · avant ${d.pickupEndLabel}`
+                  : 'Ticket prêt · créneau sur le ticket'}
             </span>
           </div>
         </div>
@@ -1336,11 +1372,26 @@ const ReservationRowItem: React.FC<ReservationRowItemProps> = ({
           100% intact desktop representation
           ================================================================ */}
       <div className="hidden md:flex items-center justify-between gap-[16px] p-[12px_14px_12px_12px] bg-forsa-cream border border-[#DBF0DD] rounded-[16px] hover:border-forsa-sand transition-colors w-full min-w-0">
-        <div
-          className={`size-[72px] rounded-[14px] bg-[#D9D9D9] shrink-0 flex items-center justify-center text-[10px] text-gray-500 font-medium ${photoOpacity}`}
-        >
-          Photo
-        </div>
+        {reservation.photoUrl ? (
+          <div
+            className={`relative size-[72px] overflow-hidden rounded-[14px] bg-[#D9D9D9] shrink-0 ${photoOpacity}`}
+          >
+            <img
+              src={reservation.photoUrl}
+              alt={d.productName}
+              className="absolute inset-0 h-full w-full object-cover"
+              onError={(event) => {
+                event.currentTarget.style.display = 'none';
+              }}
+            />
+          </div>
+        ) : (
+          <div
+            className={`size-[72px] rounded-[14px] bg-[#D9D9D9] shrink-0 flex items-center justify-center text-[10px] text-gray-500 font-medium ${photoOpacity}`}
+          >
+            Photo
+          </div>
+        )}
 
         <div className="flex-1 flex flex-col gap-[4px] min-w-0">
           <div className="flex items-center gap-[8px] min-w-0">
@@ -1358,7 +1409,7 @@ const ReservationRowItem: React.FC<ReservationRowItemProps> = ({
           </div>
 
           <span className="font-poppins font-normal text-[11px] text-[rgba(11,44,37,0.71)] truncate">
-            {d.shopName} · {d.shopDistance} · {d.quantity}
+            {[d.shopName, d.shopDistance, d.quantity].filter(Boolean).join(' · ')}
           </span>
 
           <span className="font-poppins font-semibold text-[11px] text-forsa-dark truncate">

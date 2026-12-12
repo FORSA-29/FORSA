@@ -20,3 +20,27 @@
         animation: none;
     }
 }
+
+/* Barre de défilement fine et discrète pour le justificatif
+   (la barre native épaisse gris Windows jurait avec le fond crème). */
+.receipt-modal-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: #d8cfbb transparent;
+}
+
+.receipt-modal-scroll::-webkit-scrollbar {
+    width: 8px;
+}
+
+.receipt-modal-scroll::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.receipt-modal-scroll::-webkit-scrollbar-thumb {
+    background: #d8cfbb;
+    border-radius: 999px;
+}
+
+.receipt-modal-scroll::-webkit-scrollbar-thumb:hover {
+    background: #c9bc9c;
+}
