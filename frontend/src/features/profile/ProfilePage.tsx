@@ -4,7 +4,7 @@ import { BackButton } from '../../components/ui';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import { UserProfile } from './types';
-import { useLocation } from '../../context/LocationContext';
+import { useLocation, APPROXIMATE_LOCATION_LABEL } from '../../context/LocationContext';
 import { useUserProfile, updateSharedUser } from './useUserProfile';
 import { getCurrentPositionRobust, GeoPositionError, geoErrorMessage } from '../../utils/geolocation';
 import {
@@ -21,6 +21,7 @@ import {
   getTelegramChallengeStatus,
   logout,
   resendEmailCode,
+  updateUserProfile,
 } from '../auth/services/authService';
 import {
   defaultAvatar,
@@ -2405,6 +2406,30 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
                         `${geoErrorMessage('denied')} Une position approximative (réseau) a été appliquée en attendant — ce n’est pas votre position exacte.`
                       );
                       return;
+                    }
+                    // Persistance serveur (même compte, autre navigateur) :
+                    // libellé + coordonnées. Un repli IP n'écrase pas une
+                    // adresse précise déjà enregistrée sur le compte.
+                    {
+                      let existingSpecific = '';
+                      try {
+                        const u = JSON.parse(localStorage.getItem('forsa_user') || '{}');
+                        existingSpecific =
+                          u.preferences?.preferredLocation || u.preferredLocation || '';
+                      } catch {
+                        existingSpecific = '';
+                      }
+                      const keepServerLocation =
+                        label === APPROXIMATE_LOCATION_LABEL &&
+                        existingSpecific &&
+                        existingSpecific !== APPROXIMATE_LOCATION_LABEL;
+                      if (!keepServerLocation) {
+                        updateUserProfile({
+                          preferredLocation: label,
+                          preferredLatitude: lat,
+                          preferredLongitude: lng,
+                        }).catch(() => {});
+                      }
                     }
                     setShowLocationModal(false);
                   } catch (err) {

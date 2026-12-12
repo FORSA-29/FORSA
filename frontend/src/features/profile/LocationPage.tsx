@@ -10,7 +10,7 @@ import { MapContainer, TileLayer, Marker, Circle, useMap, useMapEvents } from 'r
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 
-import { useLocation, UserLocation } from '../../context/LocationContext';
+import { useLocation, UserLocation, APPROXIMATE_LOCATION_LABEL } from '../../context/LocationContext';
 import { updateUserProfile } from '../auth/services/authService';
 import { useUserProfile, updateSharedUser } from './useUserProfile';
 import { getCurrentPositionRobust, geoErrorMessage } from '../../utils/geolocation';
@@ -381,11 +381,33 @@ export const LocationPage: React.FC = () => {
     });
     window.dispatchEvent(new Event('forsa_user_updated'));
 
-    // Backend
-    updateUserProfile({
-      preferredLocation: newAddr,
-      searchRadiusKm: newRadius,
-    }).catch(() => {});
+    // Backend : libellé + coordonnées (multi-navigateurs). Un repli IP
+    // n'écrase jamais une localisation précise déjà enregistrée (sinon le
+    // navigateur B renverrait « Position approximative (réseau) » à la place
+    // du « Draria, Alger » enregistré dans le navigateur A) : seul le rayon
+    // est alors poussé, le serveur conserve l'adresse précise.
+    const storedLabel = (() => {
+      try {
+        const u = JSON.parse(localStorage.getItem('forsa_user') || '{}');
+        return u.preferences?.preferredLocation || u.preferredLocation || '';
+      } catch {
+        return '';
+      }
+    })();
+    if (
+      newAddr === APPROXIMATE_LOCATION_LABEL &&
+      storedLabel &&
+      storedLabel !== APPROXIMATE_LOCATION_LABEL
+    ) {
+      updateUserProfile({ searchRadiusKm: newRadius }).catch(() => {});
+    } else {
+      updateUserProfile({
+        preferredLocation: newAddr,
+        preferredLatitude: newCoords[0],
+        preferredLongitude: newCoords[1],
+        searchRadiusKm: newRadius,
+      }).catch(() => {});
+    }
   };
 
   // Handle map click to reposition center

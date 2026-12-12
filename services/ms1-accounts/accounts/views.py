@@ -131,6 +131,22 @@ class MeView(APIView):
             if not 1 <= radius <= 500:
                 raise BadRequestError("searchRadiusKm doit être compris entre 1 et 500")
             prefs_changes["search_radius_km"] = radius
+        for key, field, low, high in (
+            ("preferredLatitude", "preferred_latitude", -90.0, 90.0),
+            ("preferredLongitude", "preferred_longitude", -180.0, 180.0),
+        ):
+            if key in data:
+                raw_coord = data.get(key)
+                if raw_coord is None:
+                    prefs_changes[field] = None
+                else:
+                    try:
+                        coord = float(raw_coord)
+                    except (TypeError, ValueError) as exc:
+                        raise BadRequestError(f"{key} doit être un nombre") from exc
+                    if not low <= coord <= high:
+                        raise BadRequestError(f"{key} hors limites")
+                    prefs_changes[field] = coord
         for key in ("pushEnabled", "telegramNotifications"):
             if key in data:
                 value = data.get(key)
@@ -154,6 +170,8 @@ class MeView(APIView):
                     UserPreferences.objects.create(
                         user=user,
                         preferred_location=prefs_changes.get("preferred_location"),
+                        preferred_latitude=prefs_changes.get("preferred_latitude"),
+                        preferred_longitude=prefs_changes.get("preferred_longitude"),
                         search_radius_km=prefs_changes.get("search_radius_km", 10),
                         push_enabled=prefs_changes.get("push_enabled", True),
                         telegram_notifications=prefs_changes.get("telegram_notifications", True),
