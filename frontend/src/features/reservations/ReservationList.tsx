@@ -597,10 +597,23 @@ export const ReservationList: React.FC<ReservationListProps> = ({
                     </div>
                   </div>
 
-                  {/* Photo produit */}
-                  <div className="size-[60px] rounded-[14px] bg-[#D9D9D9] shrink-0 flex items-center justify-center text-[10px] text-gray-500 font-medium">
-                    Photo
-                  </div>
+                  {/* Photo produit (MS2, enrichie par reservationsApi) */}
+                  {nextPickup.photoUrl ? (
+                    <div className="relative size-[60px] overflow-hidden rounded-[14px] bg-[#D9D9D9] shrink-0">
+                      <img
+                        src={nextPickup.photoUrl}
+                        alt={nextPickup.offerTitle || 'Photo de l’article'}
+                        className="absolute inset-0 h-full w-full object-cover"
+                        onError={(event) => {
+                          event.currentTarget.style.display = 'none';
+                        }}
+                      />
+                    </div>
+                  ) : (
+                    <div className="size-[60px] rounded-[14px] bg-[#D9D9D9] shrink-0 flex items-center justify-center text-[10px] text-gray-500 font-medium">
+                      Photo
+                    </div>
+                  )}
 
                   {/* Code de retrait & QR */}
                   <div className="flex flex-col items-center gap-[3px] p-[6px] bg-forsa-cream border border-[#DBF0DD] rounded-[14px] shrink-0">
@@ -1239,12 +1252,27 @@ const ReservationRowItem: React.FC<ReservationRowItemProps> = ({
           MOBILE ROW ITEM (< md) — Exact Figma #1:21307 (EL-415b4029)
           ================================================================ */}
       <div className="flex md:hidden items-center justify-between gap-[10px] p-[10px] bg-forsa-cream border border-[#DBF0DD] rounded-[16px] w-full min-w-0">
-        {/* Photo produit: 52x52, r12 */}
-        <div
-          className={`size-[52px] rounded-[12px] bg-[#D9D9D9] shrink-0 flex items-center justify-center text-[10px] text-gray-500 font-medium ${photoOpacity}`}
-        >
-          Photo
-        </div>
+        {/* Photo produit: 52x52, r12 (MS2, enrichie par reservationsApi) */}
+        {reservation.photoUrl ? (
+          <div
+            className={`relative size-[52px] overflow-hidden rounded-[12px] bg-[#D9D9D9] shrink-0 ${photoOpacity}`}
+          >
+            <img
+              src={reservation.photoUrl}
+              alt={d.productName}
+              className="absolute inset-0 h-full w-full object-cover"
+              onError={(event) => {
+                event.currentTarget.style.display = 'none';
+              }}
+            />
+          </div>
+        ) : (
+          <div
+            className={`size-[52px] rounded-[12px] bg-[#D9D9D9] shrink-0 flex items-center justify-center text-[10px] text-gray-500 font-medium ${photoOpacity}`}
+          >
+            Photo
+          </div>
+        )}
 
         {/* Détails: Titre + Prix, Commerce, Statut */}
         <div className="flex-1 flex flex-col gap-[2px] min-w-0">
@@ -1339,11 +1367,26 @@ const ReservationRowItem: React.FC<ReservationRowItemProps> = ({
           100% intact desktop representation
           ================================================================ */}
       <div className="hidden md:flex items-center justify-between gap-[16px] p-[12px_14px_12px_12px] bg-forsa-cream border border-[#DBF0DD] rounded-[16px] hover:border-forsa-sand transition-colors w-full min-w-0">
-        <div
-          className={`size-[72px] rounded-[14px] bg-[#D9D9D9] shrink-0 flex items-center justify-center text-[10px] text-gray-500 font-medium ${photoOpacity}`}
-        >
-          Photo
-        </div>
+        {reservation.photoUrl ? (
+          <div
+            className={`relative size-[72px] overflow-hidden rounded-[14px] bg-[#D9D9D9] shrink-0 ${photoOpacity}`}
+          >
+            <img
+              src={reservation.photoUrl}
+              alt={d.productName}
+              className="absolute inset-0 h-full w-full object-cover"
+              onError={(event) => {
+                event.currentTarget.style.display = 'none';
+              }}
+            />
+          </div>
+        ) : (
+          <div
+            className={`size-[72px] rounded-[14px] bg-[#D9D9D9] shrink-0 flex items-center justify-center text-[10px] text-gray-500 font-medium ${photoOpacity}`}
+          >
+            Photo
+          </div>
+        )}
 
         <div className="flex-1 flex flex-col gap-[4px] min-w-0">
           <div className="flex items-center gap-[8px] min-w-0">

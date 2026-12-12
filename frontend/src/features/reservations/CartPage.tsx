@@ -66,6 +66,7 @@ export const CartPage: React.FC = () => {
         offerTitle: item.offerTitle,
         shopName: item.shopName,
         shopAddress: item.shopAddress,
+        photoUrl: item.photoUrl,
       });
 
       if (result.success && result.data) {

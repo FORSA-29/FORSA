@@ -35,7 +35,7 @@ const MS2_BASE_CANDIDATES: Array<string | undefined> = [
   '',
 ];
 
-type OfferEnrichment = Partial<Pick<Reservation, 'offerTitle' | 'shopName' | 'shopAddress' | 'shopDistance'>>;
+type OfferEnrichment = Partial<Pick<Reservation, 'offerTitle' | 'shopName' | 'shopAddress' | 'shopDistance' | 'photoUrl'>>;
 const offerEnrichmentCache = new Map<string, Promise<OfferEnrichment>>();
 
 function fetchOfferEnrichment(offerId: string): Promise<OfferEnrichment> {
@@ -59,6 +59,8 @@ function fetchOfferEnrichment(offerId: string): Promise<OfferEnrichment> {
         if (title) enrichment.offerTitle = String(title);
         if (shop.name) enrichment.shopName = String(shop.name);
         if (shop.address) enrichment.shopAddress = String(shop.address);
+        const offerPhotos = (offer.photos ?? []) as Array<Record<string, any>>;
+        if (offerPhotos[0]?.url) enrichment.photoUrl = String(offerPhotos[0].url);
         if (offer.distance !== undefined && offer.distance !== null) {
           enrichment.shopDistance = String(offer.distance);
         }
@@ -77,7 +79,7 @@ function fetchOfferEnrichment(offerId: string): Promise<OfferEnrichment> {
 async function enrichReservations(list: Reservation[]): Promise<Reservation[]> {
   return Promise.all(
     list.map(async (item) => {
-      const needsEnrichment = !item.offerTitle || !item.shopName || !item.shopAddress;
+      const needsEnrichment = !item.offerTitle || !item.shopName || !item.shopAddress || !item.photoUrl;
       const enrich: OfferEnrichment = needsEnrichment
         ? await fetchOfferEnrichment(item.offerId)
         : {};
@@ -89,6 +91,7 @@ async function enrichReservations(list: Reservation[]): Promise<Reservation[]> {
         shopAddress: item.shopAddress || found?.shopAddress || enrich.shopAddress,
         shopDistance:
           item.shopDistance || found?.shopDistance || enrich.shopDistance || enrich.shopAddress || '',
+        photoUrl: item.photoUrl || enrich.photoUrl,
       };
     })
   );
@@ -470,6 +473,7 @@ export const ReservationsApi = {
     shopName?: string;
     shopAddress?: string;
     shopDistance?: string;
+    photoUrl?: string;
     pickupStart?: string;
     pickupEnd?: string;
   }): Promise<{ success: boolean; data?: Reservation; error?: string }> {
@@ -501,6 +505,7 @@ export const ReservationsApi = {
         shopName: created.shopName || params.shopName,
         shopAddress: created.shopAddress || params.shopAddress,
         shopDistance: created.shopDistance || params.shopDistance,
+        photoUrl: created.photoUrl || params.photoUrl,
         pickupStart: created.pickupStart,
         pickupEnd: created.pickupEnd,
       };
@@ -530,6 +535,7 @@ export const ReservationsApi = {
         shopName: params.shopName || 'Le Moulin Doré',
         shopAddress: params.shopAddress,
         shopDistance: params.shopDistance || 'Bab Ezzouar · 350 m',
+        photoUrl: params.photoUrl,
         quantity: params.quantity,
         totalPrice: `${((params.unitPrice || 450) * params.quantity).toFixed(2)}`,
         status: 'PENDING',

@@ -17,6 +17,7 @@ export interface ReservationCreateParams {
   shopName?: string;
   shopAddress?: string;
   shopDistance?: string;
+  photoUrl?: string;
   pickupStart?: string;
   pickupEnd?: string;
 }
@@ -155,6 +156,7 @@ export const ReservationDialog: React.FC<ReservationDialogProps> = ({
       shopName: offer.shopName,
       shopAddress: offer.shopAddress,
       shopDistance: offer.shopDistance,
+      photoUrl: offer.photoUrl,
       pickupStart: offer.pickupStart,
       pickupEnd: offer.pickupEnd,
     };

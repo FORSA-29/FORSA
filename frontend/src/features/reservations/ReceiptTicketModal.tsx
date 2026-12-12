@@ -288,9 +288,19 @@ export const ReceiptTicketModal: React.FC<ReceiptTicketModalProps> = ({
                         </p>
                       </div>
 
-                      {/* Photo du produit : fournie par le backend (gris en attendant) */}
-                      {/* TODO-FIGMA : brancher la vraie photo du produit */}
-                      <div className="absolute left-[33.6px] top-[142.8px] h-[100.8px] w-[280.8px] rounded-[16.8px] bg-[#D9D9D9]" />
+                      {/* Photo du produit : vraie photo MS2 enrichie sur la réservation */}
+                      <div className="absolute left-[33.6px] top-[142.8px] h-[100.8px] w-[280.8px] overflow-hidden rounded-[16.8px] bg-[#D9D9D9]">
+                        {reservation.photoUrl && (
+                          <img
+                            src={reservation.photoUrl}
+                            alt={productName}
+                            className="h-full w-full object-cover"
+                            onError={(event) => {
+                              event.currentTarget.style.display = 'none';
+                            }}
+                          />
+                        )}
+                      </div>
 
                       <Dots top={255.6} />
                       <p className="absolute left-[174px] top-[267.6px] w-[280.8px] -translate-x-1/2 text-center text-[13.2px] font-medium text-[#0B2C25]">
