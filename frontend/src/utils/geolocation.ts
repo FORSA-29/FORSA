@@ -25,7 +25,17 @@ export type GeoErrorKind = 'unsupported' | 'denied' | 'unavailable' | 'timeout';
 
 export type PositionSource = 'browser' | 'ip';
 
-export type RobustPosition = GeolocationPosition & { source: PositionSource };
+export type RobustPosition = GeolocationPosition & {
+  source: PositionSource;
+  /**
+   * Vrai quand la position renvoyée est le repli IP parce que le navigateur
+   * a BLOQUÉ la permission GPS pour ce site (Permissions API = denied, ou
+   * PERMISSION_DENIED). Permet à l'UI d'expliquer comment débloquer
+   * (cadenas → Position → Autoriser) au lieu de présenter l'approximatif
+   * comme un GPS qui « marche ».
+   */
+  gpsBlocked?: boolean;
+};
 
 export class GeoPositionError extends Error {
   readonly kind: GeoErrorKind;
@@ -330,7 +340,7 @@ function withSource(
   } as RobustPosition;
 }
 
-async function browserPermissionState(): Promise<PermissionState | 'unknown'> {
+export async function getBrowserPermissionState(): Promise<PermissionState | 'unknown'> {
   try {
     if (typeof navigator === 'undefined' || !navigator.permissions?.query) {
       return 'unknown';
@@ -347,7 +357,9 @@ async function browserPermissionState(): Promise<PermissionState | 'unknown'> {
 export async function getCurrentPositionRobust(): Promise<RobustPosition> {
   const fallbackToIp = async (kind: GeoErrorKind): Promise<RobustPosition> => {
     const approximate = await getApproximatePositionFromIp();
-    if (approximate) return approximate;
+    if (approximate) {
+      return { ...approximate, gpsBlocked: kind === 'denied' };
+    }
     throw new GeoPositionError(kind, geoErrorMessage(kind));
   };
 
@@ -357,7 +369,7 @@ export async function getCurrentPositionRobust(): Promise<RobustPosition> {
 
   // Permission déjà refusée pour ce site : inutile d'attendre 15 à 20 s,
   // on bascule tout de suite sur la position approximative (IP).
-  if ((await browserPermissionState()) === 'denied') {
+  if ((await getBrowserPermissionState()) === 'denied') {
     return fallbackToIp('denied');
   }
 

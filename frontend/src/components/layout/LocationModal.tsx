@@ -189,7 +189,9 @@ export const LocationModal: React.FC = () => {
       const accuracyKm = Math.max(1, Math.round((pos.coords.accuracy || 5000) / 1000));
       setGeoNote(
         approximate
-          ? `Position approximative par réseau (précision ~${accuracyKm} km) : ce n'est pas votre position exacte. Déplacez le repère sur la carte pour ajuster, puis cliquez sur « Confirmer ». Pour une position précise, autorisez la localisation pour ce site (cadenas → Position → Autoriser).`
+          ? pos.gpsBlocked
+            ? `Le GPS est bloqué pour ce site dans votre navigateur : cliquez sur le cadenas (à gauche de l'adresse) → « Position » → « Autoriser », puis réessayez « Me géolocaliser ». En attendant, voici une position approximative par réseau (précision ~${accuracyKm} km) — ce n'est pas votre position exacte : déplacez le repère sur la carte pour ajuster, puis cliquez sur « Confirmer ».`
+            : `Position approximative par réseau (précision ~${accuracyKm} km) : ce n'est pas votre position exacte. Déplacez le repère sur la carte pour ajuster, puis cliquez sur « Confirmer ». Pour une position précise, autorisez la localisation pour ce site (cadenas → Position → Autoriser).`
           : `Position GPS détectée (${label}). Déplacez le repère si besoin, puis cliquez sur « Confirmer ».`
       );
       if (mapInstanceRef.current) {

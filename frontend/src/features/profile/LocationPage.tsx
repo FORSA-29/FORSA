@@ -418,6 +418,16 @@ export const LocationPage: React.FC = () => {
       if (approximate) {
         setCityName('');
         syncLocationEverywhere('Position approximative (réseau)', radiusKm, [lat, lng]);
+        // GPS bloqué par le navigateur pour ce site : la position réseau
+        // appliquée ci-dessus n'est PAS la position de l'utilisateur.
+        // On l'explique explicitement (marche à suivre + Réessayer) au lieu
+        // de laisser croire que « le GPS ne marche pas ».
+        if (pos.gpsBlocked) {
+          setGeoDeniedMessage(
+            `${geoErrorMessage('denied')} En attendant, une position approximative (réseau) a été appliquée sur la carte : ce n’est pas votre position exacte — déplacez le repère pour ajuster, ou saisissez votre adresse.`
+          );
+          setShowDeniedModal(true);
+        }
       } else {
         const resolved = await reverseGeocodeCoords(lat, lng);
         setCityName(resolved.city);
@@ -769,10 +779,14 @@ export const LocationPage: React.FC = () => {
                   <img src={figmaSavedLocTilePin} alt="" className="size-[18px]" data-node-id="1:17633" />
                 </div>
                 <div className="flex-1 flex flex-col gap-[2px] min-w-0" data-node-id="1:17634">
-                  <p className="text-[15px] font-semibold text-[#0b2c25] truncate" data-node-id="1:17635">
+                  <p
+                    className="text-[15px] font-semibold text-[#0b2c25] truncate"
+                    data-node-id="1:17635"
+                    title={address || undefined}
+                  >
                     {address || 'Ma localisation à définir'}
                   </p>
-                  <p className="text-[12px] font-normal text-[#0b2c25]/80" data-node-id="1:17636">
+                  <p className="text-[12px] font-normal text-[#0b2c25]/80 truncate" data-node-id="1:17636">
                     Localisation préférée actuelle
                   </p>
                 </div>
@@ -814,7 +828,7 @@ export const LocationPage: React.FC = () => {
                     <img src={figmaRowGpsPin} alt="" className="size-[18px]" data-node-id="1:17647" />
                   </div>
                   <div className="flex-1 min-w-0" data-node-id="1:17648">
-                    <p className="text-[15px] font-medium text-[#0b2c25]" data-node-id="1:17649">
+                    <p className="text-[15px] font-medium text-[#0b2c25] truncate" data-node-id="1:17649">
                       Utiliser ma position
                     </p>
                   </div>
@@ -844,7 +858,7 @@ export const LocationPage: React.FC = () => {
                     <img src={figmaRowEditPen} alt="" className="size-[18px]" data-node-id="1:17655" />
                   </div>
                   <div className="flex-1 min-w-0" data-node-id="1:17656">
-                    <p className="text-[15px] font-medium text-[#0b2c25]" data-node-id="1:17657">
+                    <p className="text-[15px] font-medium text-[#0b2c25] truncate" data-node-id="1:17657">
                       Saisir une adresse
                     </p>
                   </div>
@@ -867,11 +881,15 @@ export const LocationPage: React.FC = () => {
                     <img src={figmaRowBuilding} alt="" className="size-[18px]" data-node-id="1:17662" />
                   </div>
                   <div className="flex-1 min-w-0" data-node-id="1:17663">
-                    <p className="text-[15px] font-medium text-[#0b2c25]" data-node-id="1:17664">
+                    <p className="text-[15px] font-medium text-[#0b2c25] truncate" data-node-id="1:17664">
                       Choisir une ville
                     </p>
                   </div>
-                  <span className="text-[13px] font-normal text-[#0b2c25] shrink-0 mr-1" data-node-id="1:17665">
+                  <span
+                    className="min-w-0 max-w-[46%] truncate text-right text-[13px] font-normal text-[#0b2c25] mr-1"
+                    data-node-id="1:17665"
+                    title={cityName || undefined}
+                  >
                     {cityName}
                   </span>
                   <div className="size-[18px] flex items-center justify-center shrink-0">

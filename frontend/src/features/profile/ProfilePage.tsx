@@ -6,7 +6,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import { UserProfile } from './types';
 import { useLocation } from '../../context/LocationContext';
 import { useUserProfile, updateSharedUser } from './useUserProfile';
-import { getCurrentPositionRobust, GeoPositionError } from '../../utils/geolocation';
+import { getCurrentPositionRobust, GeoPositionError, geoErrorMessage } from '../../utils/geolocation';
 import {
   ResponsiveDialog,
   Button,
@@ -2397,6 +2397,15 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
                     setLocation({ lat, lng, label });
                     setPreferredLocation(label);
                     localStorage.setItem('forsa_user_location', JSON.stringify({ lat, lng, label }));
+                    // GPS bloqué pour ce site : la modale reste ouverte avec
+                    // la marche à suivre (cadenas → Autoriser, puis Réessayer)
+                    // au lieu de se fermer sur une position approximative.
+                    if (pos.gpsBlocked) {
+                      setLocationGeoError(
+                        `${geoErrorMessage('denied')} Une position approximative (réseau) a été appliquée en attendant — ce n’est pas votre position exacte.`
+                      );
+                      return;
+                    }
                     setShowLocationModal(false);
                   } catch (err) {
                     // La modale reste ouverte avec la cause réelle ; l'utilisateur
