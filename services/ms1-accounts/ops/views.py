@@ -13,6 +13,7 @@ from rest_framework.views import APIView
 
 from ops import consul
 from ops.events import bus
+from ops.ip_geolocation import client_ip_from_request, locate_ip
 from ops.jwt_keys import get_jwks, get_public_key
 
 
@@ -83,6 +84,30 @@ class PublicKeyView(APIView):
                 }
             )
         return HttpResponse(get_public_key(), content_type="text/plain; charset=utf-8")
+
+
+class IpGeolocationView(APIView):
+    """Position approximative (ville) déduite de l'IP publique du client.
+
+    Repli quand le navigateur refuse la géolocalisation : le frontend
+    l'appelle en même origine via /api (proxy Vite/Traefik → MS1) avant de
+    tenter les fournisseurs publics directement.
+    """
+
+    authentication_classes: list = []
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        result = locate_ip(client_ip_from_request(request))
+        if result is None:
+            return Response(
+                {
+                    "code": "IP_GEOLOCATION_UNAVAILABLE",
+                    "message": "Position approximative temporairement indisponible.",
+                },
+                status=503,
+            )
+        return Response(result)
 
 
 class JwksView(APIView):
