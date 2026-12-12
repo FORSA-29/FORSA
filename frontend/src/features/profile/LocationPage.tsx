@@ -399,15 +399,14 @@ export const LocationPage: React.FC = () => {
       storedLabel &&
       storedLabel !== APPROXIMATE_LOCATION_LABEL
     ) {
-      updateUserProfile({ searchRadiusKm: newRadius }).catch(() => {});
-    } else {
-      updateUserProfile({
-        preferredLocation: newAddr,
-        preferredLatitude: newCoords[0],
-        preferredLongitude: newCoords[1],
-        searchRadiusKm: newRadius,
-      }).catch(() => {});
+      return updateUserProfile({ searchRadiusKm: newRadius }).catch(() => {});
     }
+    return updateUserProfile({
+      preferredLocation: newAddr,
+      preferredLatitude: newCoords[0],
+      preferredLongitude: newCoords[1],
+      searchRadiusKm: newRadius,
+    }).catch(() => {});
   };
 
   // Handle map click to reposition center
@@ -564,14 +563,16 @@ export const LocationPage: React.FC = () => {
     }
   };
 
-  // Save changes to profile & context
+  // Enregistrer : pousse la localisation au serveur (libellé + coordonnées,
+  // via syncLocationEverywhere) PUIS retourne au profil, où la localisation
+  // enregistrée est affichée. Avant : le bouton sauvegardait en silence et
+  // restait sur la page — l'utilisateur ne voyait jamais la confirmation.
   const handleSaveLocation = async () => {
     setIsSaving(true);
     setSaveSuccessMsg(null);
     try {
-      syncLocationEverywhere(address, radiusKm, coordinates);
-      setSaveSuccessMsg('Votre localisation a été mise à jour avec succès.');
-      setTimeout(() => setSaveSuccessMsg(null), 3500);
+      await syncLocationEverywhere(address, radiusKm, coordinates);
+      navigate('/profile');
     } catch {
       setSaveSuccessMsg('Modifications enregistrées localement.');
       setTimeout(() => setSaveSuccessMsg(null), 3500);
