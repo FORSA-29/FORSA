@@ -12,12 +12,12 @@ export const NotificationsPage: React.FC = () => {
   const isMerchantSpace = pathname.startsWith('/merchant');
 
   return (
-    <div className="min-h-screen bg-[#FFFAF0] px-5 pb-32 pt-7 font-poppins text-[#0B2C25] sm:px-8 lg:px-10">
-      <div className="mx-auto max-w-[920px]">
+    <div className="min-h-screen bg-[#FFFAF0] pb-32 font-poppins text-[#0B2C25]">
+      <div className="mx-auto max-w-[1120px]">
         <p className="mb-2 text-xs font-medium text-[#7B8178]">
           {isMerchantSpace ? 'Mon espace commerçant / Notifications' : 'Mon espace / Notifications'}
         </p>
-        <h1 className="text-[32px] font-semibold tracking-tight sm:text-[38px]">
+        <h1 className="text-[26px] font-bold leading-tight tracking-tight sm:text-[30px]">
           Notifications
         </h1>
         <p className="mt-1 text-sm text-[#73796F]">

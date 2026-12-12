@@ -50,8 +50,8 @@ export const ReservationDetail: React.FC<ReservationDetailProps> = ({ reservatio
   const canCancel = reservation.status === 'PENDING' || reservation.status === 'ACCEPTED';
 
   return (
-    <div>
-      <h2 className="font-poppins font-medium text-lg mb-4">Détails de la réservation</h2>
+    <div className="mx-auto w-full max-w-[1120px]">
+      <h2 className="mb-4 font-poppins text-[26px] font-bold leading-tight tracking-tight sm:text-[30px]">Détails de la réservation</h2>
 
       {reservation.offerTitle && <p>{reservation.offerTitle}</p>}
       {reservation.photoUrl && (

@@ -364,7 +364,7 @@ export const MerchantDashboardPage: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="mx-auto w-full max-w-[1066px] animate-pulse space-y-[50px]">
+      <div className="mx-auto w-full max-w-[1120px] animate-pulse space-y-[50px]">
         <div className="h-[112px] rounded-xl bg-[#F2EEE5]" />
         <div className="h-[108px] rounded-xl bg-white" />
         <div className="h-[330px] rounded-xl bg-white" />
@@ -374,7 +374,7 @@ export const MerchantDashboardPage: React.FC = () => {
 
   if (!data) {
     return (
-      <div className="mx-auto w-full max-w-[1066px] py-12 text-center font-poppins text-[#0B2C25]">
+      <div className="mx-auto w-full max-w-[1120px] text-center font-poppins text-[#0B2C25]">
         Impossible de charger les données du tableau de bord.
       </div>
     );
@@ -397,11 +397,11 @@ export const MerchantDashboardPage: React.FC = () => {
 
   return (
     <>
-      <div className="mx-auto w-full max-w-[1066px] min-w-0 pb-8">
+      <div className="mx-auto w-full max-w-[1120px] min-w-0 pb-8">
         <header className="flex w-full items-start justify-between gap-4">
           <div className="min-w-0 flex-1">
             <h1
-              className="overflow-hidden text-ellipsis whitespace-nowrap font-poppins text-[clamp(30px,3.35vw,48px)] font-semibold leading-[1.25] text-[#0B2C25]"
+              className="text-[26px] font-bold leading-tight tracking-tight sm:text-[30px] overflow-hidden text-ellipsis whitespace-nowrap font-poppins text-[#0B2C25]"
               title={`Bonjour, ${shopName} !`}
             >
               Bonjour, {shopName} !
@@ -478,7 +478,7 @@ export const MerchantDashboardPage: React.FC = () => {
         </section>
 
         <section className="mt-[50px]">
-          <h2 className="mb-[22px] font-poppins text-[32px] font-semibold leading-[1.35] text-[#0B2C25] sm:text-[36px]">
+          <h2 className="mb-[22px] font-poppins text-[20px] font-semibold text-[#0B2C25]">
             Vos offres du jour
           </h2>
 

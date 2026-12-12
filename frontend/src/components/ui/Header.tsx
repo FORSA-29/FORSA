@@ -91,7 +91,7 @@ export const Header: React.FC<HeaderProps> = ({
         )}
         <div className="flex items-start justify-between gap-6">
           <div className="max-w-3xl">
-            <h1 className="text-[48px] font-semibold text-ui-ink leading-[1.1] tracking-[-0.02em]">
+            <h1 className="text-[26px] font-bold leading-tight tracking-tight text-ui-ink sm:text-[30px]">
               {title}
             </h1>
             {subtitle && (
@@ -140,7 +140,7 @@ export const Header: React.FC<HeaderProps> = ({
           </button>
         )}
         <div className="min-w-0 flex-1">
-          <h1 className="text-[20px] font-medium text-ui-ink leading-tight truncate">
+          <h1 className="text-[26px] font-bold leading-tight tracking-tight text-ui-ink truncate">
             {title}
           </h1>
           {(mobileSubtitle || subtitle) && (

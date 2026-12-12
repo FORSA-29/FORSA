@@ -210,21 +210,16 @@ export const MerchantQrPickupPage: React.FC = () => {
   };
 
   return (
-    <div className="font-poppins text-[#0B2C25]">
+    <div className="mx-auto w-full max-w-[1120px] font-poppins text-[#0B2C25]">
       <BackButton label="Retour aux réservations" to="/merchant/reservations" className="mb-4" />
 
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
-        <div className="flex items-start gap-4">
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px] bg-[#0B2C25] text-[#FFFAF0] shadow-sm">
-            <QrCode size={24} />
-          </div>
-          <div className="min-w-0">
-            <h1 className="text-[24px] font-bold leading-tight sm:text-[28px]">QR Code &amp; codes de retrait</h1>
-            <p className="mt-1 max-w-[560px] text-sm leading-relaxed text-[#536159]">
-              Scannez le QR code du client ou saisissez son code de retrait pour confirmer la
-              récupération de sa commande.
-            </p>
-          </div>
+        <div className="min-w-0 flex-1">
+          <h1 className="text-[26px] font-bold leading-tight tracking-tight sm:text-[30px]">QR Code &amp; codes de retrait</h1>
+          <p className="mt-1 max-w-[560px] text-sm leading-relaxed text-[#536159]">
+            Scannez le QR code du client ou saisissez son code de retrait pour confirmer la
+            récupération de sa commande.
+          </p>
         </div>
         <button
           type="button"

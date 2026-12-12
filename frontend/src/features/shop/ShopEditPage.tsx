@@ -392,7 +392,7 @@ export const ShopEditPage: React.FC = () => {
   // [NOT IN FIGMA] Skeleton de chargement initial
   if (isLoadingShop) {
     return (
-      <div className="w-full max-w-[1140px] mx-auto py-6 space-y-6 animate-pulse">
+      <div className="mx-auto w-full max-w-[1120px] space-y-6 animate-pulse">
         <div className="h-14 bg-white/70 rounded-ui-card w-1/3" />
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-[28px]">
           <div className="lg:col-span-7 h-[480px] bg-white/70 rounded-ui-card" />
@@ -403,7 +403,7 @@ export const ShopEditPage: React.FC = () => {
   }
 
   return (
-    <div className="w-full max-w-[1140px] mx-auto py-2 md:py-6 space-y-[28px]">
+    <div className="mx-auto w-full max-w-[1120px] space-y-[28px]">
       {/* En-tête Responsive unifié */}
       <Header
         backLabel="Retour à mon compte"

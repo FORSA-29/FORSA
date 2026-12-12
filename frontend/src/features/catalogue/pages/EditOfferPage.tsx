@@ -99,7 +99,7 @@ export const EditOfferPage: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="max-w-4xl mx-auto px-4 py-12 animate-pulse space-y-6">
+      <div className="mx-auto w-full max-w-[1120px] animate-pulse space-y-6">
         <div className="h-6 w-32 bg-gray-200 rounded-lg" />
         <div className="h-64 bg-gray-200 rounded-3xl" />
       </div>
@@ -108,9 +108,9 @@ export const EditOfferPage: React.FC = () => {
 
   if (notFound) {
     return (
-      <div className="mx-auto max-w-xl px-4 py-16 text-center">
+      <div className="mx-auto w-full max-w-[1120px] py-16 text-center">
         <AlertCircle className="mx-auto h-10 w-10 text-amber-500" />
-        <h1 className="mt-4 text-lg font-semibold text-[#0B2C25]">
+        <h1 className="text-[26px] font-bold leading-tight tracking-tight sm:text-[30px] mt-4 text-[#0B2C25]">
           Offre introuvable
         </h1>
         <p className="mt-2 text-sm text-gray-500">
@@ -128,7 +128,7 @@ export const EditOfferPage: React.FC = () => {
   }
 
   return (
-    <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+    <div className="mx-auto w-full max-w-[1120px] space-y-6">
       <div className="flex items-center justify-between border-b border-gray-100 pb-5">
         <Link
           to="/merchant/my-offers"

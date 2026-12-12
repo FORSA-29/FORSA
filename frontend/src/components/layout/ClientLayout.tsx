@@ -49,7 +49,7 @@ export const ClientLayout: React.FC = () => {
         </div>
       </header>
 
-      <main className="min-h-screen md:ml-[238px]">
+      <main className="min-h-screen md:ml-[238px] px-4 sm:px-8 pt-[30px] pb-[40px] overflow-x-hidden">
         <Outlet />
       </main>
     </div>

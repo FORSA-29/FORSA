@@ -138,7 +138,7 @@ export const MerchantAccountPage: React.FC = () => {
 
   return (
     <div
-      className="max-w-[1148px] mx-auto pb-16 font-poppins text-[#0B2C25]"
+      className="max-w-[1120px] mx-auto pb-16 font-poppins text-[#0B2C25]"
       data-node-id="1:1015"
       data-name="Desktop · MS1 — Mon compte commerçant"
     >
@@ -146,7 +146,7 @@ export const MerchantAccountPage: React.FC = () => {
       <header className="flex items-start justify-between mb-8" data-node-id="1:1037">
         <div data-node-id="1:1038">
           <BackButton label="Retour" className="mb-3" />
-          <h1 className="font-semibold text-[44px] lg:text-[48px] text-[#0b2c25] leading-tight" data-node-id="1:1040">
+          <h1 className="text-[26px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]" data-node-id="1:1040">
             Mon compte
           </h1>
           <p className="text-[18px] lg:text-[20px] text-[#0b2c25]/80 mt-1 font-normal" data-node-id="1:1041">

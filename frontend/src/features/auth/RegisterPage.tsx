@@ -754,7 +754,7 @@ export const RegisterPage: React.FC = () => {
         {role === 'CUSTOMER' && clientStep === 'FORM' && (
           <>
             <div className="flex flex-col gap-[8px] items-center text-center w-full">
-              <h1 className="font-semibold text-[#0b2c25] text-[26px] sm:text-[34px] leading-tight">
+              <h1 className="text-[26px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]">
                 Créer un compte client
               </h1>
               <p className="font-normal text-[14px] sm:text-[15px] text-[rgba(11,44,37,0.65)] leading-relaxed">
@@ -1127,7 +1127,7 @@ export const RegisterPage: React.FC = () => {
         {role === 'MERCHANT' && merchantStep === 1 && merchantAuthStep === 'FORM' && (
           <>
             <div className="flex flex-col gap-[8px] items-center text-center w-full">
-              <h1 className="font-semibold text-[#0b2c25] text-[26px] sm:text-[34px] leading-tight">
+              <h1 className="text-[26px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]">
                 Étape 1 : Votre compte gérant
               </h1>
               <p className="font-normal text-[14px] sm:text-[15px] text-[rgba(11,44,37,0.65)] leading-relaxed">
@@ -1272,7 +1272,7 @@ export const RegisterPage: React.FC = () => {
         {role === 'MERCHANT' && merchantStep === 2 && (
           <>
             <div className="flex flex-col gap-[8px] items-center text-center w-full">
-              <h1 className="font-semibold text-[#0b2c25] text-[26px] sm:text-[34px] leading-tight">
+              <h1 className="text-[26px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]">
                 Étape 2 : Votre commerce
               </h1>
               <p className="font-normal text-[14px] sm:text-[15px] text-[rgba(11,44,37,0.65)] leading-relaxed">
@@ -1395,7 +1395,7 @@ export const RegisterPage: React.FC = () => {
         {role === 'MERCHANT' && merchantStep === 3 && (
           <>
             <div className="flex flex-col gap-[8px] items-center text-center w-full">
-              <h1 className="font-semibold text-[#0b2c25] text-[26px] sm:text-[34px] leading-tight">
+              <h1 className="text-[26px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]">
                 Étape 3 : Justificatifs d'activité
               </h1>
               <p className="font-normal text-[14px] sm:text-[15px] text-[rgba(11,44,37,0.65)] leading-relaxed">

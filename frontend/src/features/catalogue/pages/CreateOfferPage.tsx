@@ -326,12 +326,12 @@ export const CreateOfferPage: React.FC = () => {
       : `${new Intl.NumberFormat('fr-FR').format(value)} DA`;
 
   return (
-    <div className="mx-auto w-full max-w-[1066px] pb-10 text-[#0B2C25]">
+    <div className="mx-auto w-full max-w-[1120px] pb-10 text-[#0B2C25]">
 
       {/* HEADER */}
       <header className="mb-7 flex items-start justify-between gap-5">
         <div>
-          <h1 className="font-poppins text-[clamp(30px,3.35vw,48px)] font-semibold leading-tight">
+          <h1 className="text-[26px] font-bold leading-tight tracking-tight sm:text-[30px] font-poppins">
             Ajouter une offre
           </h1>
 

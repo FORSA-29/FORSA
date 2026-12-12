@@ -16,7 +16,7 @@ export const MerchantPendingPage: React.FC = () => {
 
   return (
     <div
-      className="max-w-[1122px] mx-auto pb-16 font-poppins text-[#0B2C25]"
+      className="max-w-[1120px] mx-auto pb-16 font-poppins text-[#0B2C25]"
       data-node-id="1:1143"
       data-name="Desktop · MS1 — Compte commerçant en attente de validation"
     >
@@ -24,7 +24,7 @@ export const MerchantPendingPage: React.FC = () => {
       <header className="flex items-start justify-between mb-8" data-node-id="1:1165">
         <div data-node-id="1:1166">
           <BackButton label="Retour à mon compte" to="/merchant/account" className="mb-3" />
-          <h1 className="font-semibold text-[44px] lg:text-[48px] text-[#0b2c25] leading-tight" data-node-id="1:1168">
+          <h1 className="text-[26px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]" data-node-id="1:1168">
             Ajouter une offre
           </h1>
           <p className="text-lg lg:text-[20px] text-[#0b2c25]/80 mt-1" data-node-id="1:1169">

@@ -76,7 +76,7 @@ export const MerchantPreferencesPage: React.FC = () => {
 
   return (
     <div
-      className="max-w-[1122px] mx-auto pb-16 font-poppins text-[#0B2C25]"
+      className="max-w-[1120px] mx-auto pb-16 font-poppins text-[#0B2C25]"
       data-node-id="1:14412"
       data-name="Desktop · Mon compte — Préférences & notifications"
     >
@@ -84,7 +84,7 @@ export const MerchantPreferencesPage: React.FC = () => {
       <header className="flex items-start justify-between mb-8" data-node-id="1:14435">
         <div data-node-id="1:14436">
           <BackButton label="Retour à mon compte" to="/merchant/account" className="mb-3" />
-          <h1 className="font-semibold text-[44px] lg:text-[48px] text-[#0b2c25] leading-tight" data-node-id="1:14438">
+          <h1 className="text-[26px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]" data-node-id="1:14438">
             Préférences &amp; notifications
           </h1>
           <p className="text-lg lg:text-[20px] text-[#0b2c25]/80 mt-1" data-node-id="1:14439">

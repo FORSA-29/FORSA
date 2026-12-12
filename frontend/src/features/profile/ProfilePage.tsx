@@ -959,7 +959,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
   return (
     <div className="min-h-screen bg-[#fffaf0] font-poppins text-[#0b2c25] pb-24">
       {/* ── WORKSPACE (FRAME 617:5056) ────────────────────────────────────── */}
-      <div className="w-full max-w-[1140px] mx-auto px-4 sm:px-8 pt-[30px] pb-[28px]">
+      <div className="mx-auto w-full max-w-[1120px] pb-[28px]">
         {/* Bouton retour vers Mon Profil (quand en mode édition) */}
         {viewMode === 'edit' && (
           <BackButton
@@ -977,7 +977,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-6">
           {/* Page Introduction (617:5058) */}
           <div className="space-y-[3px]">
-            <h1 className="text-[40px] sm:text-[48px] font-semibold text-[#0b2c25] leading-none tracking-tight">
+            <h1 className="text-[26px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]">
               {viewMode === 'edit' ? 'Modifier le profil' : 'Mon profil'}
             </h1>
             <p className="text-[16px] sm:text-[20px] font-normal text-[#0b2c25]/70 max-w-[510px]">

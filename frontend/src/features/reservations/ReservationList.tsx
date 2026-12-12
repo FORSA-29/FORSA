@@ -429,7 +429,7 @@ export const ReservationList: React.FC<ReservationListProps> = ({
 
 
   return (
-    <div className="w-full flex flex-col gap-[16px] md:gap-[24px] p-4 sm:p-6 md:p-[30px_40px_28px] min-h-screen bg-forsa-cream font-poppins">
+    <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-[16px] font-poppins md:gap-[24px]">
       {/* Toast Notification */}
       {notification && (
         <div
@@ -460,7 +460,7 @@ export const ReservationList: React.FC<ReservationListProps> = ({
           <span className="font-poppins font-normal text-[11px] text-forsa-dark">
             Mon espace / Mes réservations
           </span>
-          <h1 className="font-poppins font-semibold text-[22px] md:text-[34px] xl:text-[48px] leading-tight md:leading-[1.5em] tracking-[-0.0167em] text-forsa-dark break-words">
+          <h1 className="text-[26px] font-bold leading-tight tracking-tight sm:text-[30px] font-poppins text-forsa-dark break-words">
             Mes réservations
           </h1>
           <p className="font-poppins font-normal text-[12px] md:text-[20px] leading-normal md:leading-[1.5em] text-[rgba(11,44,37,0.71)]">
@@ -622,7 +622,7 @@ export const ReservationList: React.FC<ReservationListProps> = ({
                       <img src={IconMotifQR} alt="QR Code" className="size-[56px]" />
                     </div>
                     <span className="font-poppins font-semibold text-[10px] text-forsa-dark tracking-wide">
-                      {nextPickup.pickupCode || 'FRS-7K29'}
+                      {nextPickup.pickupCode || '—'}
                     </span>
                   </div>
                 </div>

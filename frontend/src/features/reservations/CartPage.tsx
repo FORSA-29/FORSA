@@ -96,12 +96,12 @@ export const CartPage: React.FC = () => {
   // ---------- Écran de confirmation ----------
   if (confirmed) {
     return (
-      <div className="min-h-screen bg-[#FFFAF0] px-5 pb-32 pt-7 font-poppins text-[#0B2C25] sm:px-8 lg:px-10">
-        <div className="mx-auto max-w-[920px]">
+      <div className="min-h-screen bg-[#FFFAF0] pb-32 font-poppins text-[#0B2C25]">
+        <div className="mx-auto max-w-[1120px]">
           <p className="mb-2 text-xs font-medium text-[#7B8178]">
             Mon espace / Panier
           </p>
-          <h1 className="text-[32px] font-semibold tracking-tight sm:text-[38px]">
+          <h1 className="text-[26px] font-bold leading-tight tracking-tight sm:text-[30px]">
             Réservation confirmée
           </h1>
 
@@ -161,12 +161,12 @@ export const CartPage: React.FC = () => {
   // ---------- Panier vide ----------
   if (items.length === 0) {
     return (
-      <div className="min-h-screen bg-[#FFFAF0] px-5 pb-32 pt-7 font-poppins text-[#0B2C25] sm:px-8 lg:px-10">
-        <div className="mx-auto max-w-[920px]">
+      <div className="min-h-screen bg-[#FFFAF0] pb-32 font-poppins text-[#0B2C25]">
+        <div className="mx-auto max-w-[1120px]">
           <p className="mb-2 text-xs font-medium text-[#7B8178]">
             Mon espace / Panier
           </p>
-          <h1 className="text-[32px] font-semibold tracking-tight sm:text-[38px]">
+          <h1 className="text-[26px] font-bold leading-tight tracking-tight sm:text-[30px]">
             Mon panier
           </h1>
 
@@ -195,12 +195,12 @@ export const CartPage: React.FC = () => {
 
   // ---------- Panier ----------
   return (
-    <div className="min-h-screen bg-[#FFFAF0] px-5 pb-32 pt-7 font-poppins text-[#0B2C25] sm:px-8 lg:px-10">
+    <div className="min-h-screen bg-[#FFFAF0] pb-32 font-poppins text-[#0B2C25]">
       <div className="mx-auto max-w-[1120px]">
         <p className="mb-2 text-xs font-medium text-[#7B8178]">
           Mon espace / Panier
         </p>
-        <h1 className="text-[32px] font-semibold tracking-tight sm:text-[38px]">
+        <h1 className="text-[26px] font-bold leading-tight tracking-tight sm:text-[30px]">
           Mon panier
         </h1>
         <p className="mt-1 text-sm text-[#73796F]">

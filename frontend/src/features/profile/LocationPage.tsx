@@ -548,7 +548,7 @@ export const LocationPage: React.FC = () => {
       {/* ========================================== */}
       {/* CONTENEUR PRINCIPAL DE LA PAGE (1202px de large) */}
       {/* ========================================== */}
-      <main className="w-full max-w-[1202px] mx-auto px-4 md:px-8 py-[30px] flex flex-col gap-[24px]">
+      <main className="mx-auto flex w-full max-w-[1120px] flex-col gap-[24px]">
 
         {/* ========================================== */}
         {/* PAGE HEADER (Figma 1:17301) */}
@@ -558,7 +558,7 @@ export const LocationPage: React.FC = () => {
           <div className="flex flex-col gap-[3px]">
             <BackButton label="Retour à mon profil" to="/profile" className="mb-3" />
             {/* Titre (1:17304) */}
-            <h1 className="text-[40px] md:text-[48px] font-semibold text-[#0b2c25] leading-tight" data-node-id="1:17304">
+            <h1 className="text-[26px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]" data-node-id="1:17304">
               Ma localisation
             </h1>
             {/* Description (1:17305) */}

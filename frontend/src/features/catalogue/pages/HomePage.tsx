@@ -267,8 +267,8 @@ export const HomePage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#FFFAF0] px-5 pb-32 pt-7 sm:px-8 lg:px-10">
-      <div className="mx-auto max-w-[1200px]">
+    <div className="min-h-screen bg-[#FFFAF0] pb-32">
+      <div className="mx-auto max-w-[1120px]">
         {/* HEADING */}
         <section className="mb-6 flex flex-wrap items-center justify-between gap-5">
           <div>
@@ -276,7 +276,7 @@ export const HomePage: React.FC = () => {
               Mon espace / Accueil
             </p>
 
-            <h1 className="text-[29px] font-semibold tracking-tight text-[#0B2C25] sm:text-[32px]">
+            <h1 className="text-[26px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0B2C25]">
               Bonjour !
             </h1>
 

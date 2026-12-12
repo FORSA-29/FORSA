@@ -259,17 +259,17 @@ export const SecuritySettingsPage: React.FC = () => {
 
   return (
     <div
-      className="w-full min-h-screen bg-[#fffaf0] font-poppins text-[#0B2C25] pb-[28px] pt-[30px] px-4 sm:px-[40px] select-none"
+      className="w-full min-h-screen bg-[#fffaf0] font-poppins text-[#0B2C25] pb-[28px] select-none"
       data-node-id="994:20853"
       data-name="Desktop · Paramètres — Sécurité du compte"
     >
-      <div className="max-w-[1202px] mx-auto flex flex-col gap-[24px]">
+      <div className="max-w-[1120px] mx-auto flex flex-col gap-[24px]">
         {/* ── EN-TÊTE DE PAGE (Figma 994:20856) ── */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-[24px] w-full" data-node-id="994:20856" data-name="Page header">
           {/* Introduction (994:20857) */}
           <div className="flex flex-col gap-[3px] text-[#0b2c25]" data-node-id="994:20857">
             <BackButton label="Retour aux paramètres" to="/settings" className="mb-3" />
-            <h1 className="font-semibold text-[36px] sm:text-[48px] text-[#0b2c25] leading-tight" data-node-id="994:20859">
+            <h1 className="text-[26px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]" data-node-id="994:20859">
               Sécurité du compte
             </h1>
             <p className="font-normal text-[16px] sm:text-[20px] text-[#0b2c25]/85" data-node-id="994:20860">

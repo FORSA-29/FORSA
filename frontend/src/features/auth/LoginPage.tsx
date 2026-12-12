@@ -632,7 +632,7 @@ export const LoginPage: React.FC = () => {
         {step === 'PHONE' && (
           <>
             <div className="flex flex-col gap-[8px] items-center text-center w-full">
-              <h1 className="font-semibold text-[#0b2c25] text-[26px] sm:text-[34px] leading-tight">
+              <h1 className="text-[26px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]">
                 {role === 'CUSTOMER' ? 'Bon retour !' : 'Espace commerçant'}
               </h1>
               <p className="font-normal text-[14px] sm:text-[15px] text-[rgba(11,44,37,0.65)] leading-relaxed">
