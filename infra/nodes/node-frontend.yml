@@ -23,6 +23,9 @@ services:
     ports:
       # Port public de l'UI (distinct des APIs 3001/3002/3003)
       - "${FRONTEND_PORT:-8081}:80"
+    environment:
+      # Nœud frontend séparé : mettre 10.0.0.10:80 dans infra/.env
+      TRAEFIK_UPSTREAM: ${TRAEFIK_UPSTREAM:-forsa-traefik:80}
     networks:
       - forsa-network
 

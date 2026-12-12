@@ -23,7 +23,10 @@ RUN npm run build --workspace=frontend
 
 # Étape 2 : serveur statique nginx (SPA + proxy /api et /media vers Traefik)
 FROM nginx:1.27-alpine
-COPY frontend/nginx.conf /etc/nginx/conf.d/default.conf
+# Modèle envsubst : l'image officielle remplace ${TRAEFIK_UPSTREAM} au démarrage
+# (utile quand l'UI est sur un nœud distinct de Traefik).
+COPY frontend/nginx.conf /etc/nginx/templates/default.conf.template
+ENV TRAEFIK_UPSTREAM=forsa-traefik:80
 COPY --from=build /app/frontend/dist /usr/share/nginx/html
 
 EXPOSE 80

@@ -115,6 +115,18 @@ Consul/Traefik/RabbitMQ sur le nœud d'infra.
 `docker ps` par serveur, captures) n'est versionnée. En démonstration locale, tout tourne
 sur un seul PC.
 
+**Protocole de preuve fourni le 12/12 :** `docs/preuves/multi-serveurs.md` décrit la
+topologie, les `.env` par nœud, l'ordre de démarrage et le test « arrêt de MS2 → 502/503 ».
+Deux scripts automatisent la collecte :
+
+- `infra/scripts/collect-node-proof.sh` (sur chaque nœud : hostname, IP, Docker, conteneurs) ;
+- `infra/scripts/verify-multi-node.sh` (depuis S0 : TCP, santé par IP, adresses Consul,
+  routage Traefik, frontend) — code de sortie non nul si une preuve manque.
+
+Trois erreurs d'adressage inter-nœuds ont aussi été corrigées dans `infra/.env.example`
+(`MS1_PUBLIC_KEY_URL` vers S1, `MEDIA_BASE_URL`/`MS2_URL` vers S2) et l'UI distante peut
+désormais joindre Traefik via `TRAEFIK_UPSTREAM`.
+
 **Corrections apportées le 12/12 :**
 1. `node-infra.yml` : le port 8500 était publié **deux fois** (UI sur `127.0.0.1` + agent
    sur `0.0.0.0`) → échec de démarrage de Consul. Corrigé (binding unique, UI sur `/ui`).

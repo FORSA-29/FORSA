@@ -277,7 +277,11 @@ curl -i http://<S0>/api/categories
 **Image frontend validée le 12/12 :** `docker build -f frontend/Dockerfile .` construit
 l'image `forsa-frontend` (Vite + nginx) ; lancée sur `forsa-network`, elle sert la SPA
 (`/` → 200), sa sonde (`/healthz` → 200) et relaie `/api/categories` vers Traefik → MS2
-(200).
+(200). Sur un nœud séparé, `TRAEFIK_UPSTREAM=10.0.0.10:80` configure le relais.
+
+**Preuve multi-serveurs :** protocole détaillé dans `docs/preuves/multi-serveurs.md`,
+collecte automatisée via `infra/scripts/collect-node-proof.sh` (par nœud) et
+`infra/scripts/verify-multi-node.sh` (depuis S0).
 
 ### 8.4 Variables sensibles
 
