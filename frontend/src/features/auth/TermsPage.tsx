@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
-import { ArrowLeft, ShieldCheck, FileText, Lock } from 'lucide-react';
+import { ArrowLeft, ShieldCheck, FileText, Lock } from '../../components/ui/DsIcons';
 
 export const TermsPage: React.FC = () => {
   const navigate = useNavigate();
@@ -37,7 +37,7 @@ export const TermsPage: React.FC = () => {
               <ShieldCheck className="size-6" />
             </div>
             <div>
-              <h1 className="font-semibold text-2xl sm:text-3xl text-[#0b2c25]">
+              <h1 className="text-[26px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]">
                 Conditions &amp; Confidentialité
               </h1>
               <p className="text-xs text-[#0b2c25]/70 mt-0.5">

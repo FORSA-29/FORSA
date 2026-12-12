@@ -78,7 +78,7 @@ export const AccessDeniedPage: React.FC = () => {
           data-name="Titre"
         >
           <h1
-            className="font-semibold text-[#0b2c25] text-2xl sm:text-[34px] leading-tight"
+            className="text-[26px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]"
             data-node-id="1179:20935"
           >
             Accès refusé

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Check } from 'lucide-react';
+import { Check } from '../../components/ui/DsIcons';
 import { authFetch, getStoredUser } from '../auth/services/authService';
 import {
   Header,
@@ -47,7 +47,8 @@ const EMPTY_FORM: ShopFormValues = {
  */
 function extractHours(openingHours: any): { openTime: string; closeTime: string } {
   if (!openingHours || typeof openingHours !== 'object') {
-    return { openTime: '08:00', closeTime: '20:00' };
+    // Aucun horaire codé en dur : vide tant que la boutique n'en a pas défini.
+    return { openTime: '', closeTime: '' };
   }
   if (typeof openingHours.open === 'string' && typeof openingHours.close === 'string') {
     return { openTime: openingHours.open, closeTime: openingHours.close };
@@ -57,7 +58,7 @@ function extractHours(openingHours: any): { openTime: string; closeTime: string 
       return { openTime: openingHours[day].open, closeTime: openingHours[day].close };
     }
   }
-  return { openTime: '08:00', closeTime: '20:00' };
+  return { openTime: '', closeTime: '' };
 }
 
 
@@ -391,7 +392,7 @@ export const ShopEditPage: React.FC = () => {
   // [NOT IN FIGMA] Skeleton de chargement initial
   if (isLoadingShop) {
     return (
-      <div className="w-full max-w-[1140px] mx-auto py-6 space-y-6 animate-pulse">
+      <div className="mx-auto w-full max-w-[1120px] space-y-6 animate-pulse">
         <div className="h-14 bg-white/70 rounded-ui-card w-1/3" />
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-[28px]">
           <div className="lg:col-span-7 h-[480px] bg-white/70 rounded-ui-card" />
@@ -402,7 +403,7 @@ export const ShopEditPage: React.FC = () => {
   }
 
   return (
-    <div className="w-full max-w-[1140px] mx-auto py-2 md:py-6 space-y-[28px]">
+    <div className="mx-auto w-full max-w-[1120px] space-y-[28px]">
       {/* En-tête Responsive unifié */}
       <Header
         backLabel="Retour à mon compte"
@@ -412,7 +413,7 @@ export const ShopEditPage: React.FC = () => {
         mobileSubtitle="Informations de votre commerce"
         onBack={() => navigate('/merchant/account')}
         hasNotifications
-        onNotificationClick={() => navigate('/merchant/account/preferences')}
+        onNotificationClick={() => navigate('/merchant/notifications')}
         userAvatar={{
           name: currentUser?.fullName || form.name || '?',
           src: currentUser?.avatarUrl,
@@ -529,14 +530,14 @@ export const ShopEditPage: React.FC = () => {
                       leftIcon={<Icon name="clock" size={20} />}
                       value={form.openTime}
                       onChange={(e) => handleFieldChange('openTime', e.target.value)}
-                      placeholder="08:00"
+                      placeholder="HH:MM"
                     />
                     <Field
                       label="Fermeture"
                       leftIcon={<Icon name="clock" size={20} />}
                       value={form.closeTime}
                       onChange={(e) => handleFieldChange('closeTime', e.target.value)}
-                      placeholder="20:00"
+                      placeholder="HH:MM"
                     />
                   </div>
                 </div>

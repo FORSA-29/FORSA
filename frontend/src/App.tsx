@@ -17,6 +17,7 @@ import { accountMerchantRoutes } from './features/account/routes';
 import { shopMerchantRoutes } from './features/shop/routes';
 import { profileClientRoutes } from './features/profile/routes';
 import { settingsClientRoutes, settingsMerchantRoutes } from './features/settings/routes';
+import { NotificationsPage } from './features/notifications/NotificationsPage';
 
 // [INTEGRATION MS2/MS3/MS4/MS5] : Importer ici uniquement les routes.tsx des autres équipes :
 // import { catalogueClientRoutes, catalogueMerchantRoutes } from './features/catalogue/routes';
@@ -110,6 +111,8 @@ export const App: React.FC = () => {
             <Route element={<RequireRole><ClientLayout /></RequireRole>}>
               {profileClientRoutes}
               {settingsClientRoutes}
+              {/* Notifications client (MS1, dérivées des événements MS3 réels) */}
+              <Route path="/notifications" element={<NotificationsPage />} />
               {/* [INTEGRATION] {catalogueClientRoutes} */}
               {/* [INTEGRATION] {reservationClientRoutes} */}
               {/* [INTEGRATION] {trustClientRoutes} */}
@@ -135,7 +138,6 @@ export const App: React.FC = () => {
             )}
 
             {/* REDIRECTIONS SÉCURISÉES EN MODE MS1 SEUL (à retirer lors de l'intégration MS2/MS3/MS5) */}
-            <Route path="/notifications" element={<Navigate to="/profile" replace />} />
             <Route path="/explore" element={<Navigate to="/welcome" replace />} />
             <Route path="/map" element={<Navigate to="/welcome" replace />} />
             <Route path="/offers/*" element={<Navigate to="/welcome" replace />} />

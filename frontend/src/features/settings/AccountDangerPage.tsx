@@ -20,6 +20,8 @@ import figmaModalTrashDelete from '../../assets/figma/8c3b66b5-35e1-4b1b-9a27-5a
 
 export const AccountDangerPage: React.FC = () => {
   const navigate = useNavigate();
+  const isMerchantSpace =
+    typeof window !== 'undefined' && window.location.pathname.startsWith('/merchant');
   const [user, setUser] = useState<AuthUser | null>(null);
   const [showDeactivateModal, setShowDeactivateModal] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
@@ -89,16 +91,16 @@ export const AccountDangerPage: React.FC = () => {
 
   return (
     <div
-      className="w-full min-h-screen bg-[#fffaf0] font-poppins text-[#0B2C25] pb-[28px] pt-[30px] px-4 sm:px-[40px] select-none"
+      className="w-full min-h-screen bg-[#fffaf0] font-poppins text-[#0B2C25] pb-[28px] select-none"
       data-node-id="1:2263"
       data-name="Desktop · Compte — Zone sensible"
     >
-      <div className="max-w-[1122px] mx-auto flex flex-col gap-[28px]">
+      <div className="max-w-[1120px] mx-auto flex flex-col gap-[28px]">
         {/* ── EN-TÊTE FIGMA (1:2286) ── */}
         <div className="flex flex-col sm:flex-row items-start justify-between gap-[20px] w-full" data-node-id="1:2286" data-name="En-tête">
           <div className="flex flex-col gap-[4px] items-start" data-node-id="1:2287">
             <BackButton label="Retour aux paramètres" to="/settings" className="mb-3" />
-            <h1 className="font-semibold text-[36px] sm:text-[48px] text-[#0b2c25] leading-tight" data-node-id="1:2289">
+            <h1 className="text-[26px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]" data-node-id="1:2289">
               Gérer mon compte
             </h1>
             <p className="font-normal text-[16px] sm:text-[20px] text-[rgba(11,44,37,0.8)]" data-node-id="1:2290">
@@ -109,20 +111,24 @@ export const AccountDangerPage: React.FC = () => {
           <div className="flex items-center gap-[14px] shrink-0 self-start sm:self-center" data-node-id="1:2291">
             {/* Cloche notification (1:2292) */}
             <div
-              onClick={() => navigate('/notifications')}
+              onClick={() => navigate(isMerchantSpace ? '/merchant/notifications' : '/notifications')}
               className="size-[28px] flex items-center justify-center cursor-pointer hover:opacity-80 transition"
               data-node-id="1:2292"
               title="Notifications"
+              role="button"
+              aria-label="Notifications"
             >
               <img src={figmaBell} alt="" className="size-full" />
             </div>
 
             {/* Avatar utilisateur Figma (1:2293) */}
             <div
-              onClick={() => navigate('/profile')}
+              onClick={() => navigate(isMerchantSpace ? '/merchant/account' : '/profile')}
               className="size-[48px] rounded-full bg-[#0b2c25] text-white border border-[#dbf0dd] flex items-center justify-center overflow-hidden shrink-0 cursor-pointer hover:opacity-90 transition font-semibold text-[15px]"
               data-node-id="1:2293"
               title="Mon profil"
+              role="button"
+              aria-label="Mon profil"
             >
               {userAvatar ? (
                 <img src={userAvatar} alt={displayName} className="size-full object-cover" />

@@ -1,15 +1,22 @@
 import React from 'react';
 import { BackButton } from '../../components/ui';
 import { Link, useNavigate } from 'react-router-dom';
-import { Check, Clock } from 'lucide-react';
+import { Check, Clock } from '../../components/ui/DsIcons';
 import iconeBell from '../../assets/icons/figma/icone-bell.svg';
+import { useMs1Profile, headerInitials } from '../reservations/useMs1Profile';
 
 export const MerchantPendingPage: React.FC = () => {
   const navigate = useNavigate();
+  // Avatar réel du profil MS1 (initiales réelles en secours, plus de « MG » fictif)
+  const profileUser = useMs1Profile();
+  const [avatarError, setAvatarError] = React.useState(false);
+  React.useEffect(() => {
+    setAvatarError(false);
+  }, [profileUser?.avatarUrl]);
 
   return (
     <div
-      className="max-w-[1122px] mx-auto pb-16 font-poppins text-[#0B2C25]"
+      className="max-w-[1120px] mx-auto pb-16 font-poppins text-[#0B2C25]"
       data-node-id="1:1143"
       data-name="Desktop · MS1 — Compte commerçant en attente de validation"
     >
@@ -17,7 +24,7 @@ export const MerchantPendingPage: React.FC = () => {
       <header className="flex items-start justify-between mb-8" data-node-id="1:1165">
         <div data-node-id="1:1166">
           <BackButton label="Retour à mon compte" to="/merchant/account" className="mb-3" />
-          <h1 className="font-semibold text-[44px] lg:text-[48px] text-[#0b2c25] leading-tight" data-node-id="1:1168">
+          <h1 className="text-[26px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]" data-node-id="1:1168">
             Ajouter une offre
           </h1>
           <p className="text-lg lg:text-[20px] text-[#0b2c25]/80 mt-1" data-node-id="1:1169">
@@ -28,19 +35,33 @@ export const MerchantPendingPage: React.FC = () => {
         <div className="flex items-center gap-4 pt-2" data-node-id="1:1170">
           <button
             type="button"
-            onClick={() => navigate('/merchant/account/preferences')}
+            onClick={() => navigate('/merchant/notifications')}
             className="size-12 rounded-full bg-white border border-[#dbf0dd] flex items-center justify-center text-[#0b2c25] hover:bg-stone-50 cursor-pointer transition-colors shadow-xs"
-            aria-label="Préférences & notifications"
+            aria-label="Notifications"
+            title="Notifications"
             data-node-id="1:1171"
           >
             <img src={iconeBell} alt="" className="size-5" />
           </button>
-          <div
-            className="size-12 rounded-full bg-[#eef7ec] border border-[#dbf0dd] flex items-center justify-center text-[#17664e] font-semibold text-base shadow-xs"
+          <button
+            type="button"
+            onClick={() => navigate('/merchant/account')}
+            aria-label="Mon compte"
+            title="Mon compte"
+            className="flex size-12 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-full bg-[#0b2c25] border border-[#dbf0dd] text-white font-semibold text-base shadow-xs transition hover:opacity-90"
             data-node-id="1:1172"
           >
-            MG
-          </div>
+            {profileUser?.avatarUrl && !avatarError ? (
+              <img
+                src={profileUser.avatarUrl}
+                alt={profileUser.fullName || 'Mon compte'}
+                className="size-full object-cover"
+                onError={() => setAvatarError(true)}
+              />
+            ) : (
+              headerInitials(profileUser)
+            )}
+          </button>
         </div>
       </header>
 

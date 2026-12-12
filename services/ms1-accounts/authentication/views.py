@@ -836,19 +836,17 @@ class GoogleAuthView(APIView):
         if iss and iss not in {"accounts.google.com", "https://accounts.google.com"}:
             raise UnauthorizedError("Token Google invalide ou expiré")
         if str(payload.get("email_verified", "")).lower() not in {"true", "1"}:
-            raise UnauthorizedError(
-                "L'adresse e-mail Google n'est pas vérifiée. "
-                "Veuillez vérifier votre adresse auprès de Google."
+            raise ApiError(
+                "Votre adresse e-mail Google n'est pas encore vérifiée. "
+                "Veuillez vérifier votre e-mail avant de vous connecter.",
+                code="EMAIL_NOT_VERIFIED",
+                status_code=403,
             )
 
         google_id = payload.get("sub")
         email = (payload.get("email") or "").lower()
         if not google_id or not email:
             raise UnauthorizedError("Token Google invalide")
-        full_name = payload.get("name") or email.split("@")[0]
-        avatar_url = payload.get("picture") or None
-        role = request.data.get("role")
-
         account = (
             SocialAccount.objects.select_related("user", "user__shop")
             .filter(provider="GOOGLE", provider_user_id=google_id)
@@ -887,54 +885,17 @@ class GoogleAuthView(APIView):
                 status=409,
             )
 
-        if isinstance(role, str) and role in {"CUSTOMER", "MERCHANT"}:
-            assigned_role = Role.MERCHANT if role == "MERCHANT" else Role.CUSTOMER
-            initial_roles = (
-                [Role.CUSTOMER, Role.MERCHANT]
-                if assigned_role == Role.MERCHANT
-                else [Role.CUSTOMER]
-            )
-            with transaction.atomic():
-                user = User.objects.create_user(
-                    email=email,
-                    full_name=full_name,
-                    avatar_url=avatar_url,
-                    roles=initial_roles,
-                    active_mode="merchant" if assigned_role == Role.MERCHANT else "customer",
-                    email_verified_at=timezone.now(),
-                    status="ACTIVE",
-                )
-                UserPreferences.objects.create(
-                    user=user,
-                    search_radius_km=10,
-                    push_enabled=True,
-                    telegram_notifications=False,
-                )
-                SocialAccount.objects.create(
-                    provider="GOOGLE", provider_user_id=google_id, user=user
-                )
-            user = User.objects.select_related("shop", "preferences").get(id=user.id)
-            session = create_session(user, request)
-            _publish_user_registered(
-                user_id=user.id,
-                email=user.email,
-                role=assigned_role,
-                full_name=user.full_name,
-            )
-            user_payload = auth_user_dict(user)
-            user_payload["needsPhone"] = True
-            return Response({**session, "user": user_payload}, status=201)
-
-        return Response(
-            {
-                "code": "NEEDS_ROLE",
-                "message": "Choisissez votre espace pour créer votre compte.",
-                "googleId": google_id,
-                "email": email,
-                "fullName": full_name,
-                "avatarUrl": avatar_url,
-            },
-            status=202,
+        # Google est réservé aux comptes FORSA existants (décision équipe,
+        # cf. docs/rapports/lot-f1.md §4.1) : on ne crée JAMAIS de compte ici.
+        # Un e-mail Google absent de la base -> ACCOUNT_NOT_FOUND (404), que
+        # le frontend mappe en « Inscrivez-vous d'abord » + lien d'inscription.
+        # L'inscription se fait via les flux classiques (téléphone/Telegram
+        # ou e-mail + mot de passe), puis Google peut être lié au compte.
+        raise ApiError(
+            "Aucun compte associé à cette adresse Google. "
+            "Inscrivez-vous d'abord pour accéder à FORSA.",
+            code="ACCOUNT_NOT_FOUND",
+            status_code=404,
         )
 
 

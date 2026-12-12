@@ -10,6 +10,7 @@ import {
 } from '../../components/ui';
 import {
   getShopDocuments,
+  getStoredUser,
   ShopDocumentItem,
 } from './services/authService';
 
@@ -24,6 +25,7 @@ const DOCUMENT_LABELS: Record<string, string> = {
 
 export const MerchantDocumentsPage: React.FC = () => {
   const navigate = useNavigate();
+  const storedUser = getStoredUser();
   const [loading, setLoading] = useState(true);
   const [documents, setDocuments] = useState<ShopDocumentItem[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -62,6 +64,11 @@ export const MerchantDocumentsPage: React.FC = () => {
           subtitle="Suivez la conformité de vos documents légaux transmis pour validation"
           mobileSubtitle="Documents légaux"
           onBack={() => navigate('/merchant/status')}
+          hasNotifications
+          userAvatar={{
+            name: storedUser?.fullName || '?',
+            src: storedUser?.avatarUrl,
+          }}
         />
 
         {error && (

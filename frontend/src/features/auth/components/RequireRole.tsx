@@ -22,6 +22,9 @@ export interface RequireRoleProps {
  * - redirige vers /403 si le rôle requis manque ;
  * - redirige vers /merchant/status si `requireApprovedShop` est actif et que
  *   la boutique n'est pas `APPROVED`.
+ *
+ * Un e-mail non vérifié ne bloque jamais l'accès (voir commentaire inline) :
+ * la vérification e-mail n'est exigée qu'à l'inscription et via le profil.
  */
 export const RequireRole: React.FC<RequireRoleProps> = ({
   roles,
@@ -49,9 +52,14 @@ export const RequireRole: React.FC<RequireRoleProps> = ({
     return <Navigate to="/account/suspended" replace />;
   }
 
-  if (user.pendingEmail && !user.email && location.pathname !== '/verify-email') {
-    return <Navigate to="/verify-email" replace />;
-  }
+  // E-mail non vérifié (`pendingEmail` ou `emailVerified === false`) :
+  // ne JAMAIS bloquer/rediriger au login. Connexion téléphone/Telegram =
+  // numéro déjà vérifié par OTP, donc pas de vérification e-mail exigée ici.
+  // La vérification se fait à la création de compte (RegisterPage), via
+  // Google (revendication `email_verified` vérifiée côté backend), ou
+  // sereinement depuis le profil (bannière « Vérifiez votre adresse e-mail »).
+  // Cf. ProfilePage : les anciens comptes sans e-mail vérifié y sont invités
+  // à l'ajouter/confirmer, sans être piégés sur /verify-email.
 
   const requiredRoles = roles ?? allowedRoles;
   const userRoles = (user.roles || []).map((r) => r.toUpperCase());

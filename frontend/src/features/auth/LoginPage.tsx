@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
-import { ArrowRight, Eye, EyeOff, Mail, Lock } from 'lucide-react';
+import { ArrowRight, Eye, EyeOff, Mail, Lock } from '../../components/ui/DsIcons';
 import {
   Button,
   Field,
@@ -458,7 +458,7 @@ export const LoginPage: React.FC = () => {
   /**
    * Succès de connexion & redirection
    */
-  const handleAuthSuccess = (user: AuthUser) => {
+  const handleAuthSuccess = async (user: AuthUser) => {
     setIsSuccess(true);
     setErrorMessage(null);
 
@@ -469,13 +469,29 @@ export const LoginPage: React.FC = () => {
       ...user,
       activeMode: targetMode,
     };
-    localStorage.setItem('forsa_active_mode', targetMode);
-    setStoredUser(updatedUser);
 
-    // Prévenir le backend du changement de mode actif
-    switchUserMode(effectiveRole).catch(() => {});
+    // Prévenir le backend du changement de mode actif AVANT la navigation :
+    // le switch-mode met à jour le jeton stocké (rôle effectif aligné sur le
+    // mode). Naviguer avant sa résolution laissait l'app avec l'ancien jeton
+    // (ex. role=CUSTOMER) alors que l'UI se croyait en mode marchand -> 403
+    // côté MS3. En cas d'échec (ex. boutique non encore approuvée), on
+    // conserve le mode réellement renvoyé par le backend plutôt que le mode
+    // optimiste, sans bloquer l'accès aux pages de statut correspondantes.
+    let finalUser: AuthUser = updatedUser;
+    try {
+      const data = await switchUserMode(effectiveRole);
+      localStorage.setItem('forsa_active_mode', targetMode);
+      setStoredUser(updatedUser);
+      if (data?.user) {
+        finalUser = data.user as AuthUser;
+      }
+    } catch {
+      finalUser = user;
+      localStorage.setItem('forsa_active_mode', user.activeMode || 'customer');
+      setStoredUser(user);
+    }
 
-    const redirectPath = getPostLoginRedirect(updatedUser, effectiveRole);
+    const redirectPath = getPostLoginRedirect(finalUser, effectiveRole);
 
     setTimeout(() => {
       navigate(redirectPath, { replace: true });
@@ -491,11 +507,13 @@ export const LoginPage: React.FC = () => {
     setGoogleErrorLink(null);
 
     try {
-      const data = await loginWithGoogle(credential, role);
-      if (data.code === 'NEEDS_ROLE') {
-        navigate(`/auth/social/choose?email=${encodeURIComponent(data.email || '')}&provider=Google`);
-        return;
-      }
+      // Google = connexion aux comptes FORSA EXISTANTS uniquement (décision
+      // équipe) : aucun rôle envoyé, le backend ne crée jamais de compte —
+      // e-mail absent de la base -> ACCOUNT_NOT_FOUND (« inscrivez-vous d'abord »).
+      const data = await loginWithGoogle(credential);
+      // Le backend ne renvoie plus NEEDS_ROLE : il ne crée jamais de compte
+      // Google. E-mail absent de FORSA -> ACCOUNT_NOT_FOUND (catch ci-dessous,
+      // « inscrivez-vous d'abord »). Compte existant non lié -> ACCOUNT_EXISTS.
       if (!data.user) {
         setErrorMessage('Réponse inattendue de la connexion Google.');
         return;
@@ -614,7 +632,7 @@ export const LoginPage: React.FC = () => {
         {step === 'PHONE' && (
           <>
             <div className="flex flex-col gap-[8px] items-center text-center w-full">
-              <h1 className="font-semibold text-[#0b2c25] text-[26px] sm:text-[34px] leading-tight">
+              <h1 className="text-[26px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]">
                 {role === 'CUSTOMER' ? 'Bon retour !' : 'Espace commerçant'}
               </h1>
               <p className="font-normal text-[14px] sm:text-[15px] text-[rgba(11,44,37,0.65)] leading-relaxed">

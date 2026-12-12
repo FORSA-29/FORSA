@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, ShieldCheck, FileText, CheckCircle2, Lock } from 'lucide-react';
+import { X, ShieldCheck, FileText, CheckCircle2, Lock } from '../../../components/ui/DsIcons';
 
 interface TermsModalProps {
   isOpen: boolean;

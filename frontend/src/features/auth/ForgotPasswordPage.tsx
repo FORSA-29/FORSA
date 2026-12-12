@@ -46,7 +46,7 @@ export const ForgotPasswordPage: React.FC = () => {
       {!sent ? (
         <main className="backdrop-blur-[20px] bg-[rgba(255,255,255,0.34)] border-[1.2px] border-[rgba(255,255,255,0.7)] flex flex-col gap-[22px] items-start p-[28px] sm:p-[48px] rounded-[32px] shadow-[0px_16px_40px_0px_rgba(0,0,0,0.1)] w-full max-w-[520px]">
           <div className="flex flex-col gap-[8px] items-center text-center w-full">
-            <h1 className="font-semibold text-[#0b2c25] text-[26px] sm:text-[34px] leading-tight">
+            <h1 className="text-[26px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]">
               Mot de passe oublié ?
             </h1>
             <p className="font-normal text-[14px] sm:text-[15px] text-[rgba(11,44,37,0.65)] leading-relaxed">
@@ -101,7 +101,7 @@ export const ForgotPasswordPage: React.FC = () => {
           </div>
 
           <div className="flex flex-col gap-[8px] items-center text-center w-full">
-            <h1 className="font-semibold text-[#0b2c25] text-[26px] sm:text-[34px] leading-tight">
+            <h1 className="text-[26px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]">
               E-mail envoyé
             </h1>
             <p className="font-normal text-[14px] sm:text-[15px] text-[rgba(11,44,37,0.65)] leading-relaxed">

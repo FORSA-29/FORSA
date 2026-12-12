@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Phone, CheckCircle2, X, Send, ExternalLink, Loader2, ShieldCheck } from 'lucide-react';
+import { Phone, CheckCircle2, X, Send, ExternalLink, Loader2, ShieldCheck } from '../../components/ui/DsIcons';
 import {
   startPhoneChange,
   verifyPhoneChange,

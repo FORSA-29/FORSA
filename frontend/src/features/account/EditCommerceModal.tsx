@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Store, X, Check, Loader2 } from 'lucide-react';
+import { Store, X, Check, Loader2 } from '../../components/ui/DsIcons';
 import { updateMyShop } from '../auth/services/authService';
 
 interface EditCommerceModalProps {

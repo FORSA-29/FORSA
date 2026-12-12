@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { ShieldCheck, Laptop, Smartphone, Globe, Trash2, X, Loader2 } from 'lucide-react';
+import { ShieldCheck, Laptop, Smartphone, Globe, Trash2, X, Loader2 } from '../../components/ui/DsIcons';
 import {
   getActiveSessions,
   revokeUserSession,

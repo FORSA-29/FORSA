@@ -79,10 +79,10 @@ export const EditPhotoPage: React.FC = () => {
   };
 
   return (
-    <div className="bg-[#fffaf0] min-h-screen flex flex-col items-center justify-start p-4 sm:p-8 font-poppins selection:bg-[#17664e] selection:text-white">
+    <div className="bg-[#fffaf0] min-h-screen flex flex-col items-center justify-start font-poppins selection:bg-[#17664e] selection:text-white">
       <div className="w-full max-w-lg bg-white border border-[#dbf0dd] rounded-[24px] p-6 sm:p-8 shadow-sm flex flex-col items-center gap-6 mt-4 sm:mt-10">
         <div className="flex flex-col items-center text-center gap-1 w-full">
-          <h1 className="font-semibold text-[#0b2c25] text-2xl">Photo de profil</h1>
+          <h1 className="text-[26px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]">Photo de profil</h1>
           <p className="text-sm text-[rgba(11,44,37,0.65)]">
             Personnalisez votre avatar pour vos réservations
           </p>

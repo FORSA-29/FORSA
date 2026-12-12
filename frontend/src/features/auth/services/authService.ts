@@ -580,6 +580,33 @@ export async function verifyPhoneChange(
 }
 
 /**
+ * POST /api/users/me/phone/add
+ * Ajout d'un numéro à un compte qui n'en a pas (aucune confirmation sur un
+ * « Telegram actuel » : la personne écrit son numéro puis le confirme sur
+ * Telegram). Retourne le défi de liaison (step2) à ouvrir/polling.
+ */
+export async function startAddPhone(
+  newPhone: string
+): Promise<{ status: string; requiresCurrentConfirmation: boolean; step2ChallengeId: string; challengeId: string; deepLink: string; expiresAt: string; message: string }> {
+  const res = await authFetch('/api/users/me/phone/add', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ newPhone }),
+  });
+
+  const data = await res.json().catch(() => null);
+  if (!res.ok) {
+    const errorMsg = data?.error?.message || data?.message || "Impossible d'ajouter ce numéro.";
+    const err: any = new Error(errorMsg);
+    err.status = res.status;
+    err.code = data?.error?.code || data?.code;
+    throw err;
+  }
+
+  return data;
+}
+
+/**
  * GET /api/users/me
  */
 export async function getCurrentUser(): Promise<AuthUser> {

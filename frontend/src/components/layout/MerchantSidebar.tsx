@@ -1,7 +1,8 @@
 import React from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { LayoutGrid } from 'lucide-react';
+import { LayoutGrid } from '../ui/DsIcons';
 import { logout } from '../../features/auth/services/authService';
+import { cartTotalQuantity, useCartItems } from '../../features/reservations/cart';
 import { CLIENT_NAV_ITEMS } from '../../navigation/client';
 import { MERCHANT_NAV_ITEMS } from '../../navigation/merchant';
 import type { SidebarNavItem } from '../../navigation/types';
@@ -23,6 +24,8 @@ export const MerchantSidebar: React.FC<MerchantSidebarProps> = ({
 }) => {
   const navigate = useNavigate();
   const location = useLocation();
+  const cartItems = useCartItems();
+  const cartCount = cartTotalQuantity(cartItems);
 
   const handleLogout = async () => {
     try {
@@ -50,6 +53,7 @@ export const MerchantSidebar: React.FC<MerchantSidebarProps> = ({
 
           <nav className="mt-[60px] flex flex-col gap-[3px] pl-[20px]" data-node-id="72:20540">
             {CLIENT_NAV_ITEMS.map((item) => {
+              const Icon = item.icon || LayoutGrid;
               const isActive = isNavItemActive(item, location.pathname);
 
               return (
@@ -71,13 +75,20 @@ export const MerchantSidebar: React.FC<MerchantSidebarProps> = ({
                     }`}
                   >
                     <div className="size-[18px] shrink-0 flex items-center justify-center">
-                      {item.svgIcon && (
+                      {item.svgIcon ? (
                         <img
                           src={item.svgIcon}
                           alt=""
                           className={`size-[18px] object-contain ${
                             isActive ? 'brightness-0' : 'brightness-0 invert'
                           }`}
+                        />
+                      ) : (
+                        <Icon
+                          className={`size-[18px] shrink-0 ${
+                            isActive ? 'text-[#0b2c25]' : 'text-white'
+                          }`}
+                          strokeWidth={1.75}
                         />
                       )}
                     </div>
@@ -89,6 +100,18 @@ export const MerchantSidebar: React.FC<MerchantSidebarProps> = ({
                     >
                       {item.label}
                     </span>
+
+                    {item.id === 'client-cart' && cartCount > 0 && (
+                      <span
+                        className={`ml-auto flex h-[20px] min-w-[20px] items-center justify-center rounded-full px-1.5 text-[11px] font-bold ${
+                          isActive
+                            ? 'bg-[#17664E] text-white'
+                            : 'bg-[#EDBD4D] text-[#0B2C25]'
+                        }`}
+                      >
+                        {cartCount}
+                      </span>
+                    )}
                   </NavLink>
 
                   {isActive && (

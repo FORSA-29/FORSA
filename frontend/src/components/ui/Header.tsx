@@ -30,6 +30,8 @@ export interface HeaderProps {
   hasNotifications?: boolean;
   /** Callback clic notifications */
   onNotificationClick?: () => void;
+  /** Callback clic avatar (par défaut : profil de l'espace courant) */
+  onAvatarClick?: () => void;
   className?: string;
 }
 
@@ -49,18 +51,32 @@ export const Header: React.FC<HeaderProps> = ({
   userAvatar,
   hasNotifications,
   onNotificationClick,
+  onAvatarClick,
   className,
 }) => {
   const navigate = useNavigate();
 
+  // Cloche : page Notifications de l'espace courant (client ou commerçant).
   const handleBellClick =
     onNotificationClick ||
     (() => {
       const user = getStoredUser();
       if (user?.activeMode === 'merchant') {
-        navigate('/merchant/account/preferences');
+        navigate('/merchant/notifications');
       } else {
         navigate('/notifications');
+      }
+    });
+
+  // Avatar (photo réelle du profil MS1) : clic -> profil de l'espace courant.
+  const handleAvatarClick =
+    onAvatarClick ||
+    (() => {
+      const user = getStoredUser();
+      if (user?.activeMode === 'merchant') {
+        navigate('/merchant/account');
+      } else {
+        navigate('/profile');
       }
     });
 
@@ -75,7 +91,7 @@ export const Header: React.FC<HeaderProps> = ({
         )}
         <div className="flex items-start justify-between gap-6">
           <div className="max-w-3xl">
-            <h1 className="text-[48px] font-semibold text-ui-ink leading-[1.1] tracking-[-0.02em]">
+            <h1 className="text-[26px] font-bold leading-tight tracking-tight text-ui-ink sm:text-[30px]">
               {title}
             </h1>
             {subtitle && (
@@ -97,7 +113,15 @@ export const Header: React.FC<HeaderProps> = ({
               </button>
             )}
             {userAvatar && (
-              <Avatar name={userAvatar.name} src={userAvatar.src} size={48} />
+              <button
+                type="button"
+                onClick={handleAvatarClick}
+                aria-label="Mon profil"
+                title="Mon profil"
+                className="shrink-0 cursor-pointer rounded-full transition hover:opacity-90"
+              >
+                <Avatar name={userAvatar.name} src={userAvatar.src} size={48} />
+              </button>
             )}
           </div>
         </div>
@@ -116,7 +140,7 @@ export const Header: React.FC<HeaderProps> = ({
           </button>
         )}
         <div className="min-w-0 flex-1">
-          <h1 className="text-[20px] font-medium text-ui-ink leading-tight truncate">
+          <h1 className="text-[26px] font-bold leading-tight tracking-tight text-ui-ink truncate">
             {title}
           </h1>
           {(mobileSubtitle || subtitle) && (

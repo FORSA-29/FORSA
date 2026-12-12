@@ -118,7 +118,7 @@ export const MerchantStatusPage: React.FC = () => {
 
                 <div className="space-y-2">
                   <Chip variant="warn">Vérification en cours</Chip>
-                  <h1 className="text-2xl sm:text-[28px] font-bold text-ui-ink leading-tight">
+                  <h1 className="text-[26px] font-bold leading-tight tracking-tight sm:text-[30px] text-ui-ink">
                     Votre dossier est entre nos mains !
                   </h1>
                   <p className="text-sm text-ui-text-70 max-w-md mx-auto leading-relaxed">
@@ -192,7 +192,7 @@ export const MerchantStatusPage: React.FC = () => {
 
                 <div className="space-y-2">
                   <Chip variant="success">Boutique validée</Chip>
-                  <h1 className="text-2xl sm:text-[30px] font-bold text-ui-ink leading-tight">
+                  <h1 className="text-[26px] font-bold leading-tight tracking-tight sm:text-[30px] text-ui-ink">
                     Félicitations !
                   </h1>
                   <p className="text-sm text-ui-text-70 max-w-md mx-auto leading-relaxed">
@@ -228,7 +228,7 @@ export const MerchantStatusPage: React.FC = () => {
 
                 <div className="space-y-2">
                   <Chip variant="error">Dossier non validé</Chip>
-                  <h1 className="text-2xl sm:text-[28px] font-bold text-ui-ink leading-tight">
+                  <h1 className="text-[26px] font-bold leading-tight tracking-tight sm:text-[30px] text-ui-ink">
                     Votre dossier nécessite une correction
                   </h1>
                   <p className="text-sm text-ui-text-70 max-w-md mx-auto leading-relaxed">
@@ -292,7 +292,7 @@ export const MerchantStatusPage: React.FC = () => {
 
                 <div className="space-y-2">
                   <Chip variant="error">Activité suspendue</Chip>
-                  <h1 className="text-2xl sm:text-[28px] font-bold text-ui-ink leading-tight">
+                  <h1 className="text-[26px] font-bold leading-tight tracking-tight sm:text-[30px] text-ui-ink">
                     Boutique suspendue temporairement
                   </h1>
                   <p className="text-sm text-ui-text-70 max-w-md mx-auto leading-relaxed">
