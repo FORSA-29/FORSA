@@ -21,7 +21,14 @@ export interface CatalogueRouteOptions {
 }
 
 /**
- * Routes client MS2 — montées par l'intégrateur dans le layout client.
+ * Routes consultation MS2 — LECTURE SEULE, publiques (visiteur inclus).
+ *
+ * Le visiteur non connecté peut parcourir les offres, ouvrir le détail et
+ * la carte (les API MS2 GET sont publiques) ; il ne peut PAS réserver :
+ * la création de réservation est MS3, montée plus loin dans l'espace
+ * client protégé, et exige une session MS1 + e-mail vérifié (F2.5 du CdC).
+ * L'intégrateur monte ces routes HORS du garde de session (ex.
+ * `cataloguePublicRoutes` dans App.tsx), dans le layout client.
  *
  * Export de fabrique pour injecter le panneau MS4 sans importer `features/trust`
  * ici : `createCatalogueClientRoutes({ OfferTrustPanel })`.
@@ -43,7 +50,10 @@ export const createCatalogueClientRoutes = ({
   </>
 );
 
-/** Routes client par défaut (sans panneau MS4). */
+/** Routes publiques visiteur/client (sans panneau MS4) — lecture seule MS2. */
+export const cataloguePublicRoutes = createCatalogueClientRoutes();
+
+/** Alias historique des intégrateurs : mêmes routes de consultation MS2. */
 export const catalogueClientRoutes = createCatalogueClientRoutes();
 
 /**

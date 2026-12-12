@@ -19,7 +19,7 @@ import { profileClientRoutes } from './features/profile/routes';
 import { settingsClientRoutes, settingsMerchantRoutes } from './features/settings/routes';
 
 // [INTEGRATION MS2/MS3/MS4/MS5] : Importer ici uniquement les routes.tsx des autres équipes :
-import { catalogueClientRoutes, catalogueMerchantRoutes } from './features/catalogue/routes';
+import { cataloguePublicRoutes, catalogueMerchantRoutes } from './features/catalogue/routes';
 import { reservationClientRoutes, reservationMerchantRoutes } from './features/reservations/routes';
 import { NotificationsPage } from './features/notifications/NotificationsPage';
 // import { trustClientRoutes, trustMerchantRoutes, trustAdminRoutes } from './features/trust/routes';
@@ -91,6 +91,21 @@ const RootRedirect: React.FC = () => {
   return <Navigate to="/profile" replace />;
 };
 
+/**
+ * Garde allégée des pages catalogue PUBLIQUES (visiteur).
+ * Aucune session exigée : le visiteur consulte les offres MS2 en lecture
+ * seule (UC-VIS-04…07 / F2.1–F2.4 du CdC). Seul un compte déjà connu mais
+ * suspendu/supprimé est écarté, comme dans RequireRole ; la réservation
+ * reste protégée ailleurs (espace client MS3, session MS1 + e-mail vérifié).
+ */
+const PublicCatalogueGuard: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const user = getStoredUser();
+  if (user && (user.status === 'SUSPENDED' || user.status === 'DELETED')) {
+    return <Navigate to="/account/suspended" replace />;
+  }
+  return <>{children}</>;
+};
+
 export const App: React.FC = () => {
   return (
     <LocationProvider>
@@ -107,11 +122,18 @@ export const App: React.FC = () => {
               {/* [INTEGRATION] {trustMerchantRoutes} */}
             </Route>
 
-            {/* ESPACE CLIENT (MS1 + slots MS2/MS3/MS4/MS5) */}
+            {/* VISITEUR + CLIENT — consultation catalogue MS2 en lecture seule.
+                Aucune session requise : le visiteur voit les offres, les
+                catégories, le détail et la carte ; toute action (panier
+                confirmé, réservation MS3) exige la session MS1 plus bas. */}
+            <Route element={<PublicCatalogueGuard><ClientLayout /></PublicCatalogueGuard>}>
+              {cataloguePublicRoutes}
+            </Route>
+
+            {/* ESPACE CLIENT PROTÉGÉ (MS1 + slots MS3/MS4/MS5) */}
             <Route element={<RequireRole><ClientLayout /></RequireRole>}>
               {profileClientRoutes}
               {settingsClientRoutes}
-              {catalogueClientRoutes}
               {reservationClientRoutes}
               <Route path="/notifications" element={<NotificationsPage />} />
               {/* [INTEGRATION] {trustClientRoutes} */}

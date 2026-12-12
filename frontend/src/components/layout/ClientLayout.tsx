@@ -33,19 +33,30 @@ export const ClientLayout: React.FC = () => {
             <Bell size={21} />
           </Link>
 
-          {/* Avatar réel -> profil */}
-          <Link
-            to="/profile"
-            aria-label="Mon profil"
-            title="Mon profil"
-            className="flex h-[32px] w-[32px] shrink-0 items-center justify-center overflow-hidden rounded-full bg-white/15 text-[11px] font-bold hover:opacity-85 transition"
-          >
-            {shared.userAvatar ? (
-              <img src={shared.userAvatar} alt={shared.displayName} className="size-full object-cover" />
-            ) : (
-              shared.initials
-            )}
-          </Link>
+          {/* Avatar réel -> profil ; visiteur : bouton Connexion à la place */}
+          {shared.user ? (
+            <Link
+              to="/profile"
+              aria-label="Mon profil"
+              title="Mon profil"
+              className="flex h-[32px] w-[32px] shrink-0 items-center justify-center overflow-hidden rounded-full bg-white/15 text-[11px] font-bold hover:opacity-85 transition"
+            >
+              {shared.userAvatar ? (
+                <img src={shared.userAvatar} alt={shared.displayName} className="size-full object-cover" />
+              ) : (
+                shared.initials
+              )}
+            </Link>
+          ) : (
+            <Link
+              to="/login"
+              aria-label="Se connecter"
+              title="Se connecter"
+              className="flex h-[32px] shrink-0 items-center justify-center rounded-full bg-white px-3 text-[11px] font-bold text-[#0B2C25] hover:opacity-85 transition"
+            >
+              Connexion
+            </Link>
+          )}
         </div>
       </header>
 

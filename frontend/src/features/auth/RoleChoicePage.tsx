@@ -133,6 +133,15 @@ export const RoleChoicePage: React.FC = () => {
           </button>
         </div>
 
+        {/* Visiteur : les offres MS2 sont consultables sans compte ;
+            un compte MS1 ne sera demandé qu'au moment de réserver (MS3). */}
+        <Link
+          to="/home"
+          className="text-[13px] font-semibold text-[#0b2c25] underline underline-offset-4 transition hover:text-[#17664e]"
+        >
+          Découvrir les offres sans compte
+        </Link>
+
         <p className="font-normal text-[14px] text-[rgba(11,44,37,0.65)] text-center w-full">
           Vous pourrez changer de profil avant de continuer.
         </p>
