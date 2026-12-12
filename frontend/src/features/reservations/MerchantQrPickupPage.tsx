@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { BackButton } from '../../components/ui';
+import { BackButton } from '../../components/ui/BackButton';
 import {
   AlertCircle,
   Check,

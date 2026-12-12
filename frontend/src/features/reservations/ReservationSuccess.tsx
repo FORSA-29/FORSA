@@ -1,5 +1,5 @@
 import React from 'react';
-import { BackButton } from '../../components/ui';
+import { BackButton } from '../../components/ui/BackButton';
 import type { Reservation } from './types';
 
 interface ReservationSuccessProps {

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { BackButton } from '../../components/ui';
+import { BackButton } from '../../components/ui/BackButton';
 import { ReservationsApi } from './services/reservationsApi';
 import { CancelReservationModal } from './CancelReservationModal';
 import type { Reservation } from './types';

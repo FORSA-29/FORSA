@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import type { Reservation } from './types';
 import { useMs1Profile, headerLocationLabel, headerInitials } from './useMs1Profile';
 import { useLocation } from '../../context/LocationContext';
-import { BackButton } from '../../components/ui';
+import { BackButton } from '../../components/ui/BackButton';
 import './ticket-animation.css';
 
 import IconHeaderLocation from './assets/icons/header-location.svg';
