@@ -15,7 +15,6 @@ import {
   ShoppingBag,
   X,
 } from '../../components/ui/DsIcons';
-import { BackButton } from '../../components/ui';
 import { ReservationsApi } from './services/reservationsApi';
 import type { Reservation, ReservationStatus } from './types';
 
@@ -207,7 +206,6 @@ interface MerchantDashboardProps {
 }
 
 export const MerchantDashboard: React.FC<MerchantDashboardProps> = ({
-  onBack,
   previewMode = false,
   previewReservations,
   previewHistory,
@@ -564,22 +562,22 @@ export const MerchantDashboard: React.FC<MerchantDashboardProps> = ({
             <button
               type="button"
               onClick={cameraActive ? stopScan : startScan}
-              className={`flex h-[46px] flex-1 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-[12px] border px-3 text-[13px] font-semibold transition ${
+              className={`flex h-[46px] min-w-0 flex-1 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-[12px] border px-3 text-[13px] font-semibold transition ${
                 cameraActive
                   ? 'border-[#F0A49E] bg-[#FDECEA] text-[#9B2C2C]'
                   : 'border-white/25 bg-transparent text-[#FFFAF0] hover:bg-white/10'
               }`}
             >
-              {cameraActive ? <X size={16} /> : <ScanLine size={17} />}
-              {cameraActive ? 'Arrêter' : 'Scanner le QR'}
+              {cameraActive ? <X size={16} className="shrink-0" /> : <ScanLine size={17} className="shrink-0" />}
+              <span className="truncate">{cameraActive ? 'Arrêter' : 'Scanner le QR'}</span>
             </button>
             <button
               type="submit"
               disabled={pickupBusy || !pickupCode.trim()}
-              className="flex h-[46px] flex-1 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-[12px] bg-[#FFFAF0] px-3 text-[13px] font-bold text-[#0B2C25] transition hover:bg-white disabled:cursor-not-allowed disabled:bg-white/15 disabled:text-white/40"
+              className="flex h-[46px] min-w-0 flex-1 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-[12px] bg-[#FFFAF0] px-3 text-[13px] font-bold text-[#0B2C25] transition hover:bg-white disabled:cursor-not-allowed disabled:bg-white/15 disabled:text-white/40"
             >
-              {pickupBusy ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} strokeWidth={2.4} />}
-              {pickupBusy ? 'En cours…' : 'Confirmer la remise'}
+              {pickupBusy ? <Loader2 size={16} className="shrink-0 animate-spin" /> : <Check size={16} strokeWidth={2.4} className="shrink-0" />}
+              <span className="truncate">{pickupBusy ? 'En cours…' : 'Confirmer'}</span>
             </button>
             </div>
           </div>
@@ -601,9 +599,9 @@ export const MerchantDashboard: React.FC<MerchantDashboardProps> = ({
           )}
 
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
-            <p className="flex items-center gap-1.5 text-[12px] text-white/50">
-              <Banknote size={14} className="shrink-0 text-white/70" />
-              Paiement sur place : vérifiez le règlement, puis confirmez la remise.
+            <p className="flex items-start gap-1.5 text-[12px] leading-relaxed text-white/50">
+              <Banknote size={14} className="mt-0.5 shrink-0 text-white/70" />
+              <span>Paiement sur place : vérifiez le règlement, puis confirmez la remise.</span>
             </p>
             {pickupMessage && (
               <p
@@ -792,7 +790,6 @@ export const MerchantDashboard: React.FC<MerchantDashboardProps> = ({
         )}
       </section>
 
-      <BackButton label="Retour" onClick={onBack} size="sm" className="mt-8" />
     </div>
   );
 };
