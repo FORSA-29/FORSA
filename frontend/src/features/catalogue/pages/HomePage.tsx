@@ -185,6 +185,7 @@ export const HomePage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [retryCount, setRetryCount] = useState(0);
+  const [mapLoaded, setMapLoaded] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -261,6 +262,10 @@ export const HomePage: React.FC = () => {
   ].join('%2C');
 
   const mapUrl = `https://www.openstreetmap.org/export/embed.html?bbox=${mapBox}&layer=mapnik&marker=${location.lat}%2C${location.lng}`;
+
+  useEffect(() => {
+    setMapLoaded(false);
+  }, [mapUrl]);
 
   // Send the selected filters to the dedicated results page.
   const handleApplyFilters = (
@@ -373,16 +378,30 @@ export const HomePage: React.FC = () => {
         />
 
         {/* MAP */}
-        <section className="relative mb-6 h-[210px] overflow-hidden rounded-[22px] border border-[#E8E5DC] bg-[#E5E8D8] sm:h-[234px]">
+        <section className="relative mb-6 h-[210px] overflow-hidden rounded-[22px] border border-[#E8E5DC] bg-gradient-to-br from-[#E9EFE0] via-[#DFE8D2] to-[#CFE0CE] sm:h-[234px]">
+          {!mapLoaded && (
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-center">
+              <span className="flex h-11 w-11 animate-pulse items-center justify-center rounded-full bg-white/80 text-[#17664E] shadow-sm">
+                <MapPin size={20} />
+              </span>
+              <p className="text-[11px] font-medium text-[#536159]">
+                Chargement de la carte…
+              </p>
+            </div>
+          )}
+
           <iframe
             title="Carte des commerces à proximité"
             src={mapUrl}
-            className="h-full w-full border-0"
+            onLoad={() => setMapLoaded(true)}
+            className={`relative h-full w-full border-0 transition-opacity duration-500 ${
+              mapLoaded ? 'opacity-100' : 'opacity-0'
+            }`}
             loading="lazy"
             referrerPolicy="no-referrer"
           />
 
-          <div className="pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-[#0B2C25] px-4 py-2 text-xs font-semibold text-white shadow-lg">
+          <div className="pointer-events-none absolute bottom-4 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded-full bg-[#0B2C25] px-4 py-2 text-xs font-semibold text-white shadow-lg">
             {nearbyOffers.length > 0
               ? `${nearbyOffers.length} offres disponibles près de vous`
               : 'Découvrez les commerces près de vous'}

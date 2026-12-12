@@ -1,15 +1,8 @@
-
-import React, { useEffect, useState } from 'react';
-import {
-  Search,
-  SlidersHorizontal,
-  X,
-  ChevronDown,
-  RotateCcw,
-  Check,
-} from 'lucide-react';
+import React, { useState } from 'react';
+import { Search, SlidersHorizontal, X } from 'lucide-react';
 
 import { Category, Offer, OfferFilterParams } from '../types';
+import OfferFilterDrawer from './OfferFilterDrawer';
 
 interface HomeSearchControlsProps {
   categories: Category[];
@@ -23,13 +16,6 @@ interface HomeSearchControlsProps {
   onApplyFilters: (filters: OfferFilterParams, category?: string) => void;
 }
 
-const SORT_OPTIONS = [
-  { value: 'distance', label: 'Plus proches' },
-  { value: 'price', label: 'Prix croissant' },
-  { value: 'discount', label: 'Meilleures réductions' },
-  { value: 'deadline', label: 'Expiration la plus proche' },
-] as const;
-
 const HomeSearchControls: React.FC<HomeSearchControlsProps> = ({
   categories,
   offers,
@@ -37,43 +23,19 @@ const HomeSearchControls: React.FC<HomeSearchControlsProps> = ({
   onSearchInputChange,
   onSearch,
   selectedCategory,
-  onCategoryChange,
   filters,
   onApplyFilters,
 }) => {
   const [searchOpen, setSearchOpen] = useState(false);
   const [filterOpen, setFilterOpen] = useState(false);
 
-  const [draftCategory, setDraftCategory] = useState(selectedCategory || '');
-  const [minPrice, setMinPrice] = useState(filters.minPrice?.toString() || '');
-  const [maxPrice, setMaxPrice] = useState(filters.maxPrice?.toString() || '');
-  const [minDiscount, setMinDiscount] = useState(filters.minDiscount ?? 0);
-  const [available, setAvailable] = useState(filters.available ?? true);
-  const [sort, setSort] = useState<OfferFilterParams['sort']>(
-    filters.sort || 'distance',
-  );
-
-  useEffect(() => {
-    if (!filterOpen) return;
-
-    setDraftCategory(selectedCategory || '');
-    setMinPrice(filters.minPrice?.toString() || '');
-    setMaxPrice(filters.maxPrice?.toString() || '');
-    setMinDiscount(filters.minDiscount ?? 0);
-    setAvailable(filters.available ?? true);
-    setSort(filters.sort || 'distance');
-  }, [filterOpen, selectedCategory, filters]);
-
-  useEffect(() => {
-    if (!filterOpen) return;
-
-    const handleEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setFilterOpen(false);
-    };
-
-    window.addEventListener('keydown', handleEscape);
-    return () => window.removeEventListener('keydown', handleEscape);
-  }, [filterOpen]);
+  const activeFilterCount = [
+    selectedCategory,
+    filters.minPrice !== undefined,
+    filters.maxPrice !== undefined,
+    (filters.minDiscount ?? 0) > 0,
+    filters.available === false,
+  ].filter(Boolean).length;
 
   const matchingOffers = searchInput.trim()
     ? offers
@@ -93,28 +55,6 @@ const HomeSearchControls: React.FC<HomeSearchControlsProps> = ({
   const submitSearch = (value = searchInput) => {
     onSearch(value.trim());
     setSearchOpen(false);
-  };
-
-  const applyFilters = () => {
-    const nextFilters: OfferFilterParams = {
-      minPrice: minPrice.trim() ? Number(minPrice) : undefined,
-      maxPrice: maxPrice.trim() ? Number(maxPrice) : undefined,
-      minDiscount: minDiscount > 0 ? minDiscount : undefined,
-      available,
-      sort,
-    };
-
-    onApplyFilters(nextFilters, draftCategory || undefined);
-    setFilterOpen(false);
-  };
-
-  const resetFilters = () => {
-    setDraftCategory('');
-    setMinPrice('');
-    setMaxPrice('');
-    setMinDiscount(0);
-    setAvailable(true);
-    setSort('distance');
   };
 
   return (
@@ -164,9 +104,16 @@ const HomeSearchControls: React.FC<HomeSearchControlsProps> = ({
             setFilterOpen(true);
           }}
           aria-label="Ouvrir les filtres"
-          className="flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-[13px] border border-[#E6E4DD] bg-white text-[#0B2C25] transition hover:border-[#A8C6AD] hover:bg-[#F4F7EF]"
+          className="flex h-[46px] shrink-0 items-center gap-2 rounded-[13px] border border-[#E6E4DD] bg-white px-4 text-[12px] font-semibold text-[#0B2C25] transition hover:border-[#A8C6AD] hover:bg-[#F4F7EF]"
         >
-          <SlidersHorizontal size={20} />
+          <SlidersHorizontal size={18} />
+          <span className="hidden sm:inline">Filtres</span>
+
+          {activeFilterCount > 0 && (
+            <span className="flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#17664E] px-1 text-[10px] font-bold text-white">
+              {activeFilterCount}
+            </span>
+          )}
         </button>
 
         {/* SEARCH SUGGESTIONS */}
@@ -255,224 +202,15 @@ const HomeSearchControls: React.FC<HomeSearchControlsProps> = ({
         )}
       </div>
 
-      {/* FILTER DRAWER */}
-      {filterOpen && (
-        <div className="fixed inset-0 z-[120]">
-          <button
-            type="button"
-            aria-label="Fermer les filtres"
-            onClick={() => setFilterOpen(false)}
-            className="absolute inset-0 bg-[rgba(55,58,55,0.38)] backdrop-blur-[2px]"
-          />
-
-          <aside className="absolute bottom-0 right-0 top-0 flex w-full max-w-[440px] flex-col overflow-hidden rounded-l-[24px] bg-[#FFFAF0] shadow-[-12px_0px_40px_rgba(11,44,37,0.14)]">
-            {/* DRAWER HEADER */}
-            <div className="flex shrink-0 items-center justify-between border-b border-[#EAE7DD] px-7 py-6">
-              <div>
-                <h2 className="font-poppins text-[21px] font-semibold text-[#0B2C25]">
-                  Filtres
-                </h2>
-                <p className="mt-1 text-[11px] text-[#78847F]">
-                  Affinez votre recherche
-                </p>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setFilterOpen(false)}
-                aria-label="Fermer"
-                className="flex h-9 w-9 items-center justify-center rounded-full bg-[#EBEEE1] text-[#0B2C25] transition hover:bg-[#DBF0DD]"
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            {/* DRAWER CONTENT */}
-            <div className="min-h-0 flex-1 space-y-7 overflow-y-auto px-7 py-6">
-              {/* CATEGORY */}
-              <section>
-                <h3 className="mb-4 text-[14px] font-semibold text-[#0B2C25]">
-                  Catégorie
-                </h3>
-
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setDraftCategory('')}
-                    className={`rounded-full border px-4 py-[9px] text-[11px] font-medium transition ${
-                      !draftCategory
-                        ? 'border-[#17664E] bg-[#DBF0DD] text-[#17664E]'
-                        : 'border-[#E2E1D8] bg-white text-[#536159] hover:border-[#A8C6AD]'
-                    }`}
-                  >
-                    Tout
-                  </button>
-
-                  {categories.map((category) => (
-                    <button
-                      type="button"
-                      key={category.id}
-                      onClick={() => setDraftCategory(category.slug)}
-                      className={`rounded-full border px-4 py-[9px] text-[11px] font-medium transition ${
-                        draftCategory === category.slug
-                          ? 'border-[#17664E] bg-[#DBF0DD] text-[#17664E]'
-                          : 'border-[#E2E1D8] bg-white text-[#536159] hover:border-[#A8C6AD]'
-                      }`}
-                    >
-                      {category.nameFr}
-                    </button>
-                  ))}
-                </div>
-              </section>
-
-              {/* PRICE RANGE */}
-              <section>
-                <h3 className="mb-4 text-[14px] font-semibold text-[#0B2C25]">
-                  Prix (DA)
-                </h3>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <label className="flex flex-col gap-2">
-                    <span className="text-[10px] text-[#78847F]">
-                      Prix minimum
-                    </span>
-                    <input
-                      type="number"
-                      min="0"
-                      value={minPrice}
-                      onChange={(event) => setMinPrice(event.target.value)}
-                      placeholder="0"
-                      className="h-[43px] w-full rounded-[10px] border border-[#E2E1D8] bg-white px-3 text-[12px] text-[#0B2C25] outline-none focus:border-[#17664E]"
-                    />
-                  </label>
-
-                  <label className="flex flex-col gap-2">
-                    <span className="text-[10px] text-[#78847F]">
-                      Prix maximum
-                    </span>
-                    <input
-                      type="number"
-                      min="0"
-                      value={maxPrice}
-                      onChange={(event) => setMaxPrice(event.target.value)}
-                      placeholder="Sans limite"
-                      className="h-[43px] w-full rounded-[10px] border border-[#E2E1D8] bg-white px-3 text-[12px] text-[#0B2C25] outline-none focus:border-[#17664E]"
-                    />
-                  </label>
-                </div>
-              </section>
-
-              {/* MINIMUM DISCOUNT */}
-              <section>
-                <div className="mb-4 flex items-center justify-between">
-                  <h3 className="text-[14px] font-semibold text-[#0B2C25]">
-                    Réduction minimale
-                  </h3>
-                  <span className="rounded-full bg-[#DBF0DD] px-3 py-1 text-[11px] font-semibold text-[#17664E]">
-                    {minDiscount}%
-                  </span>
-                </div>
-
-                <input
-                  type="range"
-                  min="0"
-                  max="90"
-                  step="5"
-                  value={minDiscount}
-                  onChange={(event) =>
-                    setMinDiscount(Number(event.target.value))
-                  }
-                  className="h-[5px] w-full cursor-pointer accent-[#17664E]"
-                />
-
-                <div className="mt-2 flex justify-between text-[10px] text-[#78847F]">
-                  <span>0%</span>
-                  <span>45%</span>
-                  <span>90%</span>
-                </div>
-              </section>
-
-              {/* AVAILABILITY */}
-              <section className="flex items-center justify-between rounded-[13px] bg-[#EBEEE1] px-4 py-4">
-                <div>
-                  <h3 className="text-[13px] font-semibold text-[#0B2C25]">
-                    Offres disponibles
-                  </h3>
-                  <p className="mt-1 text-[10px] text-[#78847F]">
-                    Masquer les offres indisponibles
-                  </p>
-                </div>
-
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={available}
-                  onClick={() => setAvailable((current) => !current)}
-                  className={`relative h-[24px] w-[43px] rounded-full transition ${
-                    available ? 'bg-[#17664E]' : 'bg-[#B8BDB4]'
-                  }`}
-                >
-                  <span
-                    className={`absolute top-[3px] flex h-[18px] w-[18px] items-center justify-center rounded-full bg-white transition ${
-                      available ? 'left-[22px]' : 'left-[3px]'
-                    }`}
-                  >
-                    {available && <Check size={11} className="text-[#17664E]" />}
-                  </span>
-                </button>
-              </section>
-
-              {/* SORT */}
-              <section>
-                <h3 className="mb-3 text-[14px] font-semibold text-[#0B2C25]">
-                  Trier par
-                </h3>
-
-                <div className="relative">
-                  <select
-                    value={sort}
-                    onChange={(event) =>
-                      setSort(event.target.value as OfferFilterParams['sort'])
-                    }
-                    className="h-[46px] w-full appearance-none cursor-pointer rounded-[11px] border border-[#E2E1D8] bg-white px-4 pr-10 text-[12px] font-medium text-[#0B2C25] shadow-[0_1px_2px_rgba(11,44,37,0.04)] outline-none transition hover:border-[#17664E]/60 focus:border-[#17664E] focus:ring-2 focus:ring-[#17664E]/15 [&>option]:bg-white [&>option]:text-[#0B2C25]"
-                  >
-                    {SORT_OPTIONS.map((option) => (
-                      <option key={option.value} value={option.value}>
-                        {option.label}
-                      </option>
-                    ))}
-                  </select>
-
-                  <ChevronDown
-                    size={16}
-                    className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-[#78847F]"
-                  />
-                </div>
-              </section>
-            </div>
-
-            {/* FIXED DRAWER FOOTER */}
-            <div className="flex shrink-0 items-center gap-3 border-t border-[#EAE7DD] bg-[#FFFAF0] px-7 py-5">
-              <button
-                type="button"
-                onClick={resetFilters}
-                className="flex h-[48px] flex-1 items-center justify-center gap-2 rounded-[12px] border border-[#DADDD2] bg-white text-[12px] font-semibold text-[#0B2C25] transition hover:bg-[#EBEEE1]"
-              >
-                <RotateCcw size={15} />
-                Réinitialiser
-              </button>
-
-              <button
-                type="button"
-                onClick={applyFilters}
-                className="h-[48px] flex-[1.25] rounded-[12px] bg-[#0B2C25] px-4 text-[12px] font-semibold text-[#FFFAF0] transition hover:bg-[#17664E]"
-              >
-                Afficher les offres
-              </button>
-            </div>
-          </aside>
-        </div>
-      )}
+      {/* FILTER DRAWER (shared with the search-results page) */}
+      <OfferFilterDrawer
+        open={filterOpen}
+        onClose={() => setFilterOpen(false)}
+        categories={categories}
+        filters={filters}
+        selectedCategory={selectedCategory}
+        onApply={onApplyFilters}
+      />
     </>
   );
 };

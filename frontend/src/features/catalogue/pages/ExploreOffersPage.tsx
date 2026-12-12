@@ -13,11 +13,13 @@ import {
   MapPin,
   ChevronDown,
   ArrowRight,
+  Check,
   PackageSearch,
   RotateCcw,
   Bell,
 } from 'lucide-react';
 
+import OfferFilterDrawer, { SORT_OPTIONS } from '../components/OfferFilterDrawer';
 import { CatalogueApi } from '../services/api';
 import { Category, Offer, OfferFilterParams } from '../types';
 import { useLocation } from '../../../context/LocationContext';
@@ -205,6 +207,19 @@ export const ExploreOffersPage: React.FC = () => {
     searchParams.get('q') || '',
   );
   const [reloadKey, setReloadKey] = useState(0);
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [sortOpen, setSortOpen] = useState(false);
+
+  useEffect(() => {
+    if (!sortOpen) return;
+
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setSortOpen(false);
+    };
+
+    window.addEventListener('keydown', handleEscape);
+    return () => window.removeEventListener('keydown', handleEscape);
+  }, [sortOpen]);
 
   const filters = useMemo(
     () => readFilters(searchParams),
@@ -294,7 +309,7 @@ export const ExploreOffersPage: React.FC = () => {
   ].filter(Boolean).length;
 
   const sortLabel: Record<string, string> = {
-    distance: 'Distance',
+    distance: 'Plus proches',
     price: 'Prix croissant',
     discount: 'Meilleures réductions',
     deadline: 'Expiration la plus proche',
@@ -510,15 +525,18 @@ export const ExploreOffersPage: React.FC = () => {
 
           <button
             type="button"
-            onClick={clearFilters}
-            aria-label="Réinitialiser les filtres"
-            title="Réinitialiser les filtres"
-            className="relative flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-[14px] border border-[rgba(11,44,37,0.10)] bg-white text-[#0B2C25] transition hover:bg-[#DBF0DD]"
+            onClick={() => {
+              setSortOpen(false);
+              setFilterOpen(true);
+            }}
+            aria-label="Ouvrir les filtres"
+            className="relative flex h-[46px] shrink-0 items-center gap-2 rounded-[14px] border border-[rgba(11,44,37,0.10)] bg-white px-4 text-[12px] font-semibold text-[#0B2C25] transition hover:border-[#A8C6AD] hover:bg-[#F4F7EF]"
           >
-            <SlidersHorizontal size={20} />
+            <SlidersHorizontal size={18} />
+            <span className="hidden sm:inline">Filtres</span>
 
             {activeFilterCount > 0 && (
-              <span className="absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#17664E] px-1 text-[10px] font-semibold text-white">
+              <span className="flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#17664E] px-1 text-[10px] font-bold text-white">
                 {activeFilterCount}
               </span>
             )}
@@ -597,28 +615,91 @@ export const ExploreOffersPage: React.FC = () => {
 
               <div className="flex-1" />
 
-              <label className="relative flex h-[38px] items-center gap-[6px] rounded-full border border-[rgba(11,44,37,0.10)] bg-white px-[14px] text-[12px] text-[#0B2C25] transition hover:border-[#17664E]/40 focus-within:border-[#17664E] focus-within:ring-2 focus-within:ring-[#17664E]/10">
-                <span className="whitespace-nowrap font-medium">Trier :</span>
-
-                <select
-                  value={filters.sort || 'distance'}
-                  onChange={(event) =>
-                    updateParams({
-                      ...filters,
-                      sort: event.target.value as OfferFilterParams['sort'],
-                      page: 1,
-                    })
-                  }
-                  className="max-w-[170px] cursor-pointer appearance-none bg-transparent pr-6 font-medium text-[#0B2C25] outline-none [&>option]:bg-white [&>option]:text-[#0B2C25]"
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setSortOpen((current) => !current)}
+                  aria-haspopup="listbox"
+                  aria-expanded={sortOpen}
+                  aria-label="Trier les résultats"
+                  className={`flex h-[38px] items-center gap-[6px] rounded-full border bg-white px-[14px] text-[12px] text-[#0B2C25] transition hover:border-[#17664E]/40 ${
+                    sortOpen
+                      ? 'border-[#17664E] ring-2 ring-[#17664E]/10'
+                      : 'border-[rgba(11,44,37,0.10)]'
+                  }`}
                 >
-                  <option value="distance">Plus proches</option>
-                  <option value="price">Prix croissant</option>
-                  <option value="discount">Meilleures réductions</option>
-                  <option value="deadline">Expiration la plus proche</option>
-                </select>
+                  <span className="whitespace-nowrap font-medium text-[#78847F]">
+                    Trier :
+                  </span>
+                  <span className="max-w-[170px] truncate font-semibold">
+                    {sortLabel[filters.sort || 'distance']}
+                  </span>
+                  <ChevronDown
+                    size={14}
+                    className={`shrink-0 text-[#78847F] transition-transform ${
+                      sortOpen ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
 
-                <ChevronDown size={14} className="pointer-events-none absolute right-[14px] top-1/2 -translate-y-1/2 text-[#78847F]" />
-              </label>
+                {sortOpen && (
+                  <>
+                    <button
+                      type="button"
+                      aria-label="Fermer le tri"
+                      onClick={() => setSortOpen(false)}
+                      className="fixed inset-0 z-30 cursor-default"
+                    />
+
+                    <div
+                      role="listbox"
+                      aria-label="Trier par"
+                      className="absolute right-0 top-[calc(100%+8px)] z-40 w-[240px] overflow-hidden rounded-[14px] border border-[#E8E6DF] bg-white p-1.5 shadow-[0px_16px_40px_rgba(11,44,37,0.16)]"
+                    >
+                      {SORT_OPTIONS.map(({ value, label, Icon }) => {
+                        const selected = (filters.sort || 'distance') === value;
+
+                        return (
+                          <button
+                            key={value}
+                            type="button"
+                            role="option"
+                            aria-selected={selected}
+                            onClick={() => {
+                              updateParams({
+                                ...filters,
+                                sort: value,
+                                page: 1,
+                              });
+                              setSortOpen(false);
+                            }}
+                            className={`flex w-full items-center gap-2.5 rounded-[10px] px-3 py-2.5 text-left text-[12px] transition hover:bg-[#F4F7EF] ${
+                              selected
+                                ? 'bg-[#DBF0DD] font-semibold text-[#0B2C25]'
+                                : 'font-medium text-[#536159]'
+                            }`}
+                          >
+                            <Icon
+                              size={15}
+                              className={
+                                selected ? 'text-[#17664E]' : 'text-[#78847F]'
+                              }
+                            />
+                            <span className="flex-1">{label}</span>
+                            {selected && (
+                              <Check
+                                size={14}
+                                strokeWidth={3}
+                                className="text-[#17664E]"
+                              />
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </>
+                )}
+              </div>
 
               <Link
                 to="/map"
@@ -727,6 +808,23 @@ export const ExploreOffersPage: React.FC = () => {
             </div>
           </section>
         )}
+
+        {/* FILTER DRAWER — same panel as on the home page */}
+        <OfferFilterDrawer
+          open={filterOpen}
+          onClose={() => setFilterOpen(false)}
+          categories={categories}
+          filters={filters}
+          selectedCategory={filters.category}
+          onApply={(nextFilters, category) => {
+            updateParams({
+              ...filters,
+              ...nextFilters,
+              category,
+              page: 1,
+            });
+          }}
+        />
       </div>
     </div>
   );
