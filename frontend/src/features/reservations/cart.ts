@@ -2,9 +2,17 @@
 // Panier client partage : « Ajouter au panier » (page detail de l'offre MS2)
 // range l'article ici SANS créer de réservation. La confirmation se fait
 // dans la page Panier, qui appelle alors MS3 (POST /api/reservations) pour
-// chaque article. Le panier est persiste en localStorage et reactivity via
-// useSyncExternalStore (badge sidebar, page panier, page detail).
-import { useSyncExternalStore } from 'react';
+// chaque article.
+//
+// Persistance : le panier est lié au COMPTE, pas au navigateur. Il est
+// stocké côté MS3 (GET/PUT /api/reservations/cart, clé = id utilisateur MS1
+// du JWT) ; le localStorage n'est qu'un cache d'affichage réactif
+// (useSyncExternalStore : badge sidebar, page panier, page detail).
+// Sans session, le panier reste local (invité) puis fusionne au serveur à
+// la connexion. Avant cette synchro, le même compte avait un panier
+// différent par navigateur.
+import { useEffect, useSyncExternalStore } from 'react';
+import { authFetch, getAccessToken, getStoredUser } from '../auth/services/authService';
 
 export interface CartItem {
   offerId: string;
@@ -20,6 +28,19 @@ export interface CartItem {
 }
 
 const STORAGE_KEY = 'forsa_cart';
+const API_BASE = (import.meta.env.VITE_MS3_API_BASE_URL ?? '').replace(/\/+$/, '');
+const CART_PATH = `${API_BASE}/api/reservations/cart`;
+
+function isValidCartEntry(item: unknown): item is CartItem {
+  if (!item || typeof item !== 'object') return false;
+  const entry = item as Partial<CartItem>;
+  return (
+    typeof entry.offerId === 'string' &&
+    typeof entry.shopId === 'string' &&
+    typeof entry.quantity === 'number' &&
+    typeof entry.unitPrice === 'number'
+  );
+}
 
 function loadCart(): CartItem[] {
   try {
@@ -27,14 +48,7 @@ function loadCart(): CartItem[] {
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    return parsed.filter(
-      (item): item is CartItem =>
-        Boolean(item) &&
-        typeof item.offerId === 'string' &&
-        typeof item.shopId === 'string' &&
-        typeof item.quantity === 'number' &&
-        typeof item.unitPrice === 'number',
-    );
+    return parsed.filter(isValidCartEntry);
   } catch {
     return [];
   }
@@ -43,7 +57,30 @@ function loadCart(): CartItem[] {
 let items: CartItem[] = loadCart();
 const listeners = new Set<() => void>();
 
-function emit(next: CartItem[]) {
+let applyingRemote = false;
+let pushTimer: ReturnType<typeof setTimeout> | null = null;
+let syncInFlight: Promise<void> | null = null;
+let lastSyncedUserId = '';
+let lastSyncAt = 0;
+
+function currentUserId(): string {
+  try {
+    return getStoredUser()?.id || '';
+  } catch {
+    return '';
+  }
+}
+
+function schedulePush(): void {
+  if (applyingRemote || !getAccessToken()) return;
+  if (pushTimer) clearTimeout(pushTimer);
+  pushTimer = setTimeout(() => {
+    pushTimer = null;
+    void pushCart(items);
+  }, 400);
+}
+
+function emit(next: CartItem[]): void {
   items = next;
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
@@ -51,6 +88,99 @@ function emit(next: CartItem[]) {
     // Stockage plein/indisponible : le panier reste en mémoire.
   }
   listeners.forEach((listener) => listener());
+  schedulePush();
+}
+
+async function pushCart(snapshot: CartItem[]): Promise<void> {
+  if (!getAccessToken()) return;
+  try {
+    const res = await authFetch(CART_PATH, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ items: snapshot }),
+    });
+    if (!res.ok) return; // le cache local reste ; la prochaine synchro réessaiera
+  } catch {
+    // Hors-ligne : pareil, mutation conservée localement.
+  }
+}
+
+async function fetchServerCart(): Promise<CartItem[] | null> {
+  try {
+    const res = await authFetch(CART_PATH, { method: 'GET' });
+    if (!res.ok) return null;
+    const json = (await res.json().catch(() => null)) as Record<string, any> | null;
+    if (!json) return null;
+    const rawItems = Array.isArray(json.items)
+      ? json.items
+      : Array.isArray(json.data?.items)
+        ? json.data.items
+        : Array.isArray(json.data)
+          ? json.data
+          : null;
+    if (!rawItems) return null;
+    return rawItems.filter(isValidCartEntry);
+  } catch {
+    return null;
+  }
+}
+
+/** Union serveur ∪ local : le serveur fait foi pour les articles connus,
+ *  les articles locaux inconnus du serveur (visiteur devenu connecté) sont
+ *  conservés puis poussés. */
+function mergeCartItems(serverItems: CartItem[], localItems: CartItem[]): CartItem[] {
+  const merged = [...serverItems];
+  const known = new Set(serverItems.map((item) => item.offerId));
+  for (const local of localItems) {
+    if (!known.has(local.offerId)) merged.push(local);
+  }
+  return merged;
+}
+
+/**
+ * Charge le panier du compte depuis MS3 et le fusionne avec le cache local.
+ * Appelé au montage des composants panier et à chaque événement de session
+ * (`forsa_user_updated` : login, restauration, changement de profil).
+ * Neutralisé (throttle 10 s) sur les montages répétés, forcé sur événement.
+ */
+export async function syncCartFromServer(options?: { force?: boolean }): Promise<void> {
+  if (!getAccessToken()) return;
+  const userId = currentUserId();
+  if (!options?.force && syncInFlight) return syncInFlight;
+  if (!options?.force && Date.now() - lastSyncAt < 10_000 && lastSyncedUserId === userId && userId) {
+    return;
+  }
+  if (syncInFlight) return syncInFlight;
+
+  syncInFlight = (async () => {
+    try {
+      const serverItems = await fetchServerCart();
+      if (serverItems === null) return;
+      // Changement de compte depuis la dernière synchro : le cache local
+      // appartenait à l'ancien utilisateur, on adopte le panier serveur tel quel.
+      const accountChanged =
+        lastSyncedUserId !== '' && userId !== '' && lastSyncedUserId !== userId;
+      const merged = accountChanged ? serverItems : mergeCartItems(serverItems, items);
+      const differsFromServer = JSON.stringify(merged) !== JSON.stringify(serverItems);
+      applyingRemote = true;
+      emit(merged);
+      applyingRemote = false;
+      lastSyncedUserId = userId;
+      lastSyncAt = Date.now();
+      if (differsFromServer) void pushCart(merged);
+    } catch {
+      // Réseau : on garde le cache local affiché.
+    } finally {
+      syncInFlight = null;
+    }
+  })();
+  return syncInFlight;
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('forsa_user_updated', () => {
+    void syncCartFromServer({ force: true });
+  });
 }
 
 function subscribeCart(listener: () => void): () => void {
@@ -66,6 +196,9 @@ function getCartSnapshot(): CartItem[] {
 
 /** Composants réactifs : sidebar (badge), page panier, page détail. */
 export function useCartItems(): CartItem[] {
+  useEffect(() => {
+    void syncCartFromServer();
+  }, []);
   return useSyncExternalStore(subscribeCart, getCartSnapshot, getCartSnapshot);
 }
 
