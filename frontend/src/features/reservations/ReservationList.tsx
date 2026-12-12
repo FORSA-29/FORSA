@@ -319,15 +319,17 @@ export const ReservationList: React.FC<ReservationListProps> = ({
           status: r.status,
           badgeLabel: isReady ? 'Ticket prêt' : 'En attente',
           dateLabel: dateText,
-          progressLabel: pickupEndLabel
-            ? `Ticket généré · à retirer avant ${pickupEndLabel}`
-            : 'Ticket généré · à retirer pendant le créneau',
-          progressPercent: 50,
+          progressLabel: isReady
+            ? pickupEndLabel
+              ? `Ticket généré · à retirer avant ${pickupEndLabel}`
+              : 'Ticket généré · à retirer pendant le créneau'
+            : 'En attente de confirmation du commerçant',
+          progressPercent: isReady ? 75 : 25,
           pickupEndLabel,
           actions: [
             {
               id: 'qr',
-              label: 'Voir le QR',
+              label: isReady ? 'Voir le QR' : 'Suivi',
               variant: 'primary',
               icon: IconQrCode,
               onClick: () => setQrModalReservation(r),

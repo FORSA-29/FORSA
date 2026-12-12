@@ -118,9 +118,14 @@ export const ReceiptTicketModal: React.FC<ReceiptTicketModalProps> = ({
   const unitPrice =
     reservation.quantity > 0 ? `${Math.round(totalNum / reservation.quantity)} DA` : price;
   const unitsLabel = `${reservation.quantity} unité${reservation.quantity > 1 ? 's' : ''} × ${unitPrice}`;
-  const reservationNum = `FORSA-${(reservation.pickupCode || reservation.id.slice(0, 6)).replace('-', '')}-${reservation.id
-    .slice(-3)
-    .toUpperCase()}`;
+  // En attente : numéro dérivé du seul id (le code de retrait n'est pas encore
+  // présenté au client tant que le commerçant n'a pas confirmé).
+  const reservationNum =
+    reservation.status === 'PENDING'
+      ? `FORSA-${reservation.id.slice(0, 6).toUpperCase()}-${reservation.id.slice(-3).toUpperCase()}`
+      : `FORSA-${(reservation.pickupCode || reservation.id.slice(0, 6)).replace('-', '')}-${reservation.id
+          .slice(-3)
+          .toUpperCase()}`;
 
   const start = new Date(reservation.pickupStart);
   const end = new Date(reservation.pickupEnd);
@@ -161,7 +166,9 @@ export const ReceiptTicketModal: React.FC<ReceiptTicketModalProps> = ({
       ? 'Réservation expirée'
       : isCancelled
         ? 'Réservation annulée'
-        : 'Réservation confirmée'; // TODO-FIGMA : « Retrait confirmé » (1:16985) non lu
+        : isPending
+          ? 'En attente du commerçant'
+          : 'Confirmée par le commerçant';
 
   const darkTitle = isPickedUp
     ? 'Retiré'
@@ -169,14 +176,58 @@ export const ReceiptTicketModal: React.FC<ReceiptTicketModalProps> = ({
       ? 'Expiré'
       : isCancelled
         ? 'Annulée'
-        : 'Prêt à retirer';
+        : isPending
+          ? 'En attente'
+          : 'Prêt à retirer';
   const darkSubtitle = isPickedUp
     ? 'Ticket scanné en magasin'
-    : 'Ticket généré · à scanner en magasin';
+    : isPending
+      ? 'En attente de confirmation du commerçant'
+      : isCancelled
+        ? 'Aucun retrait · réservation annulée'
+        : isExpired
+          ? 'Créneau dépassé · aucun retrait'
+          : 'Ticket généré · à scanner en magasin';
 
-  // Suivi : 4 étapes (Réservée, Ticket généré, Retrait, Avis)
-  const stage = isPickedUp ? 4 : 3; // TODO-FIGMA : états annulée / expirée du suivi non lus
-  const stepDone = (n: number) => n < stage;
+  // Suivi aligné sur le cycle réel MS3 : Réservée -> confirmation du commerçant
+  // (ACCEPTED) -> ticket actif -> retrait. Tant que le commerçant n'a pas
+  // confirmé, le ticket n'est ni « généré » ni présentable (le scan serait
+  // refusé par MS3, qui n'accepte le retrait qu'en ACCEPTED).
+  const acceptedDate = reservation.acceptedAt ? new Date(reservation.acceptedAt) : null;
+  const acceptedLine =
+    acceptedDate && isValid(acceptedDate)
+      ? `${dayLabel(acceptedDate)} · ${hhmm(acceptedDate)}`
+      : 'Confirmée';
+  type StepState = 'done' | 'current' | 'todo';
+  const terminal = isCancelled || isExpired;
+  const trackingSteps: { label: string; sub: string; state: StepState }[] = [
+    { label: 'Réservée', sub: createdLine, state: 'done' },
+    {
+      label: 'Confirmation du commerçant',
+      sub: terminal ? '—' : isPending ? 'En attente du commerçant' : acceptedLine,
+      state: terminal ? 'todo' : isPending ? 'current' : 'done',
+    },
+    {
+      label: 'Ticket généré',
+      sub: terminal ? '—' : isPending ? 'Après confirmation' : `Code ${reservation.pickupCode}`,
+      state: terminal || isPending ? 'todo' : 'done',
+    },
+    {
+      label: 'Retrait',
+      sub: 'Scan en magasin',
+      state: isPickedUp ? 'done' : isAccepted && !terminal ? 'current' : 'todo',
+    },
+  ];
+  const currentStepIndex = trackingSteps.findIndex((s) => s.state === 'current');
+  const trackingBadge = isPickedUp
+    ? 'Terminée'
+    : isCancelled
+      ? 'Annulée'
+      : isExpired
+        ? 'Expirée'
+        : currentStepIndex >= 0
+          ? `Étape ${currentStepIndex + 1} sur 4`
+          : 'Suivi';
 
   return (
     <div
@@ -191,7 +242,9 @@ export const ReceiptTicketModal: React.FC<ReceiptTicketModalProps> = ({
             <p className="text-[12px] font-medium text-[#7B8178]">Mon espace / Mes réservations / Justificatif</p>
             <h1 className="text-[26px] font-bold leading-tight tracking-tight sm:text-[30px]">Justificatif de retrait</h1>
             <p className="max-w-[560px] text-[14px] leading-relaxed text-[#68756E]">
-              Présentez ce QR code au commerçant : lui seul confirme le retrait après votre règlement en magasin.
+              {isPending
+                ? 'Votre QR code sera activé dès que le commerçant confirmera votre réservation. Présentez-le ensuite en magasin pour le retrait.'
+                : 'Présentez ce QR code au commerçant : lui seul confirme le retrait après votre règlement en magasin.'}
             </p>
           </div>
           <div className="flex shrink-0 flex-wrap items-center gap-[14px]">
@@ -311,22 +364,35 @@ export const ReceiptTicketModal: React.FC<ReceiptTicketModalProps> = ({
 
                       <Dots top={364.8} />
 
-                      {/* QR code */}
+                      {/* QR code : flouté tant que le commerçant n'a pas confirmé */}
                       <div className="absolute left-[97.2px] top-[376.8px] flex items-center justify-center rounded-[16.8px] border-[1.2px] border-solid border-[#E8EBDF] bg-white p-[9.6px]">
                         <div className="relative size-[132px] shrink-0">
                           <img
                             src={reservation.qrCodeData || ImgTicketQr}
-                            alt={`QR ${reservation.pickupCode}`}
-                            className="absolute inset-0 block size-full max-w-none object-contain"
+                            alt={isPending ? 'QR du ticket (activé après confirmation)' : `QR ${reservation.pickupCode}`}
+                            className={`absolute inset-0 block size-full max-w-none object-contain${isPending ? ' opacity-40 blur-[6px]' : ''}`}
                           />
                         </div>
+                        {isPending && (
+                          <div className="pointer-events-none absolute inset-0 flex items-center justify-center rounded-[16.8px] bg-white/40 p-[12px] text-center">
+                            <p className="text-[12px] font-semibold leading-snug text-[#0B2C25]">
+                              Activé après confirmation du commerçant
+                            </p>
+                          </div>
+                        )}
                       </div>
 
                       {/* Code de retrait */}
                       <div className="absolute left-[33.6px] top-[537.6px] flex w-[280.8px] flex-col items-center gap-[2.4px] text-center whitespace-nowrap">
                         <p className="text-[12px] font-normal text-[rgba(11,44,37,0.71)]">CODE DE RETRAIT</p>
-                        <p className="select-all text-[26.4px] font-bold tracking-[3.168px] text-[#0B2C25]">
-                          {reservation.pickupCode}
+                        <p
+                          className={
+                            isPending
+                              ? 'text-[16px] font-semibold text-[#0B2C25]'
+                              : 'select-all text-[26.4px] font-bold tracking-[3.168px] text-[#0B2C25]'
+                          }
+                        >
+                          {isPending ? 'En attente de confirmation' : reservation.pickupCode}
                         </p>
                         <p className="text-[12px] font-normal text-[rgba(11,44,37,0.71)]">
                           N° de réservation : {reservationNum}
@@ -428,28 +494,24 @@ export const ReceiptTicketModal: React.FC<ReceiptTicketModalProps> = ({
           <p className="whitespace-nowrap text-[20px] font-medium text-[#0B2C25]">Suivi de la réservation</p>
         </div>
         <div className="flex items-start rounded-full bg-[#FDF3D8] px-[12px] py-[5px]">
-          <p className="whitespace-nowrap text-[11px] font-semibold text-[#6B4E00]">Étape {stage} sur 4</p>
+          <p className="whitespace-nowrap text-[11px] font-semibold text-[#6B4E00]">{trackingBadge}</p>
         </div>
       </div>
 
       <div className="flex w-full items-start">
-        {[
-          { n: 1, label: 'Réservée', sub: createdLine },
-          { n: 2, label: 'Ticket généré', sub: `Code ${reservation.pickupCode}` },
-          { n: 3, label: 'Retrait', sub: 'Scan en magasin' },
-          { n: 4, label: 'Avis', sub: 'Après le retrait' },
-        ].map((s) => {
-          const done = stepDone(s.n);
-          const current = s.n === stage;
-          const traitGreen = s.n < 4 && stepDone(s.n + 1);
+        {trackingSteps.map((s, i) => {
+          const done = s.state === 'done';
+          const current = s.state === 'current';
+          const nextStep = trackingSteps[i + 1];
+          const traitGreen = done && !!nextStep && nextStep.state !== 'todo';
           return (
-            <div key={s.n} className="flex min-w-px flex-1 flex-col gap-[10px]">
+            <div key={s.label} className="flex min-w-px flex-1 flex-col gap-[10px]">
               <div className="flex w-full items-center gap-[8px]">
                 {done ? (
                   <div className="flex size-[34px] shrink-0 items-center justify-center rounded-full bg-[#17664E]">
                     <FigIcon src={ImgStepTick} size={18} inset="27.08% 20.83%" inner="-9.09% -7.14%" />
                   </div>
-                ) : s.n === 3 && current ? (
+                ) : current ? (
                   <div className="relative size-[34px] shrink-0">
                     <img src={ImgStepCurrent} alt="" className="absolute inset-0 block size-full max-w-none" />
                   </div>
@@ -463,17 +525,17 @@ export const ReceiptTicketModal: React.FC<ReceiptTicketModalProps> = ({
                     />
                   </div>
                 )}
-                {s.n < 4 && (
+                {i < 3 && (
                   <div
                     className={`h-[4px] min-w-px flex-1 rounded-[2px] ${traitGreen ? 'bg-[#17664E]' : 'bg-[#EBEEE1]'}`}
                   />
                 )}
               </div>
-              <div className="flex flex-col gap-px whitespace-nowrap">
-                <p className={`text-[14px] font-semibold ${current ? 'text-[#17664E]' : 'text-[#0B2C25]'}`}>
+              <div className="flex min-w-0 flex-col gap-px pr-[8px]">
+                <p className={`text-[14px] font-semibold leading-snug ${current ? 'text-[#17664E]' : 'text-[#0B2C25]'}`}>
                   {s.label}
                 </p>
-                <p className="text-[11px] font-normal text-[rgba(11,44,37,0.71)]">{s.sub}</p>
+                <p className="text-[11px] font-normal leading-snug text-[rgba(11,44,37,0.71)]">{s.sub}</p>
               </div>
             </div>
           );
