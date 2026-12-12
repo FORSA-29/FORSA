@@ -3,7 +3,6 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   Link,
   useLocation as useRouterLocation,
-  useNavigate,
   useSearchParams,
 } from 'react-router-dom';
 
@@ -194,7 +193,6 @@ const ResultOfferCard: React.FC<ResultOfferCardProps> = ({
 };
 
 export const ExploreOffersPage: React.FC = () => {
-  const navigate = useNavigate();
   const { location } = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -512,8 +510,9 @@ export const ExploreOffersPage: React.FC = () => {
 
           <button
             type="button"
-            onClick={() => navigate('/')}
-            aria-label="Retour aux filtres"
+            onClick={clearFilters}
+            aria-label="Réinitialiser les filtres"
+            title="Réinitialiser les filtres"
             className="relative flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-[14px] border border-[rgba(11,44,37,0.10)] bg-white text-[#0B2C25] transition hover:bg-[#DBF0DD]"
           >
             <SlidersHorizontal size={20} />
@@ -598,8 +597,8 @@ export const ExploreOffersPage: React.FC = () => {
 
               <div className="flex-1" />
 
-              <label className="flex h-[38px] items-center gap-[6px] rounded-full border border-[rgba(11,44,37,0.10)] bg-white px-[14px] text-[12px] text-[#0B2C25]">
-                <span className="whitespace-nowrap">Trier :</span>
+              <label className="relative flex h-[38px] items-center gap-[6px] rounded-full border border-[rgba(11,44,37,0.10)] bg-white px-[14px] text-[12px] text-[#0B2C25] transition hover:border-[#17664E]/40 focus-within:border-[#17664E] focus-within:ring-2 focus-within:ring-[#17664E]/10">
+                <span className="whitespace-nowrap font-medium">Trier :</span>
 
                 <select
                   value={filters.sort || 'distance'}
@@ -610,7 +609,7 @@ export const ExploreOffersPage: React.FC = () => {
                       page: 1,
                     })
                   }
-                  className="max-w-[155px] cursor-pointer bg-transparent font-medium outline-none"
+                  className="max-w-[170px] cursor-pointer appearance-none bg-transparent pr-6 font-medium text-[#0B2C25] outline-none [&>option]:bg-white [&>option]:text-[#0B2C25]"
                 >
                   <option value="distance">Plus proches</option>
                   <option value="price">Prix croissant</option>
@@ -618,7 +617,7 @@ export const ExploreOffersPage: React.FC = () => {
                   <option value="deadline">Expiration la plus proche</option>
                 </select>
 
-                <ChevronDown size={14} />
+                <ChevronDown size={14} className="pointer-events-none absolute right-[14px] top-1/2 -translate-y-1/2 text-[#78847F]" />
               </label>
 
               <Link

@@ -1,7 +1,7 @@
 // frontend/src/features/catalogue/components/FilterSidebar.tsx
 import React from 'react';
 import { Category, OfferFilterParams } from '../types';
-import { SlidersHorizontal, RotateCcw } from 'lucide-react';
+import { SlidersHorizontal, RotateCcw, ChevronDown } from 'lucide-react';
 
 interface FilterSidebarProps {
   categories: Category[];
@@ -39,18 +39,21 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
         <label className="text-xs font-bold text-gray-700 uppercase tracking-wider block mb-2">
           Catégorie
         </label>
-        <select
-          value={filters.category || ''}
-          onChange={(e) => onChangeFilters({ ...filters, category: e.target.value || undefined, page: 1 })}
-          className="w-full py-2 px-3 text-xs bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
-        >
-          <option value="">Toutes les catégories</option>
-          {categories.map((c) => (
-            <option key={c.id} value={c.slug}>
-              {c.icon} {c.nameFr}
-            </option>
-          ))}
-        </select>
+        <div className="relative">
+          <select
+            value={filters.category || ''}
+            onChange={(e) => onChangeFilters({ ...filters, category: e.target.value || undefined, page: 1 })}
+            className="w-full appearance-none cursor-pointer py-2.5 pr-9 pl-3 text-xs font-medium text-gray-800 bg-white border border-gray-200 rounded-xl transition hover:border-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 [&>option]:bg-white [&>option]:text-gray-800"
+          >
+            <option value="">Toutes les catégories</option>
+            {categories.map((c) => (
+              <option key={c.id} value={c.slug}>
+                {c.icon} {c.nameFr}
+              </option>
+            ))}
+          </select>
+          <ChevronDown size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-gray-400" />
+        </div>
       </div>
 
       {/* Price Range */}
@@ -117,23 +120,26 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
         <label className="text-xs font-bold text-gray-700 uppercase tracking-wider block mb-2">
           Rayon de distance
         </label>
-        <select
-          value={filters.radius || ''}
-          onChange={(e) =>
-            onChangeFilters({
-              ...filters,
-              radius: e.target.value ? Number(e.target.value) : undefined,
-              page: 1,
-            })
-          }
-          className="w-full py-2 px-3 text-xs bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
-        >
-          <option value="">Toutes distances</option>
-          <option value="2">Moins de 2 km</option>
-          <option value="5">Moins de 5 km</option>
-          <option value="10">Moins de 10 km</option>
-          <option value="20">Moins de 20 km</option>
-        </select>
+        <div className="relative">
+          <select
+            value={filters.radius || ''}
+            onChange={(e) =>
+              onChangeFilters({
+                ...filters,
+                radius: e.target.value ? Number(e.target.value) : undefined,
+                page: 1,
+              })
+            }
+            className="w-full appearance-none cursor-pointer py-2.5 pr-9 pl-3 text-xs font-medium text-gray-800 bg-white border border-gray-200 rounded-xl transition hover:border-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 [&>option]:bg-white [&>option]:text-gray-800"
+          >
+            <option value="">Toutes distances</option>
+            <option value="2">Moins de 2 km</option>
+            <option value="5">Moins de 5 km</option>
+            <option value="10">Moins de 10 km</option>
+            <option value="20">Moins de 20 km</option>
+          </select>
+          <ChevronDown size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-gray-400" />
+        </div>
       </div>
 
       {/* Availability toggle */}
@@ -154,18 +160,21 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
         <label className="text-xs font-bold text-gray-700 uppercase tracking-wider block mb-2">
           Trier par
         </label>
-        <select
-          value={filters.sort || 'deadline'}
-          onChange={(e) =>
-            onChangeFilters({ ...filters, sort: e.target.value as OfferFilterParams['sort'], page: 1 })
-          }
-          className="w-full py-2 px-3 text-xs bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
-        >
-          <option value="deadline">Heure limite (le plus urgent)</option>
-          <option value="distance">Distance (le plus proche)</option>
-          <option value="price">Prix croissant</option>
-          <option value="discount">Plus grande réduction</option>
-        </select>
+        <div className="relative">
+          <select
+            value={filters.sort || 'deadline'}
+            onChange={(e) =>
+              onChangeFilters({ ...filters, sort: e.target.value as OfferFilterParams['sort'], page: 1 })
+            }
+            className="w-full appearance-none cursor-pointer py-2.5 pr-9 pl-3 text-xs font-medium text-gray-800 bg-white border border-gray-200 rounded-xl transition hover:border-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 [&>option]:bg-white [&>option]:text-gray-800"
+          >
+            <option value="deadline">Heure limite (le plus urgent)</option>
+            <option value="distance">Distance (le plus proche)</option>
+            <option value="price">Prix croissant</option>
+            <option value="discount">Plus grande réduction</option>
+          </select>
+          <ChevronDown size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-gray-400" />
+        </div>
       </div>
     </div>
   );

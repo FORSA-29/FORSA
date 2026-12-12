@@ -434,7 +434,7 @@ const HomeSearchControls: React.FC<HomeSearchControlsProps> = ({
                     onChange={(event) =>
                       setSort(event.target.value as OfferFilterParams['sort'])
                     }
-                    className="h-[46px] w-full appearance-none rounded-[11px] border border-[#E2E1D8] bg-white px-4 pr-10 text-[12px] text-[#0B2C25] outline-none focus:border-[#17664E]"
+                    className="h-[46px] w-full appearance-none cursor-pointer rounded-[11px] border border-[#E2E1D8] bg-white px-4 pr-10 text-[12px] font-medium text-[#0B2C25] shadow-[0_1px_2px_rgba(11,44,37,0.04)] outline-none transition hover:border-[#17664E]/60 focus:border-[#17664E] focus:ring-2 focus:ring-[#17664E]/15 [&>option]:bg-white [&>option]:text-[#0B2C25]"
                   >
                     {SORT_OPTIONS.map((option) => (
                       <option key={option.value} value={option.value}>
