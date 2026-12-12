@@ -1,12 +1,20 @@
 ﻿# ==============================================================================
 # FORSA (WAMS) — Nœud MS5 (Notifications & Passerelle Telegram Officielle)
 # ==============================================================================
+# ⚠️  NON DÉPLOYABLE EN L'ÉTAT sur `devops` : services/ms5-notifications
+#     (Node) n'est pas intégré sur cette branche et MS5 doit être réécrit en
+#     Django (services/ms5-notifications-django). Ce fichier est conservé comme
+#     référence de contrat ; le service est placé dans le profil `ms5` pour que
+#     `docker compose -f node-ms5.yml up` ne tente pas un build impossible.
+#     → `docker compose --profile ms5 -f node-ms5.yml config` pour l'inspecter.
+# ==============================================================================
 # MS5 Notifications héberge l'unique poller Telegram du cluster FORSA (Singleton).
 # Replicas fixé à 1 pour garantir l'absence de conflit HTTP 409 Telegram.
 # ==============================================================================
 
 services:
   ms5-notifications:
+    profiles: ["ms5"]
     build:
       context: ../..
       dockerfile: services/ms5-notifications/Dockerfile

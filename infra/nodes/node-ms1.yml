@@ -91,7 +91,9 @@ services:
     container_name: forsa-ms1-accounts-2
     restart: unless-stopped
     ports:
-      - "${MS1_2_PORT:-3002}:3002"
+      # Port publié sur l'hôte, distinct de MS2 (3002) et MS3 (3003).
+      # MS1_2_PORT reste le port interne du conteneur (SERVICE_PORT).
+      - "${MS1_2_PUBLISHED_PORT:-3012}:${MS1_2_PORT:-3002}"
     depends_on:
       ms1-postgres:
         condition: service_healthy

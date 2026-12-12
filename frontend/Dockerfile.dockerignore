@@ -1,0 +1,16 @@
+# Ignore-file spécifique à frontend/Dockerfile (contexte = racine du monorepo).
+# Il remplace le .dockerignore racine, qui exclut tout le dossier frontend.
+**/node_modules
+**/dist
+**/__pycache__
+**/.venv
+**/venv
+**/*.sqlite3
+**/.env
+**/keys
+**/*.pem
+.git
+docs
+services
+backups
+uploads

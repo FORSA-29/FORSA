@@ -1,0 +1,35 @@
+# ==============================================================================
+# FORSA (WAMS) — Nœud FRONTEND (Application UI/UX)
+# ==============================================================================
+# Application web React/Vite compilée et servie par nginx.
+# Elle consomme exclusivement les API via /api et /media, relayés au reverse
+# proxy Traefik (routage dynamique Consul) : aucun appel direct à un service.
+#
+# Déploiement (nœud dédié du cluster multi-serveurs) :
+#   docker compose -f infra/nodes/node-frontend.yml up -d --build
+#   → http://<S_FRONT>:8081
+#
+# Prérequis : réseau externe `forsa-network` déjà créé par node-infra.yml.
+# ==============================================================================
+
+services:
+  frontend:
+    build:
+      context: ../..
+      dockerfile: frontend/Dockerfile
+    image: forsa-frontend:latest
+    container_name: forsa-frontend
+    restart: unless-stopped
+    ports:
+      # Port public de l'UI (distinct des APIs 3001/3002/3003)
+      - "${FRONTEND_PORT:-8081}:80"
+    networks:
+      - forsa-network
+
+# Traefik (nœud infra) est joint par réseau : le nom du conteneur
+# `forsa-traefik` est résolu par Docker DNS (voir frontend/nginx.conf).
+# Si l'UI est déployée sur un autre serveur, remplacer proxy_pass par
+# l'adresse http://<S0>:80 dans frontend/nginx.conf.
+networks:
+  forsa-network:
+    external: true

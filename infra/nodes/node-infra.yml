@@ -10,13 +10,15 @@ services:
     restart: unless-stopped
     command: "agent -server -bootstrap-expect=1 -client=0.0.0.0 -ui -bind=0.0.0.0"
     ports:
-      # UI Consul liée strictement à localhost (127.0.0.1) pour sécurité
-      - "127.0.0.1:${CONSUL_UI_PORT:-8500}:8500"
-      # Port RPC / Agent accessible depuis le réseau interne des nœuds
+      # API HTTP de l'agent Consul sur toutes les interfaces : les nœuds
+      # distants (S1/S2/S3) doivent joindre S0 sur cette adresse. L'UI est
+      # servie sur le même port (/ui), donc un seul binding suffit.
+      # (Avant : le port 8500 était publié deux fois — UI sur 127.0.0.1 et
+      # agent sur 0.0.0.0 — ce qui faisait échouer le démarrage du conteneur.)
       - "${CONSUL_PORT:-8500}:8500"
       - "8600:8600/udp"
-    environment:
-      - CONSUL_BIND_INTERFACE=eth0
+    # Pas de CONSUL_BIND_INTERFACE : l'interface est déjà fixée par la commande
+    # (-bind=0.0.0.0). L'ancienne valeur eth0 entrait en conflit avec ce flag.
     volumes:
       - consul_data:/consul/data
     networks:
