@@ -1,7 +1,7 @@
 // frontend/src/features/catalogue/components/LocationModal.tsx
 import React, { useState, useEffect, useRef } from 'react';
 import { useLocation } from '../../context/LocationContext';
-import { MapPin, Navigation, Search, X, Check } from 'lucide-react';
+import { MapPin, Navigation, Search, X, Check, ChevronDown } from 'lucide-react';
 import L from 'leaflet';
 import { updateUserProfile } from '../../features/auth/services/authService';
 
@@ -72,6 +72,7 @@ export const LocationModal: React.FC = () => {
   const [loadingGeo, setLoadingGeo] = useState(false);
   const [savingBackend, setSavingBackend] = useState(false);
   const [selectedWilayaCode, setSelectedWilayaCode] = useState('');
+  const [wilayaOpen, setWilayaOpen] = useState(false);
   const [selectedCoords, setSelectedCoords] = useState<{ lat: number; lng: number }>({
     lat: location.lat,
     lng: location.lng,
@@ -100,16 +101,16 @@ export const LocationModal: React.FC = () => {
 
     const timer = setTimeout(() => {
       if (mapContainerRef.current && !mapInstanceRef.current) {
-        const map = L.map(mapContainerRef.current).setView([location.lat, location.lng], 13);
+        const map = L.map(mapContainerRef.current, { zoomControl: false }).setView([location.lat, location.lng], 13);
         L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
           attribution: '&copy; OpenStreetMap contributors',
         }).addTo(map);
 
         const customIcon = L.divIcon({
           className: 'custom-pin',
-          html: `<div style="background-color: #10B981; width: 28px; height: 28px; border-radius: 50%; border: 3px solid white; box-shadow: 0 4px 6px rgba(0,0,0,0.3); display: flex; align-items: center; justify-content: center; color: white;">📍</div>`,
-          iconSize: [28, 28],
-          iconAnchor: [14, 28],
+          html: `<div style="background-color: #17664E; width: 32px; height: 32px; border-radius: 9999px; border: 3px solid #FFFAF0; box-shadow: 0 6px 14px rgba(11,44,37,0.35); display: flex; align-items: center; justify-content: center;"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FFFAF0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 4.99-5.54 10.19-7.4 11.79a1 1 0 0 1-1.2 0C9.54 20.19 4 14.99 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg></div>`,
+          iconSize: [32, 32],
+          iconAnchor: [16, 32],
         });
 
         const marker = L.marker([location.lat, location.lng], { icon: customIcon }).addTo(map);
@@ -174,96 +175,149 @@ export const LocationModal: React.FC = () => {
     }
   };
 
+  const selectedWilaya = ALGERIAN_WILAYAS.find((w) => w.code === selectedWilayaCode) || null;
+
+  const handleSelectWilaya = (wilaya: (typeof ALGERIAN_WILAYAS)[number]) => {
+    setSelectedWilayaCode(wilaya.code);
+    setWilayaOpen(false);
+    handleQuickSelect({ label: `${wilaya.name} (${wilaya.code})`, lat: wilaya.lat, lng: wilaya.lng });
+  };
+
   return (
-    <div className="fixed inset-0 z-[5000] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-      <div className="bg-white rounded-2xl shadow-2xl max-w-xl w-full overflow-hidden flex flex-col max-h-[90vh]">
-        {/* Header */}
-        <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <div className="w-9 h-9 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center">
-              <MapPin className="w-5 h-5" />
+    <div
+      className="fixed inset-0 z-[5000] flex items-center justify-center bg-[rgba(65,65,65,0.42)] p-4 backdrop-blur-[3px]"
+      onClick={closeModal}
+    >
+      <div
+        className="flex max-h-[92vh] w-full max-w-[660px] flex-col overflow-hidden rounded-[24px] border border-[#DBF0DD] bg-[#FFFAF0] font-poppins text-[#0B2C25] shadow-[0_24px_60px_rgba(11,44,37,0.25)]"
+        onClick={(event) => event.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Choisir votre localisation"
+      >
+        {/* Header — même langage que les cartes FORSA (pastille, bordure #DBF0DD) */}
+        <div className="flex items-start justify-between gap-4 border-b border-[#DBF0DD] bg-white px-6 py-5">
+          <div className="flex min-w-0 items-center gap-[14px]">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#235347] bg-[#EEF7EC] text-[#17664E]">
+              <MapPin size={20} />
             </div>
-            <div>
-              <h2 className="text-lg font-bold text-gray-900">Choisir votre localisation</h2>
-              <p className="text-xs text-gray-500">Pour voir les offres disponibles autour de vous</p>
+            <div className="min-w-0">
+              <h2 className="truncate text-[20px] font-semibold leading-tight text-[#0B2C25]">
+                Choisir votre localisation
+              </h2>
+              <p className="mt-0.5 text-[12px] leading-normal text-[#78847F]">
+                Pour voir les offres disponibles autour de vous
+              </p>
             </div>
           </div>
           <button
+            type="button"
             onClick={closeModal}
-            className="w-8 h-8 rounded-full hover:bg-gray-100 flex items-center justify-center text-gray-400 hover:text-gray-600 transition"
+            aria-label="Fermer"
+            className="flex h-[38px] w-[38px] shrink-0 cursor-pointer items-center justify-center rounded-full border border-[rgba(11,44,37,0.12)] bg-white text-[#536159] transition hover:bg-[#EBEEE1] hover:text-[#0B2C25]"
           >
-            <X className="w-5 h-5" />
+            <X size={17} />
           </button>
         </div>
 
         {/* Body */}
-        <div className="p-6 overflow-y-auto space-y-5">
+        <div className="space-y-6 overflow-y-auto p-6">
           {/* Geolocation Button with explanation */}
-          <div className="bg-emerald-50/70 border border-emerald-100 rounded-xl p-4">
+          <div className="rounded-[18px] border border-[#DBF0DD] bg-[#EEF7EC] p-4">
             <div className="flex items-start gap-3">
-              <div className="p-2 bg-emerald-600 text-white rounded-lg shadow-sm">
-                <Navigation className="w-5 h-5" />
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] bg-[#17664E] text-white">
+                <Navigation size={19} />
               </div>
-              <div className="flex-1">
-                <h4 className="text-sm font-semibold text-emerald-950">Utiliser ma position actuelle</h4>
-                <p className="text-xs text-emerald-700/90 mt-0.5">
+              <div className="min-w-0 flex-1">
+                <h4 className="text-[14px] font-semibold text-[#0B2C25]">Utiliser ma position actuelle</h4>
+                <p className="mt-0.5 text-[12px] leading-normal text-[#536159]">
                   FORSA utilise votre position uniquement pour calculer la distance des commerces anti-gaspillage proches.
                 </p>
                 <button
+                  type="button"
                   onClick={handleUseCurrentPosition}
                   disabled={loadingGeo}
-                  className="mt-3 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg shadow-sm transition flex items-center gap-2 disabled:opacity-50"
+                  className="mt-3 flex h-[40px] cursor-pointer items-center justify-center rounded-[12px] bg-[#0B2C25] px-4 text-[13px] font-semibold text-[#FFFAF0] transition hover:bg-[#17664E] disabled:cursor-wait disabled:opacity-60"
                 >
-                  {loadingGeo ? 'Localisation en cours...' : 'Me géolocaliser'}
+                  {loadingGeo ? 'Localisation en cours…' : 'Me géolocaliser'}
                 </button>
               </div>
             </div>
           </div>
 
-          {/* Sélecteur de Wilaya (58 wilayas d'Algérie) */}
-          <div>
-            <label className="text-xs font-semibold text-gray-700 block mb-1.5">
-              Sélectionner une Wilaya (58 wilayas)
-            </label>
-            <select
-              value={selectedWilayaCode}
-              onChange={(e) => {
-                const code = e.target.value;
-                setSelectedWilayaCode(code);
-                const w = ALGERIAN_WILAYAS.find((item) => item.code === code);
-                if (w) {
-                  handleQuickSelect({ label: `${w.name} (${w.code})`, lat: w.lat, lng: w.lng });
-                }
-              }}
-              className="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs text-gray-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 cursor-pointer"
+          {/* Sélecteur de Wilaya (58 wilayas) — menu déroulant personnalisé
+              FORSA (pas de <select> natif, comme les filtres du site) */}
+          <div className="relative">
+            <span className="mb-2 block text-[11px] font-semibold uppercase tracking-[0.08em] text-[#78847F]">
+              Sélectionner une wilaya (58 wilayas)
+            </span>
+            <button
+              type="button"
+              onClick={() => setWilayaOpen((open) => !open)}
+              aria-haspopup="listbox"
+              aria-expanded={wilayaOpen}
+              className="flex h-[48px] w-full cursor-pointer items-center justify-between gap-3 rounded-[12px] border border-[rgba(11,44,37,0.12)] bg-white px-4 text-left text-[14px] text-[#0B2C25] transition hover:border-[#17664E] focus:outline-none focus:ring-2 focus:ring-[#17664E]/15"
             >
-              <option value="">-- Choisir une wilaya algérienne --</option>
-              {ALGERIAN_WILAYAS.map((w) => (
-                <option key={w.code} value={w.code}>
-                  {w.code} - {w.name}
-                </option>
-              ))}
-            </select>
+              <span className={selectedWilaya ? 'font-medium' : 'text-[#78847F]'}>
+                {selectedWilaya ? `${selectedWilaya.code} - ${selectedWilaya.name}` : 'Choisir une wilaya algérienne'}
+              </span>
+              <ChevronDown
+                size={17}
+                className={`shrink-0 text-[#78847F] transition-transform ${wilayaOpen ? 'rotate-180' : ''}`}
+              />
+            </button>
+
+            {wilayaOpen && (
+              <div
+                role="listbox"
+                aria-label="Wilayas algériennes"
+                className="absolute left-0 right-0 top-full z-30 mt-2 max-h-[260px] overflow-y-auto rounded-[16px] border border-[#DBF0DD] bg-white p-2 shadow-[0_18px_40px_rgba(11,44,37,0.18)]"
+              >
+                {ALGERIAN_WILAYAS.map((wilaya) => {
+                  const isSelected = wilaya.code === selectedWilayaCode;
+                  return (
+                    <button
+                      key={wilaya.code}
+                      type="button"
+                      role="option"
+                      aria-selected={isSelected}
+                      onClick={() => handleSelectWilaya(wilaya)}
+                      className={`flex w-full cursor-pointer items-center justify-between gap-3 rounded-[10px] px-3 py-2 text-left text-[13px] transition ${
+                        isSelected
+                          ? 'bg-[#DBF0DD] font-semibold text-[#235347]'
+                          : 'text-[#0B2C25] hover:bg-[#EEF7EC]'
+                      }`}
+                    >
+                      <span>
+                        {wilaya.code} - {wilaya.name}
+                      </span>
+                      {isSelected && <Check size={15} className="shrink-0" />}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           {/* Quick city suggestions */}
           <div>
-            <label className="text-xs font-semibold text-gray-500 uppercase tracking-wider block mb-2">
+            <span className="mb-2 block text-[11px] font-semibold uppercase tracking-[0.08em] text-[#78847F]">
               Villes populaires
-            </label>
+            </span>
             <div className="flex flex-wrap gap-2">
               {POPULAR_LOCATIONS.map((city) => (
                 <button
                   key={city.label}
+                  type="button"
                   onClick={() => handleQuickSelect(city)}
-                  className={`text-xs px-3 py-1.5 rounded-full border transition flex items-center gap-1.5 ${
+                  className={`flex h-[36px] cursor-pointer items-center gap-1.5 rounded-full border px-3.5 text-[13px] font-medium transition ${
                     selectedLabel === city.label
-                      ? 'bg-emerald-600 text-white border-emerald-600 font-medium'
-                      : 'bg-gray-50 text-gray-700 border-gray-200 hover:border-emerald-500 hover:text-emerald-600'
+                      ? 'border-[#0B2C25] bg-[#0B2C25] text-[#FFFAF0]'
+                      : 'border-[#DBF0DD] bg-white text-[#0B2C25] hover:border-[#17664E] hover:text-[#17664E]'
                   }`}
                 >
                   {city.label}
-                  {selectedLabel === city.label && <Check className="w-3 h-3" />}
+                  {selectedLabel === city.label && <Check size={14} />}
                 </button>
               ))}
             </div>
@@ -271,56 +325,63 @@ export const LocationModal: React.FC = () => {
 
           {/* Manual Input */}
           <div>
-            <label className="text-xs font-semibold text-gray-500 uppercase tracking-wider block mb-1.5">
+            <label htmlFor="forsa-location-address" className="mb-2 block text-[11px] font-semibold uppercase tracking-[0.08em] text-[#78847F]">
               Ou saisissez une adresse
             </label>
             <div className="relative">
-              <Search className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <Search size={17} className="absolute left-4 top-1/2 -translate-y-1/2 text-[#78847F]" />
               <input
+                id="forsa-location-address"
                 type="text"
-                placeholder="Ex: Bab El Oued, Alger..."
+                placeholder="Ex : Bab El Oued, Alger…"
                 value={addressInput}
                 onChange={(e) => {
                   setAddressInput(e.target.value);
                   setSelectedLabel(e.target.value);
                 }}
-                className="w-full pl-10 pr-4 py-2 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
+                className="h-[48px] w-full rounded-[12px] border border-[rgba(11,44,37,0.12)] bg-white pl-11 pr-4 text-[14px] text-[#0B2C25] placeholder:text-[#78847F] focus:border-[#17664E] focus:outline-none focus:ring-2 focus:ring-[#17664E]/15"
               />
             </div>
           </div>
 
           {/* Interactive Map */}
           <div>
-            <label className="text-xs font-semibold text-gray-500 uppercase tracking-wider block mb-1.5">
+            <span className="mb-2 block text-[11px] font-semibold uppercase tracking-[0.08em] text-[#78847F]">
               Sélectionnez un point précis sur la carte
-            </label>
+            </span>
             <div
               ref={mapContainerRef}
-              className="w-full h-48 rounded-xl border border-gray-200 overflow-hidden shadow-inner"
+              className="h-[230px] w-full overflow-hidden rounded-[18px] border border-[#DBF0DD] bg-[#EBEEE1] shadow-sm"
             />
-            <p className="text-[11px] text-gray-400 mt-1">
-              Cliquez n'importe où sur la carte pour déplacer le repère.
+            <p className="mt-2 text-[11px] leading-normal text-[#78847F]">
+              Cliquez n’importe où sur la carte pour déplacer le repère.
             </p>
           </div>
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-4 bg-gray-50 border-t border-gray-100 flex items-center justify-between">
-          <div className="text-xs text-gray-600 truncate max-w-[260px]">
-            <span className="font-semibold text-gray-800">Sélectionné :</span> {selectedLabel}
+        <div className="flex flex-col gap-3 border-t border-[#DBF0DD] bg-white px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex min-w-0 items-center gap-2">
+            <MapPin size={16} className="shrink-0 text-[#17664E]" />
+            <p className="min-w-0 truncate text-[13px] text-[#536159]">
+              <span className="font-semibold text-[#0B2C25]">Sélectionné :</span> {selectedLabel}
+            </p>
           </div>
-          <div className="flex gap-2">
+          <div className="flex shrink-0 gap-2">
             <button
+              type="button"
               onClick={closeModal}
-              className="px-4 py-2 text-xs font-medium text-gray-600 hover:bg-gray-200 rounded-lg transition"
+              className="flex h-[44px] cursor-pointer items-center justify-center rounded-[12px] border border-[rgba(11,44,37,0.15)] bg-white px-5 text-[13px] font-semibold text-[#0B2C25] transition hover:bg-[#EBEEE1]"
             >
               Annuler
             </button>
             <button
+              type="button"
               onClick={handleSave}
-              className="px-5 py-2 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg shadow-sm transition"
+              disabled={savingBackend}
+              className="flex h-[44px] cursor-pointer items-center justify-center rounded-[12px] bg-[#0B2C25] px-6 text-[13px] font-semibold text-[#FFFAF0] transition hover:bg-[#17664E] disabled:cursor-wait disabled:opacity-60"
             >
-              Confirmer
+              {savingBackend ? 'Enregistrement…' : 'Confirmer'}
             </button>
           </div>
         </div>
