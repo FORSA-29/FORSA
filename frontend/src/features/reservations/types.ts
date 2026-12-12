@@ -9,6 +9,17 @@ export type ReservationStatus =
   | 'CANCELLED'
   | 'EXPIRED';
 
+export interface ReservationStatusHistoryEntry {
+  id: string;
+  reservationId: string;
+  fromStatus?: string | null;
+  toStatus: string;
+  reason?: string | null;
+  actorId?: string | null;
+  actorRole?: string | null;
+  createdAt: string;
+}
+
 export interface Reservation {
   id: string;
   customerId: string;
@@ -45,6 +56,9 @@ export interface Reservation {
 
   createdAt: string;
   updatedAt: string;
+
+  /** Historique de statuts MS3 (inclus par /mine et /shop/history). */
+  statusHistory?: ReservationStatusHistoryEntry[];
 }
 
 export interface ReservationsApiResponse {

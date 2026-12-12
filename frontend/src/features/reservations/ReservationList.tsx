@@ -289,6 +289,7 @@ export const ReservationList: React.FC<ReservationListProps> = ({
 
       const shopDistance =
         r.shopDistance ||
+        r.shopAddress ||
         (r.id === 'res-1'
           ? 'Bab Ezzouar'
           : r.id === 'res-2'
@@ -297,7 +298,16 @@ export const ReservationList: React.FC<ReservationListProps> = ({
               ? '650 m'
               : r.id === 'res-4'
                 ? '500 m'
-                : 'Alger');
+                : '');
+
+      const timeOf = (value?: string | null) => {
+        if (!value) return '';
+        const date = new Date(value);
+        return Number.isNaN(date.getTime())
+          ? ''
+          : date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+      };
+      const pickupEndLabel = timeOf(r.pickupEnd);
 
       const quantity = `${r.quantity} unité${r.quantity > 1 ? 's' : ''}`;
 
@@ -313,12 +323,16 @@ export const ReservationList: React.FC<ReservationListProps> = ({
           status: r.status,
           badgeLabel: isReady ? 'Ticket prêt' : 'En attente',
           dateLabel: dateText,
-          progressLabel: 'Ticket généré · à retirer avant 20:00',
-          progressPercent: 50,
+          progressLabel: isReady
+            ? pickupEndLabel
+              ? `Ticket généré · à retirer avant ${pickupEndLabel}`
+              : 'Ticket généré · à retirer pendant le créneau'
+            : 'En attente de confirmation du commerçant',
+          progressPercent: isReady ? 75 : 25,
           actions: [
             {
               id: 'qr',
-              label: 'Voir le QR',
+              label: isReady ? 'Voir le QR' : 'Suivi',
               variant: 'primary',
               icon: IconQrCode,
               onClick: () => setQrModalReservation(r),
