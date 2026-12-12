@@ -193,3 +193,15 @@ select {
 select::-ms-expand {
   display: none;
 }
+
+/* Entrée douce des listes (changement d'onglet) */
+@keyframes forsa-fade-up {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.forsa-fade-up {
+  animation: forsa-fade-up 0.35s ease both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .forsa-fade-up { animation: none; }
+}

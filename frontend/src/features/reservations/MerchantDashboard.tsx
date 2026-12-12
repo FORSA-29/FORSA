@@ -103,7 +103,7 @@ const MerchantReservationCard: React.FC<MerchantReservationCardProps> = ({
   const isAccepted = r.status === 'ACCEPTED';
 
   return (
-    <li className="flex gap-4 py-5">
+    <li className="-mx-3 flex gap-4 rounded-[18px] px-3 py-5 transition-colors hover:bg-white/60">
       {/* Photo de l'offre (MS2) ou repli discret */}
       <div className="flex size-[64px] shrink-0 items-center justify-center overflow-hidden rounded-[16px] bg-[#EAF3E4]">
         {r.photoUrl && !photoError ? (
@@ -228,6 +228,8 @@ export const MerchantDashboard: React.FC<MerchantDashboardProps> = ({
   const stream = useRef<MediaStream | null>(null);
   const pickupInputRef = useRef<HTMLInputElement | null>(null);
   const pickupSectionRef = useRef<HTMLElement | null>(null);
+  const listSectionRef = useRef<HTMLDivElement | null>(null);
+  const historySectionRef = useRef<HTMLElement | null>(null);
 
   // Onglet de traitement + recherche locale (par offre, client ou code)
   const [activeTab, setActiveTab] = useState<MerchantTab>('pending');
@@ -379,6 +381,7 @@ export const MerchantDashboard: React.FC<MerchantDashboardProps> = ({
         await ReservationsApi.acceptReservation(id);
       }
       setReservations((prev) => prev.map((r) => (r.id === id ? { ...r, status: 'ACCEPTED' } : r)));
+      setActiveTab('accepted');
     } catch (e: any) {
       setError(e.message || "Échec de l'acceptation");
     } finally {
@@ -431,10 +434,22 @@ export const MerchantDashboard: React.FC<MerchantDashboardProps> = ({
   ];
 
   const stats = [
-    { label: 'En attente', value: counts.pending, dot: '#D9A441' },
-    { label: 'Prêtes au retrait', value: counts.accepted, dot: '#17664E' },
-    { label: 'Retraits confirmés', value: pickupHistory.length, dot: '#0B2C25' },
+    { label: 'En attente', value: counts.pending, dot: '#D9A441', tab: 'pending' as MerchantTab, history: false },
+    { label: 'Prêtes au retrait', value: counts.accepted, dot: '#17664E', tab: 'accepted' as MerchantTab, history: false },
+    { label: 'Retraits confirmés', value: pickupHistory.length, dot: '#0B2C25', tab: null as MerchantTab | null, history: true },
   ];
+
+  // Compteurs cliquables : chaque chiffre mène à la liste correspondante.
+  const goToStat = (tab: MerchantTab | null, history: boolean) => {
+    if (history) {
+      historySectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
+    if (tab) {
+      setActiveTab(tab);
+      listSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
 
   const emptyMessage =
     activeTab === 'pending'
@@ -446,7 +461,7 @@ export const MerchantDashboard: React.FC<MerchantDashboardProps> = ({
           : 'Aucune réservation pour votre boutique pour le moment.';
 
   return (
-    <div className="mx-auto w-full max-w-[920px] font-poppins text-[#0B2C25]">
+    <div className="mx-auto w-full max-w-[1120px] font-poppins text-[#0B2C25]">
       {/* ── En-tête de page ─────────────────────────────────────────────── */}
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
@@ -475,15 +490,21 @@ export const MerchantDashboard: React.FC<MerchantDashboardProps> = ({
       {/* ── Compteurs : rangée plate, séparée par des filets ────────────── */}
       <div className="mt-6 flex divide-x divide-[#E7E0CC]">
         {stats.map((stat) => (
-          <div key={stat.label} className="flex-1 px-4 first:pl-0 sm:px-6">
-            <p className="flex items-center gap-2 text-[26px] font-bold leading-none">
+          <button
+            key={stat.label}
+            type="button"
+            onClick={() => goToStat(stat.tab, stat.history)}
+            title={stat.history ? 'Voir l’historique des retraits' : `Voir les réservations « ${stat.label} »`}
+            className="group flex-1 cursor-pointer px-4 text-left first:pl-0 sm:px-6"
+          >
+            <p className="flex items-center gap-2 text-[26px] font-bold leading-none transition-colors group-hover:text-[#17664E]">
               {stat.value}
             </p>
-            <p className="mt-1.5 flex items-center gap-1.5 text-[12px] font-medium text-[#68756E]">
+            <p className="mt-1.5 flex items-center gap-1.5 text-[12px] font-medium text-[#68756E] transition-colors group-hover:text-[#0B2C25]">
               <span className="size-[7px] shrink-0 rounded-full" style={{ backgroundColor: stat.dot }} />
               {stat.label}
             </p>
-          </div>
+          </button>
         ))}
       </div>
 
@@ -507,10 +528,13 @@ export const MerchantDashboard: React.FC<MerchantDashboardProps> = ({
         </div>
       )}
 
+      {/* ── Espace de travail : liste (gauche) + retrait (panneau latéral collant sur grand écran) ── */}
+      <div className="mt-8 flex flex-col gap-8 xl:flex-row xl:items-start xl:gap-10">
+      <aside className="order-1 shrink-0 xl:order-2 xl:sticky xl:top-6 xl:w-[350px]">
       {/* ── Confirmation de retrait (code / QR) ─────────────────────────── */}
       <section
         ref={pickupSectionRef}
-        className="mt-7 scroll-mt-6 rounded-[22px] bg-[#0B2C25] p-5 text-[#FFFAF0] shadow-[0_12px_32px_rgba(11,44,37,0.18)] sm:p-6"
+        className="w-full scroll-mt-24 rounded-[22px] bg-[#0B2C25] p-5 text-[#FFFAF0] shadow-[0_12px_32px_rgba(11,44,37,0.18)] sm:p-6 xl:scroll-mt-6"
       >
         <div className="mb-4 flex items-start gap-3.5">
           <span className="flex size-10 shrink-0 items-center justify-center rounded-[12px] bg-white/10 text-[#FFFAF0]">
@@ -525,7 +549,7 @@ export const MerchantDashboard: React.FC<MerchantDashboardProps> = ({
         </div>
 
         <form onSubmit={handlePickup} className="flex flex-col gap-2.5">
-          <div className="flex flex-col gap-2 sm:flex-row">
+          <div className="flex flex-col gap-2">
             <input
               ref={pickupInputRef}
               value={pickupCode}
@@ -534,12 +558,13 @@ export const MerchantDashboard: React.FC<MerchantDashboardProps> = ({
               autoCapitalize="off"
               autoComplete="off"
               aria-label="Code de retrait"
-              className="h-[46px] min-w-0 flex-1 rounded-[12px] border border-white/10 bg-white px-4 font-mono text-[14px] font-semibold uppercase tracking-wide text-[#0B2C25] outline-none transition placeholder:font-normal placeholder:normal-case placeholder:tracking-normal placeholder:text-[#0B2C25]/35 focus:ring-2 focus:ring-[#8FD0A8]/60"
+              className="h-[46px] w-full rounded-[12px] border border-white/10 bg-white px-4 font-mono text-[14px] font-semibold uppercase tracking-wide text-[#0B2C25] outline-none transition placeholder:font-normal placeholder:normal-case placeholder:tracking-normal placeholder:text-[#0B2C25]/35 focus:ring-2 focus:ring-[#8FD0A8]/60"
             />
+            <div className="flex gap-2">
             <button
               type="button"
               onClick={cameraActive ? stopScan : startScan}
-              className={`flex h-[46px] shrink-0 cursor-pointer items-center justify-center gap-2 rounded-[12px] border px-4 text-[13px] font-semibold transition ${
+              className={`flex h-[46px] flex-1 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-[12px] border px-3 text-[13px] font-semibold transition ${
                 cameraActive
                   ? 'border-[#F0A49E] bg-[#FDECEA] text-[#9B2C2C]'
                   : 'border-white/25 bg-transparent text-[#FFFAF0] hover:bg-white/10'
@@ -551,11 +576,12 @@ export const MerchantDashboard: React.FC<MerchantDashboardProps> = ({
             <button
               type="submit"
               disabled={pickupBusy || !pickupCode.trim()}
-              className="flex h-[46px] shrink-0 cursor-pointer items-center justify-center gap-2 rounded-[12px] bg-[#FFFAF0] px-5 text-[13px] font-bold text-[#0B2C25] transition hover:bg-white disabled:cursor-not-allowed disabled:bg-white/15 disabled:text-white/40"
+              className="flex h-[46px] flex-1 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-[12px] bg-[#FFFAF0] px-3 text-[13px] font-bold text-[#0B2C25] transition hover:bg-white disabled:cursor-not-allowed disabled:bg-white/15 disabled:text-white/40"
             >
               {pickupBusy ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} strokeWidth={2.4} />}
               {pickupBusy ? 'En cours…' : 'Confirmer la remise'}
             </button>
+            </div>
           </div>
 
           {scanError && (
@@ -592,8 +618,11 @@ export const MerchantDashboard: React.FC<MerchantDashboardProps> = ({
         </form>
       </section>
 
+      </aside>
+
+      <div ref={listSectionRef} className="order-2 min-w-0 flex-1 scroll-mt-24 xl:scroll-mt-6">
       {/* ── Liste à traiter : onglets soulignés + recherche ─────────────── */}
-      <div className="mt-9 flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
         <div
           role="tablist"
           aria-label="Filtrer les réservations par statut"
@@ -633,8 +662,19 @@ export const MerchantDashboard: React.FC<MerchantDashboardProps> = ({
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Client, offre, code…"
             aria-label="Rechercher une réservation"
-            className="h-[38px] w-full rounded-full border border-[#E7E0CC] bg-white/70 pl-10 pr-3.5 text-[13px] text-[#0B2C25] outline-none transition placeholder:text-[#0B2C25]/35 focus:border-[#17664E] focus:bg-white"
+            className="h-[38px] w-full rounded-full border border-[#E7E0CC] bg-white/70 pl-10 pr-9 text-[13px] text-[#0B2C25] outline-none transition placeholder:text-[#0B2C25]/35 focus:border-[#17664E] focus:bg-white"
           />
+          {search && (
+            <button
+              type="button"
+              onClick={() => setSearch('')}
+              aria-label="Effacer la recherche"
+              title="Effacer la recherche"
+              className="absolute right-2.5 top-1/2 flex size-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-[#EEF0E4] text-[#68756E] transition hover:bg-[#E2E8D8] hover:text-[#0B2C25]"
+            >
+              <X size={13} strokeWidth={2.4} />
+            </button>
+          )}
         </label>
       </div>
 
@@ -675,7 +715,7 @@ export const MerchantDashboard: React.FC<MerchantDashboardProps> = ({
           )}
         </div>
       ) : (
-        <ul className="divide-y divide-[#EDE6D2]">
+        <ul key={activeTab} className="forsa-fade-up divide-y divide-[#EDE6D2]">
           {visibleReservations.map((r) => (
             <MerchantReservationCard
               key={r.id}
@@ -689,8 +729,11 @@ export const MerchantDashboard: React.FC<MerchantDashboardProps> = ({
         </ul>
       )}
 
+      </div>
+      </div>
+
       {/* ── Historique des retraits confirmés ──────────────────────────── */}
-      <section className="mt-10">
+      <section ref={historySectionRef} className="mt-12 scroll-mt-24 xl:scroll-mt-6">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <h3 className="flex items-center gap-2 text-[16px] font-semibold">
             <History size={17} className="text-[#17664E]" />
