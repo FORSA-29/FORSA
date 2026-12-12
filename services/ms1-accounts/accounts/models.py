@@ -142,6 +142,12 @@ class UserPreferences(models.Model):
         User, on_delete=models.CASCADE, related_name="preferences", db_column="user_id"
     )
     preferred_location = models.CharField(max_length=255, null=True, blank=True)
+    # Coordonnées de la localisation préférée : sans elles, un autre
+    # navigateur ne peut que réutiliser le libellé serveur avec une position
+    # locale arbitraire (ou l'IP approximative) — d'où des affichages
+    # différents pour le même compte selon le navigateur.
+    preferred_latitude = models.FloatField(null=True, blank=True)
+    preferred_longitude = models.FloatField(null=True, blank=True)
     search_radius_km = models.IntegerField(default=10)
     push_enabled = models.BooleanField(default=True)
     telegram_notifications = models.BooleanField(default=True)

@@ -1,6 +1,6 @@
 // frontend/src/features/catalogue/components/LocationModal.tsx
 import React, { useState, useEffect, useRef } from 'react';
-import { useLocation } from '../../context/LocationContext';
+import { useLocation, APPROXIMATE_LOCATION_LABEL } from '../../context/LocationContext';
 import { MapPin, Navigation, Search, X, Check, ChevronDown } from '../ui/DsIcons';
 import L from 'leaflet';
 import { updateUserProfile } from '../../features/auth/services/authService';
@@ -223,7 +223,27 @@ export const LocationModal: React.FC = () => {
     setLocation(newLoc);
     setSavingBackend(true);
     try {
-      await updateUserProfile({ preferredLocation: finalLabel });
+      // Libellé + coordonnées côté serveur (autre navigateur = même
+      // localisation). Un repli IP n'écrase pas une adresse précise déjà
+      // enregistrée sur le compte.
+      let existingSpecific = '';
+      try {
+        const u = JSON.parse(localStorage.getItem('forsa_user') || '{}');
+        existingSpecific = u.preferences?.preferredLocation || u.preferredLocation || '';
+      } catch {
+        existingSpecific = '';
+      }
+      const keepServerLocation =
+        finalLabel === APPROXIMATE_LOCATION_LABEL &&
+        existingSpecific &&
+        existingSpecific !== APPROXIMATE_LOCATION_LABEL;
+      if (!keepServerLocation) {
+        await updateUserProfile({
+          preferredLocation: finalLabel,
+          preferredLatitude: newLoc.lat,
+          preferredLongitude: newLoc.lng,
+        });
+      }
     } catch {
       // Ignorer si non authentifié
     } finally {

@@ -29,6 +29,8 @@ export interface ShopInfo {
 
 export interface UserPreferences {
   preferredLocation?: string | null;
+  preferredLatitude?: number | null;
+  preferredLongitude?: number | null;
   searchRadiusKm?: number;
   pushEnabled?: boolean;
   telegramNotifications?: boolean;
@@ -767,6 +769,8 @@ export async function updateUserProfile(payload: {
   fullName?: string;
   email?: string;
   preferredLocation?: string | null;
+  preferredLatitude?: number | null;
+  preferredLongitude?: number | null;
   searchRadiusKm?: number;
   pushEnabled?: boolean;
   telegramNotifications?: boolean;

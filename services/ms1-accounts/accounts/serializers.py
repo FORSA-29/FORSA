@@ -14,12 +14,16 @@ def preferences_dict(prefs: UserPreferences | None) -> dict:
     if prefs is None:
         return {
             "preferredLocation": None,
+            "preferredLatitude": None,
+            "preferredLongitude": None,
             "searchRadiusKm": 10,
             "pushEnabled": True,
             "telegramNotifications": True,
         }
     return {
         "preferredLocation": prefs.preferred_location,
+        "preferredLatitude": prefs.preferred_latitude,
+        "preferredLongitude": prefs.preferred_longitude,
         "searchRadiusKm": prefs.search_radius_km,
         "pushEnabled": prefs.push_enabled,
         "telegramNotifications": prefs.telegram_notifications,
