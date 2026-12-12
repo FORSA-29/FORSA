@@ -15,7 +15,6 @@ import {
   ScanLine,
   Search,
   ShoppingBag,
-  Wallet,
   X,
 } from '../../components/ui/DsIcons';
 import { BackButton } from '../../components/ui';
@@ -131,10 +130,10 @@ const MerchantReservationCard: React.FC<MerchantReservationCardProps> = ({
   const isAccepted = r.status === 'ACCEPTED';
 
   return (
-    <li className="rounded-[20px] border border-[#DBF0DD] bg-white p-4 shadow-[0px_4px_12px_rgba(11,44,37,0.05)] transition hover:shadow-[0px_6px_18px_rgba(11,44,37,0.08)] sm:p-5">
-      <div className="flex gap-4">
+    <li className="rounded-[16px] border border-[#DBF0DD] bg-white p-4 transition hover:border-[#B9E2C0]">
+      <div className="flex gap-3.5">
         {/* Photo de l'offre (MS2) ou repli discret */}
-        <div className="flex size-[72px] shrink-0 items-center justify-center overflow-hidden rounded-[16px] bg-[#EEF7EC] sm:size-[84px]">
+        <div className="flex size-[56px] shrink-0 items-center justify-center overflow-hidden rounded-[12px] bg-[#EEF7EC]">
           {r.photoUrl && !photoError ? (
             <img
               src={r.photoUrl}
@@ -143,79 +142,74 @@ const MerchantReservationCard: React.FC<MerchantReservationCardProps> = ({
               onError={() => setPhotoError(true)}
             />
           ) : (
-            <ShoppingBag size={28} className="text-[#17664E]/60" />
+            <ShoppingBag size={24} className="text-[#17664E]/60" />
           )}
         </div>
 
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-start justify-between gap-2">
-            <p className="min-w-0 text-[16px] font-semibold leading-snug">
+            <p className="min-w-0 text-[15px] font-semibold leading-snug">
               {r.offerTitle || `Réservation #${r.id.slice(0, 6)}`}
             </p>
             <span
-              className={`shrink-0 rounded-full border px-3 py-1 text-[11px] font-bold leading-none ${meta.classes}`}
+              className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[10px] font-bold leading-none ${meta.classes}`}
             >
               {meta.label}
             </span>
           </div>
 
-          <div className="mt-2 flex items-center gap-2.5">
-            <span className="flex size-[30px] shrink-0 items-center justify-center rounded-full border border-[#DBF0DD] bg-[#EEF7EC] text-[11px] font-bold text-[#17664E]">
+          <div className="mt-1.5 flex items-center gap-2">
+            <span className="flex size-[24px] shrink-0 items-center justify-center rounded-full bg-[#EEF7EC] text-[10px] font-bold text-[#17664E]">
               {customerInitials(r)}
             </span>
-            <p className="min-w-0 truncate text-[13px] font-medium text-[#0B2C25]/80">
+            <p className="min-w-0 truncate text-[12px] font-medium text-[#0B2C25]/80">
               {r.customerName || r.customerEmail}
             </p>
+            <span className="hidden shrink-0 text-[11px] text-[#0B2C25]/45 sm:inline">
+              · reçu le {formatDateTime(r.createdAt)}
+            </span>
           </div>
 
-          <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[13px] text-[#0B2C25]/75">
+          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-[#0B2C25]/70">
             <span className="flex items-center gap-1.5">
-              <Clock3 size={15} className="text-[#17664E]" />
-              Retrait : {formatSlot(r.pickupStart, r.pickupEnd)}
+              <Clock3 size={14} className="text-[#17664E]" />
+              {formatSlot(r.pickupStart, r.pickupEnd)}
             </span>
             <span className="flex items-center gap-1.5">
-              <Package size={15} className="text-[#17664E]" />
-              Quantité : {r.quantity}
+              <Package size={14} className="text-[#17664E]" />
+              Qté {r.quantity}
             </span>
-            <span className="font-semibold text-[#0B2C25]">{formatPrice(r.totalPrice)}</span>
+            <span className="font-bold text-[#0B2C25]">{formatPrice(r.totalPrice)}</span>
+            {(isPending || isAccepted) && r.pickupCode && (
+              <span className="flex items-center gap-1.5">
+                Code
+                <span className="rounded-[6px] bg-[#EEF7EC] px-1.5 py-0.5 font-mono text-[11px] font-bold tracking-wide text-[#0B2C25]">
+                  {r.pickupCode}
+                </span>
+              </span>
+            )}
           </div>
-
-          <p className="mt-1.5 text-[12px] text-[#0B2C25]/55">
-            Réservation reçue le {formatDateTime(r.createdAt)}
-          </p>
         </div>
       </div>
 
-      {/* Code de retrait à vérifier avec le client */}
-      {(isPending || isAccepted) && (
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-[12px] border border-dashed border-[#B9E2C0] bg-[#FFFAF0] px-4 py-2.5">
-          <span className="text-[12px] font-semibold text-[#0B2C25]/70">
-            Code de retrait du client
-          </span>
-          <span className="font-mono text-[15px] font-bold tracking-[0.18em] text-[#0B2C25]">
-            {r.pickupCode}
-          </span>
-        </div>
-      )}
-
       {isPending && (
-        <div className="mt-4 flex flex-col gap-2.5 sm:flex-row">
+        <div className="mt-3 flex gap-2 sm:max-w-[480px]">
           <button
             type="button"
             disabled={busy}
             onClick={onAccept}
-            className="flex h-[46px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-[14px] bg-[#0B2C25] text-[14px] font-semibold text-white shadow-sm transition hover:bg-[#17664E] disabled:cursor-not-allowed disabled:opacity-50"
+            className="flex h-[40px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-[12px] bg-[#0B2C25] text-[13px] font-semibold text-white transition hover:bg-[#17664E] disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {busy ? <Loader2 size={18} className="animate-spin" /> : <Check size={18} strokeWidth={2.4} />}
-            Accepter la réservation
+            {busy ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} strokeWidth={2.4} />}
+            Accepter
           </button>
           <button
             type="button"
             disabled={busy}
             onClick={onRefuse}
-            className="flex h-[46px] cursor-pointer items-center justify-center gap-2 rounded-[14px] border-[1.5px] border-[#C9A8A4] bg-white px-6 text-[14px] font-semibold text-[#9B2C2C] transition hover:border-[#9B2C2C] hover:bg-[#FDECEA] disabled:cursor-not-allowed disabled:opacity-50"
+            className="flex h-[40px] cursor-pointer items-center justify-center gap-2 rounded-[12px] border border-[#C9A8A4] bg-white px-4 text-[13px] font-semibold text-[#9B2C2C] transition hover:border-[#9B2C2C] hover:bg-[#FDECEA] disabled:cursor-not-allowed disabled:opacity-50"
           >
-            <X size={18} strokeWidth={2.4} />
+            <X size={16} strokeWidth={2.4} />
             Refuser
           </button>
         </div>
@@ -225,10 +219,10 @@ const MerchantReservationCard: React.FC<MerchantReservationCardProps> = ({
         <button
           type="button"
           onClick={onConfirmPickup}
-          className="mt-4 flex h-[46px] w-full cursor-pointer items-center justify-center gap-2 rounded-[14px] bg-[#17664E] text-[14px] font-semibold text-white shadow-sm transition hover:bg-[#0B2C25]"
+          className="mt-3 flex h-[40px] cursor-pointer items-center justify-center gap-2 rounded-[12px] bg-[#17664E] px-5 text-[13px] font-semibold text-white transition hover:bg-[#0B2C25]"
         >
-          <QrCode size={19} />
-          Confirmer le retrait avec le code du client
+          <QrCode size={16} />
+          Confirmer le retrait
         </button>
       )}
 
@@ -476,21 +470,21 @@ export const MerchantDashboard: React.FC<MerchantDashboardProps> = ({
     {
       label: 'En attente de confirmation',
       value: counts.pending,
-      icon: <Clock3 size={26} strokeWidth={1.8} />,
+      icon: <Clock3 size={17} strokeWidth={1.8} />,
       bg: '#FFF4D6',
       color: '#8A5A00',
     },
     {
       label: 'Prêtes au retrait',
       value: counts.accepted,
-      icon: <CalendarCheck2 size={26} strokeWidth={1.8} />,
+      icon: <CalendarCheck2 size={17} strokeWidth={1.8} />,
       bg: '#EEF7EC',
       color: '#17664E',
     },
     {
       label: 'Retraits confirmés',
       value: pickupHistory.length,
-      icon: <CheckCircle2 size={26} strokeWidth={1.8} />,
+      icon: <CheckCircle2 size={17} strokeWidth={1.8} />,
       bg: '#EEF7EC',
       color: '#0B2C25',
     },
@@ -508,14 +502,13 @@ export const MerchantDashboard: React.FC<MerchantDashboardProps> = ({
   return (
     <div className="font-poppins text-[#0B2C25]">
       {/* ── En-tête de page ─────────────────────────────────────────────── */}
-      <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0 max-w-[640px]">
-          <h2 className="text-[26px] font-semibold leading-tight sm:text-[32px]">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="text-[22px] font-semibold leading-tight sm:text-[26px]">
             Réservations de ma boutique
           </h2>
-          <p className="mt-2 text-[14px] leading-relaxed text-[#0B2C25]/70">
-            Traitez les demandes dans l'ordre : confirmez d'abord les réservations
-            en attente, puis validez chaque retrait avec le code ou le QR du client.
+          <p className="mt-1 text-[13px] text-[#0B2C25]/60">
+            Confirmez les demandes en attente, puis validez chaque retrait avec le code ou le QR du client.
           </p>
         </div>
         <button
@@ -524,33 +517,28 @@ export const MerchantDashboard: React.FC<MerchantDashboardProps> = ({
             loadReservations();
             loadPickupHistory();
           }}
-          className="flex h-[44px] cursor-pointer items-center gap-2 rounded-[14px] border-[1.5px] border-[#78847F] bg-white px-4 text-[13px] font-semibold text-[#0B2C25] shadow-xs transition hover:border-[#17664E] hover:text-[#17664E]"
+          className="flex h-[38px] cursor-pointer items-center gap-2 rounded-[12px] border border-[#DBF0DD] bg-white px-3.5 text-[13px] font-semibold text-[#17664E] transition hover:border-[#17664E]/50 hover:bg-[#EEF7EC]"
           aria-label="Actualiser les réservations"
           title="Actualiser"
         >
-          <RefreshCw size={17} />
+          <RefreshCw size={15} />
           Actualiser
         </button>
       </div>
 
-      {/* ── Compteurs de traitement ─────────────────────────────────────── */}
-      <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
+      {/* ── Compteurs de traitement (barre unique compacte) ─────────────── */}
+      <div className="mb-5 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-[14px] border border-[#DBF0DD] bg-white px-4 py-2.5">
         {stats.map((stat) => (
-          <div
-            key={stat.label}
-            className="flex items-center gap-4 rounded-[20px] border border-[#DBF0DD] bg-white px-5 py-4 shadow-[0px_4px_10px_rgba(11,44,37,0.05)]"
-          >
-            <div
-              className="flex size-[52px] shrink-0 items-center justify-center rounded-[16px]"
+          <span key={stat.label} className="flex items-center gap-2">
+            <span
+              className="flex size-8 shrink-0 items-center justify-center rounded-[9px]"
               style={{ backgroundColor: stat.bg, color: stat.color }}
             >
               {stat.icon}
-            </div>
-            <div className="min-w-0">
-              <p className="text-[24px] font-semibold leading-none">{stat.value}</p>
-              <p className="mt-1.5 text-[12px] leading-snug text-[#0B2C25]/65">{stat.label}</p>
-            </div>
-          </div>
+            </span>
+            <span className="text-[15px] font-bold leading-none">{stat.value}</span>
+            <span className="text-[12px] text-[#0B2C25]/60">{stat.label}</span>
+          </span>
         ))}
       </div>
 
@@ -577,44 +565,49 @@ export const MerchantDashboard: React.FC<MerchantDashboardProps> = ({
       {/* ── Confirmation de retrait (code / QR) ─────────────────────────── */}
       <section
         ref={pickupSectionRef}
-        className="mb-8 scroll-mt-6 rounded-[24px] border border-[#DBF0DD] bg-white p-5 shadow-[0px_4px_14px_rgba(11,44,37,0.06)] sm:p-6"
+        className="mb-6 scroll-mt-6 rounded-[18px] border border-[#DBF0DD] bg-white px-4 py-4 sm:px-5"
       >
-        <div className="mb-4 flex items-start gap-3.5">
-          <div className="flex size-[48px] shrink-0 items-center justify-center rounded-full border border-[#235347] bg-[#EEF7EC] text-[#17664E]">
-            <QrCode size={23} />
-          </div>
-          <div className="min-w-0">
-            <h3 className="text-[18px] font-semibold leading-snug">Confirmer le retrait</h3>
-            <p className="mt-1 text-[13px] leading-relaxed text-[#0B2C25]/65">
-              Quand le client se présente, scannez son QR ou saisissez son code de
-              retrait, puis confirmez la remise.
-            </p>
-          </div>
+        <div className="mb-3 flex flex-wrap items-center gap-2.5">
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-[9px] bg-[#EEF7EC] text-[#17664E]">
+            <QrCode size={17} />
+          </span>
+          <h3 className="text-[15px] font-semibold">Confirmer le retrait</h3>
+          <p className="text-[12px] text-[#0B2C25]/55">
+            Scannez le QR ou saisissez le code du client quand il se présente.
+          </p>
         </div>
 
-        <form onSubmit={handlePickup} className="flex flex-col gap-3">
-          <div className="flex flex-col gap-3 sm:flex-row">
+        <form onSubmit={handlePickup} className="flex flex-col gap-2.5">
+          <div className="flex flex-col gap-2 sm:flex-row">
             <input
               ref={pickupInputRef}
               value={pickupCode}
               onChange={(e) => setPickupCode(e.target.value)}
-              placeholder="Code de retrait ou contenu du QR"
+              placeholder="Code de retrait du client"
               autoCapitalize="off"
               autoComplete="off"
               aria-label="Code de retrait"
-              className="h-[50px] min-w-0 flex-1 rounded-[14px] border-[1.5px] border-[#78847F] bg-[#FFFAF0] px-4 text-[15px] font-medium tracking-wide text-[#0B2C25] outline-none transition placeholder:text-[#0B2C25]/45 focus:border-[#17664E] focus:bg-white"
+              className="h-[44px] min-w-0 flex-1 rounded-[12px] border border-[#B9C9BE] bg-[#FFFAF0] px-3.5 font-mono text-[14px] font-semibold uppercase tracking-wide text-[#0B2C25] outline-none transition placeholder:font-normal placeholder:normal-case placeholder:tracking-normal placeholder:text-[#0B2C25]/40 focus:border-[#17664E] focus:bg-white"
             />
             <button
               type="button"
               onClick={cameraActive ? stopScan : startScan}
-              className={`flex h-[50px] shrink-0 cursor-pointer items-center justify-center gap-2 rounded-[14px] border-[1.5px] px-5 text-[14px] font-semibold transition ${
+              className={`flex h-[44px] shrink-0 cursor-pointer items-center justify-center gap-2 rounded-[12px] border px-4 text-[13px] font-semibold transition ${
                 cameraActive
                   ? 'border-[#9B2C2C] bg-[#FDECEA] text-[#9B2C2C]'
-                  : 'border-[#78847F] bg-white text-[#0B2C25] hover:border-[#17664E] hover:text-[#17664E]'
+                  : 'border-[#B9C9BE] bg-white text-[#0B2C25] hover:border-[#17664E] hover:text-[#17664E]'
               }`}
             >
-              {cameraActive ? <X size={18} /> : <ScanLine size={19} />}
-              {cameraActive ? 'Arrêter le scan' : 'Scanner le QR'}
+              {cameraActive ? <X size={16} /> : <ScanLine size={17} />}
+              {cameraActive ? 'Arrêter' : 'Scanner le QR'}
+            </button>
+            <button
+              type="submit"
+              disabled={pickupBusy || !pickupCode.trim()}
+              className="flex h-[44px] shrink-0 cursor-pointer items-center justify-center gap-2 rounded-[12px] bg-[#17664E] px-5 text-[13px] font-semibold text-white transition hover:bg-[#0B2C25] disabled:cursor-not-allowed disabled:bg-[#EEF7EC] disabled:text-[#9AA79F]"
+            >
+              {pickupBusy ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} strokeWidth={2.4} />}
+              {pickupBusy ? 'En cours…' : 'Confirmer la remise'}
             </button>
           </div>
 
@@ -634,34 +627,26 @@ export const MerchantDashboard: React.FC<MerchantDashboardProps> = ({
             </div>
           )}
 
-          <p className="flex items-center gap-2 text-[13px] font-medium text-[#0B2C25]/70">
-            <Banknote size={17} className="shrink-0 text-[#17664E]" />
-            Paiement sur place : vérifiez le règlement avec le client, puis confirmez la remise.
-          </p>
-
-          <button
-            type="submit"
-            disabled={pickupBusy || !pickupCode.trim()}
-            className="flex h-[52px] w-full cursor-pointer items-center justify-center gap-2 rounded-[16px] bg-[#0B2C25] text-[15px] font-semibold text-white shadow-sm transition hover:bg-[#17664E] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto sm:px-8"
-          >
-            {pickupBusy ? <Loader2 size={19} className="animate-spin" /> : <Wallet size={19} />}
-            {pickupBusy ? 'Confirmation en cours…' : 'Confirmer le paiement et la remise'}
-          </button>
-
-          {pickupMessage && (
-            <p
-              role="status"
-              className="flex items-center gap-2 rounded-[12px] border border-[#B9E2C0] bg-[#EEF7EC] px-3.5 py-2.5 text-[13px] font-semibold text-[#17664E]"
-            >
-              <CheckCircle2 size={17} className="shrink-0" />
-              {pickupMessage}
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
+            <p className="flex items-center gap-1.5 text-[12px] text-[#0B2C25]/60">
+              <Banknote size={14} className="shrink-0 text-[#17664E]" />
+              Paiement sur place : vérifiez le règlement, puis confirmez la remise.
             </p>
-          )}
+            {pickupMessage && (
+              <p
+                role="status"
+                className="flex items-center gap-1.5 text-[12px] font-semibold text-[#17664E]"
+              >
+                <CheckCircle2 size={15} className="shrink-0" />
+                {pickupMessage}
+              </p>
+            )}
+          </div>
         </form>
       </section>
 
       {/* ── Liste à traiter : onglets par statut + recherche ───────────── */}
-      <div className="mb-5 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+      <div className="mb-4 flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
         <div
           role="tablist"
           aria-label="Filtrer les réservations par statut"
@@ -676,7 +661,7 @@ export const MerchantDashboard: React.FC<MerchantDashboardProps> = ({
                 role="tab"
                 aria-selected={isActive}
                 onClick={() => setActiveTab(tab.id)}
-                className={`flex h-[40px] cursor-pointer items-center gap-2 rounded-full px-4 text-[13px] font-semibold transition ${
+                className={`flex h-[36px] cursor-pointer items-center gap-2 rounded-full px-3.5 text-[13px] font-semibold transition ${
                   isActive
                     ? 'bg-[#0B2C25] text-white shadow-sm'
                     : 'border-[1.5px] border-[#DBF0DD] bg-white text-[#0B2C25] hover:border-[#17664E] hover:text-[#17664E]'
@@ -695,7 +680,7 @@ export const MerchantDashboard: React.FC<MerchantDashboardProps> = ({
           })}
         </div>
 
-        <label className="relative block w-full max-w-[320px]">
+        <label className="relative block w-full max-w-[280px]">
           <Search
             size={18}
             className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#0B2C25]/45"
@@ -705,7 +690,7 @@ export const MerchantDashboard: React.FC<MerchantDashboardProps> = ({
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Rechercher un client, une offre, un code…"
             aria-label="Rechercher une réservation"
-            className="h-[44px] w-full rounded-[14px] border-[1.5px] border-[#78847F] bg-white pl-11 pr-4 text-[14px] text-[#0B2C25] outline-none transition placeholder:text-[#0B2C25]/45 focus:border-[#17664E]"
+            className="h-[38px] w-full rounded-[12px] border border-[#B9C9BE] bg-white pl-10 pr-3.5 text-[13px] text-[#0B2C25] outline-none transition placeholder:text-[#0B2C25]/40 focus:border-[#17664E]"
           />
         </label>
       </div>
@@ -750,7 +735,7 @@ export const MerchantDashboard: React.FC<MerchantDashboardProps> = ({
           )}
         </div>
       ) : (
-        <ul className="space-y-4">
+        <ul className="space-y-3">
           {visibleReservations.map((r) => (
             <MerchantReservationCard
               key={r.id}
@@ -765,20 +750,16 @@ export const MerchantDashboard: React.FC<MerchantDashboardProps> = ({
       )}
 
       {/* ── Historique des retraits confirmés ──────────────────────────── */}
-      <section className="mt-8 rounded-[24px] border border-[#DBF0DD] bg-white p-5 shadow-[0px_4px_14px_rgba(11,44,37,0.05)] sm:p-6">
-        <div className="mb-4 flex items-center gap-3.5">
-          <div className="flex size-[48px] shrink-0 items-center justify-center rounded-full border border-[#235347] bg-[#EEF7EC] text-[#17664E]">
-            <History size={22} />
-          </div>
-          <div className="min-w-0 flex-1">
-            <h3 className="text-[18px] font-semibold leading-snug">Historique des retraits</h3>
-            <p className="mt-0.5 text-[13px] text-[#0B2C25]/65">
-              Réservations déjà remises à leurs clients
-            </p>
-          </div>
-          <span className="flex min-w-[28px] items-center justify-center rounded-full bg-[#EEF7EC] px-2 py-1 text-[12px] font-bold text-[#17664E]">
+      <section className="mt-6 rounded-[18px] border border-[#DBF0DD] bg-white px-4 py-4 sm:px-5">
+        <div className="mb-2 flex flex-wrap items-center gap-2.5">
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-[9px] bg-[#EEF7EC] text-[#17664E]">
+            <History size={17} />
+          </span>
+          <h3 className="text-[15px] font-semibold">Historique des retraits</h3>
+          <span className="flex min-w-[24px] items-center justify-center rounded-full bg-[#EEF7EC] px-2 py-0.5 text-[11px] font-bold text-[#17664E]">
             {pickupHistory.length}
           </span>
+          <p className="text-[12px] text-[#0B2C25]/55">Réservations déjà remises à leurs clients</p>
         </div>
 
         {historyLoading ? (
