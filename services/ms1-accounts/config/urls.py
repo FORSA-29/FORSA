@@ -2,7 +2,7 @@
 from django.contrib import admin
 from django.urls import include, path
 
-from ops.views import HealthView, JwksView, PublicKeyView
+from ops.views import HealthView, IpGeolocationView, JwksView, PublicKeyView
 from shops.views import ShopCollectionView
 
 urlpatterns = [
@@ -19,4 +19,5 @@ urlpatterns = [
     path("shops/", include("shops.urls")),
     path("api/auth/jwks", JwksView.as_view(), name="jwks-api"),
     path("api/auth/public-key", PublicKeyView.as_view(), name="public-key-api"),
+    path("api/geolocation/ip", IpGeolocationView.as_view(), name="ip-geolocation"),
 ]

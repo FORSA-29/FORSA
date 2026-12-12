@@ -4,6 +4,7 @@ import { useLocation } from '../../context/LocationContext';
 import { MapPin, Navigation, Search, X, Check } from 'lucide-react';
 import L from 'leaflet';
 import { updateUserProfile } from '../../features/auth/services/authService';
+import { getCurrentPositionRobust } from '../../utils/geolocation';
 
 const ALGERIAN_WILAYAS = [
   { code: '01', name: 'Adrar', lat: 27.8742, lng: -0.2939 },
@@ -67,9 +68,11 @@ const ALGERIAN_WILAYAS = [
 ];
 
 export const LocationModal: React.FC = () => {
-  const { location, setLocation, isModalOpen, closeModal, requestCurrentPosition } = useLocation();
+  const { location, setLocation, isModalOpen, closeModal } = useLocation();
   const [addressInput, setAddressInput] = useState('');
   const [loadingGeo, setLoadingGeo] = useState(false);
+  const [geoError, setGeoError] = useState('');
+  const [geoNote, setGeoNote] = useState('');
   const [savingBackend, setSavingBackend] = useState(false);
   const [selectedWilayaCode, setSelectedWilayaCode] = useState('');
   const [selectedCoords, setSelectedCoords] = useState<{ lat: number; lng: number }>({
@@ -139,8 +142,57 @@ export const LocationModal: React.FC = () => {
 
   const handleUseCurrentPosition = async () => {
     setLoadingGeo(true);
+    setGeoError('');
+    setGeoNote('');
     try {
-      await requestCurrentPosition();
+      // Même moteur que devops : GPS navigateur (réessai haute précision),
+      // sinon consensus IP. Succès : mise à jour de la sélection et de la
+      // carte DANS la modale (elle reste ouverte jusqu'à « Confirmer »).
+      // Position IP : aucune commune affirmée (erreur possible de ~20 km).
+      const pos = await getCurrentPositionRobust();
+      const lat = pos.coords.latitude;
+      const lng = pos.coords.longitude;
+      const approximate = pos.source === 'ip';
+      let label = approximate ? 'Position approximative (réseau)' : 'Ma position actuelle';
+      if (!approximate) {
+        try {
+          const res = await fetch(
+            `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lng}&localityLanguage=fr`
+          );
+          if (res.ok) {
+            const data = await res.json();
+            const loc = data.locality || data.city || data.principalSubdivision;
+            const reg = data.principalSubdivision
+              ? data.principalSubdivision.replace(/wilaya d['’e\s]*/i, '').trim()
+              : data.city || '';
+            if (loc && reg && loc.toLowerCase() !== reg.toLowerCase()) {
+              label = `${loc}, ${reg}`;
+            } else if (loc) {
+              label = loc;
+            }
+          }
+        } catch {}
+      }
+      setSelectedCoords({ lat, lng });
+      setSelectedLabel(label);
+      const accuracyKm = Math.max(1, Math.round((pos.coords.accuracy || 5000) / 1000));
+      setGeoNote(
+        approximate
+          ? `Position approximative par réseau (précision ~${accuracyKm} km) : ce n'est pas votre position exacte. Déplacez le repère sur la carte pour ajuster, puis cliquez sur « Confirmer ».`
+          : `Position GPS détectée (${label}). Déplacez le repère si besoin, puis cliquez sur « Confirmer ».`
+      );
+      if (mapInstanceRef.current) {
+        mapInstanceRef.current.setView([lat, lng], 13);
+      }
+      if (markerRef.current) {
+        markerRef.current.setLatLng([lat, lng]);
+      }
+    } catch (err) {
+      setGeoError(
+        err instanceof Error
+          ? err.message
+          : 'Impossible de récupérer votre position. Vous pouvez saisir une adresse manuellement.'
+      );
     } finally {
       setLoadingGeo(false);
     }
@@ -216,6 +268,16 @@ export const LocationModal: React.FC = () => {
                 >
                   {loadingGeo ? 'Localisation en cours...' : 'Me géolocaliser'}
                 </button>
+                {geoError && (
+                  <p className="mt-2 text-xs leading-normal text-red-600" role="alert">
+                    {geoError}
+                  </p>
+                )}
+                {geoNote && (
+                  <p className="mt-2 text-xs leading-normal text-emerald-700" role="status">
+                    {geoNote}
+                  </p>
+                )}
               </div>
             </div>
           </div>

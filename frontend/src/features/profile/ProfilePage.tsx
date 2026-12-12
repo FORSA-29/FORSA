@@ -6,6 +6,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import { UserProfile } from './types';
 import { useLocation } from '../../context/LocationContext';
 import { useUserProfile, updateSharedUser } from './useUserProfile';
+import { getCurrentPositionRobust, GeoPositionError } from '../../utils/geolocation';
 import {
   ResponsiveDialog,
   Button,
@@ -16,8 +17,10 @@ import { AvatarCropperModal } from '../account/AvatarCropperModal';
 import {
   startPhoneChange,
   verifyPhoneChange,
+  startAddPhone,
   getTelegramChallengeStatus,
   logout,
+  resendEmailCode,
 } from '../auth/services/authService';
 import {
   defaultAvatar,
@@ -136,7 +139,8 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
         if (parsed.label) return parsed.label;
       }
     } catch {}
-    return 'Bab Ezzouar, Alger';
+    // Aucune localisation codée en dur : chaîne vide si l'utilisateur n'en a pas défini.
+    return '';
   });
   const [phoneError, setPhoneError] = useState<string | null>(null);
   const [emailError, setEmailError] = useState<string | null>(null);
@@ -210,6 +214,9 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
   const [pendingAvatarFile, setPendingAvatarFile] = useState<File | null>(null);
 
   // Phone Change 2-Step Telegram Flow State
+  // Addition (aucun numéro actuel) : on saute l'étape 1 (code sur le Telegram
+  // actuel, inexistant) — saisie du numéro puis confirmation Telegram directe.
+  const [phoneChangeIsAddition, setPhoneChangeIsAddition] = useState(false);
   const [showPhoneOtpModal, setShowPhoneOtpModal] = useState(false);
   const [phoneChangeStep, setPhoneChangeStep] = useState<1 | 2 | 3>(1); // 1: OTP Telegram actuel, 2: saisie nouveau numéro, 3: lien Telegram
   const [phoneChangeChallengeId, setPhoneChangeChallengeId] = useState<string | null>(null);
@@ -234,6 +241,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
   // Location Modal State (Zone de recherche)
   const [showLocationModal, setShowLocationModal] = useState(false);
   const [newLocationInput, setNewLocationInput] = useState('');
+  const [locationGeoError, setLocationGeoError] = useState('');
 
   // Resend Email State
   const [resendEmailSuccess, setResendEmailSuccess] = useState(false);
@@ -400,6 +408,14 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
     fetchProfile();
   }, []);
 
+  // Si la localisation change via la popup (carte, accueil...), refléter le
+  // nouveau libellé hors mode édition, sans écraser la saisie en cours.
+  useEffect(() => {
+    if (viewMode === 'view' && location?.label) {
+      setPreferredLocation(location.label);
+    }
+  }, [location?.label, viewMode]);
+
   // Timer pour la modale de changement de numéro
   useEffect(() => {
     let timer: any = null;
@@ -560,6 +576,16 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
       setProfile(updatedUser);
       setInitialProfile(updatedUser);
       updateSharedUser(updatedUser);
+
+      // Synchroniser aussi la localisation globale (contexte + localStorage) :
+      // sans cela, au prochain chargement du profil, l'ancien libellé
+      // (forsa_user_location) écrase celui qui vient d'être enregistré.
+      setLocation({
+        lat: location.lat,
+        lng: location.lng,
+        label: preferredLocation.trim() || location.label,
+        radiusKm: location.radiusKm,
+      });
       setSaveSuccess('Modifications enregistrées avec succès !');
 
       // Return to view mode
@@ -672,22 +698,20 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
     }
   };
 
-  // Resend Email Verification
+  // Resend Email Verification — endpoint authentifié : le backend renvoie le
+  // code à `pending_email` OU `email` (anciens comptes Telegram sans e-mail
+  // confirmé inclus), là où l'ancien endpoint public ne visait que `email`.
   const handleResendEmail = async () => {
-    if (!profile?.email) return;
+    const target = (profile as UserProfile | null)?.pendingEmail || profile?.email;
+    if (!target) return;
     setIsResendingEmail(true);
+    setGeneralError(null);
     try {
-      const res = await fetch('/api/auth/resend-verification', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: profile.email }),
-      });
-      if (res.ok) {
-        setResendEmailSuccess(true);
-        setTimeout(() => setResendEmailSuccess(false), 6000);
-      }
-    } catch {
-      // ignore
+      await resendEmailCode();
+      setResendEmailSuccess(true);
+      setTimeout(() => setResendEmailSuccess(false), 6000);
+    } catch (err: any) {
+      setGeneralError(err?.message || "Impossible de renvoyer le code de vérification.");
     } finally {
       setIsResendingEmail(false);
     }
@@ -695,14 +719,29 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
 
   // Ouvrir la modale en 2 étapes pour changer de numéro de téléphone
   const handleOpenChangePhoneModal = async () => {
-    setPhoneChangeStep(1);
     setPhoneChangeOtp(['', '', '', '', '', '']);
     setNewPhoneInput('');
     setPhoneChangeError(null);
     setPhoneChangeSuccess(false);
     setPhoneChangeSecondsLeft(300);
-    setPhoneChangeLoading(true);
     setShowPhoneOtpModal(true);
+
+    // Aucun numéro actuel (ex. compte Google) : pas de Telegram « actuel » où
+    // recevoir un code. On va directement à la saisie du numéro, qui sera
+    // confirmée sur Telegram (étape 3) via POST /phone/add.
+    if (!profile?.phone?.trim()) {
+      setPhoneChangeIsAddition(true);
+      setPhoneChangeChallengeId(null);
+      setPhoneChangeStep(2);
+      setPhoneChangeLoading(false);
+      return;
+    }
+
+    // Numéro existant : changement classique — code sur le Telegram actuel
+    // (étape 1), puis saisie du nouveau numéro (étape 2), puis Telegram (3).
+    setPhoneChangeIsAddition(false);
+    setPhoneChangeStep(1);
+    setPhoneChangeLoading(true);
 
     try {
       const data = await startPhoneChange();
@@ -775,22 +814,34 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
       return;
     }
 
-    if (!phoneChangeChallengeId) {
-      setPhoneChangeError('Session expirée. Veuillez recommencer.');
-      return;
-    }
-
     setPhoneChangeLoading(true);
 
     try {
+      if (phoneChangeIsAddition) {
+        // Ajout : aucun code « actuel » à vérifier, on crée directement le
+        // défi Telegram pour le numéro saisi (unique par compte, vérifié BDD).
+        const data = await startAddPhone(normalizedNewPhone);
+        setPhoneChangeStep2Id(data.step2ChallengeId);
+        setPhoneChangeDeepLink(data.deepLink);
+        setPhoneChangeStep(3);
+        return;
+      }
+
+      if (!phoneChangeChallengeId) {
+        setPhoneChangeError('Session expirée. Veuillez recommencer.');
+        return;
+      }
       const code = phoneChangeOtp.join('');
       const data = await verifyPhoneChange(phoneChangeChallengeId, code, normalizedNewPhone);
       setPhoneChangeStep2Id(data.step2ChallengeId);
       setPhoneChangeDeepLink(data.deepLink);
       setPhoneChangeStep(3);
     } catch (err: any) {
-      if (err.status === 409 || err.code === 'CONFLICT') {
+      if (err.status === 409 || err.code === 'CONFLICT' || err.code === 'PHONE_ALREADY_EXISTS') {
+        // 1 personne = 1 numéro : rester sur la saisie du numéro.
         setPhoneChangeError('Ce numéro de téléphone est déjà associé à un autre compte FORSA.');
+      } else if (phoneChangeIsAddition) {
+        setPhoneChangeError(err.message || "Impossible d'ajouter ce numéro. Veuillez réessayer.");
       } else {
         // Fix phone-change UX defect: keep user in the verification step so the error appears on the code field
         setPhoneChangeStep(1);
@@ -848,9 +899,11 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
         throw new Error(data?.error?.message || data?.message || 'Erreur lors de la mise à jour.');
       }
 
-      setEmail(newEmailInput.trim().toLowerCase());
+      // Le backend stocke l'adresse en `pending_email` tant que le code
+      // n'est pas confirmé : ne pas la présenter comme l'e-mail actif.
+      const candidate = newEmailInput.trim().toLowerCase();
       if (profile) {
-        const updated = { ...profile, email: newEmailInput.trim().toLowerCase(), emailVerified: false };
+        const updated = { ...profile, pendingEmail: candidate, emailVerified: false };
         setProfile(updated);
         localStorage.setItem('forsa_user', JSON.stringify(updated));
       }
@@ -887,6 +940,12 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
   const hasPhone = Boolean(profile?.phone && profile.phone.trim().length > 0);
   const isPhoneVerified = Boolean(profile?.phoneVerified && hasPhone);
   const isEmailVerified = Boolean(profile?.emailVerified);
+  // Anciens comptes (première version) : e-mail en attente de confirmation
+  // ou aucun e-mail du tout. Ils sont invités à le vérifier ICI, dans le
+  // profil — jamais bloqués sur /verify-email au login (téléphone/Telegram
+  // déjà vérifié par OTP).
+  const pendingEmail = (profile as UserProfile | null)?.pendingEmail || null;
+  const unverifiedEmailTarget = pendingEmail || profile?.email || null;
   const isProfileIncomplete = !profile?.fullName || !hasPhone;
   const isMerchant = profile?.role === 'MERCHANT' || (profile as any)?.roles?.includes('MERCHANT');
   const isMerchantVerified = Boolean(isMerchant && profile?.shop?.status === 'APPROVED');
@@ -900,7 +959,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
   return (
     <div className="min-h-screen bg-[#fffaf0] font-poppins text-[#0b2c25] pb-24">
       {/* ── WORKSPACE (FRAME 617:5056) ────────────────────────────────────── */}
-      <div className="w-full max-w-[1140px] mx-auto px-4 sm:px-8 pt-[30px] pb-[28px]">
+      <div className="mx-auto w-full max-w-[1120px] pb-[28px]">
         {/* Bouton retour vers Mon Profil (quand en mode édition) */}
         {viewMode === 'edit' && (
           <BackButton
@@ -918,7 +977,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-6">
           {/* Page Introduction (617:5058) */}
           <div className="space-y-[3px]">
-            <h1 className="text-[40px] sm:text-[48px] font-semibold text-[#0b2c25] leading-none tracking-tight">
+            <h1 className="text-[26px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]">
               {viewMode === 'edit' ? 'Modifier le profil' : 'Mon profil'}
             </h1>
             <p className="text-[16px] sm:text-[20px] font-normal text-[#0b2c25]/70 max-w-[510px]">
@@ -949,15 +1008,18 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
               <span>Paramètres</span>
             </button>
 
-            {/* Current Location (732:15081) */}
+            {/* Current Location (732:15081) : localisation réelle ->
+                page « Ma localisation » (/profile/location, jamais supprimée) */}
             <div
-              onClick={() => navigate('/location')}
+              onClick={() => navigate('/profile/location')}
               className="hidden sm:flex items-center gap-[7px] pr-[12px] cursor-pointer hover:opacity-80 transition"
               title="Modifier ma localisation"
+              role="button"
+              aria-label="Modifier ma localisation"
             >
               <img src={figmaHeaderLocation} alt="" className="size-[18px] shrink-0" />
               <span className="text-[12px] font-normal text-[#0b2c25] leading-[1.5]">
-                {preferredLocation}
+                {preferredLocation || 'Ma localisation à définir'}
               </span>
             </div>
 
@@ -975,8 +1037,14 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
               />
             </div>
 
-            {/* Circular User Avatar Photo (732:15087) */}
-            <div className="relative size-[48px] rounded-full overflow-hidden shrink-0 border border-black/5 shadow-xs bg-[#0B2C25] text-white flex items-center justify-center font-bold text-sm">
+            {/* Circular User Avatar Photo (732:15087) : photo réelle, clic -> profil */}
+            <div
+              onClick={() => navigate('/profile')}
+              role="button"
+              aria-label="Mon profil"
+              title="Mon profil"
+              className="relative size-[48px] rounded-full overflow-hidden shrink-0 border border-black/5 shadow-xs bg-[#0B2C25] text-white flex items-center justify-center font-bold text-sm cursor-pointer hover:opacity-90 transition"
+            >
               {currentAvatar ? (
                 <img
                   src={currentAvatar}
@@ -1002,29 +1070,63 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
             </div>
           )}
 
-          {/* État E-mail non vérifié (Figma Frame 785:20789 - Bannière Vérifiez votre adresse e-mail) */}
-          {!isEmailVerified && profile?.email && (
+          {/* État E-mail non vérifié (Figma Frame 785:20789 - Bannière Vérifiez votre adresse e-mail).
+              Couvre aussi les anciens comptes : e-mail en attente (`pendingEmail`,
+              ex. inscription Telegram première version) ou aucun e-mail renseigné.
+              La vérification se fait ici, sans bloquer la connexion téléphone/Telegram. */}
+          {!isEmailVerified && (
             <div className="bg-[#fdf3d8] border-[1.5px] border-[#dbf0dd] rounded-ui-card p-[18px] flex items-center justify-between gap-4 w-full flex-wrap">
               <div className="flex items-center gap-[16px]">
                 <div className="size-[44px] rounded-full bg-[#edbd4d] flex items-center justify-center shrink-0">
                   <img src={figmaAlertCircle} alt="" className="size-[22px] text-[#0b2c25]" />
                 </div>
                 <div className="flex flex-col gap-[3px] text-[#0b2c25]">
-                  <p className="font-semibold text-[15px]">Vérifiez votre adresse e-mail</p>
+                  <p className="font-semibold text-[15px]">
+                    {unverifiedEmailTarget ? 'Vérifiez votre adresse e-mail' : 'Ajoutez et vérifiez votre adresse e-mail'}
+                  </p>
                   <p className="text-[12px] opacity-80">
-                    Un lien d'activation a été envoyé à <strong>{profile?.email}</strong>. Cliquez dessus pour valider votre compte.
+                    {unverifiedEmailTarget ? (
+                      <>
+                        Un lien/code d'activation a été envoyé à <strong>{unverifiedEmailTarget}</strong>. Cliquez dessus pour valider votre compte.
+                      </>
+                    ) : (
+                      'Votre compte n\'a pas encore d\'adresse e-mail confirmée (ancien compte). Ajoutez-la ici, puis confirmez le code reçu — votre connexion par téléphone/Telegram reste possible sans cette étape.'
+                    )}
                   </p>
                 </div>
               </div>
-              <div className="flex items-center gap-2.5 shrink-0">
-                <button
-                  type="button"
-                  onClick={handleResendEmail}
-                  disabled={isResendingEmail}
-                  className="h-[44px] px-5 bg-[#0b2c25] hover:bg-[#17664e] text-white text-[14px] font-semibold rounded-[12px] transition"
-                >
-                  {isResendingEmail ? 'Envoi...' : 'Renvoyer l’e-mail'}
-                </button>
+              <div className="flex items-center gap-2.5 shrink-0 flex-wrap">
+                {unverifiedEmailTarget ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => navigate('/verify-email')}
+                      className="h-[44px] px-5 bg-[#0b2c25] hover:bg-[#17664e] text-white text-[14px] font-semibold rounded-[12px] transition"
+                    >
+                      Vérifier mon e-mail
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleResendEmail}
+                      disabled={isResendingEmail}
+                      className="h-[44px] px-5 border border-[#0b2c25] text-[#0b2c25] hover:bg-[#0b2c25]/5 text-[14px] font-semibold rounded-[12px] transition disabled:opacity-50"
+                    >
+                      {isResendingEmail ? 'Envoi...' : 'Renvoyer l’e-mail'}
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNewEmailInput('');
+                      setEmailModalError(null);
+                      setShowEmailModal(true);
+                    }}
+                    className="h-[44px] px-5 bg-[#0b2c25] hover:bg-[#17664e] text-white text-[14px] font-semibold rounded-[12px] transition"
+                  >
+                    Ajouter un e-mail
+                  </button>
+                )}
               </div>
             </div>
           )}
@@ -1158,15 +1260,17 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
                       </button>
                     </div>
 
-                    {/* Localisation (756:21216) */}
+                    {/* Localisation (756:21216) : clic -> page « Ma localisation » */}
                     <div
-                      onClick={() => navigate('/location')}
+                      onClick={() => navigate('/profile/location')}
                       className="flex items-center gap-[6px] cursor-pointer hover:opacity-80 transition"
                       title="Modifier ma localisation"
+                      role="button"
+                      aria-label="Modifier ma localisation"
                     >
                       <img src={figmaLocationPin} alt="" className="size-[16px] shrink-0" />
                       <span className="text-[14px] font-medium text-[#0b2c25]">
-                        {preferredLocation}
+                        {preferredLocation || 'Ma localisation à définir'}
                       </span>
                     </div>
 
@@ -1331,11 +1435,13 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
                       </div>
                     </div>
 
-                    {/* Tuile Localisation préférée (756:21306) */}
+                    {/* Tuile Localisation préférée (756:21306) : clic -> page « Ma localisation » */}
                     <div
-                      onClick={() => navigate('/location')}
+                      onClick={() => navigate('/profile/location')}
                       className="flex-1 bg-[#fffaf0] border border-[#e8ebdf] rounded-[16px] p-[16px] flex items-center gap-[14px] cursor-pointer hover:border-[#17664e]/40 transition group"
                       title="Modifier ma localisation"
+                      role="button"
+                      aria-label="Modifier ma localisation"
                     >
                       <div className="size-[44px] rounded-full bg-[#ebeee1] group-hover:bg-[#dbf0dd] flex items-center justify-center shrink-0 transition-colors">
                         <img src={figmaLocationTile} alt="" className="size-[22px]" />
@@ -1343,7 +1449,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
                       <div className="flex flex-col gap-[3px] min-w-0">
                         <p className="text-[11px] font-normal text-[#0b2c25]">Localisation préférée</p>
                         <p className="text-[14px] font-semibold text-[#0b2c25] truncate">
-                          {preferredLocation}
+                          {preferredLocation || 'Ma localisation à définir'}
                         </p>
                       </div>
                     </div>
@@ -1364,9 +1470,9 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
                   <div className="flex-1" />
                   <button
                     type="button"
-                    onClick={() => {
-                      navigate('/location');
-                    }}
+                    onClick={() => navigate('/profile/location')}
+                    aria-label="Modifier ma zone de recherche"
+                    title="Modifier ma zone de recherche"
                     className="border border-[#0b2c25] hover:bg-[#ebeee1] flex items-center justify-center gap-[8px] pl-[14px] pr-[16px] py-[8px] rounded-[100px] text-[12px] font-semibold text-[#0b2c25] transition cursor-pointer"
                   >
                     <img src={figmaEditSmall} alt="" className="size-[16px]" />
@@ -1378,9 +1484,11 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
                 <div className="flex flex-col sm:flex-row items-center gap-[20px] w-full">
                   {/* Aperçu carte (876:25245) - 210x150 */}
                   <div
-                    onClick={() => navigate('/location')}
+                    onClick={() => navigate('/profile/location')}
                     className="relative size-[150px] w-[210px] rounded-[16px] overflow-hidden shrink-0 cursor-pointer hover:opacity-90 transition"
                     title="Cliquer pour modifier ma zone de recherche"
+                    role="button"
+                    aria-label="Modifier ma zone de recherche"
                   >
                     <img
                       src={figmaFondDeCarte}
@@ -1424,7 +1532,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
                       <div className="flex items-center gap-[6px]">
                         <img src={figmaLocationPin} alt="" className="size-[16px] shrink-0" />
                         <span className="text-[14px] font-semibold text-[#0b2c25]">
-                          {preferredLocation}
+                          {preferredLocation || 'Ma localisation à définir'}
                         </span>
                       </div>
                     </div>
@@ -1575,10 +1683,13 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
                 {/* Séparateur */}
                 <div className="w-full h-px bg-[#ebeee1]" />
 
-                {/* Ligne Localisation */}
+                {/* Ligne Localisation : clic -> page « Ma localisation » */}
                 <div
-                  onClick={() => navigate('/location')}
+                  onClick={() => navigate('/profile/location')}
                   className="flex items-center gap-[12px] py-[12px] w-full cursor-pointer hover:bg-gray-50/60 rounded-[12px] px-1 transition"
+                  title="Modifier ma localisation"
+                  role="button"
+                  aria-label="Modifier ma localisation"
                 >
                   <div className="size-[40px] rounded-full bg-[#ebeee1] flex items-center justify-center shrink-0">
                     <img src={figmaCardPin} alt="" className="size-[20px]" />
@@ -1794,12 +1905,19 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
                   <label className="text-[12px] font-semibold text-[#0b2c25]">Localisation préférée</label>
                   <div className="w-full h-[48px] bg-[#fffaf0] border-[1.5px] border-[#78847f] rounded-[12px] px-[14px] flex items-center gap-[10px]">
                     <img src={figmaLocationInput} alt="" className="size-[18px] shrink-0" />
-                    <span className="flex-1 text-[14px] font-medium text-[#0b2c25] truncate">
-                      {preferredLocation}
-                    </span>
+                    <input
+                      type="text"
+                      value={preferredLocation}
+                      onChange={(event) =>
+                        setPreferredLocation(event.target.value)
+                      }
+                      placeholder="Ex : votre quartier, votre wilaya"
+                      aria-label="Localisation préférée"
+                      className="flex-1 min-w-0 bg-transparent text-[14px] font-medium text-[#0b2c25] outline-none placeholder:text-[#8a9088]"
+                    />
                     <button
                       type="button"
-                      onClick={() => navigate('/location')}
+                      onClick={() => openModal()}
                       className="text-[12px] font-semibold text-[#17664e] hover:underline shrink-0 cursor-pointer"
                     >
                       Modifier
@@ -1934,7 +2052,9 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
             : phoneChangeStep === 1
             ? 'Confirmez votre identité'
             : phoneChangeStep === 2
-            ? 'Votre nouveau mobile'
+            ? phoneChangeIsAddition
+              ? 'Ajoutez votre numéro'
+              : 'Votre nouveau mobile'
             : 'Confirmez sur votre Telegram'
         }
         description={
@@ -1943,8 +2063,12 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
             : phoneChangeStep === 1
             ? 'Code à 6 chiffres envoyé sur votre compte Telegram actuel'
             : phoneChangeStep === 2
-            ? 'Saisie de votre nouveau numéro mobile algérien'
-            : 'Liaison de votre nouveau numéro avec le bot Telegram'
+            ? phoneChangeIsAddition
+              ? 'Saisie de votre numéro mobile, confirmé ensuite sur Telegram'
+              : 'Saisie de votre nouveau numéro mobile algérien'
+            : phoneChangeIsAddition
+              ? 'Liaison de votre numéro avec le bot Telegram'
+              : 'Liaison de votre nouveau numéro avec le bot Telegram'
         }
       >
         <div className="w-full font-poppins flex flex-col items-center gap-[16px] py-1">
@@ -2052,13 +2176,15 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
 
                     <div className="flex flex-col gap-1">
                       <span className="text-[11px] font-bold text-[#17664E] uppercase tracking-wider">
-                        Étape 2 sur 2 · Nouveau numéro
+                        {phoneChangeIsAddition ? 'Ajout de votre numéro' : 'Étape 2 sur 2 · Nouveau numéro'}
                       </span>
                       <h3 className="text-[20px] font-semibold text-[#0b2c25] leading-tight">
-                        Votre nouveau mobile
+                        {phoneChangeIsAddition ? 'Ajoutez votre numéro' : 'Votre nouveau mobile'}
                       </h3>
                       <p className="text-[13px] text-[#0b2c25]/70 max-w-[380px] leading-relaxed">
-                        Entrez votre nouveau numéro mobile algérien. Vous le confirmerez ensuite dans Telegram.
+                        {phoneChangeIsAddition
+                          ? 'Entrez votre numéro mobile algérien (unique : 1 personne = 1 numéro). Vous le confirmerez ensuite dans Telegram en partageant ce numéro avec le bot.'
+                          : 'Entrez votre nouveau numéro mobile algérien. Vous le confirmerez ensuite dans Telegram.'}
                       </p>
                     </div>
 
@@ -2071,7 +2197,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
 
                     <div className="w-full max-w-[360px] space-y-1.5 text-left">
                       <label className="block text-xs font-semibold text-[#0b2c25]">
-                        Nouveau numéro de téléphone
+                        {phoneChangeIsAddition ? 'Numéro de téléphone' : 'Nouveau numéro de téléphone'}
                       </label>
                       <div className="flex items-center h-12 rounded-[12px] border border-[#dbf0dd] bg-white focus-within:border-[#0b2c25] px-3.5 transition">
                         <img src={figmaPhoneInput} alt="" className="size-4 mr-2 opacity-80" />
@@ -2096,10 +2222,17 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
                     <div className="flex items-center gap-3 pt-2 w-full">
                       <button
                         type="button"
-                        onClick={() => setPhoneChangeStep(1)}
+                        onClick={() => {
+                          if (phoneChangeIsAddition) {
+                            setShowPhoneOtpModal(false);
+                            setPhoneChangeError(null);
+                          } else {
+                            setPhoneChangeStep(1);
+                          }
+                        }}
                         className="flex-1 h-11 rounded-[12px] border border-gray-300 text-xs font-semibold text-gray-700 hover:bg-gray-50 cursor-pointer"
                       >
-                        Retour
+                        {phoneChangeIsAddition ? 'Annuler' : 'Retour'}
                       </button>
                       <button
                         type="submit"
@@ -2215,7 +2348,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
                   type="text"
                   value={newLocationInput}
                   onChange={(e) => setNewLocationInput(e.target.value)}
-                  placeholder="Ex: Bab Ezzouar, Alger"
+                  placeholder="Ex : votre quartier, votre wilaya"
                   className="w-full h-12 px-4 rounded-[12px] border border-[#78847F] text-sm focus:outline-none focus:border-[#17664E]"
                 />
               </div>
@@ -2223,50 +2356,68 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
               <button
                 type="button"
                 onClick={async () => {
-                  if (navigator.geolocation) {
-                    navigator.geolocation.getCurrentPosition(
-                      async (pos) => {
-                        const lat = pos.coords.latitude;
-                        const lng = pos.coords.longitude;
-                        let label = '';
-                        try {
-                          const res = await fetch(
-                            `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lng}&localityLanguage=fr`
-                          );
-                          if (res.ok) {
-                            const data = await res.json();
-                            const loc = data.locality || data.city || data.principalSubdivision;
-                            const reg = data.principalSubdivision
-                              ? data.principalSubdivision.replace(/wilaya d['’e\s]*/i, '').trim()
-                              : data.city || '';
-                            if (loc && reg && loc.toLowerCase() !== reg.toLowerCase()) {
-                              label = `${loc}, ${reg}`;
-                            } else if (loc) {
-                              label = loc;
-                            }
-                          }
-                        } catch {}
-                        if (!label) {
-                          label = `Position (${lat.toFixed(3)}, ${lng.toFixed(3)})`;
+                  setLocationGeoError('');
+                  try {
+                    // Accès robuste (voir utils/geolocation) : timeout réaliste
+                    // + réessai haute précision, au lieu d'un échec silencieux.
+                    const pos = await getCurrentPositionRobust();
+                    const lat = pos.coords.latitude;
+                    const lng = pos.coords.longitude;
+                    // `source === 'ip'` : le navigateur a refusé/expiré, la
+                    // position vient du réseau (précision ville) — libellé
+                    // honnête si le reverse-geocode ci-dessous ne nomme rien.
+                    const approximate = pos.source === 'ip';
+                    let label = '';
+                    try {
+                      const res = await fetch(
+                        `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lng}&localityLanguage=fr`
+                      );
+                      if (res.ok) {
+                        const data = await res.json();
+                        const loc = data.locality || data.city || data.principalSubdivision;
+                        const reg = data.principalSubdivision
+                          ? data.principalSubdivision.replace(/wilaya d['’e\s]*/i, '').trim()
+                          : data.city || '';
+                        if (loc && reg && loc.toLowerCase() !== reg.toLowerCase()) {
+                          label = `${loc}, ${reg}`;
+                        } else if (loc) {
+                          label = loc;
                         }
-                        setLocation({ lat, lng, label });
-                        setPreferredLocation(label);
-                        localStorage.setItem('forsa_user_location', JSON.stringify({ lat, lng, label }));
-                        setShowLocationModal(false);
-                      },
-                      () => {
-                        setShowLocationModal(false);
-                      },
-                      { timeout: 7000, enableHighAccuracy: false, maximumAge: 60000 }
-                    );
-                  } else {
+                      }
+                    } catch {}
+                    // Position IP : ne jamais affirmer une commune déduite du
+                    // reverse-geocode d'une coordonnée réseau approximative
+                    // (erreur possible de plusieurs km, cf. onglet localisation).
+                    if (approximate) label = '';
+                    if (!label) {
+                      label = approximate
+                        ? 'Position approximative (réseau)'
+                        : `Position (${lat.toFixed(3)}, ${lng.toFixed(3)})`;
+                    }
+                    setLocation({ lat, lng, label });
+                    setPreferredLocation(label);
+                    localStorage.setItem('forsa_user_location', JSON.stringify({ lat, lng, label }));
                     setShowLocationModal(false);
+                  } catch (err) {
+                    // La modale reste ouverte avec la cause réelle ; l'utilisateur
+                    // peut réessayer ou saisir son adresse à la main.
+                    setLocationGeoError(
+                      err instanceof GeoPositionError || err instanceof Error
+                        ? err.message
+                        : 'Impossible de récupérer votre position. Saisissez votre adresse à la main.'
+                    );
                   }
                 }}
                 className="w-full text-xs text-[#17664E] font-semibold hover:underline flex items-center justify-center gap-1.5 py-1"
               >
                 <span>Utiliser ma géolocalisation actuelle</span>
               </button>
+
+              {locationGeoError && (
+                <p className="text-[12px] leading-normal text-[#A34A42]" role="alert">
+                  {locationGeoError}
+                </p>
+              )}
 
               <div className="flex items-center gap-3 pt-2">
                 <button
@@ -2296,6 +2447,69 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
           </div>
         </div>
       )}
+      {/* ── MODALE AJOUT/CORRECTION E-MAIL (ancien compte sans e-mail confirmé) ── */}
+      <ResponsiveDialog
+        isOpen={showEmailModal}
+        onClose={() => {
+          setShowEmailModal(false);
+          setEmailModalError(null);
+        }}
+        title="Votre adresse e-mail"
+        description="Un code de confirmation à 6 chiffres sera envoyé à cette adresse. Elle ne devient active qu'après vérification — vous pouvez continuer à vous connecter par téléphone/Telegram en attendant."
+      >
+        <form
+          onSubmit={handleSaveNewEmail}
+          className="w-full font-poppins flex flex-col items-start gap-[16px] py-1"
+        >
+          {emailModalError && (
+            <div className="flex items-center gap-2 p-3 rounded-xl bg-ui-error-bg border border-ui-error/30 text-ui-error text-xs font-medium w-full text-left">
+              <img src={figmaAlertCircle} alt="" className="size-4 shrink-0" />
+              <span>{emailModalError}</span>
+            </div>
+          )}
+
+          <div className="w-full flex flex-col gap-[6px] text-left">
+            <label htmlFor="profile-new-email" className="text-[13px] font-semibold text-[#0b2c25]">
+              Adresse e-mail
+            </label>
+            <input
+              id="profile-new-email"
+              type="email"
+              autoComplete="email"
+              placeholder="exemple@domaine.dz"
+              value={newEmailInput}
+              onChange={(e) => setNewEmailInput(e.target.value)}
+              className="w-full h-[50px] rounded-[12px] border border-black/15 bg-white px-4 text-[15px] text-[#0b2c25] focus:border-2 focus:border-[#0b2c25] focus:outline-none transition"
+            />
+            {pendingEmail && (
+              <p className="text-[12px] text-[#0b2c25]/70">
+                Adresse en attente de confirmation : <strong>{pendingEmail}</strong>
+              </p>
+            )}
+          </div>
+
+          <div className="w-full flex items-center gap-[10px] pt-1">
+            <button
+              type="button"
+              onClick={() => {
+                setShowEmailModal(false);
+                setEmailModalError(null);
+              }}
+              className="flex-1 h-11 rounded-[12px] border border-[#0b2c25] text-[#0b2c25] hover:bg-[#0b2c25]/5 text-xs font-bold transition"
+            >
+              Annuler
+            </button>
+            <button
+              type="submit"
+              disabled={isUpdatingEmail || !newEmailInput.trim()}
+              className="flex-1 h-11 rounded-[12px] bg-[#0B2C25] hover:bg-[#17664E] text-white text-xs font-bold transition shadow-sm disabled:opacity-50"
+            >
+              {isUpdatingEmail ? 'Envoi...' : 'Envoyer le code'}
+            </button>
+          </div>
+        </form>
+      </ResponsiveDialog>
+
       {/* ── MODALE MODIFICATIONS NON ENREGISTRÉES ───────────────────────── */}
       <ResponsiveDialog
         isOpen={showUnsavedChangesModal}
