@@ -43,6 +43,7 @@ export const CartPage: React.FC = () => {
   const [errorsByOffer, setErrorsByOffer] = useState<Record<string, string>>(
     {},
   );
+  const [confirmingClear, setConfirmingClear] = useState(false);
 
   const total = cartTotalPrice(items);
 
@@ -94,11 +95,11 @@ export const CartPage: React.FC = () => {
   if (confirmed) {
     return (
       <div className="min-h-screen bg-[#FFFAF0] px-5 pb-32 pt-7 font-poppins text-[#0B2C25] sm:px-8 lg:px-10">
-        <div className="mx-auto max-w-[760px]">
+        <div className="mx-auto max-w-[920px]">
           <p className="mb-2 text-xs font-medium text-[#7B8178]">
             Mon espace / Panier
           </p>
-          <h1 className="text-[28px] font-semibold tracking-tight sm:text-[32px]">
+          <h1 className="text-[32px] font-semibold tracking-tight sm:text-[38px]">
             Réservation confirmée
           </h1>
 
@@ -159,11 +160,11 @@ export const CartPage: React.FC = () => {
   if (items.length === 0) {
     return (
       <div className="min-h-screen bg-[#FFFAF0] px-5 pb-32 pt-7 font-poppins text-[#0B2C25] sm:px-8 lg:px-10">
-        <div className="mx-auto max-w-[760px]">
+        <div className="mx-auto max-w-[920px]">
           <p className="mb-2 text-xs font-medium text-[#7B8178]">
             Mon espace / Panier
           </p>
-          <h1 className="text-[28px] font-semibold tracking-tight sm:text-[32px]">
+          <h1 className="text-[32px] font-semibold tracking-tight sm:text-[38px]">
             Mon panier
           </h1>
 
@@ -193,11 +194,11 @@ export const CartPage: React.FC = () => {
   // ---------- Panier ----------
   return (
     <div className="min-h-screen bg-[#FFFAF0] px-5 pb-32 pt-7 font-poppins text-[#0B2C25] sm:px-8 lg:px-10">
-      <div className="mx-auto max-w-[860px]">
+      <div className="mx-auto max-w-[1120px]">
         <p className="mb-2 text-xs font-medium text-[#7B8178]">
           Mon espace / Panier
         </p>
-        <h1 className="text-[28px] font-semibold tracking-tight sm:text-[32px]">
+        <h1 className="text-[32px] font-semibold tracking-tight sm:text-[38px]">
           Mon panier
         </h1>
         <p className="mt-1 text-sm text-[#73796F]">
@@ -216,7 +217,45 @@ export const CartPage: React.FC = () => {
           ))}
         </div>
 
-        <div className="mt-6 rounded-[20px] border border-[#DBF0DD] bg-white p-6 shadow-sm">
+        {/* Vider tout le panier (confirmation en deux temps) */}
+        <div className="mt-4 flex justify-end">
+          {confirmingClear ? (
+            <span className="flex items-center gap-2 text-[12px]">
+              <span className="font-medium text-[#A3362B]">
+                Retirer tous les articles ?
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  clearCart();
+                  setConfirmingClear(false);
+                }}
+                className="flex h-[34px] items-center rounded-[10px] bg-[#A3362B] px-3 font-semibold text-white transition hover:opacity-90"
+              >
+                Vider le panier
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmingClear(false)}
+                className="flex h-[34px] items-center rounded-[10px] border border-[rgba(11,44,37,0.15)] bg-white px-3 font-semibold text-[#0B2C25] transition hover:bg-[#EBEEE1]"
+              >
+                Annuler
+              </button>
+            </span>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setConfirmingClear(true)}
+              disabled={confirming}
+              className="flex items-center gap-1.5 text-[12px] font-medium text-[#A3362B] transition hover:underline disabled:opacity-50"
+            >
+              <Trash2 size={14} />
+              Vider le panier
+            </button>
+          )}
+        </div>
+
+        <div className="mt-4 rounded-[20px] border border-[#DBF0DD] bg-white p-6 shadow-sm">
           <div className="flex items-center justify-between">
             <span className="text-[14px] font-medium text-[#536159]">
               Total ({items.length} article{items.length > 1 ? 's' : ''})
@@ -273,7 +312,7 @@ const CartRow: React.FC<CartRowProps> = ({ item, error, disabled }) => (
       )}
 
       <div className="min-w-0 flex-1">
-        <p className="truncate text-[14px] font-semibold">{item.offerTitle}</p>
+        <p className="truncate text-[15px] font-semibold">{item.offerTitle}</p>
         <p className="mt-0.5 truncate text-[11px] text-[#78847F]">
           {item.shopName}
           {item.shopAddress ? ` · ${item.shopAddress}` : ''}
