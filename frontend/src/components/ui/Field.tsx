@@ -132,17 +132,19 @@ export const Field = React.forwardRef<HTMLInputElement | HTMLSelectElement, Fiel
                 aria-invalid={hasError}
                 aria-describedby={cn(errorId, helperId) || undefined}
                 className={cn(
-                  'w-full bg-transparent text-[15px] font-normal text-ui-ink outline-none',
+                  'w-full min-w-0 bg-transparent text-[15px] font-normal text-ui-ink outline-none',
                   'py-[15px] placeholder:text-ui-ink/40',
                   hasLeft ? 'pl-0' : 'pl-[16px]',
-                  rightSlot ? 'pr-[42px]' : 'pr-[16px]',
+                  /* 48px réservés à l'icône de droite (œil…) pour que le
+                     texte/saisie ne passe jamais dessous sur mobile. */
+                  rightSlot ? 'pr-12' : 'pr-[16px]',
                   disabled && 'cursor-not-allowed',
                   className
                 )}
                 {...props}
               />
               {rightSlot && (
-                <div className="absolute right-[16px] flex items-center justify-center text-ui-ink">
+                <div className="absolute right-1 flex shrink-0 items-center justify-center text-ui-ink">
                   {rightSlot}
                 </div>
               )}

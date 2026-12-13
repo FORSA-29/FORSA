@@ -268,7 +268,7 @@ export const HomePage: React.FC = () => {
             </p>
           </div>
 
-          <div className="flex items-center gap-4">
+          <div className="hidden items-center gap-4 sm:flex">
             <button
               type="button"
               onClick={openModal}
@@ -466,24 +466,24 @@ export const HomePage: React.FC = () => {
         </section>
 
         {/* Bottom reservation bar */}
-        <section className="fixed bottom-3 left-3 right-3 z-30 flex min-h-[70px] items-center gap-3 rounded-[16px] bg-[#0B2C25] px-4 py-3 text-white shadow-xl md:left-[258px] md:right-10 md:px-5">
-          <div className="flex h-[36px] w-[36px] shrink-0 items-center justify-center rounded-xl bg-[#FFFAF0] text-[#0B2C25]">
-            <ShoppingBasket size={20} />
+        <section className="fixed bottom-[calc(76px+env(safe-area-inset-bottom))] left-3 right-3 z-30 flex min-h-[56px] items-center gap-2.5 rounded-[14px] bg-[#0B2C25] px-3 py-2 text-white shadow-lg md:bottom-3 md:left-[258px] md:min-h-[70px] md:right-10 md:gap-3 md:rounded-[16px] md:px-5 md:py-3 md:shadow-xl">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#FFFAF0] text-[#0B2C25] md:h-9 md:w-9 md:rounded-xl">
+            <ShoppingBasket size={18} />
           </div>
 
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-semibold">Mes réservations</p>
-            <p className="mt-1 truncate text-[11px] text-white/70">
+            <p className="truncate text-[13px] font-semibold md:text-sm">Mes réservations</p>
+            <p className="mt-0.5 truncate text-[10px] text-white/70 md:mt-1 md:text-[11px]">
               Retrouvez ici les offres que vous avez réservées.
             </p>
           </div>
 
           <Link
             to="/explore"
-            className="flex shrink-0 items-center gap-2 text-xs font-semibold text-white"
+            className="flex shrink-0 items-center gap-1 text-xs font-semibold text-white md:gap-2"
           >
             Explorer
-            <ChevronRight size={17} />
+            <ChevronRight size={16} className="shrink-0" />
           </Link>
         </section>
       </div>

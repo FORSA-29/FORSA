@@ -690,7 +690,7 @@ export const LocationPage: React.FC = () => {
             data-name="Carte carte"
           >
             {/* Conteneur de la carte (816px de hauteur comme dans Figma 1:17316) */}
-            <div className="h-[816px] w-full relative rounded-[22px] overflow-hidden bg-[#ebeee1]" data-node-id="1:17316">
+            <div className="h-[420px] sm:h-[560px] lg:h-[816px] w-full relative rounded-[22px] overflow-hidden bg-[#ebeee1]" data-node-id="1:17316">
               
               {/* Carte Leaflet Interactive */}
               {!tileError ? (
