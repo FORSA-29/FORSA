@@ -8,7 +8,7 @@ import type { Reservation, ReservationStatus } from './types';
 import { ReservationsApi } from './services/reservationsApi';
 import { useMs1Profile, headerLocationLabel, headerInitials } from './useMs1Profile';
 import { useLocation } from '../../context/LocationContext';
-import { X } from '../../components/ui/DsIcons';
+import { Package, X } from '../../components/ui/DsIcons';
 import { CancelReservationModal } from './CancelReservationModal';
 import { CancelImpossibleModal } from './CancelImpossibleModal';
 import { ReservationSkeleton } from './ReservationSkeleton';
@@ -613,8 +613,8 @@ export const ReservationList: React.FC<ReservationListProps> = ({
                       />
                     </div>
                   ) : (
-                    <div className="size-[60px] rounded-[14px] bg-[#D9D9D9] shrink-0 flex items-center justify-center text-[10px] text-gray-500 font-medium">
-                      Photo
+                    <div className="size-[60px] rounded-[14px] bg-gradient-to-br from-[#EEF3E6] to-[#E1E9D5] shrink-0 flex items-center justify-center text-[#8A9A8B]">
+                      <Package size={22} />
                     </div>
                   )}
 
@@ -1271,20 +1271,20 @@ const ReservationRowItem: React.FC<ReservationRowItemProps> = ({
           </div>
         ) : (
           <div
-            className={`size-[52px] rounded-[12px] bg-[#D9D9D9] shrink-0 flex items-center justify-center text-[10px] text-gray-500 font-medium ${photoOpacity}`}
+            className={`size-[52px] rounded-[12px] bg-gradient-to-br from-[#EEF3E6] to-[#E1E9D5] shrink-0 flex items-center justify-center text-[#8A9A8B] ${photoOpacity}`}
           >
-            Photo
+            <Package size={20} />
           </div>
         )}
 
         {/* Détails: Titre + Prix, Commerce, Statut */}
         <div className="flex-1 flex flex-col gap-[2px] min-w-0">
           <div className="flex items-center justify-between gap-[6px] min-w-0">
-            <span className="font-poppins font-semibold text-[14px] text-forsa-dark truncate">
+            <span className="font-poppins font-semibold text-[13px] text-forsa-dark truncate">
               {d.productName}
             </span>
             <span
-              className={`font-poppins font-bold text-[14px] shrink-0 ${
+              className={`font-poppins font-bold text-[13px] shrink-0 ${
                 isInactive ? 'text-[#78847F]' : 'text-forsa-emerald'
               }`}
             >
@@ -1387,9 +1387,9 @@ const ReservationRowItem: React.FC<ReservationRowItemProps> = ({
           </div>
         ) : (
           <div
-            className={`size-[72px] rounded-[14px] bg-[#D9D9D9] shrink-0 flex items-center justify-center text-[10px] text-gray-500 font-medium ${photoOpacity}`}
+            className={`size-[72px] rounded-[14px] bg-gradient-to-br from-[#EEF3E6] to-[#E1E9D5] shrink-0 flex items-center justify-center text-[#8A9A8B] ${photoOpacity}`}
           >
-            Photo
+            <Package size={26} />
           </div>
         )}
 

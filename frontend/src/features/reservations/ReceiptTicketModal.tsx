@@ -296,7 +296,10 @@ export const ReceiptTicketModal: React.FC<ReceiptTicketModalProps> = ({
         {/* ===== Colonnes — Figma 1:16559 ===== */}
         <div className="content-start flex flex-wrap gap-[24px] items-start overflow-clip w-full">
           {/* ---------- Scène du ticket (1:16560) ---------- */}
-          <div className="flex flex-col h-[787px] items-center justify-center p-[16px] rounded-[32px] shrink-0 w-[500px]">
+          {/* Mobile : la scène Figma (500×787) est réduite proportionnellement
+              pour tenir dans la largeur de l'écran au lieu d'être coupée. */}
+          <div className="relative flex w-full shrink-0 justify-center overflow-hidden h-[490px] min-[400px]:h-[592px] sm:h-[787px] sm:w-[500px]">
+            <div className="flex flex-col h-[787px] items-center justify-center p-[16px] rounded-[32px] shrink-0 w-[500px] origin-top scale-[0.62] min-[400px]:scale-[0.75] sm:scale-100">
             <div className="relative h-[743px] shrink-0 w-[468px]">
                   {/* Sortie du ticket : rogne le ticket (1:16562) */}
                   <div className="absolute left-0 top-[25.2px] h-[717.6px] w-[468px] overflow-clip">
@@ -418,10 +421,11 @@ export const ReceiptTicketModal: React.FC<ReceiptTicketModalProps> = ({
                     <img src={ImgPrinterLed} alt="" className="absolute inset-0 block size-full max-w-none" />
                   </div>
                 </div>
+            </div>
           </div>
 
           {/* ---------- Colonne principale (1:16603) ---------- */}
-          <div className="flex w-full min-w-[460px] flex-1 flex-col gap-[24px] overflow-clip">
+          <div className="flex w-full min-w-0 flex-1 flex-col gap-[24px] overflow-clip lg:min-w-[460px]">
     {/* Carte retrait à venir (1:16604) */}
     <div className="flex w-full flex-col gap-[20px] rounded-[24px] bg-[#0B2C25] p-[28px] overflow-clip">
       <div className="flex w-full items-center justify-between">
