@@ -801,18 +801,18 @@ export const RegisterPage: React.FC = () => {
                 required
                 autoComplete="new-password"
                 leftIcon={<Lock className="size-[18px] text-[#0b2c25]/70" />}
-                placeholder="Au moins 8 caractères (lettres et chiffres)"
+                placeholder="Au moins 8 caractères"
                 value={clientData.password}
                 onChange={(e) => setClientData({ ...clientData, password: e.target.value })}
-                helperText="Protège votre compte et vos modifications d’e-mail"
+                helperText="Protège votre compte • lettres et chiffres, sans espaces"
                 rightSlot={
                   <button
                     type="button"
                     onClick={() => setShowPassword((v) => !v)}
-                    className="pr-3.5 text-[#0b2c25]/60 hover:text-[#0b2c25] cursor-pointer"
+                    className="flex size-10 shrink-0 items-center justify-center rounded-full text-[#0b2c25]/60 hover:text-[#0b2c25] hover:bg-[#0b2c25]/5 cursor-pointer"
                     aria-label={showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
                   >
-                    {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                    {showPassword ? <EyeOff className="size-[18px] shrink-0" /> : <Eye className="size-[18px] shrink-0" />}
                   </button>
                 }
               />
@@ -830,10 +830,10 @@ export const RegisterPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setShowConfirmPassword((v) => !v)}
-                    className="pr-3.5 text-[#0b2c25]/60 hover:text-[#0b2c25] cursor-pointer"
+                    className="flex size-10 shrink-0 items-center justify-center rounded-full text-[#0b2c25]/60 hover:text-[#0b2c25] hover:bg-[#0b2c25]/5 cursor-pointer"
                     aria-label={showConfirmPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
                   >
-                    {showConfirmPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                    {showConfirmPassword ? <EyeOff className="size-[18px] shrink-0" /> : <Eye className="size-[18px] shrink-0" />}
                   </button>
                 }
               />
@@ -1174,18 +1174,18 @@ export const RegisterPage: React.FC = () => {
                 required
                 autoComplete="new-password"
                 leftIcon={<Lock className="size-[18px] text-[#0b2c25]/70" />}
-                placeholder="Au moins 8 caractères (lettres et chiffres)"
+                placeholder="Au moins 8 caractères"
                 value={merchantData.password}
                 onChange={(e) => setMerchantData({ ...merchantData, password: e.target.value })}
-                helperText="Protège votre compte gérant et vos modifications d’e-mail"
+                helperText="Protège votre compte gérant • lettres et chiffres, sans espaces"
                 rightSlot={
                   <button
                     type="button"
                     onClick={() => setShowPassword((v) => !v)}
-                    className="pr-3.5 text-[#0b2c25]/60 hover:text-[#0b2c25] cursor-pointer"
+                    className="flex size-10 shrink-0 items-center justify-center rounded-full text-[#0b2c25]/60 hover:text-[#0b2c25] hover:bg-[#0b2c25]/5 cursor-pointer"
                     aria-label={showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
                   >
-                    {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                    {showPassword ? <EyeOff className="size-[18px] shrink-0" /> : <Eye className="size-[18px] shrink-0" />}
                   </button>
                 }
               />
@@ -1203,10 +1203,10 @@ export const RegisterPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setShowConfirmPassword((v) => !v)}
-                    className="pr-3.5 text-[#0b2c25]/60 hover:text-[#0b2c25] cursor-pointer"
+                    className="flex size-10 shrink-0 items-center justify-center rounded-full text-[#0b2c25]/60 hover:text-[#0b2c25] hover:bg-[#0b2c25]/5 cursor-pointer"
                     aria-label={showConfirmPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
                   >
-                    {showConfirmPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                    {showConfirmPassword ? <EyeOff className="size-[18px] shrink-0" /> : <Eye className="size-[18px] shrink-0" />}
                   </button>
                 }
               />

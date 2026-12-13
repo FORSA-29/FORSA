@@ -714,7 +714,7 @@ export const LoginPage: React.FC = () => {
                       placeholder="nom@exemple.com"
                       value={emailInput}
                       onChange={(e) => setEmailInput(e.target.value)}
-                      className="flex-1 bg-transparent border-none outline-none text-[#0b2c25] text-[15px] placeholder:text-[rgba(11,44,37,0.5)]"
+                      className="flex-1 min-w-0 bg-transparent border-none outline-none text-[#0b2c25] text-[15px] placeholder:text-[rgba(11,44,37,0.5)]"
                     />
                   </div>
                 </div>
@@ -741,15 +741,15 @@ export const LoginPage: React.FC = () => {
                       placeholder="••••••••"
                       value={passwordInput}
                       onChange={(e) => setPasswordInput(e.target.value)}
-                      className="flex-1 bg-transparent border-none outline-none text-[#0b2c25] text-[15px] placeholder:text-[rgba(11,44,37,0.5)]"
+                      className="flex-1 min-w-0 bg-transparent border-none outline-none text-[#0b2c25] text-[15px] placeholder:text-[rgba(11,44,37,0.5)]"
                     />
                     <button
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
-                      className="text-[#0b2c25]/50 hover:text-[#0b2c25] p-1 transition cursor-pointer"
+                      className="flex size-10 shrink-0 items-center justify-center -mr-2 rounded-full text-[#0b2c25]/50 hover:text-[#0b2c25] hover:bg-[#0b2c25]/5 transition cursor-pointer"
                       title={showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
                     >
-                      {showPassword ? <EyeOff className="size-4.5" /> : <Eye className="size-4.5" />}
+                      {showPassword ? <EyeOff className="size-[18px] shrink-0" /> : <Eye className="size-[18px] shrink-0" />}
                     </button>
                   </div>
                 </div>
@@ -780,7 +780,7 @@ export const LoginPage: React.FC = () => {
                       placeholder="05 / 06 / 07 XX XX XX XX"
                       value={phoneInput}
                       onChange={(e) => setPhoneInput(e.target.value)}
-                      className="flex-1 bg-transparent border-none outline-none text-[#0b2c25] text-[15px] placeholder:text-[rgba(11,44,37,0.5)]"
+                      className="flex-1 min-w-0 bg-transparent border-none outline-none text-[#0b2c25] text-[15px] placeholder:text-[rgba(11,44,37,0.5)]"
                     />
                   </div>
                   <p className="text-[12px] text-[rgba(11,44,37,0.55)]">

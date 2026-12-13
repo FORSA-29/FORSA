@@ -27,7 +27,7 @@ export const RoleChoicePage: React.FC = () => {
       </header>
 
       {/* 02 · Choix du profil · Carte Figma 1030:23469 (Desktop 520px) / 1030:23589 (Mobile 358px) */}
-      <main className="backdrop-blur-[20px] bg-[rgba(255,255,255,0.34)] border-[1.2px] border-[rgba(255,255,255,0.7)] border-solid rounded-[32px] p-[24px] sm:p-[48px] shadow-[0px_16px_40px_0px_rgba(0,0,0,0.1)] flex flex-col gap-[18px] sm:gap-[22px] my-auto max-w-[520px] w-full">
+      <main className="backdrop-blur-[20px] bg-[rgba(255,255,255,0.34)] border-[1.2px] border-[rgba(255,255,255,0.7)] border-solid rounded-[24px] p-5 sm:rounded-[32px] sm:p-[48px] shadow-[0px_16px_40px_0px_rgba(0,0,0,0.1)] flex flex-col gap-[18px] sm:gap-[22px] my-auto max-w-[520px] w-full">
         <div className="flex flex-col gap-[8px] text-center w-full">
           <h1 className="text-[26px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]">
             Bienvenue sur FORSA
@@ -37,18 +37,19 @@ export const RoleChoicePage: React.FC = () => {
           </p>
         </div>
 
-        {/* Choix du profil Figma 1030:23473 */}
-        <div className="flex gap-[14px] items-start w-full">
+        {/* Choix du profil Figma 1030:23473 — grille 2 colonnes qui respire
+            sur mobile (min-w-0 + hauteur auto) au lieu d'une rangée figée. */}
+        <div className="grid grid-cols-2 gap-3 sm:gap-[14px] items-stretch w-full">
           <button
             type="button"
             onClick={() => setSelectedRole('CUSTOMER')}
-            className={`flex-1 flex flex-col gap-[10px] h-[170px] items-center justify-center px-[16px] py-[22px] rounded-[22px] transition cursor-pointer ${
+            className={`flex min-w-0 flex-col gap-[10px] min-h-[150px] sm:h-[170px] items-center justify-center px-3 py-5 sm:px-[16px] sm:py-[22px] rounded-[20px] sm:rounded-[22px] transition cursor-pointer ${
               selectedRole === 'CUSTOMER'
                 ? 'bg-[rgba(255,255,255,0.82)] border-2 border-[#0b2c25]'
                 : 'bg-[rgba(255,255,255,0.5)] border border-[rgba(11,44,37,0.2)]'
             }`}
           >
-            <div className={`flex items-center justify-center rounded-full size-[56px] w-[56px] h-[56px] shrink-0 aspect-square transition-colors ${
+            <div className={`flex items-center justify-center rounded-full size-[44px] sm:size-[56px] shrink-0 transition-colors ${
               selectedRole === 'CUSTOMER' ? 'bg-[#0b2c25]' : 'bg-[#fffaf0]'
             }`}>
               <svg width="26" height="26" viewBox="0 0 26 26" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -66,8 +67,8 @@ export const RoleChoicePage: React.FC = () => {
                 />
               </svg>
             </div>
-            <p className="font-medium text-[#0b2c25] text-[18px]">Client</p>
-            <p className="font-normal text-[12px] text-[rgba(11,44,37,0.55)] text-center leading-normal">
+            <p className="font-medium text-[#0b2c25] text-[16px] sm:text-[18px]">Client</p>
+            <p className="font-normal text-[11px] sm:text-[12px] text-[rgba(11,44,37,0.55)] text-center leading-snug">
               Je cherche des produits à prix réduit
             </p>
           </button>
@@ -75,13 +76,13 @@ export const RoleChoicePage: React.FC = () => {
           <button
             type="button"
             onClick={() => setSelectedRole('MERCHANT')}
-            className={`flex-1 flex flex-col gap-[10px] h-[170px] items-center justify-center px-[16px] py-[22px] rounded-[22px] transition cursor-pointer ${
+            className={`flex min-w-0 flex-col gap-[10px] min-h-[150px] sm:h-[170px] items-center justify-center px-3 py-5 sm:px-[16px] sm:py-[22px] rounded-[20px] sm:rounded-[22px] transition cursor-pointer ${
               selectedRole === 'MERCHANT'
                 ? 'bg-[rgba(255,255,255,0.82)] border-2 border-[#0b2c25]'
                 : 'bg-[rgba(255,255,255,0.5)] border border-[rgba(11,44,37,0.2)]'
             }`}
           >
-            <div className={`flex items-center justify-center rounded-full size-[56px] w-[56px] h-[56px] shrink-0 aspect-square transition-colors ${
+            <div className={`flex items-center justify-center rounded-full size-[44px] sm:size-[56px] shrink-0 transition-colors ${
               selectedRole === 'MERCHANT' ? 'bg-[#0b2c25]' : 'bg-[#fffaf0]'
             }`}>
               <svg width="26" height="26" viewBox="0 0 26 26" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -106,8 +107,8 @@ export const RoleChoicePage: React.FC = () => {
                 />
               </svg>
             </div>
-            <p className="font-medium text-[#0b2c25] text-[18px]">Commerçant</p>
-            <p className="font-normal text-[12px] text-[rgba(11,44,37,0.55)] text-center leading-normal">
+            <p className="font-medium text-[#0b2c25] text-[16px] sm:text-[18px]">Commerçant</p>
+            <p className="font-normal text-[11px] sm:text-[12px] text-[rgba(11,44,37,0.55)] text-center leading-snug">
               Je valorise mes invendus
             </p>
           </button>

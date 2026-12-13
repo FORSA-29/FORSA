@@ -49,7 +49,13 @@ export const CLIENT_NAV_ITEMS: SidebarNavItem[] = [
     isActive: (pathname) =>
       pathname.startsWith('/reservations') || pathname.startsWith('/my-reservations'),
   },
-  { id: 'client-notifications', label: 'Notifications', svgIcon: figmaNotifIcon },
+  {
+    id: 'client-notifications',
+    label: 'Notifications',
+    svgIcon: figmaNotifIcon,
+    to: '/notifications',
+    isActive: (pathname) => pathname.startsWith('/notifications'),
+  },
   {
     id: 'client-profile',
     label: 'Profil',
