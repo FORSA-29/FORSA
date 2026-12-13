@@ -6,7 +6,7 @@
 import React, { useState, useEffect } from 'react';
 import { BackButton } from '../../components/ui';
 import { useNavigate } from 'react-router-dom';
-import { MapContainer, TileLayer, Marker, Circle, useMap, useMapEvents } from 'react-leaflet';
+import { MapContainer, TileLayer, Marker, Circle, ZoomControl, useMap, useMapEvents } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 
@@ -698,6 +698,7 @@ export const LocationPage: React.FC = () => {
                   center={coordinates}
                   zoom={13}
                   scrollWheelZoom={true}
+                  zoomControl={false}
                   className="size-full z-0"
                 >
                   <TileLayer
@@ -709,6 +710,10 @@ export const LocationPage: React.FC = () => {
                       }
                     }}
                   />
+
+                  {/* Zoom en bas à gauche : en haut à gauche (défaut Leaflet),
+                      il était caché sous la barre de recherche de la carte. */}
+                  <ZoomControl position="bottomleft" />
 
                   {/* Mise à jour dynamique de la vue */}
                   <ChangeView center={coordinates} />
