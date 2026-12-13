@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 
 import { LocationProvider } from './context/LocationContext';
 import { MerchantLayout, ClientLayout } from './components/layout';
+import { ScrollManager } from './components/layout/ScrollManager';
 import {
   getAccessToken,
   getStoredRefreshToken,
@@ -111,6 +112,8 @@ export const App: React.FC = () => {
     <LocationProvider>
       <BrowserRouter>
         <SessionBootstrap>
+          {/* Chaque nouvelle page démarre en haut (et Retour restaure la position) */}
+          <ScrollManager />
           <Routes>
             {/* ESPACE COMMERÇANT (MS1 + slots MS2/MS3/MS4) */}
             <Route element={<RequireRole roles={['MERCHANT']}><MerchantLayout /></RequireRole>}>
