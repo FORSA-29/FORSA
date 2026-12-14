@@ -496,7 +496,7 @@ export const ReservationList: React.FC<ReservationListProps> = ({
               Clic -> page des notifications */}
           <Link
             to="/notifications"
-            className="relative flex size-[38px] md:size-[42px] shrink-0 items-center justify-center rounded-full bg-white md:bg-transparent shadow-xs md:shadow-none border border-black/5 md:border-0 cursor-pointer"
+            className="relative hidden size-[38px] md:flex md:size-[42px] shrink-0 items-center justify-center rounded-full bg-white md:bg-transparent shadow-xs md:shadow-none border border-black/5 md:border-0 cursor-pointer"
             title="Notifications"
             aria-label="Notifications"
           >
@@ -559,7 +559,7 @@ export const ReservationList: React.FC<ReservationListProps> = ({
                 Condition : visible uniquement sur mobile (< md) si nextPickup existe
                 ========================================================== */}
             {nextPickup && !errorMessage && (
-              <div className="flex md:hidden flex-col gap-[10px] p-[12px] bg-white border-[1.5px] border-[#DBF0DD] rounded-[20px] w-full min-w-0">
+              <div className="flex md:hidden flex-col gap-[10px] p-[12px] bg-[#EEF7EC] border-[1.5px] border-[#17664E]/25 rounded-[20px] w-full min-w-0">
                 {/* En-tête de carte */}
                 <div className="flex items-center justify-between w-full">
                   <div className="flex items-center gap-[6px]">
@@ -580,7 +580,7 @@ export const ReservationList: React.FC<ReservationListProps> = ({
                 <div className="flex items-center gap-[10px] w-full">
                   {/* Détails */}
                   <div className="flex-1 flex flex-col gap-[3px] min-w-0">
-                    <span className="font-poppins font-semibold text-[15px] text-forsa-dark truncate">
+                    <span className="font-poppins font-semibold text-[13px] text-forsa-dark truncate">
                       {nextPickup.offerTitle || getDisplayData(nextPickup).productName}
                     </span>
                     <span className="font-poppins font-normal text-[11px] text-[rgba(11,44,37,0.72)] truncate">
@@ -602,7 +602,7 @@ export const ReservationList: React.FC<ReservationListProps> = ({
 
                   {/* Photo produit (MS2, enrichie par reservationsApi) */}
                   {nextPickup.photoUrl ? (
-                    <div className="relative size-[60px] overflow-hidden rounded-[14px] bg-[#D9D9D9] shrink-0">
+                    <div className="relative size-[52px] overflow-hidden rounded-[14px] bg-[#D9D9D9] shrink-0">
                       <img
                         src={nextPickup.photoUrl}
                         alt={nextPickup.offerTitle || 'Photo de l’article'}
@@ -613,15 +613,15 @@ export const ReservationList: React.FC<ReservationListProps> = ({
                       />
                     </div>
                   ) : (
-                    <div className="size-[60px] rounded-[14px] bg-gradient-to-br from-[#EEF3E6] to-[#E1E9D5] shrink-0 flex items-center justify-center text-[#8A9A8B]">
+                    <div className="size-[52px] rounded-[14px] bg-gradient-to-br from-[#EEF3E6] to-[#E1E9D5] shrink-0 flex items-center justify-center text-[#8A9A8B]">
                       <Package size={22} />
                     </div>
                   )}
 
                   {/* Code de retrait & QR */}
                   <div className="flex flex-col items-center gap-[3px] p-[6px] bg-forsa-cream border border-[#DBF0DD] rounded-[14px] shrink-0">
-                    <div className="w-[66px] p-[4px] bg-white border border-[#E8EBDF] rounded-[7px] flex items-center justify-center">
-                      <img src={IconMotifQR} alt="QR Code" className="size-[56px]" />
+                    <div className="w-14 p-1 bg-white border border-[#E8EBDF] rounded-[7px] flex items-center justify-center">
+                      <img src={IconMotifQR} alt="QR Code" className="size-11" />
                     </div>
                     <span className="font-poppins font-semibold text-[10px] text-forsa-dark tracking-wide">
                       {nextPickup.pickupCode || '—'}
@@ -633,19 +633,19 @@ export const ReservationList: React.FC<ReservationListProps> = ({
                 <div className="flex items-center gap-[8px] w-full">
                   <button
                     onClick={() => setQrModalReservation(nextPickup)}
-                    className="flex-1 flex items-center justify-center gap-[6px] h-[40px] bg-forsa-dark text-white rounded-[12px] font-poppins font-semibold text-[13px] hover:bg-black/90 active:scale-95 transition-all cursor-pointer"
+                    className="flex flex-1 items-center justify-center gap-[6px] h-9 bg-[#17664E] text-white rounded-[12px] font-poppins font-semibold text-[12px] hover:bg-forsa-dark active:scale-95 transition-all cursor-pointer sm:h-[40px] sm:text-[13px]"
                   >
-                    <span>Voir le justificatif</span>
+                    <span className="truncate">Suivre la réservation</span>
                     <img
                       src={IconArrowRight}
                       alt=""
-                      className="size-[14px]"
+                      className="size-[14px] shrink-0"
                       style={{ filter: 'brightness(0) invert(1)' }}
                     />
                   </button>
                   <button
                     onClick={() => handleRequestCancel(nextPickup)}
-                    className="w-[88px] h-[40px] flex items-center justify-center border border-[#78847F] text-forsa-dark rounded-[12px] font-poppins font-semibold text-[13px] hover:bg-gray-50 active:scale-95 transition-all cursor-pointer"
+                    className="flex h-9 w-auto shrink-0 items-center justify-center border border-[#78847F] bg-white/70 text-forsa-dark rounded-[12px] font-poppins font-semibold text-[12px] px-3 hover:bg-gray-50 active:scale-95 transition-all cursor-pointer sm:h-[40px] sm:text-[13px]"
                   >
                     Annuler
                   </button>

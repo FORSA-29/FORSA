@@ -62,7 +62,7 @@ export const ClientLayout: React.FC = () => {
       </header>
 
       {/* Réserve la place de la barre mobile en bas d'écran (téléphone uniquement) */}
-      <main className="min-h-screen md:ml-[238px] px-4 sm:px-8 pt-[30px] pb-[calc(84px+env(safe-area-inset-bottom))] md:pb-[40px] overflow-x-hidden">
+      <main className="min-h-screen md:ml-[238px] px-4 sm:px-8 pt-[30px] pb-[calc(96px+env(safe-area-inset-bottom))] md:pb-[40px] overflow-x-hidden">
         <Outlet />
       </main>
 

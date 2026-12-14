@@ -235,7 +235,7 @@ export const ReceiptTicketModal: React.FC<ReceiptTicketModalProps> = ({
       role="dialog"
       aria-modal="true"
     >
-      <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-[24px] pb-[40px] pt-[30px] px-4 sm:px-8">
+      <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-4 pb-[40px] pt-5 px-4 sm:gap-[24px] sm:px-8 sm:pt-[30px]">
         {/* ===== Page header — Figma 1:16543 ===== */}
         <div className="flex w-full flex-row flex-wrap items-center justify-between gap-[16px]">
           <div className="flex min-w-[260px] flex-1 flex-col gap-[3px] text-[#0B2C25]">
@@ -253,7 +253,7 @@ export const ReceiptTicketModal: React.FC<ReceiptTicketModalProps> = ({
               to="/profile/location"
               title="Ma localisation"
               aria-label="Ma localisation"
-              className="flex items-center gap-[7px] pr-[12px] cursor-pointer"
+              className="hidden items-center gap-[7px] pr-[12px] cursor-pointer md:flex"
             >
               <FigIcon src={IconHeaderLocation} size={18} inset="8.33% 12.49% 8.33% 12.5%" inner="-5% -5.56%" />
               <span className="text-[12px] font-normal leading-[1.5] text-[#0B2C25] truncate max-w-[160px]">
@@ -264,7 +264,7 @@ export const ReceiptTicketModal: React.FC<ReceiptTicketModalProps> = ({
               to="/notifications"
               title="Notifications"
               aria-label="Notifications"
-              className="relative flex size-[42px] shrink-0 items-center justify-center rounded-full cursor-pointer"
+              className="relative hidden size-[42px] shrink-0 items-center justify-center rounded-full cursor-pointer md:flex"
             >
               <FigIcon src={IconHeaderBell} size={22} inset="8.33% 12.5%" inner="-4.09% -4.55%" />
               <div className="absolute left-[27px] top-[8px] size-[7px]">
@@ -277,7 +277,7 @@ export const ReceiptTicketModal: React.FC<ReceiptTicketModalProps> = ({
               to="/profile"
               title="Mon profil"
               aria-label="Mon profil"
-              className="flex size-[48px] shrink-0 items-center justify-center rounded-full bg-[#D9D9D9] text-xs font-bold text-[#0B2C25] overflow-hidden cursor-pointer"
+              className="hidden size-[48px] shrink-0 items-center justify-center rounded-full bg-[#D9D9D9] text-xs font-bold text-[#0B2C25] overflow-hidden cursor-pointer md:flex"
             >
               {profileUser?.avatarUrl && !avatarError ? (
                 <img
@@ -298,8 +298,8 @@ export const ReceiptTicketModal: React.FC<ReceiptTicketModalProps> = ({
           {/* ---------- Scène du ticket (1:16560) ---------- */}
           {/* Mobile : la scène Figma (500×787) est réduite proportionnellement
               pour tenir dans la largeur de l'écran au lieu d'être coupée. */}
-          <div className="relative flex w-full shrink-0 justify-center overflow-hidden h-[490px] min-[400px]:h-[592px] sm:h-[787px] sm:w-[500px]">
-            <div className="flex flex-col h-[787px] items-center justify-center p-[16px] rounded-[32px] shrink-0 w-[500px] origin-top scale-[0.62] min-[400px]:scale-[0.75] sm:scale-100">
+          <div className="relative flex w-full shrink-0 justify-center overflow-hidden h-[433px] min-[400px]:h-[519px] sm:h-[787px] sm:w-[500px]">
+            <div className="flex flex-col h-[787px] items-center justify-center p-[16px] rounded-[32px] shrink-0 w-[500px] origin-top scale-[0.55] min-[400px]:scale-[0.66] sm:scale-100">
             <div className="relative h-[743px] shrink-0 w-[468px]">
                   {/* Sortie du ticket : rogne le ticket (1:16562) */}
                   <div className="absolute left-0 top-[25.2px] h-[717.6px] w-[468px] overflow-clip">

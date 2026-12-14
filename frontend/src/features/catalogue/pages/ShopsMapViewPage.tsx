@@ -539,7 +539,7 @@ export const ShopsMapViewPage: React.FC = () => {
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
 
           {/* Map */}
-          <div className="relative h-[570px] overflow-hidden rounded-[20px] border border-[#0B2C25]/10 bg-[#EBEEE1] shadow-sm sm:h-[650px] lg:h-[720px]">
+          <div className="relative h-[340px] overflow-hidden rounded-[20px] border border-[#0B2C25]/10 bg-[#EBEEE1] shadow-sm sm:h-[650px] lg:h-[720px]">
             <div
               ref={mapContainerRef}
               className="z-0 h-full w-full"

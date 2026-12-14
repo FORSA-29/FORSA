@@ -25,6 +25,9 @@ import type { Reservation, ReservationStatus } from './types';
 
 type MerchantTab = 'pending' | 'accepted' | 'done' | 'all';
 
+/** Conteneur du scanner de repli (html5-qrcode) sur le tableau de bord. */
+const MS3_DASH_QR_READER_ID = 'ms3-dash-qr-reader';
+
 const STATUS_META: Record<ReservationStatus, { label: string; dot: string; text: string }> = {
   PENDING: { label: 'En attente', dot: 'bg-[#D9A441]', text: 'text-[#9A6B14]' },
   ACCEPTED: { label: 'À retirer', dot: 'bg-[#17664E]', text: 'text-[#17664E]' },
@@ -224,6 +227,8 @@ export const MerchantDashboard: React.FC<MerchantDashboardProps> = ({
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const scanTimer = useRef<number | null>(null);
   const stream = useRef<MediaStream | null>(null);
+  /** Instance html5-qrcode du repli : doit être arrêtée proprement, sinon la caméra reste allumée. */
+  const html5Scanner = useRef<{ stop: () => Promise<void>; clear: () => void } | null>(null);
   const pickupInputRef = useRef<HTMLInputElement | null>(null);
   const pickupSectionRef = useRef<HTMLElement | null>(null);
   const listSectionRef = useRef<HTMLDivElement | null>(null);
@@ -324,6 +329,17 @@ export const MerchantDashboard: React.FC<MerchantDashboardProps> = ({
     stream.current?.getTracks().forEach((track) => track.stop());
     stream.current = null;
     if (videoRef.current) videoRef.current.srcObject = null;
+    const scanner = html5Scanner.current;
+    html5Scanner.current = null;
+    if (scanner) {
+      scanner.stop().catch(() => {}).then(() => {
+        try {
+          scanner.clear();
+        } catch {}
+      });
+    }
+    const reader = document.getElementById(MS3_DASH_QR_READER_ID);
+    if (reader) reader.innerHTML = '';
     setCameraActive(false);
   }, []);
 
@@ -331,43 +347,97 @@ export const MerchantDashboard: React.FC<MerchantDashboardProps> = ({
 
   const startScan = async () => {
     setScanError(null);
-    const Detector = (window as any).BarcodeDetector;
-    if (!Detector) {
-      setScanError('Scan caméra indisponible : saisir le code manuellement.');
-      return;
-    }
-    if (!navigator.mediaDevices?.getUserMedia) {
-      setScanError('Caméra indisponible : saisir le code manuellement.');
+
+    // La caméra n'est autorisée qu'en HTTPS ou sur localhost.
+    const isSecureContext =
+      typeof window !== 'undefined' &&
+      (window.isSecureContext ||
+        window.location.hostname === 'localhost' ||
+        window.location.hostname === '127.0.0.1');
+    if (!isSecureContext) {
+      setScanError(
+        'La caméra exige une adresse sécurisée (HTTPS). En attendant, saisissez le code de retrait.'
+      );
       return;
     }
 
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setScanError('Cet appareil ne donne pas accès à la caméra : saisissez le code manuellement.');
+      return;
+    }
+
+    const Detector = (window as any).BarcodeDetector;
+    if (Detector) {
+      try {
+        stream.current = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+        const video = videoRef.current;
+        if (!video) {
+          stream.current?.getTracks().forEach((track) => track.stop());
+          stream.current = null;
+          return;
+        }
+        video.srcObject = stream.current;
+        await video.play();
+        const detector = new Detector({ formats: ['qr_code'] });
+        setCameraActive(true);
+        scanTimer.current = window.setInterval(async () => {
+          try {
+            const barcodes = await detector.detect(video);
+            if (barcodes?.length) {
+              const rawValue = barcodes[0].rawValue;
+              if (rawValue) {
+                setPickupCode(rawValue);
+                stopScan();
+              }
+            }
+          } catch {}
+        }, 500);
+        return;
+      } catch (e: any) {
+        stopScan();
+        if (e?.name === 'NotAllowedError' || e?.name === 'SecurityError') {
+          setScanError('Accès caméra refusé : autorisez la caméra pour ce site, ou saisissez le code.');
+          return;
+        }
+      }
+    }
+
+    // Repli universel (Chrome/Safari/Firefox mobile) via html5-qrcode.
     try {
-      stream.current = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
-      const video = videoRef.current;
-      if (!video) {
-        stream.current?.getTracks().forEach((track) => track.stop());
-        stream.current = null;
+      const specifier = 'html5-qrcode';
+      const html5Module = await import(/* @vite-ignore */ specifier).catch(() => null);
+      if (!html5Module?.Html5Qrcode) {
+        setScanError('Scan QR indisponible sur ce navigateur : saisissez le code manuellement.');
         return;
       }
-      video.srcObject = stream.current;
-      await video.play();
-      const detector = new Detector({ formats: ['qr_code'] });
       setCameraActive(true);
-      scanTimer.current = window.setInterval(async () => {
-        try {
-          const barcodes = await detector.detect(video);
-          if (barcodes?.length) {
-            const rawValue = barcodes[0].rawValue;
-            if (rawValue) {
-              setPickupCode(rawValue);
-              stopScan();
-            }
+      await new Promise((resolve) => window.setTimeout(resolve, 60));
+      const scanner = new html5Module.Html5Qrcode(MS3_DASH_QR_READER_ID);
+      html5Scanner.current = scanner;
+      scanTimer.current = null;
+      await scanner.start(
+        { facingMode: 'environment' },
+        { fps: 10, qrbox: { width: 220, height: 220 } },
+        (decodedText: string) => {
+          if (decodedText) {
+            setPickupCode(decodedText.trim());
+            stopScan();
           }
-        } catch {}
-      }, 500);
+        },
+        () => {
+          /* images intermédiaires illisibles : on continue */
+        }
+      );
     } catch (e: any) {
       stopScan();
-      setScanError(e.message || 'Caméra indisponible : saisir le code manuellement.');
+      const denied = e?.name === 'NotAllowedError' || e?.name === 'SecurityError';
+      setScanError(
+        denied
+          ? 'Accès caméra refusé : autorisez la caméra pour ce site, ou saisissez le code.'
+          : e?.message
+            ? `Caméra indisponible (${e.message}) : saisissez le code manuellement.`
+            : 'Caméra indisponible : saisissez le code manuellement.'
+      );
     }
   };
 
@@ -463,10 +533,10 @@ export const MerchantDashboard: React.FC<MerchantDashboardProps> = ({
       {/* ── En-tête de page ─────────────────────────────────────────────── */}
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
-          <h1 className="text-[26px] font-bold leading-tight tracking-tight sm:text-[30px]">
+          <h1 className="text-[20px] font-bold leading-tight tracking-tight sm:text-[30px]">
             Réservations de ma boutique
           </h1>
-          <p className="mt-1.5 max-w-[520px] text-[14px] leading-relaxed text-[#68756E]">
+          <p className="mt-1 max-w-[520px] text-[12px] leading-relaxed text-[#68756E] sm:mt-1.5 sm:text-[14px]">
             Confirmez les demandes en attente, puis validez chaque retrait avec le code ou le QR du client.
           </p>
         </div>
@@ -476,29 +546,29 @@ export const MerchantDashboard: React.FC<MerchantDashboardProps> = ({
             loadReservations();
             loadPickupHistory();
           }}
-          className="flex h-[38px] shrink-0 cursor-pointer items-center gap-2 rounded-full px-3.5 text-[13px] font-semibold text-[#17664E] transition hover:bg-[#EAF3E4]"
+          className="flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-[12px] font-semibold text-[#17664E] transition hover:bg-[#EAF3E4] sm:gap-2 sm:px-3.5 sm:text-[13px]"
           aria-label="Actualiser les réservations"
           title="Actualiser"
         >
           <RefreshCw size={15} className={loading ? 'animate-spin' : undefined} />
-          Actualiser
+          <span className="max-[380px]:hidden">Actualiser</span>
         </button>
       </div>
 
       {/* ── Compteurs : rangée plate, séparée par des filets ────────────── */}
-      <div className="mt-6 flex divide-x divide-[#E7E0CC]">
+      <div className="mt-4 flex divide-x divide-[#E7E0CC]">
         {stats.map((stat) => (
           <button
             key={stat.label}
             type="button"
             onClick={() => goToStat(stat.tab, stat.history)}
             title={stat.history ? 'Voir l’historique des retraits' : `Voir les réservations « ${stat.label} »`}
-            className="group flex-1 cursor-pointer px-4 text-left first:pl-0 sm:px-6"
+            className="group flex-1 cursor-pointer px-2.5 text-left first:pl-0 sm:px-6"
           >
-            <p className="flex items-center gap-2 text-[26px] font-bold leading-none transition-colors group-hover:text-[#17664E]">
+            <p className="flex items-center gap-2 text-[20px] font-bold leading-none transition-colors group-hover:text-[#17664E] sm:text-[26px]">
               {stat.value}
             </p>
-            <p className="mt-1.5 flex items-center gap-1.5 text-[12px] font-medium text-[#68756E] transition-colors group-hover:text-[#0B2C25]">
+            <p className="mt-1 flex items-center gap-1.5 text-[10px] font-medium leading-tight text-[#68756E] transition-colors group-hover:text-[#0B2C25] sm:mt-1.5 sm:text-[12px]">
               <span className="size-[7px] shrink-0 rounded-full" style={{ backgroundColor: stat.dot }} />
               {stat.label}
             </p>
@@ -527,12 +597,12 @@ export const MerchantDashboard: React.FC<MerchantDashboardProps> = ({
       )}
 
       {/* ── Espace de travail : liste (gauche) + retrait (panneau latéral collant sur grand écran) ── */}
-      <div className="mt-8 flex flex-col gap-8 xl:flex-row xl:items-start xl:gap-10">
+      <div className="mt-5 flex flex-col gap-5 sm:mt-8 sm:gap-8 xl:flex-row xl:items-start xl:gap-10">
       <aside className="order-1 shrink-0 xl:order-2 xl:sticky xl:top-6 xl:w-[350px]">
       {/* ── Confirmation de retrait (code / QR) ─────────────────────────── */}
       <section
         ref={pickupSectionRef}
-        className="w-full scroll-mt-24 rounded-[22px] bg-[#0B2C25] p-5 text-[#FFFAF0] shadow-[0_12px_32px_rgba(11,44,37,0.18)] sm:p-6 xl:scroll-mt-6"
+        className="w-full scroll-mt-24 rounded-[20px] bg-[#0B2C25] p-4 text-[#FFFAF0] shadow-[0_12px_32px_rgba(11,44,37,0.18)] sm:rounded-[22px] sm:p-6 xl:scroll-mt-6"
       >
         <div className="mb-4 flex items-start gap-3.5">
           <span className="flex size-10 shrink-0 items-center justify-center rounded-[12px] bg-white/10 text-[#FFFAF0]">
@@ -595,6 +665,11 @@ export const MerchantDashboard: React.FC<MerchantDashboardProps> = ({
           {cameraActive && (
             <div className="overflow-hidden rounded-[16px] bg-black ring-1 ring-white/15">
               <video ref={videoRef} className="aspect-video w-full object-cover" muted playsInline />
+              {/* Conteneur permanent du repli html5-qrcode */}
+              <div
+                id={MS3_DASH_QR_READER_ID}
+                className="[&_video]:aspect-video [&_video]:w-full [&_video]:object-cover"
+              />
             </div>
           )}
 
@@ -731,7 +806,7 @@ export const MerchantDashboard: React.FC<MerchantDashboardProps> = ({
       </div>
 
       {/* ── Historique des retraits confirmés ──────────────────────────── */}
-      <section ref={historySectionRef} className="mt-12 scroll-mt-24 xl:scroll-mt-6">
+      <section ref={historySectionRef} className="mt-8 scroll-mt-24 sm:mt-12 xl:scroll-mt-6">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <h3 className="flex items-center gap-2 text-[16px] font-semibold">
             <History size={17} className="text-[#17664E]" />

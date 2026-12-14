@@ -56,10 +56,10 @@ const OfferRow: React.FC<OfferRowProps> = ({ offer, onDelete }) => {
       : 0;
 
   return (
-    <li className={`-mx-3 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-[18px] px-3 py-5 transition-colors hover:bg-white/60 xl:grid ${ROW_GRID}`}>
+    <li className={`-mx-3 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-[18px] px-3 py-3 transition-colors hover:bg-white/60 sm:py-5 xl:grid ${ROW_GRID}`}>
       {/* Offre */}
-      <div className="flex min-w-[230px] flex-1 items-center gap-3.5">
-        <div className="flex size-[56px] shrink-0 items-center justify-center overflow-hidden rounded-[14px] bg-[#EAF3E4]">
+      <div className="flex min-w-0 flex-1 items-center gap-3 sm:min-w-[230px] sm:gap-3.5">
+        <div className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-[14px] bg-[#EAF3E4] sm:size-[56px]">
           {photoUrl && !photoError ? (
             <img
               src={photoUrl}
@@ -72,7 +72,7 @@ const OfferRow: React.FC<OfferRowProps> = ({ offer, onDelete }) => {
           )}
         </div>
         <div className="min-w-0">
-          <p className="truncate text-[15px] font-semibold leading-snug">{offer.name}</p>
+          <p className="truncate text-[13px] font-semibold leading-snug sm:text-[15px]">{offer.name}</p>
           {offer.category?.nameFr && (
             <p className="mt-0.5 truncate text-[12px] text-[#68756E]">{offer.category.nameFr}</p>
           )}
@@ -81,7 +81,7 @@ const OfferRow: React.FC<OfferRowProps> = ({ offer, onDelete }) => {
 
       {/* Prix */}
       <div className="min-w-[120px]">
-        <p className="text-[15px] font-bold leading-snug">{formatPrice(offer.discountedPrice)}</p>
+        <p className="text-[13px] font-bold leading-snug sm:text-[15px]">{formatPrice(offer.discountedPrice)}</p>
         {offer.discountPercent > 0 && (
           <p className="mt-0.5 text-[12px] text-[#68756E]">
             <span className="line-through">{formatPrice(offer.originalPrice)}</span>
@@ -215,7 +215,7 @@ export const MyOffersPage: React.FC = () => {
         </div>
         <Link
           to="/merchant/create-offer"
-          className="flex h-[42px] shrink-0 items-center gap-2 whitespace-nowrap rounded-full bg-[#0B2C25] px-5 text-[13px] font-semibold text-white shadow-sm transition hover:bg-[#17664E]"
+          className="flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-full bg-[#0B2C25] px-3.5 text-[12px] font-semibold text-white shadow-sm transition hover:bg-[#17664E] sm:h-[42px] sm:px-5 sm:text-[13px]"
         >
           <Plus size={16} />
           Créer une offre
@@ -226,7 +226,7 @@ export const MyOffersPage: React.FC = () => {
       <div
         role="tablist"
         aria-label="Filtrer les offres par statut"
-        className="mt-8 flex gap-5 overflow-x-auto border-b border-[#E7E0CC] [scrollbar-width:none] sm:gap-6 [&::-webkit-scrollbar]:hidden"
+        className="mt-5 flex gap-5 overflow-x-auto border-b border-[#E7E0CC] [scrollbar-width:none] sm:mt-8 sm:gap-6 [&::-webkit-scrollbar]:hidden"
       >
         {tabs.map((tab) => {
           const isActive = activeTab === tab.key;
@@ -237,7 +237,7 @@ export const MyOffersPage: React.FC = () => {
               role="tab"
               aria-selected={isActive}
               onClick={() => setActiveTab(tab.key)}
-              className={`-mb-px flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap border-b-2 pb-2.5 text-[14px] transition ${
+              className={`-mb-px flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap border-b-2 pb-2 text-[13px] transition sm:pb-2.5 sm:text-[14px] ${
                 isActive
                   ? 'border-[#17664E] font-semibold text-[#0B2C25]'
                   : 'border-transparent font-medium text-[#78847F] hover:text-[#0B2C25]'
@@ -287,8 +287,8 @@ export const MyOffersPage: React.FC = () => {
           </ul>
         </>
       ) : (
-        <div className="flex flex-col items-center px-6 py-14 text-center">
-          <div className="mb-4 flex size-[56px] items-center justify-center rounded-full bg-[#F1ECDB] text-[#68756E]">
+        <div className="flex flex-col items-center px-6 py-8 text-center sm:py-14">
+          <div className="mb-4 flex size-11 items-center justify-center rounded-full bg-[#F1ECDB] text-[#68756E] sm:size-[56px]">
             <Package size={24} />
           </div>
           <p className="text-[15px] font-semibold">Aucune offre dans cette catégorie</p>

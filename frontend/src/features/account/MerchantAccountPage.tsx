@@ -143,25 +143,40 @@ export const MerchantAccountPage: React.FC = () => {
       data-name="Desktop · MS1 — Mon compte commerçant"
     >
       {/* En-tête Figma (1:1037) */}
-      <header className="flex items-start justify-between mb-8" data-node-id="1:1037">
+      <header className="mb-5 flex items-start justify-between sm:mb-8" data-node-id="1:1037">
         <div data-node-id="1:1038">
-          <BackButton label="Retour" className="mb-3" />
-          <h1 className="text-[26px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]" data-node-id="1:1040">
-            Mon compte
-          </h1>
-          <p className="text-[18px] lg:text-[20px] text-[#0b2c25]/80 mt-1 font-normal" data-node-id="1:1041">
+          <div className="mb-3 hidden md:block">
+            <BackButton label="Retour" />
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => navigate(-1)}
+              aria-label="Retour"
+              className="flex size-9 shrink-0 items-center justify-center rounded-full border border-[#0b2c25]/20 bg-white text-[#0b2c25] shadow-xs transition active:scale-95 md:hidden"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M19 12H5M12 19l-7-7 7-7" />
+              </svg>
+            </button>
+            <h1 className="text-[22px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]" data-node-id="1:1040">
+              Mon compte
+            </h1>
+          </div>
+          <p className="text-[14px] lg:text-[20px] text-[#0b2c25]/80 mt-1 font-normal sm:text-[18px]" data-node-id="1:1041">
             Gérez vos informations et vos préférences
           </p>
         </div>
 
-        <div className="flex items-center gap-[14px] pt-4 shrink-0" data-node-id="1:1042">
+        <div className="flex items-center gap-2 pt-4 shrink-0 sm:gap-[14px]" data-node-id="1:1042">
           <button
             type="button"
             onClick={() => navigate('/merchant/mode')}
-            className="h-[42px] px-[16px] rounded-[12px] border border-[#78847f] text-[#0b2c25] text-[13px] font-semibold flex items-center gap-[8px] hover:bg-white transition cursor-pointer bg-transparent whitespace-nowrap"
+            className="h-10 px-3 rounded-[12px] border border-[#78847f] text-[#0b2c25] text-[12px] font-semibold flex items-center gap-[8px] hover:bg-white transition cursor-pointer bg-transparent whitespace-nowrap sm:h-[42px] sm:px-[16px] sm:text-[13px]"
           >
             <span>Changer de mode</span>
           </button>
+          <div className="hidden items-center gap-[14px] md:flex">
           <button
             type="button"
             onClick={() => navigate('/merchant/notifications')}
@@ -191,6 +206,7 @@ export const MerchantAccountPage: React.FC = () => {
               getInitials(profile.shopName || profile.fullName)
             )}
           </button>
+          </div>
         </div>
       </header>
 
@@ -200,7 +216,7 @@ export const MerchantAccountPage: React.FC = () => {
         <div className="w-full xl:flex-1 min-w-0 flex flex-col gap-6">
           {/* CARTE 1 : Informations du profil (1:1047) */}
           <section
-            className="bg-white border-[#dbf0dd] border-[1.5px] rounded-[24px] p-7 shadow-xs relative transition-all duration-200 hover:shadow-md hover:border-[#bce2c0]"
+            className="bg-white border-[#dbf0dd] border-[1.5px] rounded-[24px] p-4 shadow-xs relative transition-all duration-200 hover:shadow-md hover:border-[#bce2c0] sm:p-7"
             data-node-id="1:1047"
           >
             {/* Header de la carte : Logo profil + Titre (AUCUN bouton Modifier en haut) */}
@@ -208,7 +224,7 @@ export const MerchantAccountPage: React.FC = () => {
               <div className="size-10 rounded-full bg-[#eef7ec] border border-[#dbf0dd] flex items-center justify-center shrink-0" data-node-id="1:1049">
                 <img src={figmaUserCircle} alt="" className="size-5" />
               </div>
-              <h2 className="font-semibold text-[20px] text-[#0b2c25]" data-node-id="1:1048">
+              <h2 className="font-semibold text-[16px] text-[#0b2c25] sm:text-[20px]" data-node-id="1:1048">
                 Informations du profil
               </h2>
             </div>
@@ -216,7 +232,7 @@ export const MerchantAccountPage: React.FC = () => {
             {/* Corps de la carte */}
             <div className="flex flex-col sm:flex-row items-center sm:items-start gap-4 lg:gap-5 pt-0.5">
               {/* Logo circulaire Figma avec micro-interaction */}
-              <div className="size-[100px] sm:size-[115px] lg:size-[125px] shrink-0 transition-transform duration-300 hover:scale-[1.03] rounded-full overflow-hidden" data-node-id="1:1051">
+              <div className="size-16 sm:size-[115px] lg:size-[125px] shrink-0 transition-transform duration-300 hover:scale-[1.03] rounded-full overflow-hidden" data-node-id="1:1051">
                 <img
                   src={profile.avatarUrl || storefrontCircle}
                   alt="Avatar Commerce"
@@ -291,7 +307,7 @@ export const MerchantAccountPage: React.FC = () => {
 
           {/* CARTE 2 : Informations du commerce (1:1073) */}
           <section
-            className="bg-white border-[#dbf0dd] border-[1.5px] rounded-[24px] p-7 shadow-xs relative transition-all duration-200 hover:shadow-md hover:border-[#bce2c0]"
+            className="bg-white border-[#dbf0dd] border-[1.5px] rounded-[24px] p-4 shadow-xs relative transition-all duration-200 hover:shadow-md hover:border-[#bce2c0] sm:p-7"
             data-node-id="1:1073"
           >
             <div className="flex items-center justify-between mb-5">
@@ -299,7 +315,7 @@ export const MerchantAccountPage: React.FC = () => {
                 <div className="size-10 rounded-full bg-[#eef7ec] border border-[#dbf0dd] flex items-center justify-center shrink-0" data-node-id="1:1075">
                   <img src={iconBuilding} alt="" className="size-5" />
                 </div>
-                <h2 className="font-semibold text-[20px] text-[#0b2c25]" data-node-id="1:1074">
+                <h2 className="font-semibold text-[16px] text-[#0b2c25] sm:text-[20px]" data-node-id="1:1074">
                   Informations du commerce
                 </h2>
               </div>
@@ -340,7 +356,7 @@ export const MerchantAccountPage: React.FC = () => {
 
           {/* CARTE 3 : Préférences & Notifications (1:1093) */}
           <section
-            className="bg-white border-[#dbf0dd] border-[1.5px] rounded-[24px] p-7 shadow-xs relative transition-all duration-200 hover:shadow-md hover:border-[#bce2c0]"
+            className="bg-white border-[#dbf0dd] border-[1.5px] rounded-[24px] p-4 shadow-xs relative transition-all duration-200 hover:shadow-md hover:border-[#bce2c0] sm:p-7"
             data-node-id="1:1093"
           >
             <div className="flex items-center justify-between mb-5">
@@ -348,7 +364,7 @@ export const MerchantAccountPage: React.FC = () => {
                 <div className="size-10 rounded-full bg-[#eef7ec] border border-[#dbf0dd] flex items-center justify-center shrink-0" data-node-id="1:1095">
                   <img src={figmaCardBell} alt="" className="size-5" />
                 </div>
-                <h2 className="font-semibold text-[20px] text-[#0b2c25]" data-node-id="1:1094">
+                <h2 className="font-semibold text-[16px] text-[#0b2c25] sm:text-[20px]" data-node-id="1:1094">
                   Préférences &amp; Notifications
                 </h2>
               </div>
@@ -428,14 +444,14 @@ export const MerchantAccountPage: React.FC = () => {
         <div className="w-full xl:w-[390px] 2xl:w-[440px] shrink-0 min-w-0 flex flex-col gap-6">
           {/* CARTE 4 : Sécurité (1:1113) */}
           <section
-            className="bg-white border-[#dbf0dd] border-[1.5px] rounded-[24px] p-7 shadow-xs relative transition-all duration-200 hover:shadow-md hover:border-[#bce2c0]"
+            className="bg-white border-[#dbf0dd] border-[1.5px] rounded-[24px] p-4 shadow-xs relative transition-all duration-200 hover:shadow-md hover:border-[#bce2c0] sm:p-7"
             data-node-id="1:1113"
           >
             <div className="flex items-center gap-3.5 mb-6">
               <div className="size-10 rounded-full bg-[#eef7ec] border border-[#dbf0dd] flex items-center justify-center shrink-0" data-node-id="1:1115">
                 <img src={figmaSecurityCheck} alt="" className="size-5" />
               </div>
-              <h2 className="font-semibold text-[20px] text-[#0b2c25]" data-node-id="1:1114">
+              <h2 className="font-semibold text-[16px] text-[#0b2c25] sm:text-[20px]" data-node-id="1:1114">
                 Sécurité
               </h2>
             </div>

@@ -62,9 +62,9 @@ const HomeOfferCard: React.FC<HomeOfferCardProps> = ({ offer }) => {
     <Link
       to={`/offers/${offer.id}`}
       state={{ backgroundLocation }}
-      className="group flex min-w-0 flex-col rounded-[16px] bg-white p-[12px] shadow-[0px_4px_7px_rgba(0,0,0,0.06)] transition hover:-translate-y-1 hover:shadow-lg"
+      className="group flex min-w-0 flex-col rounded-[16px] bg-white p-2 shadow-[0px_4px_7px_rgba(0,0,0,0.06)] transition hover:-translate-y-1 hover:shadow-lg sm:p-[12px]"
     >
-      <div className="relative h-[125px] w-full overflow-hidden rounded-[12px] bg-[#F0EEE8]">
+      <div className="relative h-[92px] w-full overflow-hidden rounded-[12px] bg-[#F0EEE8] sm:h-[125px]">
         {photo ? (
           <img
             src={photo}
@@ -79,12 +79,12 @@ const HomeOfferCard: React.FC<HomeOfferCardProps> = ({ offer }) => {
           </div>
         )}
 
-        <span className="absolute left-[9px] top-[9px] rounded-[7px] bg-[#0B2C25] px-[10px] py-[6px] font-poppins text-[10px] font-bold text-white">
+        <span className="absolute left-[9px] top-[9px] rounded-[7px] bg-[#0B2C25] px-2 py-1 font-poppins text-[8px] font-bold text-white sm:px-[10px] sm:py-[6px] sm:text-[10px]">
           -{offer.discountPercent}%
         </span>
 
         {offer.category && (
-          <span className="absolute right-[9px] top-[9px] rounded-[7px] bg-white/90 px-[9px] py-[6px] font-poppins text-[10px] font-semibold text-[#0B2C25]">
+          <span className="absolute right-[9px] top-[9px] max-w-[58%] truncate rounded-[7px] bg-white/90 px-2 py-1 font-poppins text-[8px] font-semibold text-[#0B2C25] sm:px-[9px] sm:py-[6px] sm:text-[10px]">
             {offer.category.nameFr}
           </span>
         )}
@@ -97,8 +97,8 @@ const HomeOfferCard: React.FC<HomeOfferCardProps> = ({ offer }) => {
         </p>
       </div>
 
-      <div className="mt-[9px] min-h-[65px]">
-        <h3 className="line-clamp-1 font-poppins text-[16px] font-semibold leading-[24px] text-[#0B2C25]">
+      <div className="mt-2 sm:mt-[9px] sm:min-h-[65px]">
+        <h3 className="line-clamp-1 font-poppins text-[13px] font-semibold leading-[18px] text-[#0B2C25] sm:text-[16px] sm:leading-[24px]">
           {offer.name}
         </h3>
 
@@ -108,7 +108,7 @@ const HomeOfferCard: React.FC<HomeOfferCardProps> = ({ offer }) => {
       </div>
 
       <div className="mt-[8px] flex flex-wrap items-baseline gap-[7px]">
-        <span className="font-poppins text-[17px] font-bold text-[#17664E]">
+        <span className="font-poppins text-[13px] font-bold text-[#17664E] sm:text-[17px]">
           {formatPrice(offer.discountedPrice)}
         </span>
 
@@ -117,7 +117,7 @@ const HomeOfferCard: React.FC<HomeOfferCardProps> = ({ offer }) => {
         </span>
       </div>
 
-      <div className="mt-[13px]">
+      <div className="mt-2 sm:mt-[13px]">
         <div className="mb-[5px] flex items-center justify-between gap-2">
           <p className="font-poppins text-[9px] text-[rgba(11,44,37,0.65)]">
             {quantityAvailable}{' '}
@@ -139,8 +139,8 @@ const HomeOfferCard: React.FC<HomeOfferCardProps> = ({ offer }) => {
         </div>
       </div>
 
-      <div className="mt-[13px] border-t border-[#F0F0F0] pt-[11px]">
-        <span className="flex w-full items-center justify-center gap-2 rounded-[8px] bg-[#0B2C25] px-3 py-[9px] font-poppins text-[11px] font-bold text-white transition-colors group-hover:bg-[#17664E]">
+      <div className="mt-2 border-t border-[#F0F0F0] pt-2 sm:mt-[13px] sm:pt-[11px]">
+        <span className="flex w-full items-center justify-center gap-2 rounded-[8px] bg-[#0B2C25] px-3 py-2 font-poppins text-[10px] font-bold text-white transition-colors group-hover:bg-[#17664E] sm:py-[9px] sm:text-[11px]">
           Voir l'offre
           <ArrowRight size={14} />
         </span>
@@ -356,7 +356,7 @@ export const HomePage: React.FC = () => {
         />
 
         {/* MAP */}
-        <section className="relative mb-6 h-[210px] overflow-hidden rounded-[22px] border border-[#E8E5DC] bg-gradient-to-br from-[#E9EFE0] via-[#DFE8D2] to-[#CFE0CE] sm:h-[234px]">
+        <section className="relative mb-5 h-[140px] overflow-hidden rounded-[22px] border border-[#E8E5DC] bg-gradient-to-br from-[#E9EFE0] via-[#DFE8D2] to-[#CFE0CE] sm:mb-6 sm:h-[234px]">
           {!mapLoaded && (
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-center">
               <span className="flex h-11 w-11 animate-pulse items-center justify-center rounded-full bg-white/80 text-[#17664E] shadow-sm">
@@ -387,21 +387,21 @@ export const HomePage: React.FC = () => {
         </section>
 
         {/* CATEGORIES */}
-        <section className="mb-7 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        <section className="mb-5 grid grid-cols-3 gap-2 sm:mb-7 sm:grid-cols-3 sm:gap-3 lg:grid-cols-5">
           <button
             type="button"
             onClick={() => setSelectedCategory(undefined)}
-            className={`flex h-[64px] items-center gap-3 rounded-[14px] border px-3 text-left transition ${
+            className={`flex h-[74px] min-w-0 flex-col items-center justify-center gap-1 rounded-[16px] border px-1.5 text-center transition sm:h-[64px] sm:flex-row sm:justify-start sm:gap-3 sm:px-3 sm:text-left ${
               !selectedCategory
                 ? 'border-[#0B5B43] bg-[#DCEEDD]'
                 : 'border-[#E8E6DF] bg-white hover:border-[#A8C6AD]'
             }`}
           >
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#F0EDE2] text-[#17664E]">
-              <Sparkles size={20} />
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-[10px] bg-[#F0EDE2] text-[#17664E] sm:h-10 sm:w-10 sm:rounded-xl">
+              <Sparkles size={18} />
             </span>
 
-            <span className="text-xs font-medium text-[#0B2C25]">
+            <span className="line-clamp-2 text-[10px] font-medium leading-tight text-[#0B2C25] sm:truncate sm:text-xs">
               Tout
             </span>
           </button>
@@ -417,17 +417,17 @@ export const HomePage: React.FC = () => {
                     : category.slug,
                 )
               }
-              className={`flex h-[64px] min-w-0 items-center gap-3 rounded-[14px] border px-3 text-left transition ${
+              className={`flex h-[74px] min-w-0 flex-col items-center justify-center gap-1 rounded-[16px] border px-1.5 text-center transition sm:h-[64px] sm:flex-row sm:justify-start sm:gap-3 sm:px-3 sm:text-left ${
                 selectedCategory === category.slug
                   ? 'border-[#0B5B43] bg-[#DCEEDD]'
                   : 'border-[#E8E6DF] bg-white hover:border-[#A8C6AD]'
               }`}
             >
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#EBEEE1]">
-                <CategoryIcon icon={category.icon} name={category.nameFr} size={20} />
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-[10px] bg-[#EBEEE1] sm:h-10 sm:w-10 sm:rounded-xl">
+                <CategoryIcon icon={category.icon} name={category.nameFr} size={18} />
               </span>
 
-              <span className="truncate text-xs font-medium text-[#0B2C25]">
+              <span className="line-clamp-2 text-[10px] font-medium leading-tight text-[#0B2C25] sm:truncate sm:text-xs">
                 {category.nameFr}
               </span>
             </button>
@@ -437,7 +437,7 @@ export const HomePage: React.FC = () => {
         {/* OFFERS */}
         <section>
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-[20px] font-semibold text-[#0B2C25]">
+            <h2 className="text-[17px] font-semibold text-[#0B2C25] sm:text-[20px]">
               Offres à proximité
             </h2>
 
@@ -452,11 +452,11 @@ export const HomePage: React.FC = () => {
           </div>
 
           {loading ? (
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
+            <div className="grid grid-cols-2 gap-2.5 sm:gap-5 sm:grid-cols-2 xl:grid-cols-4">
               {[1, 2, 3, 4].map((item) => (
                 <div
                   key={item}
-                  className="h-[320px] animate-pulse rounded-[16px] bg-[#EEECE4]"
+                  className="h-[210px] animate-pulse rounded-[16px] bg-[#EEECE4] sm:h-[320px]"
                 />
               ))}
             </div>
@@ -473,7 +473,7 @@ export const HomePage: React.FC = () => {
               </button>
             </div>
           ) : nearbyOffers.length > 0 ? (
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            <div className="grid grid-cols-2 gap-2.5 sm:gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {nearbyOffers.map((offer) => (
                 <HomeOfferCard key={offer.id} offer={offer} />
               ))}
@@ -508,7 +508,7 @@ export const HomePage: React.FC = () => {
         {/* BOTTOM RESERVATION BAR — sur mobile elle se place AU-DESSUS de la
             barre de navigation du bas (jamais dessous), hauteur compacte pour
             ne pas écraser le texte sur petit écran. */}
-        <section className="fixed bottom-[calc(76px+env(safe-area-inset-bottom))] left-3 right-3 z-30 flex min-h-[56px] items-center gap-2.5 rounded-[14px] bg-[#0B2C25] px-3 py-2 text-white shadow-lg md:bottom-3 md:left-[258px] md:min-h-[70px] md:right-10 md:gap-3 md:rounded-[16px] md:px-5 md:py-3 md:shadow-xl">
+        <section className="hidden md:fixed md:bottom-3 md:left-[258px] md:right-10 md:z-30 md:flex md:min-h-[70px] md:items-center md:gap-3 md:rounded-[16px] md:bg-[#0B2C25] md:px-5 md:py-3 md:text-white md:shadow-xl">
           <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#FFFAF0] text-[#0B2C25] md:h-9 md:w-9 md:rounded-xl">
             <CalendarCheck size={18} />
           </div>

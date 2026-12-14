@@ -73,19 +73,19 @@ const StatCard: React.FC<StatCardProps> = ({
   icon,
   iconBackground,
 }) => (
-  <div className="flex h-[108px] min-w-0 w-full items-center gap-5 rounded-[19px] bg-white px-[13px] py-3 shadow-[0px_4px_3px_rgba(0,0,0,0.05)]">
+  <div className="flex h-[72px] min-w-0 w-full items-center gap-3 rounded-[19px] bg-white px-3 py-2 shadow-[0px_4px_3px_rgba(0,0,0,0.05)] sm:h-[108px] sm:gap-5 sm:px-[13px] sm:py-3 [&_svg]:size-6 sm:[&_svg]:size-11">
     <div
-      className="flex h-[84px] w-[84px] shrink-0 items-center justify-center rounded-[17px]"
+      className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px] sm:h-[84px] sm:w-[84px] sm:rounded-[17px]"
       style={{ backgroundColor: iconBackground }}
     >
       {icon}
     </div>
 
     <div className="min-w-0 flex-1">
-      <p className="font-poppins text-[36px] font-semibold leading-[1.15] text-[#0B2C25]">
+      <p className="font-poppins text-[22px] font-semibold leading-[1.15] text-[#0B2C25] sm:text-[36px]">
         {value}
       </p>
-      <p className="font-poppins text-[13px] leading-[1.35] text-[rgba(11,44,37,0.71)]">
+      <p className="font-poppins text-[11px] leading-[1.35] text-[rgba(11,44,37,0.71)] sm:text-[13px]">
         {label}
       </p>
     </div>
@@ -101,8 +101,8 @@ const OfferCard: React.FC<OfferCardProps> = ({ offer, onDelete }) => {
   const originalPrice = getOriginalPrice(offer);
 
   return (
-    <article className="flex h-[330px] min-w-0 w-full flex-col rounded-[16px] bg-white p-[12px] shadow-[0px_4px_7px_rgba(0,0,0,0.06)]">
-      <div className="relative h-[140px] w-full shrink-0 overflow-hidden rounded-[12px] bg-[#EBEEE1]">
+    <article className="flex h-auto min-w-0 w-full flex-col rounded-[16px] bg-white p-2 shadow-[0px_4px_7px_rgba(0,0,0,0.06)] sm:h-[330px] sm:p-[12px]">
+      <div className="relative h-[104px] w-full shrink-0 overflow-hidden rounded-[12px] bg-[#EBEEE1] sm:h-[140px]">
         {offer.thumbnailUrl ? (
           <img
             src={offer.thumbnailUrl}
@@ -134,7 +134,7 @@ const OfferCard: React.FC<OfferCardProps> = ({ offer, onDelete }) => {
 
       <div className="mt-[7px] flex min-h-[39px] items-start justify-between gap-2">
         <div className="min-w-0 flex-1">
-          <h3 className="truncate font-poppins text-[16px] font-semibold leading-[22px] text-[#0B2C25]">
+          <h3 className="truncate font-poppins text-[13px] font-semibold leading-[18px] text-[#0B2C25] sm:text-[16px] sm:leading-[22px]">
             {offer.name}
           </h3>
           <p className="truncate font-poppins text-[8px] leading-[12px] text-[rgba(11,44,37,0.66)]">
@@ -412,7 +412,7 @@ export const MerchantDashboardPage: React.FC = () => {
             </p>
           </div>
 
-          <div className="flex shrink-0 items-center gap-[14px] pt-[2px]">
+          <div className="hidden shrink-0 items-center gap-[14px] pt-[2px] md:flex">
             {/* Cloche -> page Notifications commerçant */}
             <Link
               to="/merchant/notifications"
@@ -446,7 +446,7 @@ export const MerchantDashboardPage: React.FC = () => {
 
         <section
           aria-label="Statistiques du commerce"
-          className="mt-[50px] grid w-full grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-[220fr_280fr_232fr_226fr] xl:gap-[32px]"
+          className="mt-5 grid w-full grid-cols-2 gap-2.5 sm:mt-[50px] sm:gap-5 sm:grid-cols-2 xl:grid-cols-[220fr_280fr_232fr_226fr] xl:gap-[32px]"
         >
           <StatCard
             value={stats.activeOffers}
@@ -477,13 +477,13 @@ export const MerchantDashboardPage: React.FC = () => {
           />
         </section>
 
-        <section className="mt-[50px]">
-          <h2 className="mb-[22px] font-poppins text-[20px] font-semibold text-[#0B2C25]">
+        <section className="mt-6 sm:mt-[50px]">
+          <h2 className="mb-3 font-poppins text-[17px] font-semibold text-[#0B2C25] sm:mb-[22px] sm:text-[20px]">
             Vos offres du jour
           </h2>
 
           {recentOffers.length > 0 ? (
-            <div className="grid grid-cols-1 gap-[30px] sm:grid-cols-2 xl:grid-cols-4">
+            <div className="grid grid-cols-2 gap-2.5 sm:gap-[30px] sm:grid-cols-2 xl:grid-cols-4">
               {recentOffers.slice(0, 4).map((offer) => (
                 <OfferCard
                   key={offer.id}
@@ -501,12 +501,12 @@ export const MerchantDashboardPage: React.FC = () => {
           )}
         </section>
 
-        <div className="mt-[70px] flex justify-end">
+        <div className="mt-6 flex justify-end sm:mt-[70px]">
           <Link
             to="/merchant/create-offer"
-            className="inline-flex h-[50px] items-center gap-[7px] rounded-[10px] bg-[#0B2C25] px-[13px] font-poppins text-[19px] font-semibold text-white transition-colors hover:bg-[#17664E]"
+            className="inline-flex h-11 items-center gap-[7px] rounded-[10px] bg-[#0B2C25] px-3 font-poppins text-[14px] font-semibold text-white transition-colors hover:bg-[#17664E] sm:h-[50px] sm:px-[13px] sm:text-[19px]"
           >
-            <Plus size={29} strokeWidth={1.8} />
+            <Plus size={22} strokeWidth={1.8} className="size-[22px] sm:size-[29px]" />
             Ajouter une offre
           </Link>
         </div>

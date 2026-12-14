@@ -132,24 +132,37 @@ export const ModeSwitchPage: React.FC = () => {
       data-node-id="1:1876"
       data-name="Desktop · Mode — Passer en mode commerçant"
     >
-      <div className="max-w-[1120px] mx-auto flex flex-col gap-[28px]">
+      <div className="max-w-[1120px] mx-auto flex flex-col gap-4 sm:gap-[28px]">
         {/* ── EN-TÊTE FIGMA (1:1899) ── */}
         <div className="flex flex-col sm:flex-row items-start justify-between gap-[20px] w-full" data-node-id="1:1899" data-name="En-tête">
           <div className="flex flex-col gap-[4px] items-start" data-node-id="1:1900">
-            <BackButton
-              label={isMerchantSpace ? 'Retour à mon compte' : 'Retour aux paramètres'}
-              to={isMerchantSpace ? '/merchant/account' : '/settings'}
-              className="mb-3"
-            />
-            <h1 className="text-[26px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]" data-node-id="1:1902">
-              Mode d’utilisation
-            </h1>
-            <p className="font-normal text-[16px] sm:text-[20px] text-[rgba(11,44,37,0.8)]" data-node-id="1:1903">
+            <div className="mb-3 hidden md:block">
+              <BackButton
+                label={isMerchantSpace ? 'Retour à mon compte' : 'Retour aux paramètres'}
+                to={isMerchantSpace ? '/merchant/account' : '/settings'}
+              />
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => navigate(isMerchantSpace ? '/merchant/account' : '/settings')}
+                aria-label={isMerchantSpace ? 'Retour à mon compte' : 'Retour aux paramètres'}
+                className="flex size-9 shrink-0 items-center justify-center rounded-full border border-[#0b2c25]/20 bg-white text-[#0b2c25] shadow-xs transition active:scale-95 md:hidden"
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M19 12H5M12 19l-7-7 7-7" />
+                </svg>
+              </button>
+              <h1 className="text-[22px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]" data-node-id="1:1902">
+                Mode d’utilisation
+              </h1>
+            </div>
+            <p className="font-normal text-[14px] sm:text-[20px] text-[rgba(11,44,37,0.8)]" data-node-id="1:1903">
               Choisissez l’espace que vous souhaitez utiliser
             </p>
           </div>
 
-          <div className="flex items-center gap-[14px] shrink-0 self-start sm:self-center" data-node-id="1:1904">
+          <div className="hidden items-center gap-[14px] shrink-0 self-start sm:self-center md:flex" data-node-id="1:1904">
             {/* Cloche notification (1:1905) */}
             <div
               onClick={() => navigate(isMerchantSpace ? '/merchant/notifications' : '/notifications')}
@@ -188,10 +201,10 @@ export const ModeSwitchPage: React.FC = () => {
         )}
 
         {/* ── OPTIONS DE MODE FIGMA (1:1908) ── */}
-        <div className="flex flex-col md:flex-row gap-[28px] items-stretch w-full" data-node-id="1:1908" data-name="Options">
+        <div className="grid grid-cols-2 items-stretch gap-3 w-full md:flex md:gap-[28px]" data-node-id="1:1908" data-name="Options">
           {/* OPTION 1 : MODE CLIENT (1:1909) */}
           <div
-            className={`flex-1 rounded-[24px] p-[28px] flex flex-col justify-between gap-[16px] transition-all shadow-xs ${
+            className={`flex flex-col justify-between gap-2 rounded-[16px] p-2.5 transition-all shadow-xs sm:gap-[16px] md:flex-1 md:rounded-[24px] md:p-[28px] ${
               !isCurrentlyMerchant
                 ? 'bg-[#eef7ec] border-2 border-[#17664e]'
                 : 'bg-white border-[1.5px] border-[#dbf0dd]'
@@ -199,25 +212,25 @@ export const ModeSwitchPage: React.FC = () => {
             data-node-id="1:1909"
             data-name="Option — client"
           >
-            <div className="flex flex-col gap-[16px]">
+            <div className="flex flex-col gap-2.5 sm:gap-[16px]">
               <div className="flex items-center justify-between w-full" data-node-id="1:1910">
-                <div className={`p-[12px] rounded-full border border-[#e8ebdf] flex items-center justify-center shrink-0 ${!isCurrentlyMerchant ? 'bg-white' : 'bg-[#eef7ec]'}`} data-node-id="1:1911">
-                  <img src={figmaUserIcon} alt="" className="size-[24px]" />
+                <div className={`p-1.5 rounded-full border border-[#e8ebdf] flex items-center justify-center shrink-0 sm:p-[12px] ${!isCurrentlyMerchant ? 'bg-white' : 'bg-[#eef7ec]'}`} data-node-id="1:1911">
+                  <img src={figmaUserIcon} alt="" className="size-4 md:size-[24px]" />
                 </div>
                 {!isCurrentlyMerchant && (
-                  <div className="bg-[#17664e] px-[12px] py-[5px] rounded-full shrink-0" data-node-id="1:1913">
-                    <p className="font-medium text-[12px] text-white whitespace-nowrap" data-node-id="1:1914">
+                  <div className="bg-[#17664e] px-1.5 py-[2px] rounded-full shrink-0 md:px-[12px] md:py-[5px]" data-node-id="1:1913">
+                    <p className="font-medium text-[8.5px] text-white whitespace-nowrap md:text-[12px]" data-node-id="1:1914">
                       Mode actuel
                     </p>
                   </div>
                 )}
               </div>
 
-              <h2 className="font-medium text-[20px] text-[#0b2c25]" data-node-id="1:1915">
+              <h2 className="font-medium text-[13px] leading-tight text-[#0b2c25] md:text-[20px]" data-node-id="1:1915">
                 Mode client
               </h2>
 
-              <p className="font-normal text-[14px] leading-[22px] text-[rgba(11,44,37,0.7)]" data-node-id="1:1916">
+              <p className="font-normal text-[10.5px] leading-[15px] text-[rgba(11,44,37,0.7)] md:text-[14px] md:leading-[22px]" data-node-id="1:1916">
                 Trouvez des invendus près de vous, réservez en ligne et retirez en magasin.
               </p>
             </div>
@@ -225,8 +238,8 @@ export const ModeSwitchPage: React.FC = () => {
             <div className="pt-2">
               {!isCurrentlyMerchant ? (
                 <div className="flex items-center gap-[8px] w-full" data-node-id="1:1917">
-                  <img src={figmaCheckIcon} alt="" className="size-[18px] shrink-0" />
-                  <p className="font-medium text-[13px] text-[#17664e] whitespace-nowrap" data-node-id="1:1919">
+                  <img src={figmaCheckIcon} alt="" className="size-4 shrink-0 md:size-[18px]" />
+                  <p className="font-medium text-[10px] leading-tight text-[#17664e] md:text-[13px] md:whitespace-nowrap" data-node-id="1:1919">
                     Vous utilisez actuellement cet espace
                   </p>
                 </div>
@@ -234,9 +247,9 @@ export const ModeSwitchPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => handleRequestSwitch('CUSTOMER')}
-                  className="bg-[#0b2c25] hover:bg-[#17664e] transition-colors text-white font-medium text-[15px] px-[26px] py-[14px] rounded-[14px] flex items-center justify-center gap-[10px] w-fit cursor-pointer shadow-xs"
+                  className="bg-[#0b2c25] hover:bg-[#17664e] transition-colors text-white font-medium text-[10.5px] leading-tight px-2 py-2 rounded-[12px] flex items-center justify-center gap-1 w-full cursor-pointer shadow-xs md:w-fit md:gap-[10px] md:px-[26px] md:py-[14px] md:text-[15px]"
                 >
-                  <img src={figmaSwapIcon} alt="" className="size-[18px]" />
+                  <img src={figmaSwapIcon} alt="" className="size-[14px] md:size-[18px]" />
                   <span>Revenir en mode client</span>
                 </button>
               )}
@@ -245,7 +258,7 @@ export const ModeSwitchPage: React.FC = () => {
 
           {/* OPTION 2 : MODE COMMERÇANT (1:1920) */}
           <div
-            className={`flex-1 rounded-[24px] p-[28px] flex flex-col justify-between gap-[16px] transition-all shadow-xs ${
+            className={`flex flex-col justify-between gap-2 rounded-[16px] p-2.5 transition-all shadow-xs sm:gap-[16px] md:flex-1 md:rounded-[24px] md:p-[28px] ${
               isCurrentlyMerchant
                 ? 'bg-[#eef7ec] border-2 border-[#17664e]'
                 : 'bg-white border-[1.5px] border-[#dbf0dd]'
@@ -253,25 +266,25 @@ export const ModeSwitchPage: React.FC = () => {
             data-node-id="1:1920"
             data-name="Option — commerçant"
           >
-            <div className="flex flex-col gap-[16px]">
+            <div className="flex flex-col gap-2.5 sm:gap-[16px]">
               <div className="flex items-center justify-between w-full" data-node-id="1:1921">
-                <div className={`p-[12px] rounded-full border border-[#e8ebdf] flex items-center justify-center shrink-0 ${isCurrentlyMerchant ? 'bg-white' : 'bg-[#eef7ec]'}`} data-node-id="1:1922">
-                  <img src={figmaBuildingIcon} alt="" className="size-[24px]" />
+                <div className={`p-1.5 rounded-full border border-[#e8ebdf] flex items-center justify-center shrink-0 sm:p-[12px] ${isCurrentlyMerchant ? 'bg-white' : 'bg-[#eef7ec]'}`} data-node-id="1:1922">
+                  <img src={figmaBuildingIcon} alt="" className="size-4 md:size-[24px]" />
                 </div>
                 {isCurrentlyMerchant && (
-                  <div className="bg-[#17664e] px-[12px] py-[5px] rounded-full shrink-0">
-                    <p className="font-medium text-[12px] text-white whitespace-nowrap">
+                  <div className="bg-[#17664e] px-1.5 py-[2px] rounded-full shrink-0 md:px-[12px] md:py-[5px]">
+                    <p className="font-medium text-[8.5px] text-white whitespace-nowrap md:text-[12px]">
                       Mode actuel
                     </p>
                   </div>
                 )}
               </div>
 
-              <h2 className="font-medium text-[20px] text-[#0b2c25]" data-node-id="1:1924">
+              <h2 className="font-medium text-[13px] leading-tight text-[#0b2c25] md:text-[20px]" data-node-id="1:1924">
                 Mode commerçant
               </h2>
 
-              <p className="font-normal text-[14px] leading-[22px] text-[rgba(11,44,37,0.7)]" data-node-id="1:1925">
+              <p className="font-normal text-[10.5px] leading-[15px] text-[rgba(11,44,37,0.7)] md:text-[14px] md:leading-[22px]" data-node-id="1:1925">
                 Publiez vos invendus, suivez vos réservations et consultez vos avis.
               </p>
             </div>
@@ -279,8 +292,8 @@ export const ModeSwitchPage: React.FC = () => {
             <div className="pt-2">
               {isCurrentlyMerchant ? (
                 <div className="flex items-center gap-[8px] w-full">
-                  <img src={figmaCheckIcon} alt="" className="size-[18px] shrink-0" />
-                  <p className="font-medium text-[13px] text-[#17664e] whitespace-nowrap">
+                  <img src={figmaCheckIcon} alt="" className="size-4 shrink-0 md:size-[18px]" />
+                  <p className="font-medium text-[10px] leading-tight text-[#17664e] md:text-[13px] md:whitespace-nowrap">
                     Vous utilisez actuellement cet espace
                   </p>
                 </div>
@@ -288,7 +301,7 @@ export const ModeSwitchPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => navigate('/merchant/status')}
-                  className="bg-[#fef9c3] hover:bg-[#fef08a] border border-[#fde047] text-[#854d0e] px-[18px] py-[12px] rounded-[14px] text-[13px] font-medium flex items-center gap-2 cursor-pointer transition-colors"
+                  className="bg-[#fef9c3] hover:bg-[#fef08a] border border-[#fde047] text-[#854d0e] px-3 py-2.5 rounded-[14px] text-[11px] font-medium flex items-center gap-2 cursor-pointer transition-colors md:px-[18px] md:py-[12px] md:text-[13px]"
                 >
                   <span>
                     {shopStatus === 'REJECTED'
@@ -300,10 +313,10 @@ export const ModeSwitchPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => handleRequestSwitch('MERCHANT')}
-                  className="bg-[#0b2c25] hover:bg-[#17664e] transition-colors text-white font-medium text-[15px] px-[26px] py-[14px] rounded-[14px] flex items-center justify-center gap-[10px] w-fit cursor-pointer shadow-xs"
+                  className="bg-[#0b2c25] hover:bg-[#17664e] transition-colors text-white font-medium text-[10.5px] leading-tight px-2 py-2 rounded-[12px] flex items-center justify-center gap-1 w-full cursor-pointer shadow-xs md:w-fit md:gap-[10px] md:px-[26px] md:py-[14px] md:text-[15px]"
                   data-node-id="1:1926"
                 >
-                  <img src={figmaSwapIcon} alt="" className="size-[18px]" data-node-id="1:1927" />
+                  <img src={figmaSwapIcon} alt="" className="size-[14px] md:size-[18px]" data-node-id="1:1927" />
                   <span data-node-id="1:1928">Passer en mode commerçant</span>
                 </button>
               )}
@@ -313,12 +326,12 @@ export const ModeSwitchPage: React.FC = () => {
 
         {/* ── BANNIÈRE INFO FIGMA (1:1929) ── */}
         <div
-          className="bg-[#eef7ec] border border-[#e8ebdf] rounded-[16px] p-[18px] flex items-center gap-[14px] w-full shadow-xs"
+          className="bg-[#eef7ec] border border-[#e8ebdf] rounded-[16px] p-3 flex items-center gap-2.5 w-full shadow-xs sm:gap-[14px] sm:p-[18px]"
           data-node-id="1:1929"
           data-name="Bannière — info"
         >
-          <img src={figmaInfoIcon} alt="" className="size-[22px] shrink-0" data-node-id="1:1930" />
-          <p className="font-semibold text-[15px] text-[#17664e]" data-node-id="1:1932">
+          <img src={figmaInfoIcon} alt="" className="size-5 shrink-0 sm:size-[22px]" data-node-id="1:1930" />
+          <p className="font-semibold text-[13px] text-[#17664e] sm:text-[15px]" data-node-id="1:1932">
             Vos informations de profil et votre historique sont conservés quand vous changez de mode.
           </p>
         </div>
@@ -385,7 +398,7 @@ export const ModeSwitchPage: React.FC = () => {
                 className="bg-[#0b2c25] hover:bg-[#17664e] text-white font-medium text-[15px] px-[26px] py-[14px] rounded-[14px] flex items-center justify-center gap-[10px] transition cursor-pointer shadow-xs disabled:opacity-50"
                 data-node-id="1:2002"
               >
-                <img src={figmaSwapIcon} alt="" className="size-[18px]" />
+                <img src={figmaSwapIcon} alt="" className="size-[14px] md:size-[18px]" />
                 <span>
                   {switching
                     ? 'Basculement...'

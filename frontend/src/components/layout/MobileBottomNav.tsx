@@ -17,16 +17,20 @@ import { cartTotalQuantity, useCartItems } from '../../features/reservations/car
  *
  * - 6 entrées max (celles qui ont une route `to`) : les libellés longs sont
  *   raccourcis sur mobile (aria-label = libellé complet PC).
- * - État actif : pastille crème comme l'item actif de la sidebar PC.
+ * - État actif : pilule vert foncé FORSA (texte crème), comme l'item
+ *   actif mis en valeur sur la barre flottante des apps mobiles.
  * - Badge panier réel (même source que la sidebar : useCartItems).
+ * - Forme flottante : pilule décollée des bords, fond crème translucide
+ *   avec flou d'arrière-plan (backdrop-blur), ombre douce — la page
+ *   reste visible autour de la barre.
  * - Respecte la zone sûre du téléphone (encoche / barre gestuelle) via
  *   env(safe-area-inset-bottom) + viewport-fit=cover.
  * - Le contenu des pages doit réserver la place en bas
- *   (pb-[calc(84px+env(safe-area-inset-bottom))] dans les layouts).
+ *   (pb-[calc(96px+env(safe-area-inset-bottom))] dans les layouts).
  */
 
 const SHORT_LABELS: Record<string, string> = {
-  'Mes réservations': 'Réservations',
+  'Mes réservations': 'Résa',
   'Tableau de bord': 'Tableau',
   'Ajouter une offre': 'Ajouter',
   Notifications: 'Notifs',
@@ -54,10 +58,10 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({ variant = 'cli
   return (
     <nav
       aria-label={variant === 'merchant' ? 'Navigation commerçant' : 'Navigation client'}
-      className="fixed inset-x-0 bottom-0 z-40 md:hidden"
-      style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
+      className="pointer-events-none fixed inset-x-0 bottom-0 z-40 md:hidden"
+      style={{ paddingBottom: 'calc(10px + env(safe-area-inset-bottom))' }}
     >
-      <div className="flex items-stretch border-t border-white/10 bg-[#0B2C25] px-1 shadow-[0_-6px_24px_rgba(11,44,37,0.25)]">
+      <div className="pointer-events-auto mx-3 flex items-stretch gap-0.5 rounded-[999px] border border-[#17664E]/15 bg-[#FFFAF0]/92 px-1.5 py-1.5 shadow-[0_12px_36px_rgba(11,44,37,0.30)] backdrop-blur-xl">
         {items.map((item) => {
           const Icon = item.icon || LayoutGrid;
           const isActive = isNavItemActive(item, location.pathname);
@@ -69,24 +73,22 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({ variant = 'cli
               to={to}
               aria-label={item.label}
               aria-current={isActive ? 'page' : undefined}
-              className="flex min-w-0 flex-1 flex-col items-center justify-center gap-1 px-0.5 py-2"
+              className={`flex min-w-0 flex-1 flex-col items-center justify-center gap-[2px] rounded-[16px] px-0.5 py-1 transition-all ${
+                isActive
+                  ? 'bg-[#DBF0DD] ring-1 ring-[#17664E]/20 shadow-[0_2px_8px_rgba(11,44,37,0.10)]'
+                  : 'bg-transparent'
+              }`}
             >
-              <span
-                className={`relative flex items-center justify-center rounded-full px-2.5 py-[3px] transition-colors ${
-                  isActive ? 'bg-[#FFFAF0]' : 'bg-transparent'
-                }`}
-              >
+              <span className="relative flex items-center justify-center">
                 {item.svgIcon ? (
                   <img
                     src={item.svgIcon}
                     alt=""
-                    className={`size-5 object-contain ${
-                      isActive ? 'brightness-0' : 'brightness-0 invert'
-                    }`}
+                    className={`size-[21px] object-contain ${isActive ? '' : 'brightness-0 opacity-75'}`}
                   />
                 ) : (
                   <Icon
-                    className={`size-5 shrink-0 ${isActive ? 'text-[#0B2C25]' : 'text-white'}`}
+                    className={`size-[21px] shrink-0 ${isActive ? 'text-[#0B2C25]' : 'text-[#0B2C25]/70'}`}
                     strokeWidth={1.75}
                   />
                 )}
@@ -99,8 +101,8 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({ variant = 'cli
               </span>
 
               <span
-                className={`max-w-full truncate text-[8px] tracking-tight leading-none ${
-                  isActive ? 'font-semibold text-white' : 'font-normal text-white/60'
+                className={`max-w-full truncate text-[9px] tracking-tight leading-none ${
+                  isActive ? 'font-semibold text-[#0B2C25]' : 'font-medium text-[#0B2C25]/60'
                 }`}
               >
                 {SHORT_LABELS[item.label] ?? item.label}
