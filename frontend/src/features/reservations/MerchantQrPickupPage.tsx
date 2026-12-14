@@ -177,8 +177,8 @@ export const MerchantQrPickupPage: React.FC = () => {
       const ctx = canvas.getContext('2d', { willReadFrequently: true });
       scanTimer.current = window.setInterval(() => {
         if (!ctx || video.readyState < 2 || !video.videoWidth) return;
-        canvas.width = video.videoWidth;
-        canvas.height = video.videoHeight;
+        canvas.width = Math.min(640, video.videoWidth);
+        canvas.height = Math.round((video.videoHeight / video.videoWidth) * canvas.width);
         ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
         const image = ctx.getImageData(0, 0, canvas.width, canvas.height);
         const found = jsQR(image.data, image.width, image.height, {
