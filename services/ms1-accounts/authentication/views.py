@@ -777,7 +777,14 @@ class EmailResendPublicView(APIView):
             window_seconds=3600,
             message="Trop de demandes de renvoi. Veuillez réessayer plus tard.",
         )
-        user = User.objects.filter(email__iexact=email, email_verified_at__isnull=True).first()
+        # Les comptes fraîchement inscrits ont l'adresse en pending_email
+        # (email vide tant que le code n'a pas été saisi) : chercher les deux.
+        user = (
+            User.objects.filter(email__iexact=email, email_verified_at__isnull=True).first()
+            or User.objects.filter(
+                pending_email__iexact=email, email_verified_at__isnull=True
+            ).first()
+        )
         if user is not None:
             try:
                 resend_verification(user.id)
