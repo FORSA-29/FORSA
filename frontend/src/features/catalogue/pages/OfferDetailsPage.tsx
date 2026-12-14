@@ -273,7 +273,7 @@ export const OfferDetailsPage: React.FC<OfferDetailsPageProps> = ({
         {/* RIGHT: DETAILS COLUMN */}
         <section className="flex min-h-0 min-w-0 flex-1 flex-col">
           {/* MOBILE IMAGE */}
-          <div className="relative h-[220px] shrink-0 overflow-hidden bg-[#EBEEE1] sm:hidden">
+          <div className="relative h-[150px] shrink-0 overflow-hidden bg-[#EBEEE1] sm:hidden">
             {!loading && (
               <>
                 {photos[0]?.url ? (
@@ -291,7 +291,7 @@ export const OfferDetailsPage: React.FC<OfferDetailsPageProps> = ({
 
                 {offer && (
                   <div
-                    className={`absolute left-4 top-4 rounded-full px-[14px] py-[6px] text-[12px] font-semibold ${
+                    className={`absolute left-2.5 top-2.5 rounded-full px-2 py-1 text-[10px] font-semibold ${
                       isUnavailable
                         ? 'bg-[#EDBD4D] text-[#0B2C25]'
                         : 'bg-[#0B2C25] text-[#FFFAF0]'
@@ -306,7 +306,7 @@ export const OfferDetailsPage: React.FC<OfferDetailsPageProps> = ({
                 )}
 
                 {photos.length > 0 && (
-                  <div className="absolute bottom-4 left-1/2 -translate-x-1/2 rounded-full bg-[#FFFAF0] px-3 py-[5px] text-[12px] text-[#0B2C25]">
+                  <div className="absolute bottom-2.5 left-1/2 -translate-x-1/2 rounded-full bg-[#FFFAF0] px-2 py-0.5 text-[10px] text-[#0B2C25]">
                     1 / {photos.length}
                   </div>
                 )}
@@ -346,7 +346,7 @@ export const OfferDetailsPage: React.FC<OfferDetailsPageProps> = ({
               /* =====================================
                  EXPIRED / SOLD OUT OFFER
               ====================================== */
-              <div className="flex flex-col gap-[9px] px-5 pb-4 pt-2 sm:gap-4 sm:p-7">
+              <div className="flex flex-col gap-2 px-3 pb-3 pt-2 sm:gap-4 sm:p-7">
                 {/* CATEGORY */}
                 <div className="flex items-center">
                   <span className="rounded-full bg-[#DBF0DD] px-[10px] py-1 text-[11px] font-medium text-[#17664E]">
@@ -355,41 +355,42 @@ export const OfferDetailsPage: React.FC<OfferDetailsPageProps> = ({
                 </div>
 
                 {/* TITLE */}
-                <h1 className="text-[19px] font-bold leading-tight tracking-tight sm:text-[30px] font-poppins text-[#0B2C25]">
+                <h1 className="text-[16px] font-bold leading-tight tracking-tight text-[#0B2C25] font-poppins sm:text-[30px]">
                   {offer.name}
                 </h1>
 
                 {/* EXPIRED DESCRIPTION */}
-                <p className="text-[12px] text-[#526C63]">
+                <p className="text-[11px] text-[#526C63] sm:text-[12px]">
                   Cette offre n’est plus réservable.
                 </p>
 
                 {/* HISTORICAL PRICE */}
-                <div className="flex flex-wrap items-center gap-[10px]">
-                  <span className="font-poppins text-[25px] font-semibold leading-none text-[#758B82]">
+                <div className="flex flex-wrap items-center gap-2 sm:gap-[10px]">
+                  <span className="font-poppins text-[20px] font-semibold leading-none text-[#758B82] sm:text-[25px]">
                     {formatPrice(offer.discountedPrice)}
                   </span>
 
-                  <span className="text-[13px] text-[#526C63] line-through">
+                  <span className="text-[11px] text-[#526C63] line-through sm:text-[13px]">
                     {formatPrice(offer.originalPrice)}
                   </span>
 
-                  <span className="rounded-full bg-[#EBEEE1] px-[9px] py-[4px] text-[11px] font-semibold text-[#0B2C25]">
+                  <span className="rounded-full bg-[#EBEEE1] px-2 py-0.5 text-[10px] font-semibold text-[#0B2C25] sm:px-[9px] sm:py-[4px] sm:text-[11px]">
                     −{discountPercent} %
                   </span>
                 </div>
 
                 {/* PICKUP FINISHED */}
-                <div className="flex flex-col gap-[5px] rounded-[14px] bg-[#EBEEE1] px-3 py-[10px]">
-                  <div className="flex items-center gap-2">
-                    <Clock size={17} className="shrink-0 text-[#526C63]" />
+                <div className="flex flex-col gap-1 rounded-[12px] bg-[#EBEEE1] px-2.5 py-2 sm:gap-[5px] sm:rounded-[14px] sm:px-3 sm:py-[10px]">
+                  <div className="flex items-center gap-1.5 sm:gap-2">
+                    <Clock size={15} className="shrink-0 text-[#526C63] sm:hidden" />
+                    <Clock size={17} className="hidden shrink-0 text-[#526C63] sm:block" />
 
-                    <p className="text-[12px] font-semibold text-[#0B2C25]">
+                    <p className="text-[11px] font-semibold text-[#0B2C25] sm:text-[12px]">
                       Retrait terminé · {formatPickupTime(offer.expiresAt)}
                     </p>
                   </div>
 
-                  <p className="text-[11px] text-[#0B2C25]">
+                  <p className="text-[10px] text-[#0B2C25] sm:text-[11px]">
                     {offer.shop?.address || 'Adresse non précisée'}
                   </p>
                 </div>
@@ -397,10 +398,11 @@ export const OfferDetailsPage: React.FC<OfferDetailsPageProps> = ({
                 {/* MERCHANT */}
                 <Link
                   to="/map"
-                  className="flex items-center gap-[10px] rounded-[14px] border border-[rgba(11,44,37,0.10)] bg-white p-[10px] transition hover:bg-[#EBEEE1]"
+                  className="flex items-center gap-2 rounded-[12px] border border-[rgba(11,44,37,0.10)] bg-white p-2 transition hover:bg-[#EBEEE1] sm:gap-[10px] sm:rounded-[14px] sm:p-[10px]"
                 >
-                  <div className="flex h-[38px] w-[38px] shrink-0 items-center justify-center overflow-hidden rounded-[10px] bg-[#EBEEE1] text-[#17664E]">
-                    <Store size={20} />
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-[8px] bg-[#EBEEE1] text-[#17664E] sm:h-[38px] sm:w-[38px] sm:rounded-[10px]">
+                    <Store size={16} className="sm:hidden" />
+                    <Store size={20} className="hidden sm:block" />
                   </div>
 
                   <div className="min-w-0 flex-1">
@@ -482,7 +484,7 @@ export const OfferDetailsPage: React.FC<OfferDetailsPageProps> = ({
               /* =====================================
                  ACTIVE OFFER — EXISTING DESIGN
               ====================================== */
-              <div className="flex flex-col gap-4 p-5 sm:p-7">
+              <div className="flex flex-col gap-2.5 p-3 sm:gap-4 sm:p-7">
                 {/* CATEGORY */}
                 <div className="flex items-center">
                   <span className="rounded-full bg-[#DBF0DD] px-[10px] py-1 text-[11px] font-medium text-[#17664E]">
@@ -491,44 +493,45 @@ export const OfferDetailsPage: React.FC<OfferDetailsPageProps> = ({
                 </div>
 
                 {/* TITLE */}
-                <h1 className="text-[19px] font-bold leading-tight tracking-tight sm:text-[30px] font-poppins text-[#0B2C25]">
+                <h1 className="text-[16px] font-bold leading-tight tracking-tight text-[#0B2C25] font-poppins sm:text-[30px]">
                   {offer.name}
                 </h1>
 
                 {/* PRICE */}
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                  <span className="font-poppins text-[30px] font-semibold leading-none text-[#17664E] sm:text-[32px]">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 sm:gap-x-3 sm:gap-y-2">
+                  <span className="font-poppins text-[22px] font-semibold leading-none text-[#17664E] sm:text-[32px]">
                     {formatPrice(offer.discountedPrice)}
                   </span>
 
-                  <span className="text-[16px] text-[rgba(11,44,37,0.71)] line-through">
+                  <span className="text-[12px] text-[rgba(11,44,37,0.71)] line-through sm:text-[16px]">
                     {formatPrice(offer.originalPrice)}
                   </span>
 
-                  <span className="rounded-full bg-[#EDBD4D] px-3 py-[6px] text-[13px] font-semibold text-[#0B2C25]">
+                  <span className="rounded-full bg-[#EDBD4D] px-2 py-0.5 text-[10px] font-semibold text-[#0B2C25] sm:px-3 sm:py-[6px] sm:text-[13px]">
                     -{discountPercent}%
                   </span>
 
-                  <span className="ml-auto text-[12px] font-medium text-[#17664E]">
+                  <span className="text-[10px] font-medium text-[#17664E] sm:ml-auto sm:text-[12px]">
                     Vous économisez {formatPrice(savings)}
                   </span>
                 </div>
 
                 {/* DESCRIPTION */}
-                <p className="text-[13px] leading-[21px] text-[rgba(11,44,37,0.71)]">
+                <p className="text-[11px] leading-[17px] text-[rgba(11,44,37,0.71)] sm:text-[13px] sm:leading-[21px]">
                   {offer.description}
                 </p>
 
                 {/* PICKUP TIME */}
-                <div className="flex items-center gap-[14px] rounded-[14px] bg-[#DBF0DD] px-[18px] py-4">
-                  <Clock size={25} className="shrink-0 text-[#17664E]" />
+                <div className="flex items-center gap-2.5 rounded-[12px] bg-[#DBF0DD] px-3 py-2.5 sm:gap-[14px] sm:rounded-[14px] sm:px-[18px] sm:py-4">
+                  <Clock size={18} className="shrink-0 text-[#17664E] sm:hidden" />
+                  <Clock size={25} className="hidden shrink-0 text-[#17664E] sm:block" />
 
-                  <div className="flex flex-col gap-[2px]">
-                    <p className="text-[12px] text-[#17664E]">
+                  <div className="flex flex-col gap-[1px] sm:gap-[2px]">
+                    <p className="text-[10px] text-[#17664E] sm:text-[12px]">
                       À récupérer avant
                     </p>
 
-                    <p className="font-poppins text-[18px] font-semibold text-[#0B2C25]">
+                    <p className="text-[13px] font-semibold text-[#0B2C25] font-poppins sm:text-[18px]">
                       {formatPickupTime(offer.expiresAt)}
                     </p>
                   </div>
@@ -537,107 +540,127 @@ export const OfferDetailsPage: React.FC<OfferDetailsPageProps> = ({
                 {/* MERCHANT CARD */}
                 <Link
                   to="/map"
-                  className="flex items-center gap-3 rounded-[14px] border border-[rgba(11,44,37,0.30)] bg-transparent px-4 py-[14px] transition hover:bg-white/60"
+                  className="flex items-center gap-2 rounded-[12px] border border-[rgba(11,44,37,0.30)] bg-transparent px-3 py-2 transition hover:bg-white/60 sm:gap-3 sm:rounded-[14px] sm:px-4 sm:py-[14px]"
                 >
-                  <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-[10px] bg-[#EBEEE1] text-[#17664E]">
-                    <Store size={23} />
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-[8px] bg-[#EBEEE1] text-[#17664E] sm:h-12 sm:w-12 sm:rounded-[10px]">
+                    <Store size={17} className="sm:hidden" />
+                    <Store size={23} className="hidden sm:block" />
                   </div>
 
                   <div className="min-w-0">
-                    <p className="truncate text-[14px] font-semibold text-[#0B2C25]">
+                    <p className="truncate text-[12px] font-semibold text-[#0B2C25] sm:text-[14px]">
                       {offer.shop?.name || 'Commerce partenaire'}
                     </p>
 
-                    <p className="truncate text-[12px] text-[rgba(11,44,37,0.71)]">
+                    <p className="truncate text-[10px] text-[rgba(11,44,37,0.71)] sm:text-[12px]">
                       Commerçant partenaire FORSA
                     </p>
                   </div>
 
                   <div className="ml-auto flex shrink-0 flex-col items-end gap-px">
                     {typeof shopRating === 'number' && (
-                      <div className="flex items-center gap-1">
+                      <div className="flex items-center gap-0.5 sm:gap-1">
+                        <Star
+                          size={12}
+                          fill="#EDBD4D"
+                          stroke="#EDBD4D"
+                          className="sm:hidden"
+                        />
                         <Star
                           size={14}
                           fill="#EDBD4D"
                           stroke="#EDBD4D"
+                          className="hidden sm:block"
                         />
-                        <span className="text-[14px] font-semibold text-[#0B2C25]">
+                        <span className="text-[11px] font-semibold text-[#0B2C25] sm:text-[14px]">
                           {shopRating.toFixed(1)}
                         </span>
                       </div>
                     )}
 
                     {typeof offer.shop?.salesCount === 'number' && (
-                      <span className="text-[11px] text-[rgba(11,44,37,0.71)]">
+                      <span className="text-[9px] text-[rgba(11,44,37,0.71)] sm:text-[11px]">
                         {offer.shop.salesCount} ventes
                       </span>
                     )}
                   </div>
 
                   <ChevronRight
+                    size={15}
+                    className="shrink-0 text-[#0B2C25] sm:hidden"
+                  />
+                  <ChevronRight
                     size={18}
-                    className="shrink-0 text-[#0B2C25]"
+                    className="hidden shrink-0 text-[#0B2C25] sm:block"
                   />
                 </Link>
 
                 {/* PICKUP ADDRESS */}
                 <Link
                   to="/map"
-                  className="flex items-center gap-[14px] rounded-[14px] border border-[rgba(11,44,37,0.31)] bg-transparent px-4 py-[14px] transition hover:bg-white/60"
+                  className="flex items-center gap-2 rounded-[12px] border border-[rgba(11,44,37,0.31)] bg-transparent px-3 py-2 transition hover:bg-white/60 sm:gap-[14px] sm:rounded-[14px] sm:px-4 sm:py-[14px]"
                 >
                   <MapPin
+                    size={17}
+                    className="shrink-0 text-[#17664E] sm:hidden"
+                  />
+                  <MapPin
                     size={22}
-                    className="shrink-0 text-[#17664E]"
+                    className="hidden shrink-0 text-[#17664E] sm:block"
                   />
 
                   <div className="min-w-0">
-                    <p className="text-[14px] font-medium text-[#0B2C25]">
+                    <p className="text-[12px] font-medium text-[#0B2C25] sm:text-[14px]">
                       Adresse du retrait
                     </p>
 
-                    <p className="text-[12px] text-[rgba(11,44,37,0.71)]">
+                    <p className="text-[10px] text-[rgba(11,44,37,0.71)] sm:text-[12px]">
                       {offer.shop?.address || 'Adresse non précisée'}
                     </p>
                   </div>
 
                   <ChevronRight
+                    size={15}
+                    className="ml-auto shrink-0 text-[#0B2C25] sm:hidden"
+                  />
+                  <ChevronRight
                     size={18}
-                    className="ml-auto shrink-0 text-[#0B2C25]"
+                    className="ml-auto hidden shrink-0 text-[#0B2C25] sm:block"
                   />
                 </Link>
 
                 {/* PRODUCT INFORMATION */}
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="flex min-w-0 flex-col gap-[2px] rounded-[14px] bg-[#EBEEE1] p-[14px]">
-                    <p className="text-[14px] font-medium text-[#0B2C25]">
+                <div className="grid grid-cols-2 gap-2 sm:gap-3">
+                  <div className="flex min-w-0 flex-col gap-0.5 rounded-[10px] bg-[#EBEEE1] p-2.5 sm:gap-[2px] sm:rounded-[14px] sm:p-[14px]">
+                    <p className="truncate text-[11px] font-medium text-[#0B2C25] sm:text-[14px]">
                       {offer.productExpiryDate
                         ? `Avant le ${formatDate(offer.productExpiryDate)}`
                         : 'Non précisée'}
                     </p>
 
-                    <p className="text-[11px] text-[rgba(11,44,37,0.71)]">
+                    <p className="text-[9.5px] text-[rgba(11,44,37,0.71)] sm:text-[11px]">
                       Date de consommation
                     </p>
                   </div>
 
-                  <div className="flex min-w-0 flex-col gap-[2px] rounded-[14px] bg-[#EBEEE1] p-[14px]">
-                    <p className="text-[14px] font-medium text-[#0B2C25]">
+                  <div className="flex min-w-0 flex-col gap-0.5 rounded-[10px] bg-[#EBEEE1] p-2.5 sm:gap-[2px] sm:rounded-[14px] sm:p-[14px]">
+                    <p className="truncate text-[11px] font-medium text-[#0B2C25] sm:text-[14px]">
                       {quantityAvailable} restants
                     </p>
 
-                    <p className="text-[11px] text-[rgba(11,44,37,0.71)]">
+                    <p className="text-[9.5px] text-[rgba(11,44,37,0.71)] sm:text-[11px]">
                       Quantité disponible
                     </p>
                   </div>
                 </div>
 
                 {/* MERCHANT DESCRIPTION */}
-                <div className="flex flex-col gap-2">
-                  <h2 className="text-[15px] font-semibold text-[#0B2C25]">
+                <div className="flex flex-col gap-1 sm:gap-2">
+                  <h2 className="text-[12.5px] font-semibold text-[#0B2C25] sm:text-[15px]">
                     Le bon goût de l’anti-gaspillage
                   </h2>
 
-                  <p className="text-[13px] leading-[21px] text-[rgba(11,44,37,0.71)]">
+                  <p className="text-[11px] leading-[17px] text-[rgba(11,44,37,0.71)] sm:text-[13px] sm:leading-[21px]">
                     {offer.shop?.name || 'Ce commerce partenaire'} propose
                     cette offre afin de donner une seconde chance à ses
                     invendus à prix réduit.
@@ -657,7 +680,7 @@ export const OfferDetailsPage: React.FC<OfferDetailsPageProps> = ({
                   <>
                     {/* CUSTOMER REVIEWS */}
                     <div className="flex items-center gap-2">
-                      <h2 className="shrink-0 text-[15px] font-semibold text-[#0B2C25]">
+                      <h2 className="shrink-0 text-[12.5px] font-semibold text-[#0B2C25] sm:text-[15px]">
                         Avis des clients
                       </h2>
 
@@ -688,7 +711,7 @@ export const OfferDetailsPage: React.FC<OfferDetailsPageProps> = ({
                       )}
                     </div>
 
-                    <p className="rounded-[14px] border border-[rgba(11,44,37,0.10)] bg-white p-[14px] text-[12px] leading-relaxed text-[rgba(11,44,37,0.71)]">
+                    <p className="rounded-[12px] border border-[rgba(11,44,37,0.10)] bg-white p-2.5 text-[10.5px] leading-snug text-[rgba(11,44,37,0.71)] sm:rounded-[14px] sm:p-[14px] sm:text-[12px] sm:leading-relaxed">
                       Aucun avis client publié pour le moment. Les avis des
                       clients ayant retiré cette offre apparaîtront ici dès
                       qu’ils seront disponibles.
@@ -697,13 +720,17 @@ export const OfferDetailsPage: React.FC<OfferDetailsPageProps> = ({
                 )}
 
                 {/* BRING YOUR BAG REMINDER */}
-                <div className="flex items-center gap-3 rounded-[14px] bg-[#DBF0DD] p-4">
+                <div className="flex items-center gap-2 rounded-[12px] bg-[#DBF0DD] p-2.5 sm:gap-3 sm:rounded-[14px] sm:p-4">
+                  <ShoppingBag
+                    size={17}
+                    className="shrink-0 text-[#17664E] sm:hidden"
+                  />
                   <ShoppingBag
                     size={22}
-                    className="shrink-0 text-[#17664E]"
+                    className="hidden shrink-0 text-[#17664E] sm:block"
                   />
 
-                  <p className="text-[12px] leading-[1.5] text-[#17664E]">
+                  <p className="text-[10.5px] leading-snug text-[#17664E] sm:text-[12px] sm:leading-[1.5]">
                     Apportez votre sac ou cabas pour le retrait. Ensemble,
                     limitons nos déchets !
                   </p>
@@ -716,28 +743,28 @@ export const OfferDetailsPage: React.FC<OfferDetailsPageProps> = ({
           {!loading && offer && (
             isUnavailable ? (
               /* EXPIRED FOOTER */
-              <div className="shrink-0 border-t border-[rgba(11,44,37,0.10)] bg-[#FFFAF0] px-5 pb-[18px] pt-3 sm:px-7 sm:pb-[22px]">
+              <div className="shrink-0 border-t border-[rgba(11,44,37,0.10)] bg-[#FFFAF0] px-3 pb-3 pt-2.5 sm:px-7 sm:pb-[22px] sm:pt-3">
                 <button
                   type="button"
                   disabled
-                  className="flex h-12 w-full cursor-not-allowed items-center justify-center rounded-[14px] bg-[#D3D6CC] px-4 text-[13px] font-semibold text-[#758B82]"
+                  className="flex h-10 w-full cursor-not-allowed items-center justify-center rounded-[12px] bg-[#D3D6CC] px-3 text-[11px] font-semibold text-[#758B82] sm:h-12 sm:rounded-[14px] sm:px-4 sm:text-[13px]"
                 >
                   Offre expirée · Réservation indisponible
                 </button>
 
                 <Link
                   to="/home"
-                  className="mt-2 flex h-12 w-full items-center justify-center rounded-[14px] bg-[#0B2C25] px-4 text-[13px] font-semibold text-white transition hover:bg-[#17664E]"
+                  className="mt-2 flex h-10 w-full items-center justify-center rounded-[12px] bg-[#0B2C25] px-3 text-[11px] font-semibold text-white transition hover:bg-[#17664E] sm:h-12 sm:rounded-[14px] sm:px-4 sm:text-[13px]"
                 >
                   Voir les offres disponibles
                 </Link>
               </div>
             ) : (
               /* ACTIVE FOOTER */
-              <div className="shrink-0 border-t border-[rgba(11,44,37,0.10)] bg-[#FFFAF0] px-5 pb-[18px] pt-4 sm:px-7 sm:pb-[22px]">
-                <div className="flex items-center gap-[14px]">
+              <div className="shrink-0 border-t border-[rgba(11,44,37,0.10)] bg-[#FFFAF0] px-3 pb-3 pt-2.5 sm:px-7 sm:pb-[22px] sm:pt-4">
+                <div className="flex items-center gap-2 sm:gap-[14px]">
                   {/* QUANTITY SELECTOR */}
-                  <div className="flex h-12 w-[112px] shrink-0 items-center justify-between rounded-[14px] border border-[rgba(11,44,37,0.10)] bg-white px-3">
+                  <div className="flex h-10 w-[92px] shrink-0 items-center justify-between rounded-[12px] border border-[rgba(11,44,37,0.10)] bg-white px-2.5 sm:h-12 sm:w-[112px] sm:rounded-[14px] sm:px-3">
                     <button
                       type="button"
                       aria-label="Diminuer la quantité"
@@ -745,10 +772,11 @@ export const OfferDetailsPage: React.FC<OfferDetailsPageProps> = ({
                       onClick={() => handleQuantityChange('minus')}
                       className="text-[#0B2C25] disabled:opacity-30"
                     >
-                      <Minus size={19} />
+                      <Minus size={16} className="sm:hidden" />
+                      <Minus size={19} className="hidden sm:block" />
                     </button>
 
-                    <span className="text-[14px] font-medium text-[#0B2C25]">
+                    <span className="text-[12px] font-medium text-[#0B2C25] sm:text-[14px]">
                       {quantity}
                     </span>
 
@@ -759,7 +787,8 @@ export const OfferDetailsPage: React.FC<OfferDetailsPageProps> = ({
                       onClick={() => handleQuantityChange('plus')}
                       className="text-[#0B2C25] disabled:opacity-30"
                     >
-                      <Plus size={19} />
+                      <Plus size={16} className="sm:hidden" />
+                      <Plus size={19} className="hidden sm:block" />
                     </button>
                   </div>
 
@@ -768,23 +797,25 @@ export const OfferDetailsPage: React.FC<OfferDetailsPageProps> = ({
                     type="button"
                     onClick={handleAddToCart}
                     disabled={quantityAvailable === 0}
-                    className="flex h-12 min-w-0 flex-1 items-center justify-center gap-[10px] rounded-[14px] bg-[#0B2C25] px-4 text-[14px] font-medium text-[#FFFAF0] transition hover:bg-[#17664E] disabled:cursor-not-allowed disabled:opacity-40"
+                    className="flex h-10 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-[12px] bg-[#0B2C25] px-3 text-[12px] font-medium text-[#FFFAF0] transition hover:bg-[#17664E] disabled:cursor-not-allowed disabled:opacity-40 sm:h-12 sm:gap-[10px] sm:rounded-[14px] sm:px-4 sm:text-[14px]"
                   >
                     {justAdded ? (
                       <>
-                        <Check size={19} />
+                        <Check size={16} className="sm:hidden" />
+                        <Check size={19} className="hidden sm:block" />
                         Ajouté au panier
                       </>
                     ) : (
                       <>
-                        <ShoppingCart size={19} />
+                        <ShoppingCart size={16} className="sm:hidden" />
+                        <ShoppingCart size={19} className="hidden sm:block" />
                         Ajouter au panier
                       </>
                     )}
                   </button>
                 </div>
 
-                <p className="mt-[10px] text-center text-[11px] text-[rgba(11,44,37,0.71)]">
+                <p className="mt-1.5 text-center text-[10px] text-[rgba(11,44,37,0.71)] sm:mt-[10px] sm:text-[11px]">
                   Paiement sur place au retrait · {quantityAvailable} restants
                   {cartQuantityForOffer > 0 && (
                     <>
@@ -809,9 +840,10 @@ export const OfferDetailsPage: React.FC<OfferDetailsPageProps> = ({
           type="button"
           onClick={closePopup}
           aria-label="Fermer"
-          className="absolute right-5 top-5 z-20 flex h-10 w-10 items-center justify-center rounded-full border border-[rgba(11,44,37,0.10)] bg-white text-[#0B2C25] shadow-[0px_4px_8px_rgba(11,44,37,0.12)] transition hover:bg-[#DBF0DD]"
+          className="absolute right-3 top-3 z-20 flex h-8 w-8 items-center justify-center rounded-full border border-[rgba(11,44,37,0.10)] bg-white text-[#0B2C25] shadow-[0px_4px_8px_rgba(11,44,37,0.12)] transition hover:bg-[#DBF0DD] sm:right-5 sm:top-5 sm:h-10 sm:w-10"
         >
-          <X size={18} />
+          <X size={16} className="sm:hidden" />
+          <X size={18} className="hidden sm:block" />
         </button>
       </div>
     </div>

@@ -263,7 +263,7 @@ export const SecuritySettingsPage: React.FC = () => {
       data-node-id="994:20853"
       data-name="Desktop · Paramètres — Sécurité du compte"
     >
-      <div className="max-w-[1120px] mx-auto flex flex-col gap-[24px]">
+      <div className="mx-auto flex max-w-[1120px] flex-col gap-3 sm:gap-[24px]">
         {/* ── EN-TÊTE DE PAGE (Figma 994:20856) ── */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-[24px] w-full" data-node-id="994:20856" data-name="Page header">
           {/* Introduction (994:20857) */}
@@ -272,7 +272,7 @@ export const SecuritySettingsPage: React.FC = () => {
             <h1 className="text-[19px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]" data-node-id="994:20859">
               Sécurité du compte
             </h1>
-            <p className="font-normal text-[16px] sm:text-[20px] text-[#0b2c25]/85" data-node-id="994:20860">
+            <p className="text-[12px] font-normal leading-snug text-[#0b2c25]/85 sm:text-[20px]" data-node-id="994:20860">
               Protégez votre compte et vos réservations.
             </p>
           </div>
@@ -295,7 +295,7 @@ export const SecuritySettingsPage: React.FC = () => {
             {/* Notifications entry (994:20865) */}
             <div
               onClick={() => navigate('/notifications')}
-              className="relative size-[42px] rounded-full flex items-center justify-center cursor-pointer hover:bg-white/60 transition bg-white/40"
+              className="relative hidden size-[42px] rounded-full flex items-center justify-center cursor-pointer hover:bg-white/60 transition bg-white/40 sm:flex"
               data-node-id="994:20865"
               title="Notifications"
             >
@@ -310,7 +310,7 @@ export const SecuritySettingsPage: React.FC = () => {
             {/* Circular User Avatar Photo (994:20868) */}
             <div
               onClick={() => navigate('/profile')}
-              className="relative size-[48px] rounded-full overflow-hidden shrink-0 bg-[#0B2C25] text-white border border-black/5 shadow-xs cursor-pointer hover:opacity-90 transition flex items-center justify-center font-bold text-sm"
+              className="relative hidden size-[48px] rounded-full overflow-hidden shrink-0 bg-[#0B2C25] text-white border border-black/5 shadow-xs cursor-pointer hover:opacity-90 transition sm:flex items-center justify-center font-bold text-sm"
               data-node-id="994:20868"
               title="Mon profil"
             >
@@ -328,20 +328,20 @@ export const SecuritySettingsPage: React.FC = () => {
         </div>
 
         {/* ── COLONNES (Figma 994:20869) ── */}
-        <div className="flex flex-col lg:flex-row gap-[24px] items-start w-full" data-node-id="994:20869" data-name="Colonnes">
+        <div className="flex w-full flex-col items-start gap-3 sm:gap-[24px] lg:flex-row" data-node-id="994:20869" data-name="Colonnes">
           {/* ── COLONNE GAUCHE (549px - 994:20870) ── */}
-          <div className="w-full lg:flex-1 lg:max-w-[549px] flex flex-col gap-[24px]" data-node-id="994:20870" data-name="Colonne gauche">
+          <div className="flex w-full flex-col gap-3 sm:gap-[24px] lg:max-w-[549px] lg:flex-1" data-node-id="994:20870" data-name="Colonne gauche">
             {/* CARTE 1 : CONNEXION (994:20871) */}
             <div
-              className="bg-white border-[1.5px] border-[#dbf0dd] rounded-[24px] p-[24px] flex flex-col gap-[8px] shadow-sm w-full"
+              className="flex w-full flex-col gap-1.5 rounded-[18px] border-[1.5px] border-[#dbf0dd] bg-white p-3 shadow-sm sm:gap-[8px] sm:rounded-[24px] sm:p-[24px]"
               data-node-id="994:20871"
               data-name="Carte sécurité"
             >
               <div className="flex items-center gap-[12px] w-full" data-node-id="994:20872" data-name="En-tête de carte">
-                <div className="size-[44px] rounded-full bg-[#eef7ec] border border-[#235347] flex items-center justify-center shrink-0" data-node-id="994:20873">
-                  <img src={figmaShieldHeader} alt="" className="size-[22px]" />
+                <div className="flex size-[30px] shrink-0 items-center justify-center rounded-full border border-[#235347] bg-[#eef7ec] sm:size-[44px]" data-node-id="994:20873">
+                  <img src={figmaShieldHeader} alt="" className="size-[16px] sm:size-[22px]" />
                 </div>
-                <h2 className="font-medium text-[20px] text-[#0b2c25]" data-node-id="994:20875">
+                <h2 className="font-medium text-[15px] text-[#0b2c25] sm:text-[20px]" data-node-id="994:20875">
                   Connexion
                 </h2>
               </div>
@@ -349,22 +349,22 @@ export const SecuritySettingsPage: React.FC = () => {
               <div className="h-px bg-[#ebeee1] w-full my-1" data-node-id="994:20876" />
 
               {/* Ligne Mot de passe (994:20877) */}
-              <div className="flex items-center gap-[12px] py-[12px] px-2 hover:bg-[#fffaf0] rounded-[16px] transition w-full" data-node-id="994:20877">
-                <div className="size-[40px] rounded-full bg-[#ebeee1] flex items-center justify-center shrink-0" data-node-id="994:20878">
-                  <img src={figmaLockIcon} alt="" className="size-[20px]" />
+              <div className="flex items-center gap-2 py-2 px-1.5 sm:gap-[12px] sm:py-[12px] sm:px-2 hover:bg-[#fffaf0] rounded-[12px] transition sm:rounded-[16px] w-full" data-node-id="994:20877">
+                <div className="size-[30px] rounded-full bg-[#ebeee1] sm:size-[40px] flex items-center justify-center shrink-0" data-node-id="994:20878">
+                  <img src={figmaLockIcon} alt="" className="size-[16px] sm:size-[20px]" />
                 </div>
                 <div className="flex flex-col gap-px flex-1 min-w-0" data-node-id="994:20880">
-                  <p className="font-semibold text-[14px] text-[#0b2c25]" data-node-id="994:20881">
+                  <p className="font-semibold text-[12.5px] text-[#0b2c25] sm:text-[14px]" data-node-id="994:20881">
                     Mot de passe
                   </p>
-                  <p className="font-normal text-[11px] text-[#0b2c25]/75" data-node-id="994:20882">
+                  <p className="font-normal text-[10.5px] text-[#0b2c25]/75 sm:text-[11px]" data-node-id="994:20882">
                     Modifié il y a 2 mois
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setShowPasswordModal(true)}
-                  className="border border-[#0b2c25] hover:bg-[#ebeee1] px-[14px] py-[6px] rounded-full font-semibold text-[11px] text-[#0b2c25] transition cursor-pointer"
+                  className="h-7 shrink-0 cursor-pointer rounded-full border border-[#0b2c25] px-2.5 text-[10px] font-semibold text-[#0b2c25] transition hover:bg-[#ebeee1] sm:h-auto sm:px-[14px] sm:py-[6px] sm:text-[11px]"
                   data-node-id="994:20883"
                 >
                   Modifier
@@ -374,15 +374,15 @@ export const SecuritySettingsPage: React.FC = () => {
               <div className="h-px bg-[#ebeee1] w-full" data-node-id="994:20885" />
 
               {/* Ligne Double authentification (994:20886) */}
-              <div className="flex items-center gap-[12px] py-[12px] px-2 hover:bg-[#fffaf0] rounded-[16px] transition w-full" data-node-id="994:20886">
-                <div className="size-[40px] rounded-full bg-[#ebeee1] flex items-center justify-center shrink-0" data-node-id="994:20887">
-                  <img src={figmaSecurityShield} alt="" className="size-[20px]" />
+              <div className="flex items-center gap-2 py-2 px-1.5 sm:gap-[12px] sm:py-[12px] sm:px-2 hover:bg-[#fffaf0] rounded-[12px] transition sm:rounded-[16px] w-full" data-node-id="994:20886">
+                <div className="size-[30px] rounded-full bg-[#ebeee1] sm:size-[40px] flex items-center justify-center shrink-0" data-node-id="994:20887">
+                  <img src={figmaSecurityShield} alt="" className="size-[16px] sm:size-[20px]" />
                 </div>
                 <div className="flex flex-col gap-px flex-1 min-w-0" data-node-id="994:20889">
-                  <p className="font-semibold text-[14px] text-[#0b2c25]" data-node-id="994:20890">
+                  <p className="font-semibold text-[12.5px] text-[#0b2c25] sm:text-[14px]" data-node-id="994:20890">
                     Double authentification
                   </p>
-                  <p className="font-normal text-[12px] text-[#0b2c25]/75" data-node-id="994:20891">
+                  <p className="font-normal text-[10.5px] text-[#0b2c25]/75 sm:text-[12px]" data-node-id="994:20891">
                     Code de sécurité à chaque connexion
                   </p>
                 </div>
@@ -392,14 +392,14 @@ export const SecuritySettingsPage: React.FC = () => {
                   type="button"
                   onClick={handleToggle2FA}
                   disabled={twoFactorUpdating}
-                  className={`relative w-[48px] h-[28px] rounded-full transition-colors cursor-pointer shrink-0 ${
+                  className={`relative h-[22px] w-[38px] shrink-0 cursor-pointer rounded-full transition-colors sm:h-[28px] sm:w-[48px] ${
                     twoFactorEnabled ? 'bg-[#0b2c25]' : 'bg-[#e2e8f0]'
                   }`}
                   data-node-id="994:20892"
                 >
                   <span
-                    className={`absolute top-[2px] size-[24px] rounded-full bg-white transition-transform shadow-xs ${
-                      twoFactorEnabled ? 'left-[22px]' : 'left-[2px]'
+                    className={`absolute left-[2px] top-[2px] size-[18px] rounded-full bg-white shadow-xs transition-transform sm:size-[24px] ${
+                      twoFactorEnabled ? 'translate-x-4 sm:translate-x-[20px]' : 'translate-x-0'
                     }`}
                   />
                 </button>
@@ -408,15 +408,15 @@ export const SecuritySettingsPage: React.FC = () => {
 
             {/* CARTE 2 : VÉRIFICATIONS (994:20894) */}
             <div
-              className="bg-white border-[1.5px] border-[#dbf0dd] rounded-[24px] p-[24px] flex flex-col gap-[8px] shadow-sm w-full"
+              className="flex w-full flex-col gap-1.5 rounded-[18px] border-[1.5px] border-[#dbf0dd] bg-white p-3 shadow-sm sm:gap-[8px] sm:rounded-[24px] sm:p-[24px]"
               data-node-id="994:20894"
               data-name="Carte sécurité"
             >
               <div className="flex items-center gap-[12px] w-full" data-node-id="994:20895" data-name="En-tête de carte">
-                <div className="size-[44px] rounded-full bg-[#eef7ec] border border-[#235347] flex items-center justify-center shrink-0" data-node-id="994:20896">
-                  <img src={figmaEnvelopeHeader} alt="" className="size-[22px]" />
+                <div className="flex size-[30px] shrink-0 items-center justify-center rounded-full border border-[#235347] bg-[#eef7ec] sm:size-[44px]" data-node-id="994:20896">
+                  <img src={figmaEnvelopeHeader} alt="" className="size-[16px] sm:size-[22px]" />
                 </div>
-                <h2 className="font-medium text-[20px] text-[#0b2c25]" data-node-id="994:20898">
+                <h2 className="font-medium text-[15px] text-[#0b2c25] sm:text-[20px]" data-node-id="994:20898">
                   Vérifications
                 </h2>
               </div>
@@ -426,23 +426,23 @@ export const SecuritySettingsPage: React.FC = () => {
               {/* Ligne E-mail (994:20900) */}
               <div
                 onClick={() => navigate('/profile/email')}
-                className="flex items-center gap-[12px] py-[12px] px-2 hover:bg-[#fffaf0] rounded-[16px] transition cursor-pointer group w-full"
+                className="flex items-center gap-2 py-2 px-1.5 sm:gap-[12px] sm:py-[12px] sm:px-2 hover:bg-[#fffaf0] rounded-[12px] transition sm:rounded-[16px] cursor-pointer group w-full"
                 data-node-id="994:20900"
               >
-                <div className="size-[40px] rounded-full bg-[#ebeee1] flex items-center justify-center shrink-0 group-hover:bg-[#dbf0dd] transition-colors" data-node-id="994:20901">
-                  <img src={figmaEmailRow} alt="" className="size-[20px]" />
+                <div className="size-[30px] rounded-full bg-[#ebeee1] sm:size-[40px] flex items-center justify-center shrink-0 group-hover:bg-[#dbf0dd] transition-colors" data-node-id="994:20901">
+                  <img src={figmaEmailRow} alt="" className="size-[16px] sm:size-[20px]" />
                 </div>
                 <div className="flex flex-col gap-px flex-1 min-w-0" data-node-id="994:20903">
-                  <p className="font-semibold text-[14px] text-[#0b2c25]" data-node-id="994:20904">
+                  <p className="font-semibold text-[12.5px] text-[#0b2c25] sm:text-[14px]" data-node-id="994:20904">
                     E-mail
                   </p>
-                  <p className="font-normal text-[11px] text-[#0b2c25]/75 truncate" data-node-id="994:20905">
+                  <p className="font-normal text-[10.5px] text-[#0b2c25]/75 sm:text-[11px] truncate" data-node-id="994:20905">
                     {displayEmail}
                   </p>
                 </div>
-                <div className="bg-[#dbf0dd] flex items-center gap-[3px] px-[8px] py-[3px] rounded-full shrink-0" data-node-id="994:20906">
-                  <img src={figmaTickVerified} alt="" className="size-[12px]" />
-                  <span className="font-semibold text-[10px] text-[#17664e]" data-node-id="994:20908">
+                <div className="flex shrink-0 items-center gap-[3px] rounded-full bg-[#dbf0dd] px-1.5 py-0.5 sm:px-[8px] sm:py-[3px]" data-node-id="994:20906">
+                  <img src={figmaTickVerified} alt="" className="size-[10px] sm:size-[12px]" />
+                  <span className="text-[9px] font-semibold text-[#17664e] sm:text-[10px]" data-node-id="994:20908">
                     Vérifié
                   </span>
                 </div>
@@ -453,23 +453,23 @@ export const SecuritySettingsPage: React.FC = () => {
               {/* Ligne Téléphone (994:20910) */}
               <div
                 onClick={() => navigate('/profile/phone')}
-                className="flex items-center gap-[12px] py-[12px] px-2 hover:bg-[#fffaf0] rounded-[16px] transition cursor-pointer group w-full"
+                className="flex items-center gap-2 py-2 px-1.5 sm:gap-[12px] sm:py-[12px] sm:px-2 hover:bg-[#fffaf0] rounded-[12px] transition sm:rounded-[16px] cursor-pointer group w-full"
                 data-node-id="994:20910"
               >
-                <div className="size-[40px] rounded-full bg-[#ebeee1] flex items-center justify-center shrink-0 group-hover:bg-[#dbf0dd] transition-colors" data-node-id="994:20911">
-                  <img src={figmaCallIcon} alt="" className="size-[20px]" />
+                <div className="size-[30px] rounded-full bg-[#ebeee1] sm:size-[40px] flex items-center justify-center shrink-0 group-hover:bg-[#dbf0dd] transition-colors" data-node-id="994:20911">
+                  <img src={figmaCallIcon} alt="" className="size-[16px] sm:size-[20px]" />
                 </div>
                 <div className="flex flex-col gap-px flex-1 min-w-0" data-node-id="994:20913">
-                  <p className="font-semibold text-[14px] text-[#0b2c25]" data-node-id="994:20914">
+                  <p className="font-semibold text-[12.5px] text-[#0b2c25] sm:text-[14px]" data-node-id="994:20914">
                     Téléphone
                   </p>
-                  <p className="font-normal text-[11px] text-[#0b2c25]/75 truncate" data-node-id="994:20915">
+                  <p className="font-normal text-[10.5px] text-[#0b2c25]/75 sm:text-[11px] truncate" data-node-id="994:20915">
                     {displayPhone}
                   </p>
                 </div>
-                <div className="bg-[#dbf0dd] flex items-center gap-[3px] px-[8px] py-[3px] rounded-full shrink-0" data-node-id="994:20916">
-                  <img src={figmaTickVerified} alt="" className="size-[12px]" />
-                  <span className="font-semibold text-[10px] text-[#17664e]" data-node-id="994:20918">
+                <div className="flex shrink-0 items-center gap-[3px] rounded-full bg-[#dbf0dd] px-1.5 py-0.5 sm:px-[8px] sm:py-[3px]" data-node-id="994:20916">
+                  <img src={figmaTickVerified} alt="" className="size-[10px] sm:size-[12px]" />
+                  <span className="text-[9px] font-semibold text-[#17664e] sm:text-[10px]" data-node-id="994:20918">
                     Vérifié
                   </span>
                 </div>
@@ -478,18 +478,18 @@ export const SecuritySettingsPage: React.FC = () => {
           </div>
 
           {/* ── COLONNE DROITE (549px - 994:20919) ── */}
-          <div className="w-full lg:flex-1 lg:max-w-[549px] flex flex-col gap-[24px]" data-node-id="994:20919" data-name="Colonne droite">
+          <div className="flex w-full flex-col gap-3 sm:gap-[24px] lg:max-w-[549px] lg:flex-1" data-node-id="994:20919" data-name="Colonne droite">
             {/* CARTE 1 : APPAREILS (994:20920) */}
             <div
-              className="bg-white border-[1.5px] border-[#dbf0dd] rounded-[24px] p-[24px] flex flex-col gap-[8px] shadow-sm w-full"
+              className="flex w-full flex-col gap-1.5 rounded-[18px] border-[1.5px] border-[#dbf0dd] bg-white p-3 shadow-sm sm:gap-[8px] sm:rounded-[24px] sm:p-[24px]"
               data-node-id="994:20920"
               data-name="Carte sécurité"
             >
               <div className="flex items-center gap-[12px] w-full" data-node-id="994:20921" data-name="En-tête de carte">
-                <div className="size-[44px] rounded-full bg-[#eef7ec] border border-[#235347] flex items-center justify-center shrink-0" data-node-id="994:20922">
-                  <img src={figmaDevicesHeader} alt="" className="size-[22px]" />
+                <div className="flex size-[30px] shrink-0 items-center justify-center rounded-full border border-[#235347] bg-[#eef7ec] sm:size-[44px]" data-node-id="994:20922">
+                  <img src={figmaDevicesHeader} alt="" className="size-[16px] sm:size-[22px]" />
                 </div>
-                <h2 className="font-medium text-[20px] text-[#0b2c25]" data-node-id="994:20924">
+                <h2 className="font-medium text-[15px] text-[#0b2c25] sm:text-[20px]" data-node-id="994:20924">
                   Appareils
                 </h2>
               </div>
@@ -499,17 +499,17 @@ export const SecuritySettingsPage: React.FC = () => {
               {/* Ligne Sessions actives (994:20926) */}
               <div
                 onClick={() => setShowSessionsModal(true)}
-                className="flex items-center gap-[12px] py-[12px] px-2 hover:bg-[#fffaf0] rounded-[16px] transition cursor-pointer group w-full"
+                className="flex items-center gap-2 py-2 px-1.5 sm:gap-[12px] sm:py-[12px] sm:px-2 hover:bg-[#fffaf0] rounded-[12px] transition sm:rounded-[16px] cursor-pointer group w-full"
                 data-node-id="994:20926"
               >
-                <div className="size-[40px] rounded-full bg-[#ebeee1] flex items-center justify-center shrink-0 group-hover:bg-[#dbf0dd] transition-colors" data-node-id="994:20927">
-                  <img src={figmaLaptopPhone} alt="" className="size-[20px]" />
+                <div className="size-[30px] rounded-full bg-[#ebeee1] sm:size-[40px] flex items-center justify-center shrink-0 group-hover:bg-[#dbf0dd] transition-colors" data-node-id="994:20927">
+                  <img src={figmaLaptopPhone} alt="" className="size-[16px] sm:size-[20px]" />
                 </div>
                 <div className="flex flex-col gap-px flex-1 min-w-0" data-node-id="994:20929">
-                  <p className="font-semibold text-[14px] text-[#0b2c25]" data-node-id="994:20930">
+                  <p className="font-semibold text-[12.5px] text-[#0b2c25] sm:text-[14px]" data-node-id="994:20930">
                     Sessions actives
                   </p>
-                  <p className="font-normal text-[11px] text-[#0b2c25]/75" data-node-id="994:20931">
+                  <p className="font-normal text-[10.5px] text-[#0b2c25]/75 sm:text-[11px]" data-node-id="994:20931">
                     Appareils connectés à votre compte
                   </p>
                 </div>
@@ -526,17 +526,17 @@ export const SecuritySettingsPage: React.FC = () => {
               {/* Ligne Se déconnecter partout (994:20935) */}
               <div
                 onClick={() => setShowLogoutEverywhereModal(true)}
-                className="flex items-center gap-[12px] py-[12px] px-2 hover:bg-[#fffaf0] rounded-[16px] transition cursor-pointer group w-full"
+                className="flex items-center gap-2 py-2 px-1.5 sm:gap-[12px] sm:py-[12px] sm:px-2 hover:bg-[#fffaf0] rounded-[12px] transition sm:rounded-[16px] cursor-pointer group w-full"
                 data-node-id="994:20935"
               >
-                <div className="size-[40px] rounded-full bg-[#ebeee1] flex items-center justify-center shrink-0 group-hover:bg-[#fad4cf] transition-colors" data-node-id="994:20936">
-                  <img src={figmaLogoutIcon} alt="" className="size-[20px]" />
+                <div className="size-[30px] rounded-full bg-[#ebeee1] sm:size-[40px] flex items-center justify-center shrink-0 group-hover:bg-[#fad4cf] transition-colors" data-node-id="994:20936">
+                  <img src={figmaLogoutIcon} alt="" className="size-[16px] sm:size-[20px]" />
                 </div>
                 <div className="flex flex-col gap-px flex-1 min-w-0" data-node-id="994:20938">
-                  <p className="font-semibold text-[14px] text-[#0b2c25]" data-node-id="994:20939">
+                  <p className="font-semibold text-[12.5px] text-[#0b2c25] sm:text-[14px]" data-node-id="994:20939">
                     Se déconnecter partout
                   </p>
-                  <p className="font-normal text-[11px] text-[#0b2c25]/75" data-node-id="994:20940">
+                  <p className="font-normal text-[10.5px] text-[#0b2c25]/75 sm:text-[11px]" data-node-id="994:20940">
                     Fermer toutes les sessions ouvertes
                   </p>
                 </div>
@@ -548,15 +548,15 @@ export const SecuritySettingsPage: React.FC = () => {
 
             {/* CARTE 2 : ZONE SENSIBLE (994:20942) */}
             <div
-              className="bg-white border-[1.5px] border-[#dbf0dd] rounded-[24px] p-[24px] flex flex-col gap-[8px] shadow-sm w-full"
+              className="flex w-full flex-col gap-1.5 rounded-[18px] border-[1.5px] border-[#dbf0dd] bg-white p-3 shadow-sm sm:gap-[8px] sm:rounded-[24px] sm:p-[24px]"
               data-node-id="994:20942"
               data-name="Carte sécurité"
             >
               <div className="flex items-center gap-[12px] w-full" data-node-id="994:20943" data-name="En-tête de carte">
-                <div className="size-[44px] rounded-full bg-[#eef7ec] border border-[#235347] flex items-center justify-center shrink-0" data-node-id="994:20944">
-                  <img src={figmaZoneSensibleHeader} alt="" className="size-[22px]" />
+                <div className="flex size-[30px] shrink-0 items-center justify-center rounded-full border border-[#235347] bg-[#eef7ec] sm:size-[44px]" data-node-id="994:20944">
+                  <img src={figmaZoneSensibleHeader} alt="" className="size-[16px] sm:size-[22px]" />
                 </div>
-                <h2 className="font-medium text-[20px] text-[#0b2c25]" data-node-id="994:20946">
+                <h2 className="font-medium text-[15px] text-[#0b2c25] sm:text-[20px]" data-node-id="994:20946">
                   Zone sensible
                 </h2>
               </div>
@@ -566,17 +566,17 @@ export const SecuritySettingsPage: React.FC = () => {
               {/* Ligne Supprimer mon compte (994:20948) */}
               <div
                 onClick={() => navigate('/settings/danger')}
-                className="flex items-center gap-[12px] py-[12px] px-2 hover:bg-[#fdecea] rounded-[16px] transition cursor-pointer group w-full"
+                className="flex items-center gap-2 py-2 px-1.5 sm:gap-[12px] sm:py-[12px] sm:px-2 hover:bg-[#fdecea] rounded-[12px] transition sm:rounded-[16px] cursor-pointer group w-full"
                 data-node-id="994:20948"
               >
-                <div className="size-[40px] rounded-full bg-[#f7dcd8] flex items-center justify-center shrink-0 group-hover:bg-[#fad4cf] transition-colors" data-node-id="994:20949">
-                  <img src={figmaUserRemove} alt="" className="size-[20px]" />
+                <div className="flex size-[30px] shrink-0 items-center justify-center rounded-full bg-[#f7dcd8] transition-colors group-hover:bg-[#fad4cf] sm:size-[40px]" data-node-id="994:20949">
+                  <img src={figmaUserRemove} alt="" className="size-[16px] sm:size-[20px]" />
                 </div>
                 <div className="flex flex-col gap-px flex-1 min-w-0" data-node-id="994:20951">
-                  <p className="font-semibold text-[14px] text-[#b13b3b]" data-node-id="994:20952">
+                  <p className="font-semibold text-[12.5px] text-[#b13b3b] sm:text-[14px]" data-node-id="994:20952">
                     Supprimer mon compte
                   </p>
-                  <p className="font-normal text-[11px] text-[#0b2c25]" data-node-id="994:20953">
+                  <p className="font-normal text-[10.5px] text-[#0b2c25] sm:text-[11px]" data-node-id="994:20953">
                     Action définitive, vos données seront effacées
                   </p>
                 </div>
@@ -626,7 +626,7 @@ export const SecuritySettingsPage: React.FC = () => {
                   <h3 className="font-semibold text-[18px] text-[#0b2c25]" data-node-id="994:21189">
                     Changer le mot de passe
                   </h3>
-                  <p className="font-normal text-[12px] text-[#0b2c25]/75" data-node-id="994:21190">
+                  <p className="font-normal text-[10.5px] text-[#0b2c25]/75 sm:text-[12px]" data-node-id="994:21190">
                     Choisissez un mot de passe que vous n’utilisez nulle part ailleurs.
                   </p>
                 </div>
@@ -666,7 +666,7 @@ export const SecuritySettingsPage: React.FC = () => {
                       if (currentPasswordError) setCurrentPasswordError(null);
                     }}
                     placeholder="Votre mot de passe actuel"
-                    className="flex-1 h-full bg-transparent font-medium text-[14px] text-[#0b2c25] placeholder:text-[#0b2c25]/40 focus:outline-none"
+                    className="flex-1 h-full bg-transparent font-medium text-[12.5px] text-[#0b2c25] sm:text-[14px] placeholder:text-[#0b2c25]/40 focus:outline-none"
                   />
                   <button
                     type="button"
@@ -707,7 +707,7 @@ export const SecuritySettingsPage: React.FC = () => {
                       if (confirmPasswordError) setConfirmPasswordError(null);
                     }}
                     placeholder="Au moins 8 caractères"
-                    className="flex-1 h-full bg-transparent font-medium text-[14px] text-[#0b2c25] placeholder:text-[#0b2c25]/40 focus:outline-none"
+                    className="flex-1 h-full bg-transparent font-medium text-[12.5px] text-[#0b2c25] sm:text-[14px] placeholder:text-[#0b2c25]/40 focus:outline-none"
                   />
                   <button
                     type="button"
@@ -780,7 +780,7 @@ export const SecuritySettingsPage: React.FC = () => {
                       if (confirmPasswordError) setConfirmPasswordError(null);
                     }}
                     placeholder="Saisissez-le à nouveau"
-                    className="flex-1 h-full bg-transparent font-medium text-[14px] text-[#0b2c25] placeholder:text-[#0b2c25]/40 focus:outline-none"
+                    className="flex-1 h-full bg-transparent font-medium text-[12.5px] text-[#0b2c25] sm:text-[14px] placeholder:text-[#0b2c25]/40 focus:outline-none"
                   />
                   <button
                     type="button"
@@ -868,7 +868,7 @@ export const SecuritySettingsPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setShowPasswordModal(false)}
-                  className="h-[45px] px-[20px] rounded-[12px] border border-[#0b2c25] hover:bg-stone-50 font-semibold text-[14px] text-[#0b2c25] flex items-center justify-center transition cursor-pointer"
+                  className="h-[45px] px-[20px] rounded-[12px] border border-[#0b2c25] hover:bg-stone-50 font-semibold text-[12.5px] text-[#0b2c25] sm:text-[14px] flex items-center justify-center transition cursor-pointer"
                   data-node-id="994:21225"
                 >
                   Annuler
@@ -929,7 +929,7 @@ export const SecuritySettingsPage: React.FC = () => {
               </h3>
 
               {/* Description (994:21662) */}
-              <p className="font-medium text-[14px] text-[#0b2c25]/85 leading-relaxed" data-node-id="994:21662">
+              <p className="font-medium text-[12.5px] text-[#0b2c25] sm:text-[14px]/85 leading-relaxed" data-node-id="994:21662">
                 Par sécurité, vous avez été déconnecté de vos autres appareils.
               </p>
 
@@ -983,7 +983,7 @@ export const SecuritySettingsPage: React.FC = () => {
                 Se déconnecter ?
               </h3>
 
-              <p className="font-medium text-[14px] text-[#0b2c25]/85 leading-relaxed">
+              <p className="font-medium text-[12.5px] text-[#0b2c25] sm:text-[14px]/85 leading-relaxed">
                 Vous devrez vous reconnecter pour réserver ou consulter vos réservations.
               </p>
 
@@ -1008,7 +1008,7 @@ export const SecuritySettingsPage: React.FC = () => {
                   onClick={() => setShowLogoutEverywhereModal(false)}
                   className="w-full h-[48px] rounded-[12px] border border-[#0b2c25] hover:bg-stone-50 flex items-center justify-center cursor-pointer transition"
                 >
-                  <span className="font-semibold text-[14px] text-[#0b2c25]">
+                  <span className="font-semibold text-[12.5px] text-[#0b2c25] sm:text-[14px]">
                     Annuler
                   </span>
                 </button>

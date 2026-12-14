@@ -138,12 +138,12 @@ export const MerchantAccountPage: React.FC = () => {
 
   return (
     <div
-      className="max-w-[1120px] mx-auto pb-16 font-poppins text-[#0B2C25]"
+      className="mx-auto max-w-[1120px] pb-4 font-poppins text-[#0B2C25] sm:pb-16"
       data-node-id="1:1015"
       data-name="Desktop · MS1 — Mon compte commerçant"
     >
       {/* En-tête Figma (1:1037) */}
-      <header className="mb-5 flex items-start justify-between sm:mb-8" data-node-id="1:1037">
+      <header className="mb-3 flex items-start justify-between sm:mb-8" data-node-id="1:1037">
         <div data-node-id="1:1038">
           <div className="mb-3 hidden md:block">
             <BackButton label="Retour" />
@@ -163,7 +163,7 @@ export const MerchantAccountPage: React.FC = () => {
               Mon compte
             </h1>
           </div>
-          <p className="text-[14px] lg:text-[20px] text-[#0b2c25]/80 mt-1 font-normal sm:text-[18px]" data-node-id="1:1041">
+          <p className="mt-1 text-[11px] font-normal leading-snug text-[#0b2c25]/80 sm:text-[18px] lg:text-[20px]" data-node-id="1:1041">
             Gérez vos informations et vos préférences
           </p>
         </div>
@@ -172,7 +172,7 @@ export const MerchantAccountPage: React.FC = () => {
           <button
             type="button"
             onClick={() => navigate('/merchant/mode')}
-            className="h-10 px-3 rounded-[12px] border border-[#78847f] text-[#0b2c25] text-[12px] font-semibold flex items-center gap-[8px] hover:bg-white transition cursor-pointer bg-transparent whitespace-nowrap sm:h-[42px] sm:px-[16px] sm:text-[13px]"
+            className="flex h-8 cursor-pointer items-center gap-[6px] whitespace-nowrap rounded-[10px] border border-[#78847f] bg-transparent px-2.5 text-[10.5px] font-semibold text-[#0b2c25] transition hover:bg-white sm:h-[42px] sm:gap-[8px] sm:rounded-[12px] sm:px-[16px] sm:text-[13px]"
           >
             <span>Changer de mode</span>
           </button>
@@ -211,20 +211,20 @@ export const MerchantAccountPage: React.FC = () => {
       </header>
 
       {/* Grille des Cartes (2 colonnes Figma fluides sans débordement droite) */}
-      <div className="flex flex-col xl:flex-row gap-6 items-start w-full">
+      <div className="flex w-full flex-col items-start gap-3 xl:flex-row sm:gap-6">
         {/* Colonne Gauche */}
-        <div className="w-full xl:flex-1 min-w-0 flex flex-col gap-6">
+        <div className="flex w-full min-w-0 flex-col gap-3 sm:gap-6 xl:flex-1">
           {/* CARTE 1 : Informations du profil (1:1047) */}
           <section
-            className="bg-white border-[#dbf0dd] border-[1.5px] rounded-[24px] p-4 shadow-xs relative transition-all duration-200 hover:shadow-md hover:border-[#bce2c0] sm:p-7"
+            className="relative rounded-[18px] border-[1.5px] border-[#dbf0dd] bg-white p-3 shadow-xs transition-all duration-200 hover:border-[#bce2c0] hover:shadow-md sm:rounded-[24px] sm:p-7"
             data-node-id="1:1047"
           >
             {/* Header de la carte : Logo profil + Titre (AUCUN bouton Modifier en haut) */}
-            <div className="flex items-center gap-3.5 mb-6">
-              <div className="size-10 rounded-full bg-[#eef7ec] border border-[#dbf0dd] flex items-center justify-center shrink-0" data-node-id="1:1049">
+            <div className="flex items-center gap-2 sm:gap-3.5 mb-3 sm:mb-6">
+              <div className="size-8 rounded-full bg-[#eef7ec] border border-[#dbf0dd] flex items-center justify-center shrink-0" data-node-id="1:1049">
                 <img src={figmaUserCircle} alt="" className="size-5" />
               </div>
-              <h2 className="font-semibold text-[16px] text-[#0b2c25] sm:text-[20px]" data-node-id="1:1048">
+              <h2 className="font-semibold text-[14px] text-[#0b2c25] sm:text-[20px]" data-node-id="1:1048">
                 Informations du profil
               </h2>
             </div>
@@ -245,7 +245,7 @@ export const MerchantAccountPage: React.FC = () => {
                 {/* Ligne 1 : Nom du commerce + Coche verte + Bouton Modifier */}
                 <div className="flex items-center justify-between gap-3 mb-2">
                   <div className="flex items-center gap-1.5 shrink-0">
-                    <h3 className="font-semibold text-[16px] sm:text-[18px] text-[#0b2c25] whitespace-nowrap" data-node-id="1:1054">
+                    <h3 className="whitespace-nowrap text-[13px] font-semibold text-[#0b2c25] sm:text-[18px]" data-node-id="1:1054">
                       {profile.shopName || 'Mon commerce'}
                     </h3>
                     {profile.isVerified && (
@@ -257,7 +257,7 @@ export const MerchantAccountPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => navigate('/merchant/account/edit-profile')}
-                    className="h-8 px-3.5 rounded-[10px] border border-[#78847f] bg-white text-xs font-semibold text-[#0b2c25] flex items-center gap-1.5 hover:bg-[#eef7ec] hover:border-[#17664e] cursor-pointer transition-all duration-150 shadow-2xs shrink-0"
+                    className="h-7 px-2.5 rounded-[8px] sm:h-8 sm:px-3.5 sm:rounded-[10px] border border-[#78847f] bg-white text-[10.5px] font-semibold text-[#0b2c25] sm:text-xs flex items-center gap-1.5 hover:bg-[#eef7ec] hover:border-[#17664e] cursor-pointer transition-all duration-150 shadow-2xs shrink-0"
                     data-node-id="1:1070"
                   >
                     <img src={figmaEditBtn} alt="" className="size-3.5" data-node-id="1:1072" />
@@ -268,7 +268,7 @@ export const MerchantAccountPage: React.FC = () => {
                 {/* Ligne 2 : Pastille Commerçant vérifié */}
                 <div className="mb-4">
                   <div
-                    className="inline-flex items-center gap-1.5 bg-[#eef7ec] text-[#17664e] border border-[#dbf0dd] rounded-full px-3 py-1 text-xs font-medium shadow-2xs"
+                    className="inline-flex items-center gap-1 rounded-full border border-[#dbf0dd] bg-[#eef7ec] px-2 py-0.5 text-[10px] font-medium text-[#17664e] shadow-2xs sm:gap-1.5 sm:px-3 sm:py-1 sm:text-xs"
                     data-node-id="1:1056"
                   >
                     <img src={badgeVerified} alt="" className="size-[13px] shrink-0" data-node-id="1:1057" />
@@ -279,7 +279,7 @@ export const MerchantAccountPage: React.FC = () => {
                 </div>
 
                 {/* Lignes Coordonnées cliquables : Email, Tel, Ville */}
-                <div className="flex flex-col gap-2.5 text-[13.5px] text-[#0b2c25]/85" data-node-id="1:1060">
+                <div className="flex flex-col gap-1.5 text-[11px] text-[#0b2c25]/85 sm:gap-2.5 sm:text-[13.5px]" data-node-id="1:1060">
                   <a
                     href={`mailto:${profile.email}`}
                     className="flex items-center gap-2.5 hover:text-[#17664e] transition-colors group/item"
@@ -307,15 +307,15 @@ export const MerchantAccountPage: React.FC = () => {
 
           {/* CARTE 2 : Informations du commerce (1:1073) */}
           <section
-            className="bg-white border-[#dbf0dd] border-[1.5px] rounded-[24px] p-4 shadow-xs relative transition-all duration-200 hover:shadow-md hover:border-[#bce2c0] sm:p-7"
+            className="relative rounded-[18px] border-[1.5px] border-[#dbf0dd] bg-white p-3 shadow-xs transition-all duration-200 hover:border-[#bce2c0] hover:shadow-md sm:rounded-[24px] sm:p-7"
             data-node-id="1:1073"
           >
-            <div className="flex items-center justify-between mb-5">
-              <div className="flex items-center gap-3.5">
-                <div className="size-10 rounded-full bg-[#eef7ec] border border-[#dbf0dd] flex items-center justify-center shrink-0" data-node-id="1:1075">
+            <div className="flex items-center justify-between mb-3 sm:mb-5">
+              <div className="flex items-center gap-2 sm:gap-3.5">
+                <div className="size-8 rounded-full bg-[#eef7ec] border border-[#dbf0dd] flex items-center justify-center shrink-0" data-node-id="1:1075">
                   <img src={iconBuilding} alt="" className="size-5" />
                 </div>
-                <h2 className="font-semibold text-[16px] text-[#0b2c25] sm:text-[20px]" data-node-id="1:1074">
+                <h2 className="font-semibold text-[14px] text-[#0b2c25] sm:text-[20px]" data-node-id="1:1074">
                   Informations du commerce
                 </h2>
               </div>
@@ -323,7 +323,7 @@ export const MerchantAccountPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => navigate('/merchant/shop/edit')}
-                className="h-8 px-3.5 rounded-[10px] border border-[#78847f] bg-white text-xs font-semibold text-[#0b2c25] flex items-center gap-1.5 hover:bg-[#eef7ec] hover:border-[#17664e] cursor-pointer transition-all duration-150 shadow-2xs"
+                className="h-7 px-2.5 rounded-[8px] sm:h-8 sm:px-3.5 sm:rounded-[10px] border border-[#78847f] bg-white text-[10.5px] font-semibold text-[#0b2c25] sm:text-xs flex items-center gap-1.5 hover:bg-[#eef7ec] hover:border-[#17664e] cursor-pointer transition-all duration-150 shadow-2xs"
                 data-node-id="1:1077"
               >
                 <img src={figmaEditBtn} alt="" className="size-3.5" data-node-id="1:1079" />
@@ -331,22 +331,22 @@ export const MerchantAccountPage: React.FC = () => {
               </button>
             </div>
 
-            <div className="flex flex-col gap-3.5 pt-1 text-[#0b2c25]" data-node-id="1:1080">
-              <div className="flex items-center text-[15px]" data-node-id="1:1081">
-                <span className="font-medium w-48 text-[#0b2c25]" data-node-id="1:1082">Nom du commerce :</span>
-                <span className="text-[#0b2c25] font-semibold" data-node-id="1:1083">{profile.shopName}</span>
+            <div className="flex flex-col gap-2 sm:gap-3.5 pt-1 text-[#0b2c25]" data-node-id="1:1080">
+              <div className="flex items-center justify-between gap-3 text-[12px] sm:text-[15px]" data-node-id="1:1081">
+                <span className="w-auto shrink-0 font-medium text-[#0b2c25] sm:w-48" data-node-id="1:1082">Nom du commerce :</span>
+                <span className="truncate text-right font-semibold text-[#0b2c25]" data-node-id="1:1083">{profile.shopName}</span>
               </div>
-              <div className="flex items-center text-[15px]" data-node-id="1:1084">
-                <span className="font-medium w-48 text-[#0b2c25]" data-node-id="1:1085">Type d’activité :</span>
-                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-[#eef7ec] text-[#17664e] text-[13px] font-medium" data-node-id="1:1086">{profile.activityType}</span>
+              <div className="flex items-center justify-between gap-3 text-[12px] sm:text-[15px]" data-node-id="1:1084">
+                <span className="w-auto shrink-0 font-medium text-[#0b2c25] sm:w-48" data-node-id="1:1085">Type d’activité :</span>
+                <span className="inline-flex shrink-0 items-center rounded-full bg-[#eef7ec] px-2 py-0.5 text-[10.5px] font-medium text-[#17664e] sm:px-2.5 sm:text-[13px]" data-node-id="1:1086">{profile.activityType}</span>
               </div>
-              <div className="flex items-center text-[15px]" data-node-id="1:1087">
-                <span className="font-medium w-48 text-[#0b2c25]" data-node-id="1:1088">Adresse :</span>
-                <span className="text-[#0b2c25]/85 font-normal" data-node-id="1:1089">{profile.address}</span>
+              <div className="flex items-center justify-between gap-3 text-[12px] sm:text-[15px]" data-node-id="1:1087">
+                <span className="w-auto shrink-0 font-medium text-[#0b2c25] sm:w-48" data-node-id="1:1088">Adresse :</span>
+                <span className="truncate text-right font-normal text-[#0b2c25]/85" data-node-id="1:1089">{profile.address}</span>
               </div>
-              <div className="flex items-center text-[15px]" data-node-id="1:1090">
-                <span className="font-medium w-48 text-[#0b2c25]" data-node-id="1:1091">Horaire :</span>
-                <span className="inline-flex items-center gap-2 text-[#0b2c25]/90 font-medium" data-node-id="1:1092">
+              <div className="flex items-center justify-between gap-3 text-[12px] sm:text-[15px]" data-node-id="1:1090">
+                <span className="w-auto shrink-0 font-medium text-[#0b2c25] sm:w-48" data-node-id="1:1091">Horaire :</span>
+                <span className="inline-flex shrink-0 items-center gap-1.5 font-medium text-[#0b2c25]/90 sm:gap-2" data-node-id="1:1092">
                   <span className="size-2 rounded-full bg-[#17664e] animate-pulse" />
                   <span>{profile.openingHours}</span>
                 </span>
@@ -356,15 +356,15 @@ export const MerchantAccountPage: React.FC = () => {
 
           {/* CARTE 3 : Préférences & Notifications (1:1093) */}
           <section
-            className="bg-white border-[#dbf0dd] border-[1.5px] rounded-[24px] p-4 shadow-xs relative transition-all duration-200 hover:shadow-md hover:border-[#bce2c0] sm:p-7"
+            className="relative rounded-[18px] border-[1.5px] border-[#dbf0dd] bg-white p-3 shadow-xs transition-all duration-200 hover:border-[#bce2c0] hover:shadow-md sm:rounded-[24px] sm:p-7"
             data-node-id="1:1093"
           >
-            <div className="flex items-center justify-between mb-5">
-              <div className="flex items-center gap-3.5">
-                <div className="size-10 rounded-full bg-[#eef7ec] border border-[#dbf0dd] flex items-center justify-center shrink-0" data-node-id="1:1095">
+            <div className="flex items-center justify-between mb-3 sm:mb-5">
+              <div className="flex items-center gap-2 sm:gap-3.5">
+                <div className="size-8 rounded-full bg-[#eef7ec] border border-[#dbf0dd] flex items-center justify-center shrink-0" data-node-id="1:1095">
                   <img src={figmaCardBell} alt="" className="size-5" />
                 </div>
-                <h2 className="font-semibold text-[16px] text-[#0b2c25] sm:text-[20px]" data-node-id="1:1094">
+                <h2 className="font-semibold text-[14px] text-[#0b2c25] sm:text-[20px]" data-node-id="1:1094">
                   Préférences &amp; Notifications
                 </h2>
               </div>
@@ -372,7 +372,7 @@ export const MerchantAccountPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => navigate('/merchant/account/preferences')}
-                className="h-8 px-3.5 rounded-[10px] border border-[#78847f] bg-white text-xs font-semibold text-[#0b2c25] flex items-center gap-1.5 hover:bg-[#eef7ec] hover:border-[#17664e] cursor-pointer transition-all duration-150 shadow-2xs"
+                className="h-7 px-2.5 rounded-[8px] sm:h-8 sm:px-3.5 sm:rounded-[10px] border border-[#78847f] bg-white text-[10.5px] font-semibold text-[#0b2c25] sm:text-xs flex items-center gap-1.5 hover:bg-[#eef7ec] hover:border-[#17664e] cursor-pointer transition-all duration-150 shadow-2xs"
                 data-node-id="1:1097"
               >
                 <img src={figmaEditBtn} alt="" className="size-3.5" data-node-id="1:1099" />
@@ -380,29 +380,29 @@ export const MerchantAccountPage: React.FC = () => {
               </button>
             </div>
 
-            <div className="flex flex-col gap-4 pt-1">
+            <div className="flex flex-col gap-2.5 pt-1 sm:gap-4">
               {/* Ligne Notifications Email */}
               <div className="flex items-center justify-between py-1 hover:bg-[#fffaf0]/60 rounded-xl px-2 -mx-2 transition-colors" data-node-id="1:1100">
                 <div data-node-id="1:1101">
-                  <p className="font-medium text-[15px] text-[#0b2c25]" data-node-id="1:1102">
+                  <p className="font-medium text-[12px] text-[#0b2c25] sm:text-[15px]" data-node-id="1:1102">
                     Recevoir des notifications par e-mail
                   </p>
-                  <p className="text-[13px] text-[#0b2c25]/70 font-normal mt-0.5" data-node-id="1:1103">
+                  <p className="text-[10.5px] text-[#0b2c25]/70 font-normal mt-0.5 sm:text-[13px]" data-node-id="1:1103">
                     Restez informé de vos réservations et nouveaux avis.
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={handleToggleEmailNotifs}
-                  className={`w-12 h-6.5 rounded-full transition-all duration-200 relative cursor-pointer p-0.5 ${
+                  className={`relative h-[22px] w-10 rounded-full transition-all duration-200 cursor-pointer p-0.5 sm:h-[26px] sm:w-12 ${
                     emailNotifs ? 'bg-[#17664e] shadow-[0_0_10px_rgba(23,102,78,0.25)]' : 'bg-stone-300'
                   }`}
                   data-node-id="1:1104"
                   aria-label="Toggle notifications email"
                 >
                   <div
-                    className={`size-5.5 rounded-full bg-white shadow-xs transition-transform duration-200 ${
-                      emailNotifs ? 'translate-x-5.5' : 'translate-x-0'
+                    className={`size-[18px] rounded-full bg-white shadow-xs transition-transform duration-200 sm:size-[22px] ${
+                      emailNotifs ? 'translate-x-[18px] sm:translate-x-5.5' : 'translate-x-0'
                     }`}
                     data-node-id="1:1105"
                   />
@@ -412,25 +412,25 @@ export const MerchantAccountPage: React.FC = () => {
               {/* Ligne Alertes Rappel */}
               <div className="flex items-center justify-between py-1 hover:bg-[#fffaf0]/60 rounded-xl px-2 -mx-2 transition-colors" data-node-id="1:1106">
                 <div data-node-id="1:1107">
-                  <p className="font-medium text-[15px] text-[#0b2c25]" data-node-id="1:1108">
+                  <p className="font-medium text-[12px] text-[#0b2c25] sm:text-[15px]" data-node-id="1:1108">
                     Recevoir des alertes de rappel
                   </p>
-                  <p className="text-[13px] text-[#0b2c25]/70 font-normal mt-0.5" data-node-id="1:1109">
+                  <p className="text-[10.5px] text-[#0b2c25]/70 font-normal mt-0.5 sm:text-[13px]" data-node-id="1:1109">
                     Rappel sur les dates de retrait de vos réservations.
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={handleToggleReminderAlerts}
-                  className={`w-12 h-6.5 rounded-full transition-all duration-200 relative cursor-pointer p-0.5 ${
+                  className={`relative h-[22px] w-10 rounded-full transition-all duration-200 cursor-pointer p-0.5 sm:h-[26px] sm:w-12 ${
                     reminderAlerts ? 'bg-[#17664e] shadow-[0_0_10px_rgba(23,102,78,0.25)]' : 'bg-stone-300'
                   }`}
                   data-node-id="1:1110"
                   aria-label="Toggle alertes rappel"
                 >
                   <div
-                    className={`size-5.5 rounded-full bg-white shadow-xs transition-transform duration-200 ${
-                      reminderAlerts ? 'translate-x-5.5' : 'translate-x-0'
+                    className={`size-[18px] rounded-full bg-white shadow-xs transition-transform duration-200 sm:size-[22px] ${
+                      reminderAlerts ? 'translate-x-[18px] sm:translate-x-5.5' : 'translate-x-0'
                     }`}
                     data-node-id="1:1111"
                   />
@@ -441,31 +441,31 @@ export const MerchantAccountPage: React.FC = () => {
         </div>
 
         {/* Colonne Droite */}
-        <div className="w-full xl:w-[390px] 2xl:w-[440px] shrink-0 min-w-0 flex flex-col gap-6">
+        <div className="flex w-full min-w-0 shrink-0 flex-col gap-3 sm:gap-6 xl:w-[390px] 2xl:w-[440px]">
           {/* CARTE 4 : Sécurité (1:1113) */}
           <section
-            className="bg-white border-[#dbf0dd] border-[1.5px] rounded-[24px] p-4 shadow-xs relative transition-all duration-200 hover:shadow-md hover:border-[#bce2c0] sm:p-7"
+            className="relative rounded-[18px] border-[1.5px] border-[#dbf0dd] bg-white p-3 shadow-xs transition-all duration-200 hover:border-[#bce2c0] hover:shadow-md sm:rounded-[24px] sm:p-7"
             data-node-id="1:1113"
           >
-            <div className="flex items-center gap-3.5 mb-6">
-              <div className="size-10 rounded-full bg-[#eef7ec] border border-[#dbf0dd] flex items-center justify-center shrink-0" data-node-id="1:1115">
+            <div className="flex items-center gap-2 sm:gap-3.5 mb-3 sm:mb-6">
+              <div className="size-8 rounded-full bg-[#eef7ec] border border-[#dbf0dd] flex items-center justify-center shrink-0" data-node-id="1:1115">
                 <img src={figmaSecurityCheck} alt="" className="size-5" />
               </div>
-              <h2 className="font-semibold text-[16px] text-[#0b2c25] sm:text-[20px]" data-node-id="1:1114">
+              <h2 className="font-semibold text-[14px] text-[#0b2c25] sm:text-[20px]" data-node-id="1:1114">
                 Sécurité
               </h2>
             </div>
 
-            <div className="flex flex-col gap-5">
+            <div className="flex flex-col gap-2.5 sm:gap-5">
               {/* Row Mot de passe (1:1118) */}
               <div className="flex items-center justify-between hover:bg-[#fffaf0]/60 rounded-xl px-2 -mx-2 py-1 transition-colors" data-node-id="1:1118">
                 <div className="flex items-start gap-3" data-node-id="1:1119">
-                  <img src={figmaSecurityLock} alt="" className="size-4.5 mt-0.5 shrink-0" data-node-id="1:1120" />
+                  <img src={figmaSecurityLock} alt="" className="mt-0.5 size-[18px] shrink-0" data-node-id="1:1120" />
                   <div data-node-id="1:1121">
-                    <p className="font-semibold text-[15px] text-[#0b2c25]" data-node-id="1:1122">
+                    <p className="font-semibold text-[12px] text-[#0b2c25] sm:text-[15px]" data-node-id="1:1122">
                       Mot de passe
                     </p>
-                    <p className="text-[12px] text-[#0b2c25]/70 font-normal whitespace-nowrap mt-0.5" data-node-id="1:1123">
+                    <p className="mt-0.5 whitespace-nowrap text-[10.5px] font-normal text-[#0b2c25]/70 sm:text-[12px]" data-node-id="1:1123">
                       Mettre à jour votre mot de passe
                     </p>
                   </div>
@@ -474,7 +474,7 @@ export const MerchantAccountPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => navigate('/merchant/account/password')}
-                  className="h-8 px-3.5 rounded-[10px] border border-[#78847f] bg-white text-xs font-semibold text-[#0b2c25] flex items-center gap-1.5 hover:bg-[#eef7ec] hover:border-[#17664e] cursor-pointer transition-all duration-150 shadow-2xs shrink-0"
+                  className="h-7 px-2.5 rounded-[8px] sm:h-8 sm:px-3.5 sm:rounded-[10px] border border-[#78847f] bg-white text-[10.5px] font-semibold text-[#0b2c25] sm:text-xs flex items-center gap-1.5 hover:bg-[#eef7ec] hover:border-[#17664e] cursor-pointer transition-all duration-150 shadow-2xs shrink-0"
                   data-node-id="1:1124"
                 >
                   <img src={figmaEditBtn} alt="" className="size-3.5" data-node-id="1:1126" />
@@ -485,13 +485,13 @@ export const MerchantAccountPage: React.FC = () => {
               {/* Row Adresse e-mail (1:1127) */}
               <div className="flex items-center justify-between hover:bg-[#fffaf0]/60 rounded-xl px-2 -mx-2 py-1 transition-colors" data-node-id="1:1127">
                 <div className="flex items-start gap-3" data-node-id="1:1128">
-                  <img src={figmaSecurityMail} alt="" className="size-4.5 mt-0.5 shrink-0" data-node-id="1:1129" />
+                  <img src={figmaSecurityMail} alt="" className="mt-0.5 size-[18px] shrink-0" data-node-id="1:1129" />
                   <div data-node-id="1:1130">
-                    <p className="font-semibold text-[15px] text-[#0b2c25]" data-node-id="1:1131">
+                    <p className="font-semibold text-[12px] text-[#0b2c25] sm:text-[15px]" data-node-id="1:1131">
                       Adresse e-mail
                     </p>
-                    <div className="flex items-center gap-1.5 mt-0.5">
-                      <p className="text-[12px] text-[#17664e] font-semibold" data-node-id="1:1132">
+                    <div className="mt-0.5 flex items-center gap-1.5">
+                      <p className="text-[10.5px] font-semibold text-[#17664e] sm:text-[12px]" data-node-id="1:1132">
                         {profile.emailVerified ? 'Vérifiée' : 'Non vérifiée'}
                       </p>
                       {profile.emailVerified && (
@@ -504,7 +504,7 @@ export const MerchantAccountPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => navigate('/merchant/account/change-email')}
-                  className="h-8 px-3.5 rounded-[10px] border border-[#78847f] bg-white text-xs font-semibold text-[#0b2c25] flex items-center gap-1.5 hover:bg-[#eef7ec] hover:border-[#17664e] cursor-pointer transition-all duration-150 shadow-2xs shrink-0"
+                  className="h-7 px-2.5 rounded-[8px] sm:h-8 sm:px-3.5 sm:rounded-[10px] border border-[#78847f] bg-white text-[10.5px] font-semibold text-[#0b2c25] sm:text-xs flex items-center gap-1.5 hover:bg-[#eef7ec] hover:border-[#17664e] cursor-pointer transition-all duration-150 shadow-2xs shrink-0"
                   data-node-id="1:1133"
                 >
                   <img src={figmaEditBtn} alt="" className="size-3.5" data-node-id="1:1135" />
@@ -516,7 +516,7 @@ export const MerchantAccountPage: React.FC = () => {
 
           {/* CARTE 5 : Besoin d'aide ? (1:1136) */}
           <section
-            className="bg-gradient-to-br from-[#eef7ec] via-[#f3faf1] to-[#e4f4e2] border-[#dbf0dd] border-[1.5px] rounded-[24px] p-6 sm:p-7 shadow-xs relative overflow-hidden min-h-[200px] transition-all duration-200 hover:shadow-md hover:border-[#bce2c0]"
+            className="relative min-h-[140px] overflow-hidden rounded-[18px] border-[1.5px] border-[#dbf0dd] bg-gradient-to-br from-[#eef7ec] via-[#f3faf1] to-[#e4f4e2] p-4 shadow-xs transition-all duration-200 hover:border-[#bce2c0] hover:shadow-md sm:min-h-[200px] sm:rounded-[24px] sm:p-7"
             data-node-id="1:1136"
           >
             <div className="relative z-10 max-w-[55%]">
@@ -524,19 +524,19 @@ export const MerchantAccountPage: React.FC = () => {
                 <div className="size-9 rounded-full bg-white border border-[#dbf0dd] flex items-center justify-center shrink-0" data-node-id="1:1138">
                   <img src={figmaHeadsetHelp} alt="" className="size-5" />
                 </div>
-                <h2 className="font-semibold text-[18px] sm:text-[20px] text-[#0b2c25] whitespace-nowrap" data-node-id="1:1137">
+                <h2 className="whitespace-nowrap text-[14px] font-semibold text-[#0b2c25] sm:text-[20px]" data-node-id="1:1137">
                   Besoin d’aide ?
                 </h2>
               </div>
 
-              <p className="text-[13px] text-[#0b2c25]/80 mb-4 font-normal leading-relaxed" data-node-id="1:1139">
+              <p className="mb-3 text-[11px] font-normal leading-snug text-[#0b2c25]/80 sm:mb-4 sm:text-[13px]" data-node-id="1:1139">
                 Notre équipe est là pour vous aider.
               </p>
 
               <button
                 type="button"
                 onClick={handleSupport}
-                className="bg-[#0b2c25] hover:bg-[#165a48] text-white rounded-xl px-4 py-2 text-[13px] font-semibold inline-flex items-center gap-1.5 hover:gap-2.5 transition-all cursor-pointer shadow-xs active:scale-95 whitespace-nowrap group/support"
+                className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#0b2c25] px-3 py-1.5 text-[11px] font-semibold text-white shadow-xs transition-all hover:gap-2.5 hover:bg-[#165a48] active:scale-95 sm:rounded-xl sm:px-4 sm:py-2 sm:text-[13px]"
                 data-node-id="1:1140"
               >
                 <span data-node-id="1:1141">Contacter le support →</span>
@@ -548,7 +548,7 @@ export const MerchantAccountPage: React.FC = () => {
               <img
                 src={supportIllustration}
                 alt="Assistance FORSA"
-                className="h-36 sm:h-38 w-auto object-contain filter drop-shadow-xs"
+                className="h-24 w-auto object-contain filter drop-shadow-xs sm:h-38"
               />
             </div>
           </section>

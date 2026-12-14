@@ -58,7 +58,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({ variant = 'cli
   return (
     <nav
       aria-label={variant === 'merchant' ? 'Navigation commerçant' : 'Navigation client'}
-      className="pointer-events-none fixed inset-x-0 bottom-0 z-40 md:hidden"
+      className="pointer-events-none fixed inset-x-0 bottom-0 z-[90] md:hidden"
       style={{ paddingBottom: 'calc(10px + env(safe-area-inset-bottom))' }}
     >
       <div className="pointer-events-auto mx-3 flex items-stretch gap-0.5 rounded-[999px] border border-[#17664E]/15 bg-[#FFFAF0]/92 px-1.5 py-1.5 shadow-[0_12px_36px_rgba(11,44,37,0.30)] backdrop-blur-xl">
