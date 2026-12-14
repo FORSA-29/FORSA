@@ -400,11 +400,15 @@ def poll_updates_once() -> bool:
     response = requests.get(url, timeout=25)
     if not response.ok:
         if response.status_code == 409:
+            # Une autre instance poll déjà ce bot (ex. autre PC de test avec le
+            # même token) : on arrête seulement le polling ici. Surtout pas de
+            # os._exit : l'API notifications et les consommateurs doivent continuer.
             logger.error(
-                "[TelegramBot] ERREUR 409 CONFLICT: Une autre instance du bot tourne déjà."
+                "[TelegramBot] ERREUR 409 CONFLICT: Une autre instance du bot tourne déjà. "
+                "Polling Telegram désactivé sur cette instance (API notifications maintenue)."
             )
             _is_polling = False
-            os._exit(1)
+            return False
         if response.status_code in {401, 404}:
             logger.error("[TelegramBot] Token bot invalide (HTTP %s).", response.status_code)
             _is_polling = False
