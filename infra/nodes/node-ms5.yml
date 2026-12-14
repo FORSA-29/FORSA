@@ -1,12 +1,7 @@
-﻿# ==============================================================================
-# FORSA (WAMS) — Nœud MS5 (Notifications & Passerelle Telegram Officielle)
+version: '3.8'
+
 # ==============================================================================
-# ⚠️  NON DÉPLOYABLE EN L'ÉTAT sur `devops` : services/ms5-notifications
-#     (Node) n'est pas intégré sur cette branche et MS5 doit être réécrit en
-#     Django (services/ms5-notifications-django). Ce fichier est conservé comme
-#     référence de contrat ; le service est placé dans le profil `ms5` pour que
-#     `docker compose -f node-ms5.yml up` ne tente pas un build impossible.
-#     → `docker compose --profile ms5 -f node-ms5.yml config` pour l'inspecter.
+# FORSA (WAMS) — Nœud MS5 (Notifications & Passerelle Telegram Officielle)
 # ==============================================================================
 # MS5 Notifications héberge l'unique poller Telegram du cluster FORSA (Singleton).
 # Replicas fixé à 1 pour garantir l'absence de conflit HTTP 409 Telegram.
@@ -14,7 +9,6 @@
 
 services:
   ms5-notifications:
-    profiles: ["ms5"]
     build:
       context: ../..
       dockerfile: services/ms5-notifications/Dockerfile
@@ -26,18 +20,34 @@ services:
     ports:
       - "${MS5_PORT:-3005}:3005"
     environment:
-      NODE_ENV: production
+      DJANGO_ENV: production
       PORT: 3005
       INSTANCE_ID: ${MS5_INSTANCE_ID:-ms5-notifications-1}
+      # Cle Django obligatoire en production (garde-fou settings.py)
+      SECRET_KEY: ${MS5_SECRET_KEY:?MS5_SECRET_KEY est obligatoire}
+      # Base de données PostgreSQL dédiée (S5)
+      DATABASE_URL: ${MS5_DATABASE_URL:?MS5_DATABASE_URL est obligatoire}
+      # Clé publique RS256 émise par MS1 pour valider les JWT localement
+      JWT_PUBLIC_KEY: ${JWT_PUBLIC_KEY:?JWT_PUBLIC_KEY (PEM RS256 MS1) est obligatoire}
       # Bot Telegram Officiel (Singleton poller)
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:?TELEGRAM_BOT_TOKEN requis pour MS5}
-      TELEGRAM_BOT_USERNAME: ${TELEGRAM_BOT_USERNAME:?TELEGRAM_BOT_USERNAME requis}
+      TELEGRAM_BOT_USERNAME: ${TELEGRAM_BOT_USERNAME:-forsa_auth_bot}
       # Bus d'événements RabbitMQ
       EVENT_BUS_DRIVER: rabbitmq
       RABBITMQ_URL: ${RABBITMQ_URL:?RABBITMQ_URL requis}
       RABBITMQ_EXCHANGE: ${RABBITMQ_EXCHANGE:-forsa.events}
       OTP_TTL_SECONDS: ${OTP_TTL_SECONDS:-300}
+      # Expéditeur e-mail : smtp (Gmail) en production, mailpit en local, log-masked en dev
+      # Aucune valeur réelle ici : SMTP_PASS (mot de passe d'application) vient de infra/.env
+      EMAIL_DRIVER: ${EMAIL_DRIVER:-smtp}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      MAIL_FROM: "${MAIL_FROM:-FORSA <no-reply@forsa.dz>}"
+      EMAIL_TIMEOUT: ${EMAIL_TIMEOUT:-10}
       # Connexions d'infrastructure & Découverte Consul (interne, pas de tags Traefik publics)
+      CONSUL_ENABLED: ${CONSUL_ENABLED:-true}
       CONSUL_HOST: ${CONSUL_HOST:?CONSUL_HOST requis}
       CONSUL_PORT: ${CONSUL_PORT:-8500}
       SERVICE_HOST: ${SERVICE_ADDRESS:?SERVICE_ADDRESS requis}
