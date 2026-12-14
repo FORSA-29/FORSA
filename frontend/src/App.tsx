@@ -68,7 +68,10 @@ export const App: React.FC = () => {
             <Route
               path="/merchant/reviews"
               element={
-                <RequireRole allowedRoles={['MERCHANT']}>
+                <RequireRole
+                  allowedRoles={['MERCHANT']}
+                  requiredShopStatus="APPROVED"
+                >
                   <MerchantReviewsPage />
                 </RequireRole>
               }

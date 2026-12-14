@@ -98,7 +98,7 @@ async function main() {
     const c = demoCustomers[i];
     await prisma.eligibleReservation.upsert({
       where: { reservationId: `res-demo-${i + 1}` },
-      update: { pickedUp: true },
+      update: { status: 'PICKED_UP', pickedUp: true },
       create: {
         reservationId: `res-demo-${i + 1}`,
         customerId: c.id,
@@ -106,6 +106,7 @@ async function main() {
         customerName: c.name,
         shopId: 'shop-demo-threshold',
         offerId: 'offer-demo-threshold',
+        status: 'PICKED_UP',
         pickedUp: true,
         completedAt: new Date(),
       },
@@ -135,7 +136,7 @@ async function main() {
   // 3. Réservation éligible + avis initial sur s-1
   await prisma.eligibleReservation.upsert({
     where: { reservationId: 'res-s1-seed' },
-    update: { pickedUp: true },
+    update: { status: 'PICKED_UP', pickedUp: true },
     create: {
       reservationId: 'res-s1-seed',
       customerId: 'cust-demo-1',
@@ -143,6 +144,7 @@ async function main() {
       customerName: 'Karim Benali',
       shopId: 's-1',
       offerId: 'offer-1',
+      status: 'PICKED_UP',
       pickedUp: true,
       completedAt: new Date(),
     },

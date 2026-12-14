@@ -13,6 +13,7 @@ const store = {
   reviews: [] as any[],
   eligibleReservations: new Map<string, any>(),
   shopRatings: new Map<string, any>(),
+  processedEvents: new Set<string>(),
 };
 
 const publishedEvents: Array<{
@@ -146,6 +147,7 @@ jest.mock('../../src/config/prisma', () => {
         reviews: store.reviews.map((r) => ({ ...r })),
         eligibleReservations: cloneMap(store.eligibleReservations),
         shopRatings: cloneMap(store.shopRatings),
+        processedEvents: new Set(store.processedEvents),
       };
 
       transactionDepth += 1;
@@ -163,6 +165,7 @@ jest.mock('../../src/config/prisma', () => {
         store.reviews.splice(0, store.reviews.length, ...snapshot.reviews);
         store.eligibleReservations = snapshot.eligibleReservations;
         store.shopRatings = snapshot.shopRatings;
+        store.processedEvents = snapshot.processedEvents;
         throw err;
       } finally {
         transactionDepth -= 1;
@@ -218,11 +221,18 @@ jest.mock('../../src/config/prisma', () => {
       }),
     },
     eligibleReservation: {
+      findUnique: jest.fn(async ({ where }: any) => {
+        if (where?.reservationId) {
+          return store.eligibleReservations.get(where.reservationId) ?? null;
+        }
+        return null;
+      }),
       findMany: jest.fn(async ({ where }: any = {}) => {
         return [...store.eligibleReservations.values()].filter((r) => {
           if (where?.customerId && r.customerId !== where.customerId) return false;
           if (where?.shopId && r.shopId !== where.shopId) return false;
           if (where?.pickedUp !== undefined && r.pickedUp !== where.pickedUp) return false;
+          if (where?.status !== undefined && r.status !== where.status) return false;
           if (where?.reservationId && r.reservationId !== where.reservationId) return false;
           return true;
         });
@@ -233,10 +243,33 @@ jest.mock('../../src/config/prisma', () => {
             if (where.customerId && r.customerId !== where.customerId) return false;
             if (where.shopId && r.shopId !== where.shopId) return false;
             if (where.pickedUp !== undefined && r.pickedUp !== where.pickedUp) return false;
+            if (where.status !== undefined && r.status !== where.status) return false;
             if (where.reservationId && r.reservationId !== where.reservationId) return false;
             return true;
           }) ?? null
         );
+      }),
+      upsert: jest.fn(async ({ where, update, create }: any) => {
+        const existing = store.eligibleReservations.get(where.reservationId);
+        const rec = existing
+          ? { ...existing, ...update, updatedAt: new Date() }
+          : { status: 'CREATED', ...create, createdAt: new Date(), updatedAt: new Date() };
+        store.eligibleReservations.set(where.reservationId, rec);
+        return rec;
+      }),
+    },
+    processedEvent: {
+      findUnique: jest.fn(async ({ where }: any) =>
+        store.processedEvents.has(where.eventId) ? { eventId: where.eventId } : null
+      ),
+      create: jest.fn(async ({ data }: any) => {
+        if (store.processedEvents.has(data.eventId)) {
+          const err: any = new Error('Unique constraint failed');
+          err.code = 'P2002';
+          throw err;
+        }
+        store.processedEvents.add(data.eventId);
+        return data;
       }),
     },
     review: {
@@ -369,6 +402,7 @@ jest.mock('../../src/config/prisma', () => {
       findFirst: jest.fn(async ({ where, orderBy }: any = {}) => {
         const matches = store.sanctions.filter((s) => {
           if (where?.targetId && s.targetId !== where.targetId) return false;
+          if (where?.targetType && s.targetType !== where.targetType) return false;
           if (where?.type && s.type !== where.type) return false;
           if (where?.active !== undefined && s.active !== where.active) return false;
           return true;
@@ -381,6 +415,8 @@ jest.mock('../../src/config/prisma', () => {
       findMany: jest.fn(async ({ where, orderBy }: any = {}) => {
         const matches = store.sanctions.filter((s) => {
           if (where?.targetId && s.targetId !== where.targetId) return false;
+          if (where?.targetType && s.targetType !== where.targetType) return false;
+          if (where?.type && s.type !== where.type) return false;
           if (where?.active !== undefined && s.active !== where.active) return false;
           return true;
         });
@@ -395,12 +431,19 @@ jest.mock('../../src/config/prisma', () => {
         return record;
       }),
       updateMany: jest.fn(async ({ where, data }: any) => {
+        let count = 0;
         for (const s of store.sanctions) {
-          if (s.targetId === where.targetId && s.active === where.active) {
+          if (
+            (!where?.targetId || s.targetId === where.targetId) &&
+            (!where?.targetType || s.targetType === where.targetType) &&
+            (!where?.type || s.type === where.type) &&
+            (where?.active === undefined || s.active === where.active)
+          ) {
             Object.assign(s, data);
+            count += 1;
           }
         }
-        return { count: 1 };
+        return { count };
       }),
     },
     moderationLog: {
@@ -497,6 +540,7 @@ jest.mock('../../src/config/prisma', () => {
 
 import { createApp } from '../../src/app';
 import { config } from '../../src/config/env';
+import { handleMerchantEvent, handleReservationEvent } from '../../src/messaging/handlers';
 import { setCachedPublicKey } from '../../src/middleware/auth.middleware';
 
 const { privateKey, publicKey } = crypto.generateKeyPairSync('rsa', {
@@ -527,6 +571,7 @@ describe('MS4 Trust & Moderation API Integration', () => {
     store.reviews.length = 0;
     store.eligibleReservations.clear();
     store.shopRatings.clear();
+    store.processedEvents.clear();
     publishedEvents.length = 0;
     dbCalls.length = 0;
     totalCommits = 0;
@@ -595,6 +640,7 @@ describe('MS4 Trust & Moderation API Integration', () => {
       customerName: 'Lydia Mokrani',
       shopId: 'shop-1',
       offerId: 'offer-1',
+      status: 'PICKED_UP',
       pickedUp: true,
     });
 
@@ -625,6 +671,9 @@ describe('MS4 Trust & Moderation API Integration', () => {
     expect(mineRes.status).toBe(200);
     expect(mineRes.body.reviews).toHaveLength(1);
 
+    const existingShop = store.verificationRequests.get('shop-1');
+    store.verificationRequests.set('shop-1', { ...existingShop, status: 'APPROVED' });
+
     const merchantRes = await request(app)
       .get('/api/reviews/merchant/mine')
       .set('Authorization', `Bearer ${merchantToken}`);
@@ -646,6 +695,7 @@ describe('MS4 Trust & Moderation API Integration', () => {
         customerId: `cust-${i}`,
         shopId: 'shop-1',
         offerId: 'offer-1',
+        status: 'PICKED_UP',
         pickedUp: true,
       });
     }
@@ -1200,6 +1250,7 @@ describe('MS4 Trust & Moderation API Integration', () => {
       customerName: 'Karim Benali',
       shopId: 'shop-1',
       offerId: 'offer-1',
+      status: 'PICKED_UP',
       pickedUp: true,
     });
     store.eligibleReservations.set('res-2', {
@@ -1208,6 +1259,7 @@ describe('MS4 Trust & Moderation API Integration', () => {
       customerName: 'Amira Said',
       shopId: 'shop-1',
       offerId: 'offer-1',
+      status: 'PICKED_UP',
       pickedUp: true,
     });
 
@@ -1255,6 +1307,7 @@ describe('MS4 Trust & Moderation API Integration', () => {
         customerId: `cust-${i}`,
         shopId: 'shop-1',
         offerId: 'offer-1',
+        status: 'PICKED_UP',
         pickedUp: true,
       });
     }
@@ -1358,6 +1411,7 @@ describe('MS4 Trust & Moderation API Integration', () => {
       customerId: 'cust-up',
       shopId: 'shop-1',
       offerId: 'offer-1',
+      status: 'PICKED_UP',
       pickedUp: true,
     });
     const spoofedMagic = await request(app)
@@ -1909,5 +1963,578 @@ describe('MS4 Trust & Moderation API Integration', () => {
     expect(store.reports.find((r) => r.id === 'rep-tx-1').status).toBe('ARCHIVED');
     expect(store.sanctions.find((s) => s.id === 'sanc-tx-1').active).toBe(false);
     expect(publishedEvents.some((e) => e.routingKey === 'merchant.reactivated')).toBe(true);
+  });
+
+  test('GET /api/reviews/merchant/mine allows approved merchants and rejects PENDING, REJECTED, SUSPENDED, missing dossier, and non-merchants', async () => {
+    const merchantToken = signToken({
+      sub: 'merchant-1',
+      email: 'm1@forsa.dz',
+      role: 'MERCHANT',
+      shopId: 'shop-1',
+    });
+    const merchantNoShopClaimToken = signToken({
+      sub: 'merchant-1',
+      email: 'm1@forsa.dz',
+      role: 'MERCHANT',
+    });
+    const customerToken = signToken({
+      sub: 'cust-1',
+      email: 'c1@forsa.dz',
+      role: 'CUSTOMER',
+    });
+
+    store.reviews.push({
+      id: 'rev-approval-1',
+      reservationId: 'res-approval-1',
+      customerId: 'cust-1',
+      customerName: 'Samira Haddad',
+      shopId: 'shop-1',
+      rating: 5,
+      comment: 'Excellent service',
+      createdAt: new Date(),
+    });
+    store.shopRatings.set('shop-1', {
+      shopId: 'shop-1',
+      averageRating: 5,
+      totalReviews: 1,
+    });
+
+    // 1. PENDING shop (default from beforeEach) -> 403
+    const pendingRes = await request(app)
+      .get('/api/reviews/merchant/mine')
+      .set('Authorization', `Bearer ${merchantToken}`);
+    expect(pendingRes.status).toBe(403);
+    expect(pendingRes.body.error.code).toBe('FORBIDDEN');
+
+    // 2. REJECTED shop -> 403
+    store.verificationRequests.set('shop-1', {
+      ...store.verificationRequests.get('shop-1'),
+      status: 'REJECTED',
+      suspendedAt: null,
+    });
+    const rejectedRes = await request(app)
+      .get('/api/reviews/merchant/mine')
+      .set('Authorization', `Bearer ${merchantToken}`);
+    expect(rejectedRes.status).toBe(403);
+    expect(rejectedRes.body.error.code).toBe('FORBIDDEN');
+
+    // 3. SUSPENDED shop (status === 'SUSPENDED') -> 403
+    store.verificationRequests.set('shop-1', {
+      ...store.verificationRequests.get('shop-1'),
+      status: 'SUSPENDED',
+      suspendedAt: new Date(),
+    });
+    const suspendedStatusRes = await request(app)
+      .get('/api/reviews/merchant/mine')
+      .set('Authorization', `Bearer ${merchantToken}`);
+    expect(suspendedStatusRes.status).toBe(403);
+    expect(suspendedStatusRes.body.error.code).toBe('FORBIDDEN');
+
+    // 4. Suspended via suspendedAt even while status remains APPROVED -> 403
+    store.verificationRequests.set('shop-1', {
+      ...store.verificationRequests.get('shop-1'),
+      status: 'APPROVED',
+      suspendedAt: new Date(),
+    });
+    const suspendedAtRes = await request(app)
+      .get('/api/reviews/merchant/mine')
+      .set('Authorization', `Bearer ${merchantToken}`);
+    expect(suspendedAtRes.status).toBe(403);
+    expect(suspendedAtRes.body.error.code).toBe('FORBIDDEN');
+
+    // 5. APPROVED and active shop -> 200 (with or without shopId claim in JWT)
+    store.verificationRequests.set('shop-1', {
+      ...store.verificationRequests.get('shop-1'),
+      status: 'APPROVED',
+      suspendedAt: null,
+    });
+    const approvedRes = await request(app)
+      .get('/api/reviews/merchant/mine')
+      .set('Authorization', `Bearer ${merchantToken}`);
+    expect(approvedRes.status).toBe(200);
+    expect(approvedRes.body.shopId).toBe('shop-1');
+    expect(approvedRes.body.reviews).toHaveLength(1);
+    expect(approvedRes.body.summary).toEqual({
+      shopId: 'shop-1',
+      averageRating: 5,
+      totalReviews: 1,
+    });
+
+    const approvedViaLookupRes = await request(app)
+      .get('/api/reviews/merchant/mine')
+      .set('Authorization', `Bearer ${merchantNoShopClaimToken}`);
+    expect(approvedViaLookupRes.status).toBe(200);
+    expect(approvedViaLookupRes.body.shopId).toBe('shop-1');
+
+    // 6. Merchant with shopId in JWT that has no dossier in MS4 -> 403
+    const unknownDossierToken = signToken({
+      sub: 'merchant-unknown',
+      email: 'u@forsa.dz',
+      role: 'MERCHANT',
+      shopId: 'shop-missing',
+    });
+    const missingDossierRes = await request(app)
+      .get('/api/reviews/merchant/mine')
+      .set('Authorization', `Bearer ${unknownDossierToken}`);
+    expect(missingDossierRes.status).toBe(403);
+    expect(missingDossierRes.body.error.code).toBe('FORBIDDEN');
+
+    // 7. Non-merchant (CUSTOMER) -> 403
+    const customerRes = await request(app)
+      .get('/api/reviews/merchant/mine')
+      .set('Authorization', `Bearer ${customerToken}`);
+    expect(customerRes.status).toBe(403);
+    expect(customerRes.body.error.code).toBe('FORBIDDEN');
+  });
+
+  test('Cancelled, expired, and refused reservations deny review/report eligibility while PICKED_UP grants it', async () => {
+    const customerDeniedToken = signToken({
+      sub: 'cust-denied',
+      email: 'denied@forsa.dz',
+      role: 'CUSTOMER',
+    });
+    const customerPickedToken = signToken({
+      sub: 'cust-picked',
+      email: 'picked@forsa.dz',
+      role: 'CUSTOMER',
+    });
+
+    const nonPickupCases = [
+      { id: 'res-int-cancel', type: 'reservation.cancelled', expectedStatus: 'CANCELLED' },
+      { id: 'res-int-expire', type: 'reservation.expired', expectedStatus: 'EXPIRED' },
+      { id: 'res-int-refuse', type: 'reservation.refused', expectedStatus: 'REFUSED' },
+    ];
+
+    for (const tc of nonPickupCases) {
+      await handleReservationEvent({
+        eventId: `evt-int-created-${tc.id}`,
+        type: 'reservation.created',
+        occurredAt: new Date().toISOString(),
+        data: {
+          reservationId: tc.id,
+          customerId: 'cust-denied',
+          customerEmail: 'denied@forsa.dz',
+          customerName: 'Nabil Ouali',
+          shopId: 'shop-1',
+          offerId: 'offer-1',
+        },
+        payload: {
+          reservationId: tc.id,
+          customerId: 'cust-denied',
+          customerEmail: 'denied@forsa.dz',
+          customerName: 'Nabil Ouali',
+          shopId: 'shop-1',
+          offerId: 'offer-1',
+        },
+      });
+
+      await handleReservationEvent({
+        eventId: `evt-int-term-${tc.id}`,
+        type: tc.type,
+        occurredAt: new Date().toISOString(),
+        data: {
+          reservationId: tc.id,
+          customerId: 'cust-denied',
+          shopId: 'shop-1',
+          offerId: 'offer-1',
+          reason: tc.expectedStatus,
+        },
+        payload: {
+          reservationId: tc.id,
+          customerId: 'cust-denied',
+          shopId: 'shop-1',
+          offerId: 'offer-1',
+          reason: tc.expectedStatus,
+        },
+      });
+
+      expect(store.eligibleReservations.get(tc.id).status).toBe(tc.expectedStatus);
+      expect(store.eligibleReservations.get(tc.id).pickedUp).toBe(false);
+    }
+
+    // Even if a stale row had pickedUp=true without status=PICKED_UP, eligibility must be denied
+    store.eligibleReservations.set('res-stale-flag', {
+      reservationId: 'res-stale-flag',
+      customerId: 'cust-denied',
+      shopId: 'shop-1',
+      offerId: 'offer-1',
+      status: 'CANCELLED',
+      pickedUp: true,
+    });
+
+    const eligDenied = await request(app)
+      .get('/api/reviews/eligibility?shopId=shop-1')
+      .set('Authorization', `Bearer ${customerDeniedToken}`);
+    expect(eligDenied.status).toBe(200);
+    expect(eligDenied.body).toMatchObject({
+      shopId: 'shop-1',
+      hasPickedUp: false,
+      canReview: false,
+      canReport: false,
+      eligibleReservationIds: [],
+    });
+
+    const reviewDenied = await request(app)
+      .post('/api/reviews')
+      .set('Authorization', `Bearer ${customerDeniedToken}`)
+      .send({ shopId: 'shop-1', rating: 5, comment: 'Non autorisé' });
+    expect(reviewDenied.status).toBe(403);
+    expect(reviewDenied.body.error.code).toBe('FORBIDDEN');
+
+    const reportDenied = await request(app)
+      .post('/api/reports')
+      .set('Authorization', `Bearer ${customerDeniedToken}`)
+      .send({
+        shopId: 'shop-1',
+        reason: 'SHOP_CLOSED',
+        description: 'Signalement interdit sans retrait.',
+      });
+    expect(reportDenied.status).toBe(403);
+    expect(reportDenied.body.error.code).toBe('FORBIDDEN');
+
+    // Only PICKED_UP grants eligibility for reviews and reports
+    await handleReservationEvent({
+      eventId: 'evt-int-created-picked',
+      type: 'reservation.created',
+      occurredAt: new Date().toISOString(),
+      data: {
+        reservationId: 'res-int-picked',
+        customerId: 'cust-picked',
+        customerEmail: 'picked@forsa.dz',
+        customerName: 'Yasmine Boudiaf',
+        shopId: 'shop-1',
+        offerId: 'offer-1',
+      },
+      payload: {
+        reservationId: 'res-int-picked',
+        customerId: 'cust-picked',
+        customerEmail: 'picked@forsa.dz',
+        customerName: 'Yasmine Boudiaf',
+        shopId: 'shop-1',
+        offerId: 'offer-1',
+      },
+    });
+    await handleReservationEvent({
+      eventId: 'evt-int-picked',
+      type: 'reservation.picked_up',
+      occurredAt: new Date().toISOString(),
+      data: {
+        reservationId: 'res-int-picked',
+        customerId: 'cust-picked',
+        shopId: 'shop-1',
+        offerId: 'offer-1',
+        completedAt: new Date().toISOString(),
+      },
+      payload: {
+        reservationId: 'res-int-picked',
+        customerId: 'cust-picked',
+        shopId: 'shop-1',
+        offerId: 'offer-1',
+        completedAt: new Date().toISOString(),
+      },
+    });
+
+    const eligAllowed = await request(app)
+      .get('/api/reviews/eligibility?shopId=shop-1')
+      .set('Authorization', `Bearer ${customerPickedToken}`);
+    expect(eligAllowed.status).toBe(200);
+    expect(eligAllowed.body).toMatchObject({
+      hasPickedUp: true,
+      canReview: true,
+      canReport: true,
+      eligibleReservationIds: ['res-int-picked'],
+    });
+
+    const reviewAllowed = await request(app)
+      .post('/api/reviews')
+      .set('Authorization', `Bearer ${customerPickedToken}`)
+      .send({ shopId: 'shop-1', rating: 5, comment: 'Retrait validé' });
+    expect(reviewAllowed.status).toBe(201);
+
+    const reportAllowed = await request(app)
+      .post('/api/reports')
+      .set('Authorization', `Bearer ${customerPickedToken}`)
+      .send({
+        shopId: 'shop-1',
+        reason: 'WRONG_QUANTITY',
+        description: 'Quantité inférieure au panier commandé.',
+      });
+    expect(reportAllowed.status).toBe(201);
+  });
+
+  test('Account suspension followed by merchant registration can be lifted without promoting shop', async () => {
+    const adminToken = signToken({ sub: 'admin-1', email: 'admin@forsa.dz', role: 'ADMIN' });
+    const userId = 'user-becomes-merchant';
+    const shopId = 'shop-registered-later';
+
+    // 1. Suspend user account before they own any shop
+    const suspRes = await request(app)
+      .post(`/api/admin/accounts/${userId}/suspend`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ reason: 'Abus compte client avant inscription' });
+    expect(suspRes.status).toBe(200);
+    expect(suspRes.body.alreadySuspended).toBe(false);
+
+    const accSanction = store.sanctions.find(
+      (s) => s.targetId === userId && s.targetType === 'ACCOUNT'
+    );
+    expect(accSanction).toBeDefined();
+    expect(accSanction.active).toBe(true);
+    expect(accSanction.type).toBe('ACCOUNT_SUSPENSION');
+
+    // Duplicate account suspension is idempotent
+    const dupSuspRes = await request(app)
+      .post(`/api/admin/accounts/${userId}/suspend`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ reason: 'Doublon ignoré' });
+    expect(dupSuspRes.status).toBe(200);
+    expect(dupSuspRes.body.alreadySuspended).toBe(true);
+    expect(publishedEvents.filter((e) => e.routingKey === 'user.suspended')).toHaveLength(1);
+
+    // 2. User registers a shop (VerificationRequest created in PENDING status)
+    await handleMerchantEvent({
+      eventId: 'evt-reg-after-susp',
+      type: 'merchant.submitted',
+      occurredAt: new Date().toISOString(),
+      data: { userId, shopId, shopName: 'Nouvelle Boutique' },
+      payload: { userId, shopId, shopName: 'Nouvelle Boutique' },
+    });
+
+    const shopBefore = store.verificationRequests.get(shopId);
+    expect(shopBefore.status).toBe('PENDING');
+    expect(shopBefore.suspendedAt ?? null).toBeNull();
+
+    // 3. Reactivate account by userId -> lifts ACCOUNT_SUSPENSION cleanly, never touches shop
+    const reactRes = await request(app)
+      .post(`/api/admin/accounts/${userId}/reactivate`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(reactRes.status).toBe(200);
+    expect(reactRes.body).toEqual({ message: 'Compte réactivé.', targetId: userId });
+
+    expect(accSanction.active).toBe(false);
+    expect(accSanction.liftedBy).toBe('admin-1');
+    expect(store.verificationRequests.get(shopId).status).toBe('PENDING');
+    expect(store.verificationRequests.get(shopId).suspendedAt ?? null).toBeNull();
+    expect(
+      store.moderationLogs.some(
+        (l) => l.action === 'ACCOUNT_REACTIVATED' && l.targetType === 'ACCOUNT' && l.targetId === userId
+      )
+    ).toBe(true);
+    expect(
+      publishedEvents.some(
+        (e) => e.routingKey === 'user.reactivated' && e.payload.userId === userId
+      )
+    ).toBe(true);
+    expect(publishedEvents.some((e) => e.routingKey === 'merchant.reactivated')).toBe(false);
+
+    // Repeat account reactivation returns 409 Conflict
+    const reactAgain = await request(app)
+      .post(`/api/admin/accounts/${userId}/reactivate`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(reactAgain.status).toBe(409);
+  });
+
+  test('Account reactivation never unsuspends a suspended shop, lifts SHOP sanctions, or archives shop reports', async () => {
+    const adminToken = signToken({ sub: 'admin-1', email: 'admin@forsa.dz', role: 'ADMIN' });
+    const merchantUserId = 'merchant-both-1';
+    const shopId = 'shop-both-1';
+    const shopSuspendedAt = new Date('2026-12-02T10:00:00.000Z');
+
+    // Suspended PENDING shop with active SHOP sanction and OPEN report
+    store.verificationRequests.set(shopId, {
+      id: 'vr-both-1',
+      shopId,
+      userId: merchantUserId,
+      shopName: 'Boutique Suspendue',
+      status: 'PENDING',
+      suspendedAt: shopSuspendedAt,
+      suspensionReason: 'THRESHOLD_EXCEEDED_5_REPORTS',
+      documents: [],
+    });
+    store.sanctions.push(
+      {
+        id: 'sanc-shop-both',
+        targetType: 'SHOP',
+        targetId: shopId,
+        userId: merchantUserId,
+        type: 'MERCHANT_SUSPENSION',
+        reason: 'THRESHOLD_EXCEEDED_5_REPORTS',
+        active: true,
+        createdAt: new Date(),
+      },
+      {
+        id: 'sanc-acc-both',
+        targetType: 'ACCOUNT',
+        targetId: merchantUserId,
+        userId: merchantUserId,
+        type: 'ACCOUNT_SUSPENSION',
+        reason: 'ADMIN_MANUAL_SUSPENSION',
+        active: true,
+        createdAt: new Date(),
+      }
+    );
+    store.reports.push({
+      id: 'rep-both-1',
+      shopId,
+      reporterId: 'cust-1',
+      reason: 'EXPIRED_PRODUCT',
+      description: 'Signalement actif sur la boutique suspendue.',
+      status: 'OPEN',
+      createdAt: new Date(),
+    });
+
+    // Reactivate user account by userId
+    const accountReactRes = await request(app)
+      .post(`/api/admin/accounts/${merchantUserId}/reactivate`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(accountReactRes.status).toBe(200);
+
+    // Only ACCOUNT sanction is lifted
+    expect(store.sanctions.find((s) => s.id === 'sanc-acc-both').active).toBe(false);
+    // SHOP sanction, suspendedAt, PENDING status, and OPEN report MUST remain untouched
+    expect(store.sanctions.find((s) => s.id === 'sanc-shop-both').active).toBe(true);
+    expect(store.verificationRequests.get(shopId).suspendedAt).toEqual(shopSuspendedAt);
+    expect(store.verificationRequests.get(shopId).status).toBe('PENDING');
+    expect(store.reports.find((r) => r.id === 'rep-both-1').status).toBe('OPEN');
+    expect(publishedEvents.some((e) => e.routingKey === 'merchant.reactivated')).toBe(false);
+
+    // Merchant still cannot access /api/reviews/merchant/mine
+    const merchantToken = signToken({
+      sub: merchantUserId,
+      email: 'mboth@forsa.dz',
+      role: 'MERCHANT',
+      shopId,
+    });
+    const reviewsRes = await request(app)
+      .get('/api/reviews/merchant/mine')
+      .set('Authorization', `Bearer ${merchantToken}`);
+    expect(reviewsRes.status).toBe(403);
+
+    // Even with a colliding ID equal to shopId, explicit targetType=ACCOUNT must NOT lift SHOP sanction or unsuspend shop
+    store.sanctions.push({
+      id: 'sanc-acc-colliding',
+      targetType: 'ACCOUNT',
+      targetId: shopId,
+      userId: shopId,
+      type: 'ACCOUNT_SUSPENSION',
+      reason: 'COLLISION_TEST',
+      active: true,
+      createdAt: new Date(),
+    });
+    const explicitAccountReactRes = await request(app)
+      .post(`/api/admin/accounts/${shopId}/reactivate`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ targetType: 'ACCOUNT' });
+    expect(explicitAccountReactRes.status).toBe(200);
+    expect(store.sanctions.find((s) => s.id === 'sanc-acc-colliding').active).toBe(false);
+    expect(store.sanctions.find((s) => s.id === 'sanc-shop-both').active).toBe(true);
+    expect(store.verificationRequests.get(shopId).suspendedAt).toEqual(shopSuspendedAt);
+    expect(store.verificationRequests.get(shopId).status).toBe('PENDING');
+    expect(store.reports.find((r) => r.id === 'rep-both-1').status).toBe('OPEN');
+
+    // Merchant with ONLY a suspended shop and NO account sanction -> reactivating by userId returns 409
+    const merchantOnlyShopRes = await request(app)
+      .post(`/api/admin/accounts/${merchantUserId}/reactivate`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(merchantOnlyShopRes.status).toBe(409);
+    expect(store.verificationRequests.get(shopId).suspendedAt).toEqual(shopSuspendedAt);
+    expect(store.sanctions.find((s) => s.id === 'sanc-shop-both').active).toBe(true);
+  });
+
+  test('Shop reactivation preserves PENDING/REJECTED statuses, restores APPROVED only from SUSPENDED, and keeps ACCOUNT sanctions isolated', async () => {
+    const adminToken = signToken({ sub: 'admin-1', email: 'admin@forsa.dz', role: 'ADMIN' });
+    const suspendedAt = new Date('2026-12-03T10:00:00.000Z');
+
+    // 1. Suspended PENDING shop -> stays PENDING after shop reactivation
+    store.verificationRequests.set('shop-susp-pending', {
+      id: 'vr-sp',
+      shopId: 'shop-susp-pending',
+      userId: 'merch-sp',
+      shopName: 'Boutique Pending Suspendue',
+      status: 'PENDING',
+      suspendedAt,
+      suspensionReason: 'ADMIN_MANUAL_SUSPENSION',
+      documents: [],
+    });
+    store.sanctions.push(
+      {
+        id: 'sanc-sp-shop',
+        targetType: 'SHOP',
+        targetId: 'shop-susp-pending',
+        userId: 'merch-sp',
+        type: 'MERCHANT_SUSPENSION',
+        reason: 'ADMIN_MANUAL_SUSPENSION',
+        active: true,
+        createdAt: new Date(),
+      },
+      {
+        id: 'sanc-sp-acc',
+        targetType: 'ACCOUNT',
+        targetId: 'merch-sp',
+        userId: 'merch-sp',
+        type: 'ACCOUNT_SUSPENSION',
+        reason: 'SEPARATE_ACCOUNT_SANCTION',
+        active: true,
+        createdAt: new Date(),
+      }
+    );
+
+    const resPending = await request(app)
+      .post('/api/admin/accounts/shop-susp-pending/reactivate')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(resPending.status).toBe(200);
+    expect(resPending.body.merchant.status).toBe('PENDING');
+    expect(resPending.body.merchant.suspendedAt).toBeNull();
+    expect(store.sanctions.find((s) => s.id === 'sanc-sp-shop').active).toBe(false);
+    // Separate ACCOUNT sanction on owner remains active
+    expect(store.sanctions.find((s) => s.id === 'sanc-sp-acc').active).toBe(true);
+
+    // 2. Suspended REJECTED shop -> stays REJECTED and retains rejectionReason
+    store.verificationRequests.set('shop-susp-rejected', {
+      id: 'vr-sr',
+      shopId: 'shop-susp-rejected',
+      userId: 'merch-sr',
+      shopName: 'Boutique Rejected Suspendue',
+      status: 'REJECTED',
+      rejectionReason: 'Registre expiré',
+      suspendedAt,
+      suspensionReason: 'ADMIN_MANUAL_SUSPENSION',
+      documents: [],
+    });
+
+    const resRejected = await request(app)
+      .post('/api/admin/accounts/shop-susp-rejected/reactivate')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(resRejected.status).toBe(200);
+    expect(resRejected.body.merchant.status).toBe('REJECTED');
+    expect(resRejected.body.merchant.rejectionReason).toBe('Registre expiré');
+    expect(resRejected.body.merchant.suspendedAt).toBeNull();
+
+    // 3. Legacy SUSPENDED status -> restored to APPROVED
+    store.verificationRequests.set('shop-legacy-susp', {
+      id: 'vr-sl',
+      shopId: 'shop-legacy-susp',
+      userId: 'merch-sl',
+      shopName: 'Boutique Legacy Suspended',
+      status: 'SUSPENDED',
+      suspendedAt: null,
+      suspensionReason: 'LEGACY',
+      documents: [],
+    });
+
+    const resLegacy = await request(app)
+      .post('/api/admin/accounts/shop-legacy-susp/reactivate')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ targetType: 'SHOP' });
+    expect(resLegacy.status).toBe(200);
+    expect(resLegacy.body.merchant.status).toBe('APPROVED');
+    expect(resLegacy.body.merchant.suspendedAt).toBeNull();
+
+    // 4. Explicit targetType=SHOP on a userId returns 404 (never falls back to ACCOUNT)
+    const wrongTargetRes = await request(app)
+      .post('/api/admin/accounts/merch-sp/reactivate?targetType=SHOP')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(wrongTargetRes.status).toBe(404);
+    expect(store.sanctions.find((s) => s.id === 'sanc-sp-acc').active).toBe(true);
   });
 });

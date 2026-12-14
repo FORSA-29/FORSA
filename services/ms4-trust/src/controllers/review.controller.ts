@@ -55,6 +55,7 @@ export class ReviewController {
           customerId,
           shopId,
           pickedUp: true,
+          status: 'PICKED_UP',
           ...(reservationId ? { reservationId } : {}),
         },
         orderBy: { completedAt: 'desc' },
@@ -248,19 +249,23 @@ export class ReviewController {
       const userId = req.user?.sub;
       if (!userId) throw new UnauthorizedError();
 
-      let ownShopId = req.user?.shopId || '';
-      if (!ownShopId) {
-        const dossier = await prisma.verificationRequest.findFirst({
-          where: { userId },
-          select: { shopId: true },
-        });
-        ownShopId = dossier?.shopId || '';
-      }
-
+      const isAdmin = req.user?.role?.toUpperCase() === 'ADMIN';
       const requestedShopId = req.query.shopId ? String(req.query.shopId).trim() : '';
+
+      const dossier = req.user?.shopId
+        ? await prisma.verificationRequest.findUnique({
+            where: { shopId: req.user.shopId },
+            select: { shopId: true, status: true, suspendedAt: true },
+          })
+        : await prisma.verificationRequest.findFirst({
+            where: { userId },
+            select: { shopId: true, status: true, suspendedAt: true },
+          });
+
+      const ownShopId = req.user?.shopId || dossier?.shopId || '';
       let shopId = ownShopId;
 
-      if (req.user?.role === 'ADMIN' && requestedShopId) {
+      if (isAdmin && requestedShopId) {
         shopId = requestedShopId;
       } else if (requestedShopId && ownShopId && requestedShopId !== ownShopId) {
         throw new ForbiddenError(
@@ -270,6 +275,14 @@ export class ReviewController {
 
       if (!shopId) {
         throw new NotFoundError('Aucune boutique associée à ce compte commerçant.');
+      }
+
+      if (!isAdmin) {
+        if (!dossier || dossier.suspendedAt || dossier.status !== 'APPROVED') {
+          throw new ForbiddenError(
+            'Votre boutique doit être approuvée et active pour consulter les avis reçus.'
+          );
+        }
       }
 
       const [reviews, ratingSummary] = await Promise.all([
@@ -322,7 +335,7 @@ export class ReviewController {
 
       const [pickedUpReservations, existingReviews, existingReport] = await Promise.all([
         prisma.eligibleReservation.findMany({
-          where: { customerId, shopId, pickedUp: true },
+          where: { customerId, shopId, pickedUp: true, status: 'PICKED_UP' },
           orderBy: { completedAt: 'desc' },
         }),
         prisma.review.findMany({

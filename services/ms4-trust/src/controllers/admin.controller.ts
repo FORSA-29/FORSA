@@ -23,9 +23,76 @@ const resolveReportSchema = z.object({
   resolutionNote: z.string().trim().max(1000).optional(),
 });
 
+const accountTargetTypeSchema = z.enum(['ACCOUNT', 'SHOP']);
+
 const suspendAccountSchema = z.object({
   reason: z.string().trim().min(5, 'Le motif de suspension est requis.').default('ADMIN_MANUAL_SUSPENSION'),
+  targetType: accountTargetTypeSchema.optional(),
 });
+
+const reactivateAccountSchema = z.object({
+  targetType: accountTargetTypeSchema.optional(),
+});
+
+function extractOptionalTargetType(
+  req: Request,
+  bodyTargetType?: 'ACCOUNT' | 'SHOP'
+): 'ACCOUNT' | 'SHOP' | undefined {
+  const rawQueryTarget = req.query?.targetType;
+  let queryTargetType: 'ACCOUNT' | 'SHOP' | undefined;
+
+  if (rawQueryTarget !== undefined) {
+    if (typeof rawQueryTarget !== 'string') {
+      throw new BadRequestError('Le paramètre targetType doit être ACCOUNT ou SHOP.');
+    }
+    const parsedQuery = accountTargetTypeSchema.safeParse(rawQueryTarget.trim().toUpperCase());
+    if (!parsedQuery.success) {
+      throw new BadRequestError('Le paramètre targetType doit être ACCOUNT ou SHOP.');
+    }
+    queryTargetType = parsedQuery.data;
+  }
+
+  if (bodyTargetType && queryTargetType && bodyTargetType !== queryTargetType) {
+    throw new BadRequestError(
+      'Le paramètre targetType est incohérent entre la requête et le corps.'
+    );
+  }
+
+  return bodyTargetType ?? queryTargetType;
+}
+
+type ResolvedModerationTarget =
+  | { kind: 'ACCOUNT'; targetId: string }
+  | {
+      kind: 'SHOP';
+      shop: NonNullable<Awaited<ReturnType<typeof prisma.verificationRequest.findUnique>>>;
+    };
+
+async function resolveAccountModerationTarget(
+  targetId: string,
+  explicitTargetType?: 'ACCOUNT' | 'SHOP'
+): Promise<ResolvedModerationTarget> {
+  if (explicitTargetType === 'ACCOUNT') {
+    return { kind: 'ACCOUNT', targetId };
+  }
+
+  const shop = await prisma.verificationRequest.findUnique({
+    where: { shopId: targetId },
+  });
+
+  if (explicitTargetType === 'SHOP') {
+    if (!shop) {
+      throw new NotFoundError('Dossier commerçant introuvable.');
+    }
+    return { kind: 'SHOP', shop };
+  }
+
+  if (shop) {
+    return { kind: 'SHOP', shop };
+  }
+
+  return { kind: 'ACCOUNT', targetId };
+}
 
 const decideDateCheckSchema = z.object({
   decision: z.enum(['APPROVE', 'REJECT']),
@@ -813,20 +880,30 @@ export class AdminController {
       }
 
       const targetId = req.params.id;
-      const byShopOrUser = await prisma.verificationRequest.findFirst({
-        where: {
-          OR: [{ shopId: targetId }, { userId: targetId }],
-        },
-      });
+      const explicitTargetType = extractOptionalTargetType(req, parsed.data.targetType);
+      const target = await resolveAccountModerationTarget(targetId, explicitTargetType);
 
-      if (!byShopOrUser) {
+      if (target.kind === 'ACCOUNT') {
         const now = new Date();
-        await prisma.$transaction(async (tx) => {
+        const result = await prisma.$transaction(async (tx) => {
+          const existingSanction = await tx.sanction.findFirst({
+            where: {
+              targetId: target.targetId,
+              targetType: 'ACCOUNT',
+              type: 'ACCOUNT_SUSPENSION',
+              active: true,
+            },
+          });
+
+          if (existingSanction) {
+            return { alreadySuspended: true };
+          }
+
           await tx.sanction.create({
             data: {
               targetType: 'ACCOUNT',
-              targetId,
-              userId: targetId,
+              targetId: target.targetId,
+              userId: target.targetId,
               type: 'ACCOUNT_SUSPENSION',
               reason: parsed.data.reason,
               automatic: false,
@@ -840,33 +917,39 @@ export class AdminController {
               actorRole: 'ADMIN',
               action: 'ACCOUNT_SUSPENDED',
               targetType: 'ACCOUNT',
-              targetId,
+              targetId: target.targetId,
               reason: parsed.data.reason,
             },
           });
+
+          return { alreadySuspended: false };
         });
 
-        await publishTrustEvent('user.suspended', {
-          userId: targetId,
-          adminId,
-          reason: parsed.data.reason,
-          suspendedAt: now.toISOString(),
-        });
+        if (!result.alreadySuspended) {
+          await publishTrustEvent('user.suspended', {
+            userId: target.targetId,
+            adminId,
+            reason: parsed.data.reason,
+            suspendedAt: now.toISOString(),
+          });
+        }
 
         res.json({
-          message: 'Compte utilisateur suspendu.',
-          targetId,
-          alreadySuspended: false,
+          message: result.alreadySuspended
+            ? 'Compte utilisateur déjà suspendu.'
+            : 'Compte utilisateur suspendu.',
+          targetId: target.targetId,
+          alreadySuspended: result.alreadySuspended,
         });
         return;
       }
 
       const totalReports = await prisma.report.count({
-        where: { shopId: byShopOrUser.shopId, status: 'OPEN' },
+        where: { shopId: target.shop.shopId, status: 'OPEN' },
       });
 
       const result = await suspendMerchant({
-        shopId: byShopOrUser.shopId,
+        shopId: target.shop.shopId,
         reason: parsed.data.reason,
         actorId: adminId,
         actorRole: 'ADMIN',
@@ -894,25 +977,40 @@ export class AdminController {
       const adminId = req.user?.sub;
       if (!adminId) throw new UnauthorizedError();
 
+      const parsed = reactivateAccountSchema.safeParse(req.body || {});
+      if (!parsed.success) {
+        throw new BadRequestError(
+          parsed.error.errors.map((e) => e.message).join(', '),
+          parsed.error.errors
+        );
+      }
+
       const targetId = req.params.id;
-      const existing = await prisma.verificationRequest.findFirst({
-        where: {
-          OR: [{ shopId: targetId }, { userId: targetId }],
-        },
-      });
+      const explicitTargetType = extractOptionalTargetType(req, parsed.data.targetType);
+      const target = await resolveAccountModerationTarget(targetId, explicitTargetType);
 
       const now = new Date();
-      if (!existing) {
-        const activeSanction = await prisma.sanction.findFirst({
-          where: { targetId, active: true },
-        });
-        if (!activeSanction) {
-          throw new ConflictError('Ce compte utilisateur n’est pas actuellement suspendu.');
-        }
-
+      if (target.kind === 'ACCOUNT') {
         await prisma.$transaction(async (tx) => {
+          const activeSanction = await tx.sanction.findFirst({
+            where: {
+              targetId: target.targetId,
+              targetType: 'ACCOUNT',
+              type: 'ACCOUNT_SUSPENSION',
+              active: true,
+            },
+          });
+          if (!activeSanction) {
+            throw new ConflictError('Ce compte utilisateur n’est pas actuellement suspendu.');
+          }
+
           await tx.sanction.updateMany({
-            where: { targetId, active: true },
+            where: {
+              targetId: target.targetId,
+              targetType: 'ACCOUNT',
+              type: 'ACCOUNT_SUSPENSION',
+              active: true,
+            },
             data: { active: false, liftedBy: adminId, liftedAt: now },
           });
           await tx.moderationLog.create({
@@ -921,26 +1019,33 @@ export class AdminController {
               actorRole: 'ADMIN',
               action: 'ACCOUNT_REACTIVATED',
               targetType: 'ACCOUNT',
-              targetId,
+              targetId: target.targetId,
             },
           });
         });
 
         await publishTrustEvent('user.reactivated', {
-          userId: targetId,
+          userId: target.targetId,
           adminId,
           reactivatedAt: now.toISOString(),
         });
 
-        res.json({ message: 'Compte réactivé.', targetId });
+        res.json({ message: 'Compte réactivé.', targetId: target.targetId });
         return;
       }
 
-      if (!existing.suspendedAt && existing.status !== 'SUSPENDED') {
-        throw new ConflictError('Cette boutique n’est pas actuellement suspendue.');
-      }
-
       const updated = await prisma.$transaction(async (tx) => {
+        const existing = await tx.verificationRequest.findUnique({
+          where: { shopId: target.shop.shopId },
+        });
+        if (!existing) {
+          throw new NotFoundError('Dossier commerçant introuvable.');
+        }
+
+        if (!existing.suspendedAt && existing.status !== 'SUSPENDED') {
+          throw new ConflictError('Cette boutique n’est pas actuellement suspendue.');
+        }
+
         const reactivatedMerchant = await tx.verificationRequest.update({
           where: { shopId: existing.shopId },
           data: {
@@ -964,7 +1069,7 @@ export class AdminController {
         });
 
         await tx.sanction.updateMany({
-          where: { targetId: existing.shopId, active: true },
+          where: { targetId: existing.shopId, targetType: 'SHOP', active: true },
           data: { active: false, liftedBy: adminId, liftedAt: now },
         });
 
@@ -995,9 +1100,9 @@ export class AdminController {
       });
 
       await publishTrustEvent('merchant.reactivated', {
-        shopId: existing.shopId,
-        userId: existing.userId,
-        merchantId: existing.userId,
+        shopId: updated.shopId,
+        userId: updated.userId,
+        merchantId: updated.userId,
         adminId,
         reactivatedAt: now.toISOString(),
       });

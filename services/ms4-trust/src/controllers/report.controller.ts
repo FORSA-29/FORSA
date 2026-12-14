@@ -66,6 +66,7 @@ export class ReportController {
           customerId: reporterId,
           shopId,
           pickedUp: true,
+          status: 'PICKED_UP',
           ...(reservationId ? { reservationId } : {}),
         },
         orderBy: { completedAt: 'desc' },

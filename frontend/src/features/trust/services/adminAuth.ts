@@ -23,6 +23,7 @@ export interface AdminTokenPayload {
   exp?: number;
   iat?: number;
   shopId?: string;
+  shopStatus?: string;
   [key: string]: unknown;
 }
 
@@ -40,6 +41,13 @@ export interface AuthUser {
   role?: string;
   roles?: string[];
   status?: string;
+  shopId?: string;
+  shopStatus?: string;
+  shop?: {
+    id?: string;
+    status?: string;
+    [key: string]: unknown;
+  } | null;
   [key: string]: unknown;
 }
 
@@ -261,6 +269,44 @@ export async function restoreSession(): Promise<AuthSession | null> {
 
   const token = await refreshAuthSession();
   return token ? sessionFromToken(token) : null;
+}
+
+export function getUserShopStatus(
+  user?: AuthUser | null,
+  payload?: AdminTokenPayload | null
+): string | null {
+  const candidates = [payload?.shopStatus, user?.shopStatus, user?.shop?.status];
+  for (const raw of candidates) {
+    if (typeof raw === 'string' && raw.trim()) {
+      return raw.trim().toUpperCase();
+    }
+  }
+  return null;
+}
+
+export async function fetchCurrentUser(): Promise<AuthUser | null> {
+  if (!hasAuthSession()) return null;
+
+  const epoch = authEpoch;
+  try {
+    const res = await authFetch(`${AUTH_API_BASE}/api/users/me`);
+    if (!res.ok || epoch !== authEpoch) return null;
+
+    const data = (await res.json().catch(() => null)) as
+      | { user?: AuthUser }
+      | null;
+    if (!data?.user || epoch !== authEpoch) return null;
+
+    const normalized: AuthUser = {
+      ...data.user,
+      shopId: data.user.shopId ?? data.user.shop?.id,
+      shopStatus: data.user.shopStatus ?? data.user.shop?.status,
+    };
+    setStoredUser(normalized);
+    return normalized;
+  } catch {
+    return null;
+  }
 }
 
 export async function restoreAdminSession(): Promise<AdminSession | null> {
