@@ -204,20 +204,20 @@ export const MyOffersPage: React.FC = () => {
   return (
     <div className="mx-auto w-full max-w-[1120px] font-poppins text-[#0B2C25]">
       {/* ── En-tête ─────────────────────────────────────────────────────── */}
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0 flex-1">
           <h1 className="text-[19px] font-bold leading-tight tracking-tight sm:text-[30px]">
             Mes offres de paniers
           </h1>
-          <p className="mt-1.5 max-w-[520px] text-[14px] leading-relaxed text-[#68756E]">
+          <p className="mt-1 max-w-[520px] text-[12px] leading-relaxed text-[#68756E] sm:mt-1.5 sm:text-[14px]">
             Gérez vos annonces, consultez le stock disponible et modifiez les prix.
           </p>
         </div>
         <Link
           to="/merchant/create-offer"
-          className="flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-full bg-[#0B2C25] px-3.5 text-[12px] font-semibold text-white shadow-sm transition hover:bg-[#17664E] sm:h-[42px] sm:px-5 sm:text-[13px]"
+          className="flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-[#0B2C25] px-3 text-[11px] font-semibold text-white shadow-sm transition hover:bg-[#17664E] sm:h-[42px] sm:gap-2 sm:px-5 sm:text-[13px]"
         >
-          <Plus size={16} />
+          <Plus size={14} />
           Créer une offre
         </Link>
       </div>
