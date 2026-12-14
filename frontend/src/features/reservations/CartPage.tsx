@@ -170,9 +170,9 @@ export const CartPage: React.FC = () => {
             Mon panier
           </h1>
 
-          <div className="mt-6 flex flex-col items-center rounded-[20px] border border-[#DBF0DD] bg-white px-6 py-14 text-center shadow-sm">
-            <span className="flex h-16 w-16 items-center justify-center rounded-full bg-[#EBEEE1] text-[#17664E]">
-              <ShoppingCart size={28} />
+          <div className="mt-6 flex flex-col items-center rounded-[20px] border border-[#DBF0DD] bg-white px-4 py-8 text-center shadow-sm sm:px-6 sm:py-14">
+            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[#EBEEE1] text-[#17664E] sm:h-16 sm:w-16">
+              <ShoppingCart size={28} className="h-6 w-6 sm:h-7 sm:w-7" />
             </span>
             <p className="mt-4 text-[16px] font-semibold">
               Votre panier est vide
@@ -183,7 +183,7 @@ export const CartPage: React.FC = () => {
             </p>
             <Link
               to="/home"
-              className="mt-6 flex h-12 items-center justify-center rounded-[14px] bg-[#0B2C25] px-6 text-[13px] font-semibold text-[#FFFAF0] transition hover:bg-[#17664E]"
+              className="mt-4 flex h-11 items-center justify-center rounded-[14px] bg-[#0B2C25] px-5 text-[13px] font-semibold text-[#FFFAF0] transition hover:bg-[#17664E] sm:mt-6 sm:h-12 sm:px-6"
             >
               Découvrir les offres
             </Link>
@@ -257,12 +257,12 @@ export const CartPage: React.FC = () => {
           )}
         </div>
 
-        <div className="mt-4 rounded-[20px] border border-[#DBF0DD] bg-white p-6 shadow-sm">
+        <div className="mt-4 rounded-[20px] border border-[#DBF0DD] bg-white p-4 shadow-sm sm:p-6">
           <div className="flex items-center justify-between">
             <span className="text-[14px] font-medium text-[#536159]">
               Total ({items.length} article{items.length > 1 ? 's' : ''})
             </span>
-            <span className="text-[20px] font-bold text-[#17664E]">
+            <span className="text-[17px] font-bold text-[#17664E] sm:text-[20px]">
               {formatPrice(total)}
             </span>
           </div>
@@ -275,7 +275,7 @@ export const CartPage: React.FC = () => {
             type="button"
             onClick={handleConfirm}
             disabled={confirming}
-            className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-[14px] bg-[#0B2C25] text-[14px] font-semibold text-[#FFFAF0] transition hover:bg-[#17664E] disabled:cursor-wait disabled:opacity-60"
+            className="mt-4 flex h-11 w-full items-center justify-center gap-2 rounded-[14px] bg-[#0B2C25] text-[13px] font-semibold text-[#FFFAF0] transition hover:bg-[#17664E] disabled:cursor-wait disabled:opacity-60 sm:h-12 sm:text-[14px]"
           >
             {confirming ? (
               <>
@@ -299,22 +299,22 @@ interface CartRowProps {
 }
 
 const CartRow: React.FC<CartRowProps> = ({ item, error, disabled }) => (
-  <div className="rounded-[18px] border border-[#DBF0DD] bg-white p-4 shadow-sm">
-    <div className="flex items-center gap-4">
+  <div className="rounded-[18px] border border-[#DBF0DD] bg-white p-3 shadow-sm sm:p-4">
+    <div className="flex items-center gap-3 sm:gap-4">
       {item.photoUrl ? (
         <img
           src={item.photoUrl}
           alt=""
-          className="h-[64px] w-[64px] shrink-0 rounded-[12px] object-cover"
+          className="h-[52px] w-[52px] shrink-0 rounded-[12px] object-cover sm:h-[64px] sm:w-[64px]"
         />
       ) : (
-        <span className="flex h-[64px] w-[64px] shrink-0 items-center justify-center rounded-[12px] bg-[#EBEEE1] text-[#17664E]">
-          <Package size={28} />
+        <span className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-[12px] bg-[#EBEEE1] text-[#17664E] sm:h-[64px] sm:w-[64px]">
+          <Package size={28} className="h-6 w-6 sm:h-7 sm:w-7" />
         </span>
       )}
 
       <div className="min-w-0 flex-1">
-        <p className="truncate text-[15px] font-semibold">{item.offerTitle}</p>
+        <p className="truncate text-[13px] font-semibold sm:text-[15px]">{item.offerTitle}</p>
         <p className="mt-0.5 truncate text-[11px] text-[#78847F]">
           {item.shopName}
           {item.shopAddress ? ` · ${item.shopAddress}` : ''}
@@ -325,7 +325,7 @@ const CartRow: React.FC<CartRowProps> = ({ item, error, disabled }) => (
       </div>
 
       <div className="flex shrink-0 items-center gap-2">
-        <div className="flex h-[40px] w-[104px] items-center justify-between rounded-[12px] border border-[rgba(11,44,37,0.12)] bg-white px-2">
+        <div className="flex h-[40px] w-[92px] items-center justify-between rounded-[12px] border border-[rgba(11,44,37,0.12)] bg-white px-2 sm:w-[104px]">
           <button
             type="button"
             aria-label="Diminuer la quantité"

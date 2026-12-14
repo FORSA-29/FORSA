@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { BackButton } from '../../components/ui/BackButton';
+import { BackButton } from '../../components/ui';
 import {
   AlertCircle,
   Check,
@@ -38,6 +38,8 @@ export const MerchantQrPickupPage: React.FC = () => {
   const [pickupBusy, setPickupBusy] = useState(false);
   const [pickupMessage, setPickupMessage] = useState<string | null>(null);
   const [cameraActive, setCameraActive] = useState(false);
+  // Quelle voie de scan est active : BarcodeDetector natif ou html5-qrcode.
+  const [scanMode, setScanMode] = useState<'none' | 'native' | 'html5'>('none');
   const [scanError, setScanError] = useState<string | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const codeInputRef = useRef<HTMLInputElement | null>(null);
@@ -84,14 +86,31 @@ export const MerchantQrPickupPage: React.FC = () => {
       });
     }
     setCameraActive(false);
+    setScanMode('none');
   }, []);
 
   useEffect(() => () => stopScan(), [stopScan]);
 
   const startScan = async () => {
     setScanError(null);
+
+    // Un navigateur n'autorise la caméra qu'en HTTPS ou sur localhost.
+    // Sur le lien Wi-Fi (http://192.168.x.x) le téléphone la bloque : on dit
+    // clairement pourquoi au lieu d'un message générique "indisponible".
+    const isSecureContext =
+      typeof window !== 'undefined' &&
+      (window.isSecureContext ||
+        window.location.hostname === 'localhost' ||
+        window.location.hostname === '127.0.0.1');
+    if (!isSecureContext) {
+      setScanError(
+        'La caméra du téléphone exige une adresse sécurisée (HTTPS). En attendant, saisissez le code de retrait ci-dessous.'
+      );
+      return;
+    }
+
     if (!navigator.mediaDevices?.getUserMedia) {
-      setScanError('Caméra indisponible : saisir le code manuellement.');
+      setScanError('Cet appareil ne donne pas accès à la caméra : saisissez le code manuellement.');
       return;
     }
 
@@ -109,6 +128,7 @@ export const MerchantQrPickupPage: React.FC = () => {
         video.srcObject = stream.current;
         await video.play();
         const detector = new Detector({ formats: ['qr_code'] });
+        setScanMode('native');
         setCameraActive(true);
         scanTimer.current = window.setInterval(async () => {
           try {
@@ -128,8 +148,14 @@ export const MerchantQrPickupPage: React.FC = () => {
       } catch (e: any) {
         // Fall through to html5-qrcode below.
         stopScan();
-        setScanError(e?.message || 'Caméra indisponible : saisir le code manuellement.');
-        return;
+        const denied =
+          e?.name === 'NotAllowedError' || e?.name === 'SecurityError';
+        if (denied) {
+          setScanError(
+            'Accès caméra refusé. Autorisez la caméra pour ce site (icône cadenas du navigateur), puis réessayez — ou saisissez le code.'
+          );
+          return;
+        }
       }
     }
 
@@ -140,12 +166,16 @@ export const MerchantQrPickupPage: React.FC = () => {
       const specifier = 'html5-qrcode';
       const html5Module = await import(/* @vite-ignore */ specifier).catch(() => null);
       if (!html5Module?.Html5Qrcode) {
-        setScanError('Scan QR indisponible (installation en attente) : saisir le code manuellement.');
+        setScanError('Scan QR indisponible sur ce navigateur : saisissez le code manuellement.');
         return;
       }
+      // Le conteneur existe en permanence dans le DOM (masqué tant que le scan
+      // est inactif), sinon la librairie ne peut pas y injecter sa vidéo.
+      setScanMode('html5');
+      setCameraActive(true);
+      await new Promise((resolve) => window.setTimeout(resolve, 60));
       const scanner = new html5Module.Html5Qrcode(QR_READER_ID);
       html5Scanner.current = scanner;
-      setCameraActive(true);
       await scanner.start(
         { facingMode: 'environment' },
         { fps: 10, qrbox: { width: 240, height: 240 } },
@@ -161,10 +191,14 @@ export const MerchantQrPickupPage: React.FC = () => {
       );
     } catch (e: any) {
       stopScan();
+      const denied =
+        e?.name === 'NotAllowedError' || e?.name === 'SecurityError';
       setScanError(
-        e?.message
-          ? `Scan indisponible (${e.message}) : saisir le code manuellement.`
-          : 'Caméra indisponible : saisir le code manuellement.'
+        denied
+          ? 'Accès caméra refusé. Autorisez la caméra pour ce site (icône cadenas), puis réessayez — ou saisissez le code.'
+          : e?.message
+            ? `Caméra indisponible (${e.message}) : saisissez le code manuellement.`
+            : 'Caméra indisponible : saisissez le code manuellement.'
       );
     }
   };
@@ -270,12 +304,25 @@ export const MerchantQrPickupPage: React.FC = () => {
             {/* Native BarcodeDetector path */}
             <video
               ref={videoRef}
-              className={cameraActive ? 'mx-auto w-full max-w-[420px]' : 'hidden'}
+              className={
+                cameraActive && scanMode === 'native'
+                  ? 'mx-auto w-full max-w-[420px]'
+                  : 'hidden'
+              }
               muted
               playsInline
             />
-            {/* html5-qrcode path (all browsers) — renders its own <video> here */}
-            {cameraActive && <div id={QR_READER_ID} className="mx-auto w-full max-w-[420px] [&_video]:rounded-[12px]" />}
+            {/* html5-qrcode path (all browsers) — renders its own <video> here.
+                Le conteneur reste monté en permanence : la librairie a besoin
+                de l'élément au moment exact où elle démarre. */}
+            <div
+              id={QR_READER_ID}
+              className={
+                cameraActive && scanMode === 'html5'
+                  ? 'mx-auto w-full max-w-[420px] [&_video]:w-full [&_video]:rounded-[12px]'
+                  : 'hidden'
+              }
+            />
             {!cameraActive && (
               <div className="flex flex-col items-center px-6 py-12 text-center">
                 <QrCode size={46} className="text-[#17664E]/60" />
