@@ -100,7 +100,7 @@ export const AccountDangerPage: React.FC = () => {
         <div className="flex flex-col sm:flex-row items-start justify-between gap-[20px] w-full" data-node-id="1:2286" data-name="En-tête">
           <div className="flex flex-col gap-[4px] items-start" data-node-id="1:2287">
             <BackButton label="Retour aux paramètres" to="/settings" className="mb-3" />
-            <h1 className="text-[26px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]" data-node-id="1:2289">
+            <h1 className="text-[19px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]" data-node-id="1:2289">
               Gérer mon compte
             </h1>
             <p className="font-normal text-[16px] sm:text-[20px] text-[rgba(11,44,37,0.8)]" data-node-id="1:2290">

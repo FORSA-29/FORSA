@@ -20,7 +20,7 @@ function formatPickupWindow(reservation: Reservation): string {
 export const ReservationSuccess: React.FC<ReservationSuccessProps> = ({ onBack, reservation }) => {
   return (
     <div className="mx-auto w-full max-w-[1120px] text-center">
-      <h2 className="mb-4 font-poppins text-[26px] font-bold leading-tight tracking-tight sm:text-[30px]">Réservation créée avec succès</h2>
+      <h2 className="mb-4 font-poppins text-[19px] font-bold leading-tight tracking-tight sm:text-[30px]">Réservation créée avec succès</h2>
       <p>Votre réservation a été enregistrée.</p>
 
       {reservation && (

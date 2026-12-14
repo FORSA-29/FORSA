@@ -249,7 +249,7 @@ export const MerchantQrPickupPage: React.FC = () => {
 
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0 flex-1">
-          <h1 className="text-[26px] font-bold leading-tight tracking-tight sm:text-[30px]">QR Code &amp; codes de retrait</h1>
+          <h1 className="text-[19px] font-bold leading-tight tracking-tight sm:text-[30px]">QR Code &amp; codes de retrait</h1>
           <p className="mt-1 max-w-[560px] text-sm leading-relaxed text-[#536159]">
             Scannez le QR code du client ou saisissez son code de retrait pour confirmer la
             récupération de sa commande.

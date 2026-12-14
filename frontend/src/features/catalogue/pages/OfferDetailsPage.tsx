@@ -355,7 +355,7 @@ export const OfferDetailsPage: React.FC<OfferDetailsPageProps> = ({
                 </div>
 
                 {/* TITLE */}
-                <h1 className="text-[26px] font-bold leading-tight tracking-tight sm:text-[30px] font-poppins text-[#0B2C25]">
+                <h1 className="text-[19px] font-bold leading-tight tracking-tight sm:text-[30px] font-poppins text-[#0B2C25]">
                   {offer.name}
                 </h1>
 
@@ -491,7 +491,7 @@ export const OfferDetailsPage: React.FC<OfferDetailsPageProps> = ({
                 </div>
 
                 {/* TITLE */}
-                <h1 className="text-[26px] font-bold leading-tight tracking-tight sm:text-[30px] font-poppins text-[#0B2C25]">
+                <h1 className="text-[19px] font-bold leading-tight tracking-tight sm:text-[30px] font-poppins text-[#0B2C25]">
                   {offer.name}
                 </h1>
 

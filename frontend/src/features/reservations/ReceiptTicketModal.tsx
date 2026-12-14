@@ -240,7 +240,7 @@ export const ReceiptTicketModal: React.FC<ReceiptTicketModalProps> = ({
         <div className="flex w-full flex-row flex-wrap items-center justify-between gap-[16px]">
           <div className="flex min-w-[260px] flex-1 flex-col gap-[3px] text-[#0B2C25]">
             <p className="text-[12px] font-medium text-[#7B8178]">Mon espace / Mes réservations / Justificatif</p>
-            <h1 className="text-[26px] font-bold leading-tight tracking-tight sm:text-[30px]">Justificatif de retrait</h1>
+            <h1 className="text-[19px] font-bold leading-tight tracking-tight sm:text-[30px]">Justificatif de retrait</h1>
             <p className="max-w-[560px] text-[14px] leading-relaxed text-[#68756E]">
               {isPending
                 ? 'Votre QR code sera activé dès que le commerçant confirmera votre réservation. Présentez-le ensuite en magasin pour le retrait.'

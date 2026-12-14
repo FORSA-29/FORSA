@@ -51,7 +51,7 @@ export const ReservationDetail: React.FC<ReservationDetailProps> = ({ reservatio
 
   return (
     <div className="mx-auto w-full max-w-[1120px]">
-      <h2 className="mb-4 font-poppins text-[26px] font-bold leading-tight tracking-tight sm:text-[30px]">Détails de la réservation</h2>
+      <h2 className="mb-4 font-poppins text-[19px] font-bold leading-tight tracking-tight sm:text-[30px]">Détails de la réservation</h2>
 
       {reservation.offerTitle && <p>{reservation.offerTitle}</p>}
       {reservation.photoUrl && (

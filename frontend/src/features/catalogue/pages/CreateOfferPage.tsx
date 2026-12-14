@@ -331,7 +331,7 @@ export const CreateOfferPage: React.FC = () => {
       {/* HEADER */}
       <header className="mb-7 flex items-start justify-between gap-5">
         <div>
-          <h1 className="text-[26px] font-bold leading-tight tracking-tight sm:text-[30px] font-poppins">
+          <h1 className="text-[19px] font-bold leading-tight tracking-tight sm:text-[30px] font-poppins">
             Ajouter une offre
           </h1>
 

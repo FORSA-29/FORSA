@@ -23,7 +23,7 @@ export const NotificationsPage: React.FC = () => {
         <p className="mb-2 text-xs font-medium text-[#7B8178]">
           {isMerchantSpace ? 'Mon espace commerçant / Notifications' : 'Mon espace / Notifications'}
         </p>
-        <h1 className="text-[26px] font-bold leading-tight tracking-tight sm:text-[30px]">
+        <h1 className="text-[19px] font-bold leading-tight tracking-tight sm:text-[30px]">
           Notifications
         </h1>
         <p className="mt-1 text-sm text-[#73796F]">

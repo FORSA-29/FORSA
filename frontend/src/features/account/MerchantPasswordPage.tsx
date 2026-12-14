@@ -121,7 +121,7 @@ export const MerchantPasswordPage: React.FC = () => {
       <header className="flex items-start justify-between mb-8" data-node-id="1:14516">
         <div data-node-id="1:14517">
           <BackButton label="Retour à mon compte" to="/merchant/account" className="mb-3" />
-          <h1 className="text-[26px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]" data-node-id="1:14519">
+          <h1 className="text-[19px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]" data-node-id="1:14519">
             Changer le mot de passe
           </h1>
           <p className="text-lg lg:text-[20px] text-[#0b2c25]/80 mt-1" data-node-id="1:14520">

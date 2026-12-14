@@ -217,7 +217,7 @@ export const ChangePhonePage: React.FC = () => {
         {step === 'SEND_CODE' && (
           <>
             <div className="flex flex-col gap-1 text-center">
-              <h1 className="text-[26px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]">
+              <h1 className="text-[19px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]">
                 Changer de numéro de téléphone
               </h1>
               <p className="text-sm text-[rgba(11,44,37,0.65)]">
@@ -261,7 +261,7 @@ export const ChangePhonePage: React.FC = () => {
         {step === 'INPUT' && (
           <>
             <div className="flex flex-col gap-1 text-center">
-              <h1 className="text-[26px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]">
+              <h1 className="text-[19px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]">
                 Ajouter un numéro de téléphone
               </h1>
               <p className="text-sm text-[rgba(11,44,37,0.65)]">
@@ -366,7 +366,7 @@ export const ChangePhonePage: React.FC = () => {
         {step === 'NEW_PHONE' && (
           <>
             <div className="flex flex-col gap-1 text-center">
-              <h1 className="text-[26px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]">
+              <h1 className="text-[19px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]">
                 Étape 2 — Votre nouveau mobile
               </h1>
               <p className="text-sm text-[rgba(11,44,37,0.65)]">

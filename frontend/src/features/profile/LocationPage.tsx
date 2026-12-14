@@ -606,7 +606,7 @@ export const LocationPage: React.FC = () => {
           <div className="flex flex-col gap-[3px]">
             <BackButton label="Retour à mon profil" to="/profile" className="mb-3" />
             {/* Titre (1:17304) */}
-            <h1 className="text-[26px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]" data-node-id="1:17304">
+            <h1 className="text-[19px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]" data-node-id="1:17304">
               Ma localisation
             </h1>
             {/* Description (1:17305) */}
