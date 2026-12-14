@@ -101,17 +101,17 @@ export const CartPage: React.FC = () => {
           <p className="mb-2 text-xs font-medium text-[#7B8178]">
             Mon espace / Panier
           </p>
-          <h1 className="text-[26px] font-bold leading-tight tracking-tight sm:text-[30px]">
+          <h1 className="text-[19px] font-bold leading-tight tracking-tight sm:text-[30px]">
             Réservation confirmée
           </h1>
 
-          <div className="mt-6 rounded-[20px] border border-[#DBF0DD] bg-white p-6 shadow-sm">
+          <div className="mt-6 rounded-[16px] border border-[#DBF0DD] bg-white p-4 shadow-sm sm:p-6">
             <div className="flex items-center gap-3">
               <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#17664E] text-white">
                 <Check size={22} strokeWidth={3} />
               </span>
               <div>
-                <p className="text-[15px] font-semibold">
+                <p className="text-[13px] font-semibold">
                   Vos articles sont réservés.
                 </p>
                 <p className="text-[12px] text-[#78847F]">
@@ -166,15 +166,15 @@ export const CartPage: React.FC = () => {
           <p className="mb-2 text-xs font-medium text-[#7B8178]">
             Mon espace / Panier
           </p>
-          <h1 className="text-[26px] font-bold leading-tight tracking-tight sm:text-[30px]">
+          <h1 className="text-[19px] font-bold leading-tight tracking-tight sm:text-[30px]">
             Mon panier
           </h1>
 
           <div className="mt-6 flex flex-col items-center rounded-[20px] border border-[#DBF0DD] bg-white px-4 py-8 text-center shadow-sm sm:px-6 sm:py-14">
-            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[#EBEEE1] text-[#17664E] sm:h-16 sm:w-16">
+            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#EBEEE1] text-[#17664E] sm:h-16 sm:w-16">
               <ShoppingCart size={28} className="h-6 w-6 sm:h-7 sm:w-7" />
             </span>
-            <p className="mt-4 text-[16px] font-semibold">
+            <p className="mt-4 text-[14px] font-semibold">
               Votre panier est vide
             </p>
             <p className="mt-1 max-w-[380px] text-[12px] text-[#78847F]">
@@ -200,7 +200,7 @@ export const CartPage: React.FC = () => {
         <p className="mb-2 text-xs font-medium text-[#7B8178]">
           Mon espace / Panier
         </p>
-        <h1 className="text-[26px] font-bold leading-tight tracking-tight sm:text-[30px]">
+        <h1 className="text-[19px] font-bold leading-tight tracking-tight sm:text-[30px]">
           Mon panier
         </h1>
         <p className="mt-1 text-sm text-[#73796F]">
@@ -262,7 +262,7 @@ export const CartPage: React.FC = () => {
             <span className="text-[14px] font-medium text-[#536159]">
               Total ({items.length} article{items.length > 1 ? 's' : ''})
             </span>
-            <span className="text-[17px] font-bold text-[#17664E] sm:text-[20px]">
+            <span className="text-[15px] font-bold text-[#17664E] sm:text-[20px]">
               {formatPrice(total)}
             </span>
           </div>

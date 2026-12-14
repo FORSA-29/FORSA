@@ -462,7 +462,7 @@ export const ReservationList: React.FC<ReservationListProps> = ({
           <span className="font-poppins font-normal text-[11px] text-forsa-dark">
             Mon espace / Mes réservations
           </span>
-          <h1 className="text-[26px] font-bold leading-tight tracking-tight sm:text-[30px] font-poppins text-forsa-dark break-words">
+          <h1 className="text-[19px] font-bold leading-tight tracking-tight sm:text-[30px] font-poppins text-forsa-dark break-words">
             Mes réservations
           </h1>
           <p className="font-poppins font-normal text-[12px] md:text-[20px] leading-normal md:leading-[1.5em] text-[rgba(11,44,37,0.71)]">
