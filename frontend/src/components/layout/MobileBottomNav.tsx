@@ -35,6 +35,7 @@ const SHORT_LABELS: Record<string, string> = {
   'Tableau de bord': 'Tableau',
   'Ajouter une offre': 'Ajouter',
   Notifications: 'Notifs',
+  'Mes avis': 'Avis',
 };
 
 function isNavItemActive(item: SidebarNavItem, pathname: string): boolean {

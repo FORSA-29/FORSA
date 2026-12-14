@@ -58,8 +58,11 @@ export const CLIENT_NAV_ITEMS: SidebarNavItem[] = [
   },
   {
     // MS4 (trust) : avis publiés + signalements envoyés par le client.
+    // Libellé court « Mes avis » : « Mes avis & signalements » déborde de la
+    // sidebar PC (238 px, texte coupé en pleine mot) — le titre complet
+    // reste affiché en H1 sur la page /my-trust.
     id: 'client-my-trust',
-    label: 'Mes avis & signalements',
+    label: 'Mes avis',
     icon: Star,
     to: '/my-trust',
     isActive: (pathname) => pathname.startsWith('/my-trust'),
