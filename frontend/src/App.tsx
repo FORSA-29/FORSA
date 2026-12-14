@@ -20,10 +20,13 @@ import { profileClientRoutes } from './features/profile/routes';
 import { settingsClientRoutes, settingsMerchantRoutes } from './features/settings/routes';
 
 // [INTEGRATION MS2/MS3/MS4/MS5] : Importer ici uniquement les routes.tsx des autres équipes :
-import { cataloguePublicRoutes, catalogueMerchantRoutes } from './features/catalogue/routes';
+import { catalogueMerchantRoutes, createCatalogueClientRoutes } from './features/catalogue/routes';
 import { reservationClientRoutes, reservationMerchantRoutes } from './features/reservations/routes';
 import { NotificationsPage } from './features/notifications/NotificationsPage';
-// import { trustClientRoutes, trustMerchantRoutes, trustAdminRoutes } from './features/trust/routes';
+import { trustClientRoutes, trustMerchantRoutes, trustAdminRoutes } from './features/trust/routes';
+import { OfferTrustPanel } from './features/trust/components/OfferTrustPanel';
+
+const cataloguePublicRoutes = createCatalogueClientRoutes({ OfferTrustPanel });
 // import { notificationClientRoutes } from './features/notifications/routes';
 
 // Dev Gallery (Lot R0) - STRICTEMENT réservé au mode développement
@@ -123,7 +126,7 @@ export const App: React.FC = () => {
               {settingsMerchantRoutes}
               {catalogueMerchantRoutes}
               {reservationMerchantRoutes}
-              {/* [INTEGRATION] {trustMerchantRoutes} */}
+              {trustMerchantRoutes}
             </Route>
 
             {/* VISITEUR + CLIENT — consultation catalogue MS2 en lecture seule.
@@ -140,7 +143,7 @@ export const App: React.FC = () => {
               {settingsClientRoutes}
               {reservationClientRoutes}
               <Route path="/notifications" element={<NotificationsPage />} />
-              {/* [INTEGRATION] {trustClientRoutes} */}
+              {trustClientRoutes}
               {/* [INTEGRATION] {notificationClientRoutes} */}
             </Route>
 
@@ -148,7 +151,7 @@ export const App: React.FC = () => {
             <Route path="/" element={<RootRedirect />} />
             {authRoutes}
 
-            {/* [INTEGRATION MS4 Admin] : {trustAdminRoutes} */}
+            {trustAdminRoutes}
 
             {/* DEV ONLY ROUTE (Lot R0) */}
             {import.meta.env.DEV && DevUiGallery && (

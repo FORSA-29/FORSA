@@ -74,12 +74,14 @@ export const MERCHANT_NAV_ITEMS: SidebarNavItem[] = [
       pathname.startsWith('/merchant/account/pending'),
   },
   {
-    // MS4 (trust) : pas encore intégré — aucun `to`, l'entrée reste inactive.
+    // MS4 (trust) : avis clients reçus par la boutique.
     // Icône Star du design system (surtout pas la cloche figmaNotifIcon,
     // réservée aux Notifications MS5 : « Avis » n'est pas une notification).
     id: 'merchant-reviews',
     label: 'Avis',
     icon: Star,
+    to: '/merchant/reviews',
+    isActive: (pathname) => pathname.startsWith('/merchant/reviews'),
   },
   {
     id: 'merchant-account',
