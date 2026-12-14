@@ -1,9 +1,10 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { cn } from './cn';
-import { Icon } from './Icon';
 import { Avatar } from './Avatar';
 import { BackButton } from './BackButton';
+import { Bell } from './DsIcons';
+import { useUnreadCount } from '../../features/notifications/useUnreadCount';
 import { getStoredUser } from '../../features/auth/services/authService';
 
 export interface HeaderProps {
@@ -36,9 +37,10 @@ export interface HeaderProps {
 }
 
 /**
- * Composant Header responsive unifié :
- * - Desktop : Bouton retour pill, Titre H1 48px SemiBold #0b2c25, Sous-titre 20px Regular, zone profil droite (cloche + avatar).
- * - Mobile : Bouton retour rond 40px, Titre 20px Medium, Sous-titre 13px Regular.
+ * Composant Header responsive unifié (norme design system du site) :
+ * - Desktop : Bouton retour pill, Titre H1 30px Bold, Sous-titre 20px Regular,
+ *   zone profil droite (cloche 44px/glyphe 24px + avatar 44px).
+ * - Mobile : Bouton retour rond 40px, Titre H1 19px Bold, Sous-titre 13px Regular.
  */
 export const Header: React.FC<HeaderProps> = ({
   backLabel,
@@ -55,6 +57,8 @@ export const Header: React.FC<HeaderProps> = ({
   className,
 }) => {
   const navigate = useNavigate();
+  // Badge non-lues MS5 : même compteur que la cloche unique du site.
+  const unreadCount = useUnreadCount();
 
   // Cloche : page Notifications de l'espace courant (client ou commerçant).
   const handleBellClick =
@@ -84,16 +88,15 @@ export const Header: React.FC<HeaderProps> = ({
     <header className={cn('w-full', className)}>
       {/* Version Desktop (md+) */}
       <div className="hidden md:flex flex-col gap-2">
-        {backLabel && (
-          <div className="pb-1">
-            <BackButton label={backLabel} to={backTo} size="sm" />
-          </div>
-        )}
         <div className="flex items-start justify-between gap-6">
           <div className="max-w-3xl">
-            <h1 className="text-[26px] font-bold leading-tight tracking-tight text-ui-ink sm:text-[30px]">
-              {title}
-            </h1>
+            {/* Flèche retour sur la même ligne que le titre (desktop comme mobile) */}
+            <div className="flex items-center gap-3">
+              {backLabel && <BackButton label={backLabel} to={backTo} />}
+              <h1 className="text-[19px] font-bold leading-tight tracking-tight text-ui-ink sm:text-[30px]">
+                {title}
+              </h1>
+            </div>
             {subtitle && (
               <p className="text-[20px] font-normal text-ui-text-80 mt-2 leading-snug">
                 {subtitle}
@@ -106,10 +109,16 @@ export const Header: React.FC<HeaderProps> = ({
               <button
                 type="button"
                 onClick={handleBellClick}
-                aria-label="Notifications"
-                className="w-11 h-11 flex items-center justify-center rounded-full hover:bg-black/5 transition-colors cursor-pointer"
+                aria-label={`Notifications${unreadCount > 0 ? ` (${unreadCount} non lues)` : ''}`}
+                title="Notifications"
+                className="relative w-11 h-11 flex items-center justify-center rounded-full hover:bg-black/5 transition-colors cursor-pointer"
               >
-                <Icon name="bell" size={28} />
+                <Bell size={24} strokeWidth={1.8} />
+                {unreadCount > 0 && (
+                  <span className="absolute right-0.5 top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#EDBD4D] px-1 text-[10px] font-bold text-[#0B2C25]">
+                    {unreadCount > 99 ? '99+' : unreadCount}
+                  </span>
+                )}
               </button>
             )}
             {userAvatar && (
@@ -120,7 +129,7 @@ export const Header: React.FC<HeaderProps> = ({
                 title="Mon profil"
                 className="shrink-0 cursor-pointer rounded-full transition hover:opacity-90"
               >
-                <Avatar name={userAvatar.name} src={userAvatar.src} size={48} />
+                <Avatar name={userAvatar.name} src={userAvatar.src} size={44} />
               </button>
             )}
           </div>
@@ -136,11 +145,13 @@ export const Header: React.FC<HeaderProps> = ({
             aria-label="Retour"
             className="w-10 h-10 rounded-full bg-white border border-ui-field-border flex items-center justify-center shrink-0 cursor-pointer shadow-sm active:scale-95 transition-transform"
           >
-            <Icon name="back" size={20} />
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M19 12H5M12 19l-7-7 7-7" />
+            </svg>
           </button>
         )}
         <div className="min-w-0 flex-1">
-          <h1 className="text-[26px] font-bold leading-tight tracking-tight text-ui-ink truncate">
+          <h1 className="text-[19px] font-bold leading-tight tracking-tight text-ui-ink truncate">
             {title}
           </h1>
           {(mobileSubtitle || subtitle) && (

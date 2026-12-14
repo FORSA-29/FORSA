@@ -8,6 +8,7 @@ export * from './Chip';
 export * from './Avatar';
 export * from './Header';
 export * from './BackButton';
+export * from './ForsaLogo';
 export * from './MapBox';
 export * from './Modal';
 export * from './BottomSheet';

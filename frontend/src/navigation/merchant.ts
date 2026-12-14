@@ -1,7 +1,6 @@
-import { LayoutGrid, CalendarCheck, Plus, Star, User, QrCode, ListChecks } from '../components/ui/DsIcons';
+import { LayoutGrid, CalendarCheck, Plus, Star, User, QrCode, ListChecks, Bell } from '../components/ui/DsIcons';
 import figmaHomeIcon from '../assets/figma/9e225c0b-6f87-4cb1-876e-9ea6af6f371e.svg';
 import figmaTicketIcon from '../assets/figma/f0618755-608f-4874-a5c7-e017f510e768.svg';
-import figmaNotifIcon from '../assets/figma/a7a4461d-7dcd-4c2f-9cac-c0d6f9f7b534.svg';
 import figmaUserIcon from '../assets/figma/f9c4915d-f279-49a6-8045-cf83c226b9bc.svg';
 import iconBuilding from '../assets/icons/figma/boutique-building.svg';
 import type { SidebarNavItem } from './types';
@@ -37,12 +36,23 @@ export const MERCHANT_NAV_ITEMS: SidebarNavItem[] = [
     isActive: (pathname) => pathname.startsWith('/merchant/reservations'),
   },
   {
+    // Icône QrCode du design system : surtout PAS figmaTicketIcon (réservée
+    // aux Réservations) — deux sections différentes, deux icônes différentes.
     id: 'merchant-qr-code',
     label: 'Code QR',
     icon: QrCode,
-    svgIcon: figmaTicketIcon,
     to: '/merchant/qr-code',
     isActive: (pathname) => pathname.startsWith('/merchant/qr-code'),
+  },
+  {
+    // MS5 : Notifications du commerçant (cloche des en-têtes + cette entrée).
+    // La barre mobile garde la cloche de son en-tête fixe : cette entrée
+    // est exclue de MobileBottomNav pour ne pas dépasser 6 icônes.
+    id: 'merchant-notifications',
+    label: 'Notifications',
+    icon: Bell,
+    to: '/merchant/notifications',
+    isActive: (pathname) => pathname.startsWith('/merchant/notifications'),
   },
   {
     id: 'merchant-my-offers',
@@ -64,10 +74,12 @@ export const MERCHANT_NAV_ITEMS: SidebarNavItem[] = [
       pathname.startsWith('/merchant/account/pending'),
   },
   {
+    // MS4 (trust) : pas encore intégré — aucun `to`, l'entrée reste inactive.
+    // Icône Star du design system (surtout pas la cloche figmaNotifIcon,
+    // réservée aux Notifications MS5 : « Avis » n'est pas une notification).
     id: 'merchant-reviews',
     label: 'Avis',
     icon: Star,
-    svgIcon: figmaNotifIcon,
   },
   {
     id: 'merchant-account',

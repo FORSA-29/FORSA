@@ -5,6 +5,7 @@ import { CLIENT_NAV_ITEMS } from '../../navigation/client';
 import { MERCHANT_NAV_ITEMS } from '../../navigation/merchant';
 import type { SidebarNavItem } from '../../navigation/types';
 import { cartTotalQuantity, useCartItems } from '../../features/reservations/cart';
+import { useUnreadCount } from '../../features/notifications/useUnreadCount';
 
 /**
  * Barre de navigation mobile (< md) — version téléphone de la sidebar PC.
@@ -49,11 +50,16 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({ variant = 'cli
   const location = useLocation();
   const cartItems = useCartItems();
   const cartCount = cartTotalQuantity(cartItems);
+  const unreadCount = useUnreadCount();
 
   const source = variant === 'merchant' ? MERCHANT_NAV_ITEMS : CLIENT_NAV_ITEMS;
   // Seules les entrées qui mènent quelque part ont leur place en barre mobile
   // (ex. « Avis » commerçant sans route pour le moment reste dans la sidebar PC).
-  const items = source.filter((item) => Boolean(item.to));
+  // « Notifications » marchand reste dans la sidebar PC : sur mobile la cloche
+  // de l'en-tête fixe suffit, et la barre garde ses 6 entrées lisibles.
+  const items = source.filter(
+    (item) => Boolean(item.to) && item.id !== 'merchant-notifications',
+  );
 
   return (
     <nav
@@ -96,6 +102,15 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({ variant = 'cli
                 {item.id === 'client-cart' && cartCount > 0 && (
                   <span className="absolute -right-1.5 -top-1.5 flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-[#EDBD4D] px-1 text-[10px] font-bold text-[#0B2C25]">
                     {cartCount}
+                  </span>
+                )}
+
+                {item.id === 'client-notifications' && unreadCount > 0 && (
+                  <span
+                    aria-label={`${unreadCount} notifications non lues`}
+                    className="absolute -right-1.5 -top-1.5 flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-[#EDBD4D] px-1 text-[10px] font-bold text-[#0B2C25]"
+                  >
+                    {unreadCount > 99 ? '99+' : unreadCount}
                   </span>
                 )}
               </span>

@@ -1,8 +1,10 @@
 import React from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { LayoutGrid } from '../ui/DsIcons';
+import { ForsaLogo } from '../ui/ForsaLogo';
 import { logout, getAccessToken, getStoredUser } from '../../features/auth/services/authService';
 import { cartTotalQuantity, useCartItems } from '../../features/reservations/cart';
+import { useUnreadCount } from '../../features/notifications/useUnreadCount';
 import { CLIENT_NAV_ITEMS } from '../../navigation/client';
 import { MERCHANT_NAV_ITEMS } from '../../navigation/merchant';
 import type { SidebarNavItem } from '../../navigation/types';
@@ -26,6 +28,7 @@ export const MerchantSidebar: React.FC<MerchantSidebarProps> = ({
   const location = useLocation();
   const cartItems = useCartItems();
   const cartCount = cartTotalQuantity(cartItems);
+  const unreadCount = useUnreadCount();
   // Visiteur (consultation catalogue publique) : pas de session à fermer,
   // on propose la connexion à la place du bouton « Déconnexion ».
   const hasSession = Boolean(getAccessToken() && getStoredUser());
@@ -48,10 +51,10 @@ export const MerchantSidebar: React.FC<MerchantSidebarProps> = ({
         <div>
           <Link
             to="/"
-            className="block pl-[75px] pt-[71px] font-extrabold text-[18.49px] leading-normal text-white tracking-wide"
+            className="block pl-[75px] pt-[71px]"
             data-node-id="72:20539"
           >
-            FORSA
+            <ForsaLogo tone="light" className="text-[18.49px] leading-normal" />
           </Link>
 
           <nav className="mt-[60px] flex flex-col gap-[3px] pl-[20px]" data-node-id="72:20540">
@@ -115,6 +118,19 @@ export const MerchantSidebar: React.FC<MerchantSidebarProps> = ({
                         {cartCount}
                       </span>
                     )}
+
+                    {item.id === 'client-notifications' && unreadCount > 0 && (
+                      <span
+                        className={`ml-auto flex h-[20px] min-w-[20px] items-center justify-center rounded-full px-1.5 text-[11px] font-bold ${
+                          isActive
+                            ? 'bg-[#17664E] text-white'
+                            : 'bg-[#EDBD4D] text-[#0B2C25]'
+                        }`}
+                        aria-label={`${unreadCount} notifications non lues`}
+                      >
+                        {unreadCount > 99 ? '99+' : unreadCount}
+                      </span>
+                    )}
                   </NavLink>
 
                   {isActive && (
@@ -170,10 +186,10 @@ export const MerchantSidebar: React.FC<MerchantSidebarProps> = ({
       <div>
         <Link
           to="/merchant/account"
-          className="block pl-[75px] pt-[71px] font-extrabold text-[18.49px] leading-normal text-white tracking-wide"
+          className="block pl-[75px] pt-[71px]"
           data-node-id="1:1017"
         >
-          FORSA
+          <ForsaLogo tone="light" className="text-[18.49px] leading-normal" />
         </Link>
 
         <nav className="mt-[60px] flex flex-col gap-[3px] pl-[20px]" data-node-id="1:1018">
@@ -223,6 +239,16 @@ export const MerchantSidebar: React.FC<MerchantSidebarProps> = ({
                     >
                       {item.label}
                     </span>
+                    {item.id === 'merchant-notifications' && unreadCount > 0 && (
+                      <span
+                        className={`ml-auto flex h-[20px] min-w-[20px] items-center justify-center rounded-full px-1.5 text-[11px] font-bold ${
+                          isActive ? 'bg-[#17664E] text-white' : 'bg-[#EDBD4D] text-[#0B2C25]'
+                        }`}
+                        aria-label={`${unreadCount} notifications non lues`}
+                      >
+                        {unreadCount > 99 ? '99+' : unreadCount}
+                      </span>
+                    )}
                   </NavLink>
                 ) : (
                   <div
