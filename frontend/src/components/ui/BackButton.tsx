@@ -41,8 +41,8 @@ export const BackButton: React.FC<BackButtonProps> = ({
       type="button"
       onClick={handleClick}
       className={cn(
-        'group inline-flex w-fit items-center gap-2.5 rounded-full border-[1.5px] border-[#0b2c25] bg-white font-semibold text-[#0b2c25] shadow-xs transition hover:bg-[#0b2c25]/5 active:scale-[0.98] cursor-pointer',
-        size === 'sm' ? 'px-4 py-1.5 text-[13px]' : 'px-5 py-2.5 text-sm',
+        'group inline-flex w-fit items-center gap-2 rounded-full border-[1.5px] border-[#0b2c25] bg-white font-semibold text-[#0b2c25] shadow-xs transition hover:bg-[#0b2c25]/5 active:scale-[0.98] cursor-pointer',
+        size === 'sm' ? 'px-3 py-1 text-[11px] sm:px-4 sm:py-1.5 sm:text-[13px]' : 'px-3.5 py-1.5 text-[12px] sm:px-5 sm:py-2.5 sm:text-sm',
         className,
       )}
     >
@@ -56,7 +56,7 @@ export const BackButton: React.FC<BackButtonProps> = ({
         strokeLinecap="round"
         strokeLinejoin="round"
         aria-hidden="true"
-        className="shrink-0 transition-transform group-hover:-translate-x-0.5"
+        className="size-4 shrink-0 transition-transform group-hover:-translate-x-0.5 sm:size-[18px]"
       >
         <path d="M19 12H5M12 19l-7-7 7-7" />
       </svg>
