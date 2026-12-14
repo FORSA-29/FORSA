@@ -35,6 +35,15 @@ services:
       RABBITMQ_URL: ${RABBITMQ_URL:?RABBITMQ_URL requis}
       RABBITMQ_EXCHANGE: ${RABBITMQ_EXCHANGE:-forsa.events}
       OTP_TTL_SECONDS: ${OTP_TTL_SECONDS:-300}
+      # Expéditeur e-mail : smtp (Gmail) en production, mailpit en local, log-masked en dev
+      # Aucune valeur réelle ici : SMTP_PASS (mot de passe d'application) vient de infra/.env
+      EMAIL_DRIVER: ${EMAIL_DRIVER:-smtp}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      MAIL_FROM: "${MAIL_FROM:-FORSA <no-reply@forsa.dz>}"
+      EMAIL_TIMEOUT: ${EMAIL_TIMEOUT:-10}
       # Connexions d'infrastructure & Découverte Consul (interne, pas de tags Traefik publics)
       CONSUL_HOST: ${CONSUL_HOST:?CONSUL_HOST requis}
       CONSUL_PORT: ${CONSUL_PORT:-8500}

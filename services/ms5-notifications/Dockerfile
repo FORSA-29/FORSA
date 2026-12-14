@@ -1,38 +1,33 @@
-FROM node:20-alpine AS builder
+# ==============================================================================
+# FORSA (WAMS) — MS5 Notifications & passerelle Telegram (Django, singleton)
+# ==============================================================================
+FROM python:3.12-slim AS runtime
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    DJANGO_ENV=production \
+    PORT=3005
 
 WORKDIR /app
 
-COPY package*.json ./
-COPY packages/common/package*.json ./packages/common/
-COPY services/ms5-notifications/package*.json ./services/ms5-notifications/
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends curl \
+    && rm -rf /var/lib/apt/lists/*
 
-RUN npm install
+COPY services/ms5-notifications/requirements.txt ./requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt
 
-COPY packages/common ./packages/common
-COPY services/ms5-notifications ./services/ms5-notifications
+COPY services/ms5-notifications/ ./
 
-RUN npm run build --workspace=packages/common
-RUN npx prisma generate --schema=services/ms5-notifications/prisma/schema.prisma
-RUN npm run build --workspace=services/ms5-notifications
-
-FROM node:20-alpine AS runner
-
-WORKDIR /app
-
-ENV NODE_ENV=production
-
-COPY package*.json ./
-COPY packages/common/package*.json ./packages/common/
-COPY services/ms5-notifications/package*.json ./services/ms5-notifications/
-
-RUN npm install --omit=dev
-
-COPY --from=builder /app/packages/common/dist ./packages/common/dist
-COPY --from=builder /app/services/ms5-notifications/dist ./services/ms5-notifications/dist
-COPY --from=builder /app/services/ms5-notifications/src/generated ./services/ms5-notifications/src/generated
-COPY --from=builder /app/services/ms5-notifications/prisma ./services/ms5-notifications/prisma
-COPY --from=builder /app/services/ms5-notifications/openapi.yaml ./services/ms5-notifications/openapi.yaml
+RUN addgroup --system forsa && adduser --system --ingroup forsa forsa \
+    && chown -R forsa:forsa /app
+USER forsa
 
 EXPOSE 3005
 
-CMD ["node", "services/ms5-notifications/dist/index.js"]
+HEALTHCHECK --interval=10s --timeout=3s --start-period=20s --retries=3 \
+    CMD curl -fsS "http://127.0.0.1:${PORT}/health" || exit 1
+
+# Un seul worker Gunicorn : le poller Telegram et l'état des défis sont en mémoire.
+CMD ["sh", "-c", "python manage.py migrate --noinput && exec gunicorn config.wsgi:application --bind 0.0.0.0:${PORT:-3005} --workers 1 --threads 4 --timeout 120 --access-logfile - --error-logfile -"]

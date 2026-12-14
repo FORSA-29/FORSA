@@ -113,6 +113,45 @@ export const setStoredUser = (user: AuthUser | null): void => {
 };
 
 /**
+ * Parse une réponse HTTP en JSON sans lever d'exception sur un corps vide ou non-JSON
+ * (ex: erreur proxy 500/502 lorsque le microservice MS1 est arrêté).
+ */
+export async function parseJsonSafe<T = any>(res: Response): Promise<T | null> {
+  try {
+    if (typeof res.text === 'function') {
+      const text = await res.text();
+      if (!text) return null;
+      return JSON.parse(text) as T;
+    }
+    return (await res.json()) as T;
+  } catch {
+    return null;
+  }
+}
+
+function buildApiError(
+  res: Response,
+  data: any,
+  fallbackMessage: string,
+  extra?: Record<string, unknown>
+): Error {
+  const unavailableMessage =
+    res.status >= 500 && !data
+      ? 'Le serveur d’authentification (MS1) est inaccessible. Vérifiez qu’il est bien démarré.'
+      : fallbackMessage;
+  const errorMsg = data?.error?.message || data?.message || unavailableMessage;
+  const err: any = new Error(errorMsg);
+  err.status = res.status;
+  if (data?.error?.code || data?.code) {
+    err.code = data?.error?.code || data?.code;
+  }
+  if (extra) {
+    Object.assign(err, extra);
+  }
+  return err;
+}
+
+/**
  * Appel API avec rafraîchissement transparent du token sur 401
  */
 export async function authFetch(url: string, options: RequestInit = {}): Promise<Response> {
@@ -165,7 +204,11 @@ export async function refreshAuthSession(): Promise<string | null> {
         return null;
       }
 
-      const data = await res.json();
+      const data = await parseJsonSafe(res);
+      if (!data?.accessToken) {
+        logoutLocally();
+        return null;
+      }
       setAccessToken(data.accessToken);
       if (data.refreshToken) {
         setStoredRefreshToken(data.refreshToken);
@@ -198,14 +241,11 @@ export async function startTelegramAuth(phone: string): Promise<TelegramStartRes
     body: JSON.stringify({ phone }),
   });
 
-  const data = await res.json();
-  if (!res.ok) {
-    const errorMsg = data?.error?.message || data?.message || 'Erreur lors de l’initialisation Telegram.';
-    const err: any = new Error(errorMsg);
-    err.status = res.status;
-    err.code = data?.error?.code || data?.code;
-    err.retryAfter = data?.retryAfter || 60;
-    throw err;
+  const data = await parseJsonSafe(res);
+  if (!res.ok || !data) {
+    throw buildApiError(res, data, 'Erreur lors de l’initialisation Telegram.', {
+      retryAfter: data?.retryAfter || 60,
+    });
   }
 
   return data;
@@ -220,12 +260,9 @@ export async function getTelegramChallengeStatus(challengeId: string): Promise<T
     headers: { 'Content-Type': 'application/json' },
   });
 
-  const data = await res.json();
-  if (!res.ok) {
-    const errorMsg = data?.error?.message || data?.message || 'Erreur lors de la récupération du statut.';
-    const err: any = new Error(errorMsg);
-    err.status = res.status;
-    throw err;
+  const data = await parseJsonSafe(res);
+  if (!res.ok || !data) {
+    throw buildApiError(res, data, 'Erreur lors de la récupération du statut.');
   }
 
   return data;
@@ -245,14 +282,11 @@ export async function verifyTelegramAuth(
     body: JSON.stringify({ challengeId, code, role }),
   });
 
-  const data = await res.json();
-  if (!res.ok) {
-    const errorMsg = data?.error?.message || data?.message || 'Code de vérification invalide.';
-    const err: any = new Error(errorMsg);
-    err.status = res.status;
-    err.code = data?.error?.code || data?.code;
-    err.attemptsLeft = data?.attemptsLeft;
-    throw err;
+  const data = await parseJsonSafe(res);
+  if (!res.ok || !data) {
+    throw buildApiError(res, data, 'Code de vérification invalide.', {
+      attemptsLeft: data?.attemptsLeft,
+    });
   }
 
   // Stockage
@@ -342,12 +376,9 @@ export async function startPhoneChange(): Promise<{ challengeId: string; expires
     headers: { 'Content-Type': 'application/json' },
   });
 
-  const data = await res.json();
-  if (!res.ok) {
-    const errorMsg = data?.error?.message || data?.message || 'Impossible d’initier le changement de numéro.';
-    const err: any = new Error(errorMsg);
-    err.status = res.status;
-    throw err;
+  const data = await parseJsonSafe(res);
+  if (!res.ok || !data) {
+    throw buildApiError(res, data, 'Impossible d’initier le changement de numéro.');
   }
 
   return data;
@@ -367,13 +398,9 @@ export async function verifyPhoneChange(
     body: JSON.stringify({ challengeId, code, newPhone }),
   });
 
-  const data = await res.json();
-  if (!res.ok) {
-    const errorMsg = data?.error?.message || data?.message || 'Erreur lors de la confirmation du nouveau numéro.';
-    const err: any = new Error(errorMsg);
-    err.status = res.status;
-    err.code = data?.error?.code || data?.code;
-    throw err;
+  const data = await parseJsonSafe(res);
+  if (!res.ok || !data) {
+    throw buildApiError(res, data, 'Erreur lors de la confirmation du nouveau numéro.');
   }
 
   return data;
@@ -388,12 +415,9 @@ export async function getCurrentUser(): Promise<AuthUser> {
     headers: { 'Content-Type': 'application/json' },
   });
 
-  const data = await res.json();
-  if (!res.ok) {
-    const errorMsg = data?.error?.message || data?.message || 'Impossible de récupérer le profil.';
-    const err: any = new Error(errorMsg);
-    err.status = res.status;
-    throw err;
+  const data = await parseJsonSafe(res);
+  if (!res.ok || !data) {
+    throw buildApiError(res, data, 'Impossible de récupérer le profil.');
   }
 
   const user = data.user || data;
@@ -439,7 +463,7 @@ export async function getActiveSessions(): Promise<UserSession[]> {
   try {
     const res = await authFetch('/api/auth/sessions');
     if (!res.ok) return [];
-    const data = await res.json();
+    const data = await parseJsonSafe(res);
     return data?.sessions || (Array.isArray(data) ? data : []);
   } catch {
     return [];

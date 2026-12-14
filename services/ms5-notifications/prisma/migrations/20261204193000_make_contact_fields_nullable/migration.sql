@@ -1,2 +1,0 @@
-ALTER TABLE "contacts" ALTER COLUMN "email" DROP NOT NULL;
-ALTER TABLE "contacts" ALTER COLUMN "full_name" DROP NOT NULL;

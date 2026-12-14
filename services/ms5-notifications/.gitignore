@@ -1,3 +1,8 @@
-src/generated/
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.sqlite3
+.env
 scripts/contacts.json
 scripts/shops.json

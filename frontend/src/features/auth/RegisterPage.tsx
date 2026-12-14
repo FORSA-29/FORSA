@@ -24,6 +24,7 @@ import {
   getTelegramChallengeStatus,
   verifyTelegramAuth,
   authFetch,
+  parseJsonSafe,
 } from './services/authService';
 
 import { SHOP_CATEGORIES } from '../shop/shopCategories';
@@ -467,7 +468,7 @@ export const RegisterPage: React.FC = () => {
         }),
       });
 
-      const shopData = await shopRes.json();
+      const shopData = await parseJsonSafe(shopRes);
       if (!shopRes.ok) {
         throw new Error(shopData?.error?.message || 'Impossible d’enregistrer votre commerce.');
       }
