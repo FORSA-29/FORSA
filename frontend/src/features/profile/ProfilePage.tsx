@@ -1027,7 +1027,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
             {/* Notifications Entry (732:15084) */}
             <div
               onClick={() => navigate('/notifications')}
-              className="relative size-[42px] rounded-full flex items-center justify-center cursor-pointer hover:bg-white/60 transition"
+              className="relative hidden size-[42px] rounded-full md:flex items-center justify-center cursor-pointer hover:bg-white/60 transition"
               title="Notifications"
             >
               <img src={figmaHeaderBell} alt="" className="size-[22px] shrink-0" />
@@ -1044,7 +1044,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
               role="button"
               aria-label="Mon profil"
               title="Mon profil"
-              className="relative size-[48px] rounded-full overflow-hidden shrink-0 border border-black/5 shadow-xs bg-[#0B2C25] text-white flex items-center justify-center font-bold text-sm cursor-pointer hover:opacity-90 transition"
+              className="relative hidden size-[48px] overflow-hidden rounded-full border border-black/5 bg-[#0B2C25] text-sm font-bold text-white shadow-xs md:flex items-center justify-center cursor-pointer hover:opacity-90 transition"
             >
               {currentAvatar ? (
                 <img
@@ -1791,7 +1791,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
                 {/* Champ Nom complet (797:29383) */}
                 <div className="flex flex-col gap-[6px] w-full">
                   <label className="text-[12px] font-semibold text-[#0b2c25]">Nom complet</label>
-                  <div className="w-full h-[48px] bg-white border-[1.5px] border-[#78847f] rounded-[12px] px-[14px] flex items-center gap-[10px]">
+                  <div className="w-full h-11 bg-white border-[1.5px] border-[#78847f] rounded-[12px] px-[14px] flex items-center gap-[10px] sm:h-[48px]">
                     <img src={figmaUserCircleInput} alt="" className="size-[18px] shrink-0" />
                     <input
                       type="text"
@@ -1812,7 +1812,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
                 {/* Champ Adresse e-mail (797:29390) */}
                 <div className="flex flex-col gap-[6px] w-full">
                   <label className="text-[12px] font-semibold text-[#0b2c25]">Adresse e-mail</label>
-                  <div className="w-full h-[48px] bg-[#fffaf0] border-[1.5px] border-[#78847f] rounded-[12px] px-[14px] flex items-center gap-[10px]">
+                  <div className="w-full h-11 bg-[#fffaf0] border-[1.5px] border-[#78847f] rounded-[12px] px-[14px] flex items-center gap-[10px] sm:h-[48px]">
                     <img src={figmaMailInput} alt="" className="size-[18px] shrink-0" />
                     <span className="flex-1 text-[14px] font-medium text-[#0b2c25] truncate">
                       {email}
@@ -1846,7 +1846,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
                 {/* Champ Téléphone (797:29401) */}
                 <div className="flex flex-col gap-[6px] w-full">
                   <label className="text-[12px] font-semibold text-[#0b2c25]">Téléphone</label>
-                  <div className={`w-full h-[48px] bg-[#fffaf0] border-[1.5px] ${phoneError ? 'border-ui-error' : 'border-[#78847f]'} rounded-[12px] px-[14px] flex items-center gap-[10px]`}>
+                  <div className={`w-full h-11 bg-[#fffaf0] border-[1.5px] ${phoneError ? 'border-ui-error' : 'border-[#78847f]'} rounded-[12px] px-[14px] flex items-center gap-[10px] sm:h-[48px]`}>
                     <img src={figmaPhoneInput} alt="" className="size-[18px] shrink-0" />
                     <span className="text-xs font-semibold text-[#0b2c25]/80 select-none">🇩🇿 +213</span>
                     <input
@@ -1904,7 +1904,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
                 {/* Champ Localisation préférée (797:29410) */}
                 <div className="flex flex-col gap-[6px] w-full">
                   <label className="text-[12px] font-semibold text-[#0b2c25]">Localisation préférée</label>
-                  <div className="w-full h-[48px] bg-[#fffaf0] border-[1.5px] border-[#78847f] rounded-[12px] px-[14px] flex items-center gap-[10px]">
+                  <div className="w-full h-11 bg-[#fffaf0] border-[1.5px] border-[#78847f] rounded-[12px] px-[14px] flex items-center gap-[10px] sm:h-[48px]">
                     <img src={figmaLocationInput} alt="" className="size-[18px] shrink-0" />
                     <input
                       type="text"
@@ -1929,11 +1929,11 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
 
 
                 {/* Pied de formulaire (797:29424) */}
-                <div className="flex items-center justify-end gap-[12px] pt-[16px]">
+                <div className="flex items-center gap-2 pt-3 sm:justify-end sm:gap-[12px] sm:pt-[16px]">
                   <button
                     type="button"
                     onClick={handleCancelEdit}
-                    className="border border-[#0b2c25] hover:bg-[#ebeee1] px-[20px] py-[12px] rounded-[12px] text-[14px] font-semibold text-[#0b2c25] transition cursor-pointer"
+                    className="flex flex-1 items-center justify-center border border-[#0b2c25] hover:bg-[#ebeee1] px-3 py-2.5 rounded-[12px] text-[13px] font-semibold text-[#0b2c25] transition cursor-pointer sm:flex-none sm:px-[20px] sm:py-[12px] sm:text-[14px]"
                   >
                     Annuler
                   </button>
@@ -1941,7 +1941,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
                   <button
                     type="submit"
                     disabled={isSaving}
-                    className="bg-[#0b2c25] hover:bg-[#17664e] pl-[18px] pr-[20px] py-[12px] rounded-[12px] text-white text-[14px] font-semibold flex items-center gap-[8px] transition cursor-pointer shadow-sm"
+                    className="flex flex-1 items-center justify-center gap-2 bg-[#0b2c25] hover:bg-[#17664e] px-3 py-2.5 rounded-[12px] text-white text-[13px] font-semibold transition cursor-pointer shadow-sm sm:flex-none sm:gap-[8px] sm:pl-[18px] sm:pr-[20px] sm:py-[12px] sm:text-[14px]"
                   >
                     <img src={figmaTickSave} alt="" className="size-[18px]" />
                     <span>{isSaving ? 'Enregistrement...' : 'Enregistrer les modifications'}</span>

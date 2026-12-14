@@ -98,22 +98,36 @@ export const SettingsPage: React.FC = () => {
       data-node-id="994:20742"
       data-name="Desktop · Paramètres — Vue d’ensemble"
     >
-      <div className="max-w-[1120px] mx-auto flex flex-col gap-[24px]">
+      <div className="max-w-[1120px] mx-auto flex flex-col gap-3 sm:gap-[24px]">
         {/* ── EN-TÊTE DE PAGE (Figma 994:20745) ── */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-[24px] w-full" data-node-id="994:20745" data-name="Page header">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-[24px] w-full" data-node-id="994:20745" data-name="Page header">
           {/* Introduction (994:20746) */}
           <div className="flex flex-col gap-[3px] text-[#0b2c25]" data-node-id="994:20746">
-            <BackButton label="Retour à mon profil" to="/profile" className="mb-3" />
-            <h1 className="text-[26px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]" data-node-id="994:20748">
-              Paramètres
-            </h1>
-            <p className="font-normal text-[16px] sm:text-[20px] text-[#0b2c25]/85" data-node-id="994:20749">
+            <div className="mb-3 hidden md:block">
+              <BackButton label="Retour à mon profil" to="/profile" />
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => navigate('/profile')}
+                aria-label="Retour à mon profil"
+                className="flex size-8 shrink-0 items-center justify-center rounded-full border border-[#0b2c25]/20 bg-white text-[#0b2c25] shadow-xs transition active:scale-95 md:hidden"
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M19 12H5M12 19l-7-7 7-7" />
+                </svg>
+              </button>
+              <h1 className="text-[20px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]" data-node-id="994:20748">
+                Paramètres
+              </h1>
+            </div>
+            <p className="font-normal text-[12px] sm:text-[20px] text-[#0b2c25]/85" data-node-id="994:20749">
               Sécurité, notifications et préférences.
             </p>
           </div>
 
           {/* Account actions (994:20750) */}
-          <div className="flex items-center gap-[14px] shrink-0 self-start md:self-center" data-node-id="994:20750">
+          <div className="hidden items-center gap-[14px] shrink-0 self-start md:flex md:self-center" data-node-id="994:20750">
             {/* Position actuelle dans le header (994:20751) */}
             <div
               onClick={() => navigate('/profile/location')}
@@ -163,20 +177,20 @@ export const SettingsPage: React.FC = () => {
         </div>
 
         {/* ── COLONNES (Figma 994:20758) ── */}
-        <div className="flex flex-col lg:flex-row gap-[24px] items-start w-full" data-node-id="994:20758" data-name="Colonnes">
+        <div className="flex flex-col lg:flex-row gap-3 sm:gap-[24px] items-start w-full" data-node-id="994:20758" data-name="Colonnes">
           {/* ── COLONNE PRINCIPALE (758px - 994:20759) ── */}
-          <div className="w-full lg:flex-1 lg:max-w-[758px] flex flex-col gap-[24px]" data-node-id="994:20759" data-name="Colonne principale">
+          <div className="w-full lg:flex-1 lg:max-w-[758px] flex flex-col gap-3 sm:gap-[24px]" data-node-id="994:20759" data-name="Colonne principale">
             {/* CARTE 1 : COMPTE (994:20760) */}
             <div
-              className="bg-white border-[1.5px] border-[#dbf0dd] rounded-[24px] p-[24px] flex flex-col gap-[8px] shadow-sm w-full"
+              className="bg-white border-[1.5px] border-[#dbf0dd] rounded-[20px] p-3 flex flex-col gap-[6px] shadow-sm w-full sm:rounded-[24px] sm:p-[24px]"
               data-node-id="994:20760"
               data-name="Carte sécurité"
             >
               <div className="flex items-center gap-[12px] w-full" data-node-id="994:20761" data-name="En-tête de carte">
-                <div className="size-[44px] rounded-full bg-[#eef7ec] border border-[#235347] flex items-center justify-center shrink-0" data-node-id="994:20762">
-                  <img src={figmaUserCircleHeader} alt="" className="size-[22px]" />
+                <div className="size-8 rounded-full bg-[#eef7ec] border border-[#235347] flex items-center justify-center shrink-0 sm:size-[44px]" data-node-id="994:20762">
+                  <img src={figmaUserCircleHeader} alt="" className="size-[16px]" />
                 </div>
-                <h2 className="font-medium text-[20px] text-[#0b2c25]" data-node-id="994:20764">
+                <h2 className="font-medium text-[15px] text-[#0b2c25] sm:text-[20px]" data-node-id="994:20764">
                   Compte
                 </h2>
               </div>
@@ -186,17 +200,17 @@ export const SettingsPage: React.FC = () => {
               {/* Ligne 1 : Mes réservations (994:20766) */}
               <div
                 onClick={() => navigate('/reservations')}
-                className="flex items-center gap-[12px] py-[12px] px-2 hover:bg-[#fffaf0] rounded-[16px] transition cursor-pointer group w-full"
+                className="flex items-center gap-2 py-1.5 px-1.5 hover:bg-[#fffaf0] rounded-[14px] transition cursor-pointer group w-full sm:gap-[12px] sm:px-2 sm:py-[12px]"
                 data-node-id="994:20766"
               >
-                <div className="size-[40px] shrink-0 flex items-center justify-center" data-node-id="994:20767">
-                  <img src={figmaReservationsTicket} alt="" className="size-[40px]" />
+                <div className="size-[30px] shrink-0 flex items-center justify-center sm:size-[40px]" data-node-id="994:20767">
+                  <img src={figmaReservationsTicket} alt="" className="size-8 sm:size-[40px]" />
                 </div>
                 <div className="flex flex-col gap-px flex-1 min-w-0" data-node-id="994:20769">
-                  <p className="font-semibold text-[14px] text-[#0b2c25]" data-node-id="994:20770">
+                  <p className="font-semibold text-[13px] text-[#0b2c25]" data-node-id="994:20770">
                     Mes réservations
                   </p>
-                  <p className="font-normal text-[11px] text-[#0b2c25]/75" data-node-id="994:20771">
+                  <p className="font-normal text-[10.5px] leading-tight text-[#0b2c25]/75" data-node-id="994:20771">
                     Codes de retrait et historique
                   </p>
                 </div>
@@ -215,17 +229,15 @@ export const SettingsPage: React.FC = () => {
               {/* Ligne 2 : Sécurité du compte (994:20775) */}
               <div
                 onClick={() => navigate('/settings/security')}
-                className="flex items-center gap-[12px] py-[12px] px-2 hover:bg-[#fffaf0] rounded-[16px] transition cursor-pointer group w-full"
+                className="flex items-center gap-2 py-1.5 px-1.5 hover:bg-[#fffaf0] rounded-[14px] transition cursor-pointer group w-full sm:gap-[12px] sm:px-2 sm:py-[12px]"
                 data-node-id="994:20775"
               >
-                <div className="size-[40px] rounded-full bg-[#ebeee1] flex items-center justify-center shrink-0 group-hover:bg-[#dbf0dd] transition-colors" data-node-id="994:20776">
-                  <img src={figmaSecurity} alt="" className="size-[20px]" />
-                </div>
-                <div className="flex flex-col gap-px flex-1 min-w-0" data-node-id="994:20778">
-                  <p className="font-semibold text-[14px] text-[#0b2c25]" data-node-id="994:20779">
+                <div className="size-[30px] rounded-full bg-[#ebeee1] flex items-center justify-center shrink-0 group-hover:bg-[#dbf0dd] transition-colors sm:size-[40px]" data-node-id="994:20776">
+                  <img src={figmaSecurity} alt="" className="size-[16px]" /></div><div className="flex flex-col gap-px flex-1 min-w-0" data-node-id="994:20778">
+                  <p className="font-semibold text-[13px] text-[#0b2c25]" data-node-id="994:20779">
                     Sécurité du compte
                   </p>
-                  <p className="font-normal text-[11px] text-[#0b2c25]/75" data-node-id="994:20780">
+                  <p className="font-normal text-[10.5px] leading-tight text-[#0b2c25]/75" data-node-id="994:20780">
                     Mot de passe, double authentification
                   </p>
                 </div>
@@ -239,21 +251,21 @@ export const SettingsPage: React.FC = () => {
               {/* Ligne 3 : Vérification du téléphone (994:20783) */}
               <div
                 onClick={() => navigate('/profile/phone')}
-                className="flex items-center gap-[12px] py-[12px] px-2 hover:bg-[#fffaf0] rounded-[16px] transition cursor-pointer group w-full"
+                className="flex items-center gap-2 py-1.5 px-1.5 hover:bg-[#fffaf0] rounded-[14px] transition cursor-pointer group w-full sm:gap-[12px] sm:px-2 sm:py-[12px]"
                 data-node-id="994:20783"
               >
-                <div className="size-[40px] rounded-full bg-[#ebeee1] flex items-center justify-center shrink-0 group-hover:bg-[#dbf0dd] transition-colors" data-node-id="994:20784">
+                <div className="size-[30px] rounded-full bg-[#ebeee1] flex items-center justify-center shrink-0 group-hover:bg-[#dbf0dd] transition-colors sm:size-[40px]" data-node-id="994:20784">
                   <img src={figmaSmartPhone} alt="" className="w-[14px] h-[19px] object-contain" />
                 </div>
                 <div className="flex flex-col gap-px flex-1 min-w-0" data-node-id="994:20786">
-                  <p className="font-semibold text-[14px] text-[#0b2c25]" data-node-id="994:20787">
+                  <p className="font-semibold text-[13px] text-[#0b2c25]" data-node-id="994:20787">
                     Vérification du téléphone
                   </p>
-                  <p className="font-normal text-[11px] text-[#0b2c25]/75" data-node-id="994:20788">
+                  <p className="font-normal text-[10.5px] leading-tight text-[#0b2c25]/75" data-node-id="994:20788">
                     Numéro de mobile confirmé
                   </p>
                 </div>
-                <span className="font-normal text-[12px] text-[#0b2c25]/70" data-node-id="994:20789">
+                <span className="hidden font-normal text-[12px] text-[#0b2c25]/70 sm:inline" data-node-id="994:20789">
                   Vérifié
                 </span>
                 <div className="size-[18px] flex items-center justify-center shrink-0">
@@ -264,15 +276,15 @@ export const SettingsPage: React.FC = () => {
 
             {/* CARTE 2 : PRÉFÉRENCES (994:20791) */}
             <div
-              className="bg-white border-[1.5px] border-[#dbf0dd] rounded-[24px] p-[24px] flex flex-col gap-[8px] shadow-sm w-full"
+              className="bg-white border-[1.5px] border-[#dbf0dd] rounded-[20px] p-3 flex flex-col gap-[6px] shadow-sm w-full sm:rounded-[24px] sm:p-[24px]"
               data-node-id="994:20791"
               data-name="Carte sécurité"
             >
               <div className="flex items-center gap-[12px] w-full" data-node-id="994:20792" data-name="En-tête de carte">
-                <div className="size-[44px] rounded-full bg-[#eef7ec] border border-[#235347] flex items-center justify-center shrink-0" data-node-id="994:20793">
-                  <img src={figmaBellPref} alt="" className="size-[22px]" />
+                <div className="size-8 rounded-full bg-[#eef7ec] border border-[#235347] flex items-center justify-center shrink-0 sm:size-[44px]" data-node-id="994:20793">
+                  <img src={figmaBellPref} alt="" className="size-[16px]" />
                 </div>
-                <h2 className="font-medium text-[20px] text-[#0b2c25]" data-node-id="994:20795">
+                <h2 className="font-medium text-[15px] text-[#0b2c25] sm:text-[20px]" data-node-id="994:20795">
                   Préférences
                 </h2>
               </div>
@@ -282,21 +294,19 @@ export const SettingsPage: React.FC = () => {
               {/* Ligne 1 : Notifications (994:20797) */}
               <div
                 onClick={() => navigate('/notifications')}
-                className="flex items-center gap-[12px] py-[12px] px-2 hover:bg-[#fffaf0] rounded-[16px] transition cursor-pointer group w-full"
+                className="flex items-center gap-2 py-1.5 px-1.5 hover:bg-[#fffaf0] rounded-[14px] transition cursor-pointer group w-full sm:gap-[12px] sm:px-2 sm:py-[12px]"
                 data-node-id="994:20797"
               >
-                <div className="size-[40px] rounded-full bg-[#ebeee1] flex items-center justify-center shrink-0 group-hover:bg-[#dbf0dd] transition-colors" data-node-id="994:20798">
-                  <img src={figmaBellPref} alt="" className="size-[20px]" />
-                </div>
-                <div className="flex flex-col gap-px flex-1 min-w-0" data-node-id="994:20800">
-                  <p className="font-semibold text-[14px] text-[#0b2c25]" data-node-id="994:20801">
+                <div className="size-[30px] rounded-full bg-[#ebeee1] flex items-center justify-center shrink-0 group-hover:bg-[#dbf0dd] transition-colors sm:size-[40px]" data-node-id="994:20798">
+                  <img src={figmaBellPref} alt="" className="size-[16px]" /></div><div className="flex flex-col gap-px flex-1 min-w-0" data-node-id="994:20800">
+                  <p className="font-semibold text-[13px] text-[#0b2c25]" data-node-id="994:20801">
                     Notifications
                   </p>
-                  <p className="font-normal text-[11px] text-[#0b2c25]/75" data-node-id="994:20802">
+                  <p className="font-normal text-[10.5px] leading-tight text-[#0b2c25]/75" data-node-id="994:20802">
                     Réservations et offres près de moi
                   </p>
                 </div>
-                <span className="font-normal text-[12px] text-[#0b2c25]/70" data-node-id="994:20803">
+                <span className="hidden font-normal text-[12px] text-[#0b2c25]/70 sm:inline" data-node-id="994:20803">
                   Activées
                 </span>
                 <div className="size-[18px] flex items-center justify-center shrink-0">
@@ -308,23 +318,23 @@ export const SettingsPage: React.FC = () => {
 
               {/* Ligne 2 : Langue (994:20806) */}
               <div
-                className="flex items-center gap-[12px] py-[12px] px-2 hover:bg-[#fffaf0] rounded-[16px] transition cursor-pointer group w-full"
+                className="flex items-center gap-2 py-1.5 px-1.5 hover:bg-[#fffaf0] rounded-[14px] transition cursor-pointer group w-full sm:gap-[12px] sm:px-2 sm:py-[12px]"
                 data-node-id="994:20806"
               >
-                <div className="size-[40px] rounded-full bg-[#ebeee1] flex items-center justify-center shrink-0 group-hover:bg-[#dbf0dd] transition-colors" data-node-id="994:20807">
+                <div className="size-[30px] rounded-full bg-[#ebeee1] flex items-center justify-center shrink-0 group-hover:bg-[#dbf0dd] transition-colors sm:size-[40px]" data-node-id="994:20807">
                   <span className="font-semibold text-[13px] text-[#0b2c25]" data-node-id="994:20808">
                     FR
                   </span>
                 </div>
                 <div className="flex flex-col gap-px flex-1 min-w-0" data-node-id="994:20809">
-                  <p className="font-semibold text-[14px] text-[#0b2c25]" data-node-id="994:20810">
+                  <p className="font-semibold text-[13px] text-[#0b2c25]" data-node-id="994:20810">
                     Langue
                   </p>
-                  <p className="font-normal text-[11px] text-[#0b2c25]/75" data-node-id="994:20811">
+                  <p className="font-normal text-[10.5px] leading-tight text-[#0b2c25]/75" data-node-id="994:20811">
                     Langue de l’application
                   </p>
                 </div>
-                <span className="font-normal text-[12px] text-[#0b2c25]/70" data-node-id="994:20812">
+                <span className="hidden font-normal text-[12px] text-[#0b2c25]/70 sm:inline" data-node-id="994:20812">
                   Français
                 </span>
                 <div className="size-[18px] flex items-center justify-center shrink-0">
@@ -335,16 +345,16 @@ export const SettingsPage: React.FC = () => {
 
             {/* CARTE 3 : SE DÉCONNECTER (994:20814) */}
             <div
-              className="bg-white border-[1.5px] border-[#dbf0dd] rounded-[24px] px-[24px] py-[12px] shadow-sm w-full"
+              className="bg-white border-[1.5px] border-[#dbf0dd] rounded-[24px] px-4 py-2 shadow-sm w-full sm:px-[24px] sm:py-[12px]"
               data-node-id="994:20814"
               data-name="Carte sécurité"
             >
               <div
                 onClick={() => setShowLogoutModal(true)}
-                className="flex items-center gap-[12px] py-[12px] px-2 hover:bg-[#fffaf0] rounded-[16px] transition cursor-pointer group w-full"
+                className="flex items-center gap-2 py-1.5 px-1.5 hover:bg-[#fffaf0] rounded-[14px] transition cursor-pointer group w-full sm:gap-[12px] sm:px-2 sm:py-[12px]"
                 data-node-id="994:20815"
               >
-                <div className="size-[40px] rounded-full bg-[#f7dcd8] flex items-center justify-center shrink-0 group-hover:bg-[#fad4cf] transition-colors" data-node-id="994:20816">
+                <div className="size-8 rounded-full bg-[#f7dcd8] flex items-center justify-center shrink-0 group-hover:bg-[#fad4cf] transition-colors sm:size-[40px]" data-node-id="994:20816">
                   <img src={figmaLogoutRed} alt="" className="size-[20px]" />
                 </div>
                 <div className="flex-1 min-w-0" data-node-id="994:20818">
@@ -357,15 +367,15 @@ export const SettingsPage: React.FC = () => {
           </div>
 
           {/* ── COLONNE LATÉRALE DROITE (340px - 994:20820) ── */}
-          <div className="w-full lg:w-[340px] flex flex-col gap-[24px] shrink-0" data-node-id="994:20820" data-name="Colonne latérale">
+          <div className="w-full lg:w-[340px] flex flex-col gap-3 sm:gap-[24px] shrink-0" data-node-id="994:20820" data-name="Colonne latérale">
             {/* CARTE PROFIL (994:20821) */}
             <div
-              className="bg-white border-[1.5px] border-[#dbf0dd] rounded-[24px] p-[24px] flex flex-col items-center gap-[12px] shadow-sm w-full"
+              className="bg-white border-[1.5px] border-[#dbf0dd] rounded-[24px] p-4 flex flex-col items-center gap-[12px] shadow-sm w-full sm:p-[24px]"
               data-node-id="994:20821"
               data-name="Carte sécurité"
             >
               {/* Photo de profil (96px) */}
-              <div className="size-[96px] rounded-full overflow-hidden border-2 border-[#17664e]/20 shadow-xs shrink-0 bg-[#0B2C25] text-white flex items-center justify-center font-bold text-2xl" data-node-id="994:20822">
+              <div className="size-16 rounded-full overflow-hidden border-2 border-[#17664e]/20 shadow-xs shrink-0 bg-[#0B2C25] text-white flex items-center justify-center font-bold text-xl sm:size-[96px] sm:text-2xl" data-node-id="994:20822">
                 {userAvatar ? (
                   <img
                     src={userAvatar}
@@ -378,7 +388,7 @@ export const SettingsPage: React.FC = () => {
               </div>
 
               {/* Nom & Email */}
-              <h3 className="font-semibold text-[18px] text-[#0b2c25] text-center" data-node-id="994:20823">
+              <h3 className="font-semibold text-[16px] text-[#0b2c25] text-center sm:text-[18px]" data-node-id="994:20823">
                 {displayName}
               </h3>
               <p className="font-normal text-[12px] text-[#0b2c25]/70 text-center truncate w-full" data-node-id="994:20824">
@@ -393,11 +403,12 @@ export const SettingsPage: React.FC = () => {
                 </span>
               </div>
 
-              {/* Bouton Modifier le profil (994:20828) */}
+              {/* Boutons : même ligne sur téléphone, colonne sur PC */}
+              <div className="flex w-full flex-row gap-2 sm:flex-col">
               <button
                 type="button"
                 onClick={() => navigate('/profile?mode=edit')}
-                className="w-full h-[38px] rounded-[12px] bg-[#0b2c25] hover:bg-[#17664e] text-white font-semibold text-[12px] flex items-center justify-center transition cursor-pointer mt-2 shadow-xs"
+                className="flex h-10 flex-1 items-center justify-center rounded-[12px] bg-[#0b2c25] hover:bg-[#17664e] text-white font-semibold text-[12px] transition cursor-pointer shadow-xs sm:h-[38px] sm:flex-none"
                 data-node-id="994:20828"
               >
                 Modifier le profil
@@ -407,24 +418,25 @@ export const SettingsPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => navigate('/profile?mode=edit')}
-                className="w-full h-[38px] rounded-[12px] border border-[#0b2c25] hover:bg-[#ebeee1] text-[#0b2c25] font-semibold text-[12px] flex items-center justify-center transition cursor-pointer"
+                className="flex h-10 flex-1 items-center justify-center rounded-[12px] border border-[#0b2c25] hover:bg-[#ebeee1] text-[#0b2c25] font-semibold text-[12px] transition cursor-pointer sm:h-[38px] sm:flex-none"
                 data-node-id="994:20830"
               >
                 Changer la photo
               </button>
+              </div>
             </div>
 
             {/* CARTE ASSISTANCE (994:20832) */}
             <div
-              className="bg-white border-[1.5px] border-[#dbf0dd] rounded-[24px] p-[24px] flex flex-col gap-[8px] shadow-sm w-full"
+              className="bg-white border-[1.5px] border-[#dbf0dd] rounded-[20px] p-3 flex flex-col gap-[6px] shadow-sm w-full sm:rounded-[24px] sm:p-[24px]"
               data-node-id="994:20832"
               data-name="Carte sécurité"
             >
               <div className="flex items-center gap-[12px] w-full" data-node-id="994:20833" data-name="En-tête de carte">
-                <div className="size-[44px] rounded-full bg-[#eef7ec] border border-[#235347] flex items-center justify-center shrink-0" data-node-id="994:20834">
+                <div className="size-8 rounded-full bg-[#eef7ec] border border-[#235347] flex items-center justify-center shrink-0 sm:size-[44px]" data-node-id="994:20834">
                   <img src={figmaHeadset} alt="" className="size-[22px]" />
                 </div>
-                <h3 className="font-medium text-[20px] text-[#0b2c25]" data-node-id="994:20836">
+                <h3 className="font-medium text-[15px] text-[#0b2c25] sm:text-[20px]" data-node-id="994:20836">
                   Assistance
                 </h3>
               </div>
@@ -434,17 +446,15 @@ export const SettingsPage: React.FC = () => {
               {/* Ligne Aide et support (994:20838) */}
               <a
                 href="mailto:support@forsa.dz"
-                className="flex items-center gap-[12px] py-[12px] px-2 hover:bg-[#fffaf0] rounded-[16px] transition cursor-pointer group w-full"
+                className="flex items-center gap-2 py-1.5 px-1.5 hover:bg-[#fffaf0] rounded-[14px] transition cursor-pointer group w-full sm:gap-[12px] sm:px-2 sm:py-[12px]"
                 data-node-id="994:20838"
               >
-                <div className="size-[40px] rounded-full bg-[#ebeee1] flex items-center justify-center shrink-0 group-hover:bg-[#dbf0dd] transition-colors" data-node-id="994:20839">
-                  <img src={figmaHelpCircle} alt="" className="size-[20px]" />
-                </div>
-                <div className="flex flex-col gap-px flex-1 min-w-0" data-node-id="994:20841">
-                  <p className="font-semibold text-[14px] text-[#0b2c25]" data-node-id="994:20842">
+                <div className="size-[30px] rounded-full bg-[#ebeee1] flex items-center justify-center shrink-0 group-hover:bg-[#dbf0dd] transition-colors sm:size-[40px]" data-node-id="994:20839">
+                  <img src={figmaHelpCircle} alt="" className="size-[16px]" /></div><div className="flex flex-col gap-px flex-1 min-w-0" data-node-id="994:20841">
+                  <p className="font-semibold text-[13px] text-[#0b2c25]" data-node-id="994:20842">
                     Aide et support
                   </p>
-                  <p className="font-normal text-[11px] text-[#0b2c25]/75" data-node-id="994:20843">
+                  <p className="font-normal text-[10.5px] leading-tight text-[#0b2c25]/75" data-node-id="994:20843">
                     Contacter l’équipe FORSA
                   </p>
                 </div>
@@ -458,17 +468,15 @@ export const SettingsPage: React.FC = () => {
               {/* Ligne À propos de FORSA (994:20846) */}
               <div
                 onClick={() => navigate('/terms')}
-                className="flex items-center gap-[12px] py-[12px] px-2 hover:bg-[#fffaf0] rounded-[16px] transition cursor-pointer group w-full"
+                className="flex items-center gap-2 py-1.5 px-1.5 hover:bg-[#fffaf0] rounded-[14px] transition cursor-pointer group w-full sm:gap-[12px] sm:px-2 sm:py-[12px]"
                 data-node-id="994:20846"
               >
-                <div className="size-[40px] rounded-full bg-[#ebeee1] flex items-center justify-center shrink-0 group-hover:bg-[#dbf0dd] transition-colors" data-node-id="994:20847">
-                  <img src={figmaInfoCircle} alt="" className="size-[20px]" />
-                </div>
-                <div className="flex flex-col gap-px flex-1 min-w-0" data-node-id="994:20849">
-                  <p className="font-semibold text-[14px] text-[#0b2c25]" data-node-id="994:20850">
+                <div className="size-[30px] rounded-full bg-[#ebeee1] flex items-center justify-center shrink-0 group-hover:bg-[#dbf0dd] transition-colors sm:size-[40px]" data-node-id="994:20847">
+                  <img src={figmaInfoCircle} alt="" className="size-[16px]" /></div><div className="flex flex-col gap-px flex-1 min-w-0" data-node-id="994:20849">
+                  <p className="font-semibold text-[13px] text-[#0b2c25]" data-node-id="994:20850">
                     À propos de FORSA
                   </p>
-                  <p className="font-normal text-[11px] text-[#0b2c25]/75" data-node-id="994:20851">
+                  <p className="font-normal text-[10.5px] leading-tight text-[#0b2c25]/75" data-node-id="994:20851">
                     Mission et conditions
                   </p>
                 </div>
@@ -544,7 +552,7 @@ export const SettingsPage: React.FC = () => {
                   className="w-full h-[48px] rounded-[12px] border border-[#0b2c25] hover:bg-stone-50 flex items-center justify-center cursor-pointer transition"
                   data-node-id="994:21079"
                 >
-                  <span className="font-semibold text-[14px] text-[#0b2c25]">
+                  <span className="font-semibold text-[13px] text-[#0b2c25]">
                     Annuler
                   </span>
                 </button>
