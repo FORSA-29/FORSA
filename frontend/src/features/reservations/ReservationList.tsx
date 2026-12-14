@@ -559,50 +559,28 @@ export const ReservationList: React.FC<ReservationListProps> = ({
                 Condition : visible uniquement sur mobile (< md) si nextPickup existe
                 ========================================================== */}
             {nextPickup && !errorMessage && (
-              <div className="flex md:hidden flex-col gap-[10px] p-[12px] bg-[#EEF7EC] border-[1.5px] border-[#17664E]/25 rounded-[20px] w-full min-w-0">
+              <div className="flex md:hidden flex-col gap-2 p-3 bg-[#EEF7EC] border-[1.5px] border-[#17664E]/25 rounded-[16px] w-full min-w-0">
                 {/* En-tête de carte */}
                 <div className="flex items-center justify-between w-full">
-                  <div className="flex items-center gap-[6px]">
-                    <img src={IconClock} alt="" className="size-[16px]" />
-                    <span className="font-poppins font-semibold text-[13px] text-forsa-dark">
+                  <div className="flex items-center gap-[5px]">
+                    <img src={IconClock} alt="" className="size-[13px]" />
+                    <span className="font-poppins font-semibold text-[11.5px] text-forsa-dark">
                       Prochain retrait
                     </span>
                   </div>
-                  <div className="flex items-center gap-[4px] py-[3px] pl-[8px] pr-[10px] bg-[#DBF0DD] rounded-full">
-                    <img src={IconTick} alt="" className="size-[11px]" />
-                    <span className="font-poppins font-semibold text-[11px] text-[#235347]">
+                  <div className="flex items-center gap-[3px] py-[2px] pl-[7px] pr-[8px] bg-[#DBF0DD] rounded-full">
+                    <img src={IconTick} alt="" className="size-[10px]" />
+                    <span className="font-poppins font-semibold text-[10px] text-[#235347]">
                       Ticket prêt
                     </span>
                   </div>
                 </div>
 
                 {/* Contenu dynamique depuis nextPickup */}
-                <div className="flex items-center gap-[10px] w-full">
-                  {/* Détails */}
-                  <div className="flex-1 flex flex-col gap-[3px] min-w-0">
-                    <span className="font-poppins font-semibold text-[13px] text-forsa-dark truncate">
-                      {nextPickup.offerTitle || getDisplayData(nextPickup).productName}
-                    </span>
-                    <span className="font-poppins font-normal text-[11px] text-[rgba(11,44,37,0.72)] truncate">
-                      {nextPickup.quantity} unité{nextPickup.quantity > 1 ? 's' : ''} · {nextPickup.shopName || getDisplayData(nextPickup).shopName}
-                    </span>
-                    <div className="flex items-center gap-[5px]">
-                      <img src={IconClock} alt="" className="size-[13px]" />
-                      <span className="font-poppins font-semibold text-[12px] text-forsa-dark truncate">
-                        {formatPickupDate(nextPickup.pickupStart, nextPickup.pickupEnd)}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-[5px]">
-                      <img src={IconWallet} alt="" className="size-[13px]" />
-                      <span className="font-poppins font-semibold text-[12px] text-forsa-emerald truncate">
-                        {Math.round(parseFloat(nextPickup.totalPrice) || 0)} DA sur place
-                      </span>
-                    </div>
-                  </div>
-
+                <div className="flex items-center gap-2 w-full min-w-0">
                   {/* Photo produit (MS2, enrichie par reservationsApi) */}
                   {nextPickup.photoUrl ? (
-                    <div className="relative size-[52px] overflow-hidden rounded-[14px] bg-[#D9D9D9] shrink-0">
+                    <div className="relative size-[44px] overflow-hidden rounded-[10px] bg-[#D9D9D9] shrink-0">
                       <img
                         src={nextPickup.photoUrl}
                         alt={nextPickup.offerTitle || 'Photo de l’article'}
@@ -613,39 +591,50 @@ export const ReservationList: React.FC<ReservationListProps> = ({
                       />
                     </div>
                   ) : (
-                    <div className="size-[52px] rounded-[14px] bg-gradient-to-br from-[#EEF3E6] to-[#E1E9D5] shrink-0 flex items-center justify-center text-[#8A9A8B]">
-                      <Package size={22} />
+                    <div className="size-[44px] rounded-[10px] bg-gradient-to-br from-[#EEF3E6] to-[#E1E9D5] shrink-0 flex items-center justify-center text-[#8A9A8B]">
+                      <Package size={18} />
                     </div>
                   )}
 
+                  {/* Détails */}
+                  <div className="flex-1 flex flex-col gap-[1px] min-w-0">
+                    <span className="font-poppins font-semibold text-[12.5px] text-forsa-dark truncate">
+                      {nextPickup.offerTitle || getDisplayData(nextPickup).productName}
+                    </span>
+                    <span className="font-poppins font-normal text-[10.5px] text-[rgba(11,44,37,0.72)] truncate">
+                      {nextPickup.quantity} unité{nextPickup.quantity > 1 ? 's' : ''} · {nextPickup.shopName || getDisplayData(nextPickup).shopName}
+                    </span>
+                    <span className="font-poppins font-semibold text-[10.5px] text-forsa-dark truncate">
+                      {formatPickupDate(nextPickup.pickupStart, nextPickup.pickupEnd)} · {Math.round(parseFloat(nextPickup.totalPrice) || 0)} DA
+                    </span>
+                  </div>
+
                   {/* Code de retrait & QR */}
-                  <div className="flex flex-col items-center gap-[3px] p-[6px] bg-forsa-cream border border-[#DBF0DD] rounded-[14px] shrink-0">
-                    <div className="w-14 p-1 bg-white border border-[#E8EBDF] rounded-[7px] flex items-center justify-center">
-                      <img src={IconMotifQR} alt="QR Code" className="size-11" />
-                    </div>
-                    <span className="font-poppins font-semibold text-[10px] text-forsa-dark tracking-wide">
+                  <div className="flex flex-col items-center gap-[2px] p-[4px] bg-forsa-cream border border-[#DBF0DD] rounded-[10px] shrink-0">
+                    <img src={IconMotifQR} alt="QR Code" className="size-8" />
+                    <span className="font-poppins font-semibold text-[9px] text-forsa-dark tracking-wide">
                       {nextPickup.pickupCode || '—'}
                     </span>
                   </div>
                 </div>
 
-                {/* Actions */}
-                <div className="flex items-center gap-[8px] w-full">
+                {/* Actions — suivre + annuler sur la même ligne */}
+                <div className="flex items-center gap-[6px] w-full">
                   <button
                     onClick={() => setQrModalReservation(nextPickup)}
-                    className="flex flex-1 items-center justify-center gap-[6px] h-9 bg-[#17664E] text-white rounded-[12px] font-poppins font-semibold text-[12px] hover:bg-forsa-dark active:scale-95 transition-all cursor-pointer sm:h-[40px] sm:text-[13px]"
+                    className="flex flex-1 min-w-0 items-center justify-center gap-[4px] h-8 bg-[#17664E] text-white rounded-[10px] font-poppins font-semibold text-[11px] hover:bg-forsa-dark active:scale-95 transition-all cursor-pointer"
                   >
                     <span className="truncate">Suivre la réservation</span>
                     <img
                       src={IconArrowRight}
                       alt=""
-                      className="size-[14px] shrink-0"
+                      className="size-[11px] shrink-0"
                       style={{ filter: 'brightness(0) invert(1)' }}
                     />
                   </button>
                   <button
                     onClick={() => handleRequestCancel(nextPickup)}
-                    className="flex h-9 w-auto shrink-0 items-center justify-center border border-[#78847F] bg-white/70 text-forsa-dark rounded-[12px] font-poppins font-semibold text-[12px] px-3 hover:bg-gray-50 active:scale-95 transition-all cursor-pointer sm:h-[40px] sm:text-[13px]"
+                    className="flex h-8 shrink-0 items-center justify-center border border-[#78847F] bg-white/70 text-forsa-dark rounded-[10px] font-poppins font-semibold text-[11px] px-2.5 hover:bg-gray-50 active:scale-95 transition-all cursor-pointer"
                   >
                     Annuler
                   </button>
