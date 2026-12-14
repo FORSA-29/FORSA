@@ -11,6 +11,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "jsqr": "^1.4.0",
     "leaflet": "^1.9.4",
     "lucide-react": "^1.77.0",
     "qrcode.react": "^4.2.0",

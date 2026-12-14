@@ -62,9 +62,9 @@ const HomeOfferCard: React.FC<HomeOfferCardProps> = ({ offer }) => {
     <Link
       to={`/offers/${offer.id}`}
       state={{ backgroundLocation }}
-      className="group flex min-w-0 flex-col rounded-[16px] bg-white p-2 shadow-[0px_4px_7px_rgba(0,0,0,0.06)] transition hover:-translate-y-1 hover:shadow-lg sm:p-[12px]"
+      className="group flex min-w-0 items-stretch gap-2.5 rounded-[14px] bg-white p-2 shadow-[0px_4px_7px_rgba(0,0,0,0.06)] transition hover:-translate-y-1 hover:shadow-lg sm:flex-col sm:gap-0 sm:rounded-[16px] sm:p-[12px]"
     >
-      <div className="relative h-[92px] w-full overflow-hidden rounded-[12px] bg-[#F0EEE8] sm:h-[125px]">
+      <div className="relative h-[84px] w-[84px] shrink-0 overflow-hidden rounded-[11px] bg-[#F0EEE8] sm:h-[125px] sm:w-full sm:rounded-[12px]">
         {photo ? (
           <img
             src={photo}
@@ -74,76 +74,78 @@ const HomeOfferCard: React.FC<HomeOfferCardProps> = ({ offer }) => {
           />
         ) : (
           <div className="flex h-full w-full flex-col items-center justify-center gap-1 text-[#78847F]">
-            <Package size={28} />
-            <span className="font-poppins text-[10px]">Aucune photo</span>
+            <Package size={22} />
+            <span className="hidden font-poppins text-[10px] sm:block">Aucune photo</span>
           </div>
         )}
 
-        <span className="absolute left-[9px] top-[9px] rounded-[7px] bg-[#0B2C25] px-2 py-1 font-poppins text-[8px] font-bold text-white sm:px-[10px] sm:py-[6px] sm:text-[10px]">
+        <span className="absolute left-[6px] top-[6px] rounded-[7px] bg-[#0B2C25] px-1.5 py-0.5 font-poppins text-[8px] font-bold text-white sm:left-[9px] sm:top-[9px] sm:px-[10px] sm:py-[6px] sm:text-[10px]">
           -{offer.discountPercent}%
         </span>
 
         {offer.category && (
-          <span className="absolute right-[9px] top-[9px] max-w-[58%] truncate rounded-[7px] bg-white/90 px-2 py-1 font-poppins text-[8px] font-semibold text-[#0B2C25] sm:px-[9px] sm:py-[6px] sm:text-[10px]">
+          <span className="absolute right-[9px] top-[9px] hidden max-w-[58%] truncate rounded-[7px] bg-white/90 px-2 py-1 font-poppins text-[8px] font-semibold text-[#0B2C25] sm:block sm:px-[9px] sm:py-[6px] sm:text-[10px]">
             {offer.category.nameFr}
           </span>
         )}
       </div>
 
-      <div className="mt-[9px] flex items-center gap-[6px]">
-        <Clock size={12} className="shrink-0 text-[#78847F]" />
-        <p className="font-poppins text-[9px] text-[#78847F]">
-          Retrait avant {formatPickupTime(offer.expiresAt)}
-        </p>
-      </div>
-
-      <div className="mt-2 sm:mt-[9px] sm:min-h-[65px]">
-        <h3 className="line-clamp-1 font-poppins text-[13px] font-semibold leading-[18px] text-[#0B2C25] sm:text-[16px] sm:leading-[24px]">
-          {offer.name}
-        </h3>
-
-        <p className="mt-[2px] truncate font-poppins text-[10px] text-[rgba(11,44,37,0.66)]">
-          {offer.shop?.name || 'Commerce partenaire'}
-        </p>
-      </div>
-
-      <div className="mt-[8px] flex flex-wrap items-baseline gap-[7px]">
-        <span className="font-poppins text-[13px] font-bold text-[#17664E] sm:text-[17px]">
-          {formatPrice(offer.discountedPrice)}
-        </span>
-
-        <span className="font-poppins text-[10px] text-[#78847F] line-through">
-          {formatPrice(offer.originalPrice)}
-        </span>
-      </div>
-
-      <div className="mt-2 sm:mt-[13px]">
-        <div className="mb-[5px] flex items-center justify-between gap-2">
-          <p className="font-poppins text-[9px] text-[rgba(11,44,37,0.65)]">
-            {quantityAvailable}{' '}
-            {quantityAvailable > 1 ? 'pièces restantes' : 'pièce restante'}
+      <div className="flex min-w-0 flex-1 flex-col justify-center sm:contents">
+        <div className="hidden items-center gap-[6px] sm:mt-[9px] sm:flex">
+          <Clock size={12} className="shrink-0 text-[#78847F]" />
+          <p className="font-poppins text-[9px] text-[#78847F]">
+            Retrait avant {formatPickupTime(offer.expiresAt)}
           </p>
-
-          {isLowStock && (
-            <span className="font-poppins text-[8px] font-semibold text-[#A34A42]">
-              Bientôt épuisé
-            </span>
-          )}
         </div>
 
-        <div className="h-[6px] w-full overflow-hidden rounded-[3px] bg-[#D9D9D9]">
-          <div
-            className="h-full rounded-[3px] bg-[#0B2C25] transition-all"
-            style={{ width: `${stockPercentage}%` }}
-          />
-        </div>
-      </div>
+        <div className="min-w-0 sm:mt-[9px] sm:min-h-[65px]">
+          <h3 className="line-clamp-2 font-poppins text-[13px] font-semibold leading-[17px] text-[#0B2C25] sm:line-clamp-1 sm:text-[16px] sm:leading-[24px]">
+            {offer.name}
+          </h3>
 
-      <div className="mt-2 border-t border-[#F0F0F0] pt-2 sm:mt-[13px] sm:pt-[11px]">
-        <span className="flex w-full items-center justify-center gap-2 rounded-[8px] bg-[#0B2C25] px-3 py-2 font-poppins text-[10px] font-bold text-white transition-colors group-hover:bg-[#17664E] sm:py-[9px] sm:text-[11px]">
-          Voir l'offre
-          <ArrowRight size={14} />
-        </span>
+          <p className="mt-[1px] truncate font-poppins text-[10px] text-[rgba(11,44,37,0.66)]">
+            {offer.shop?.name || 'Commerce partenaire'}
+          </p>
+        </div>
+
+        <div className="mt-[4px] flex flex-wrap items-baseline gap-[6px] sm:mt-[8px] sm:gap-[7px]">
+          <span className="font-poppins text-[14px] font-bold text-[#17664E] sm:text-[17px]">
+            {formatPrice(offer.discountedPrice)}
+          </span>
+
+          <span className="font-poppins text-[10px] text-[#78847F] line-through">
+            {formatPrice(offer.originalPrice)}
+          </span>
+        </div>
+
+        <div className="hidden sm:mt-[13px] sm:block">
+          <div className="mb-[5px] flex items-center justify-between gap-2">
+            <p className="font-poppins text-[9px] text-[rgba(11,44,37,0.65)]">
+              {quantityAvailable}{' '}
+              {quantityAvailable > 1 ? 'pièces restantes' : 'pièce restante'}
+            </p>
+
+            {isLowStock && (
+              <span className="font-poppins text-[8px] font-semibold text-[#A34A42]">
+                Bientôt épuisé
+              </span>
+            )}
+          </div>
+
+          <div className="h-[6px] w-full overflow-hidden rounded-[3px] bg-[#D9D9D9]">
+            <div
+              className="h-full rounded-[3px] bg-[#0B2C25] transition-all"
+              style={{ width: `${stockPercentage}%` }}
+            />
+          </div>
+        </div>
+
+        <div className="hidden border-t border-[#F0F0F0] sm:mt-[13px] sm:block sm:pt-[11px]">
+          <span className="flex w-full items-center justify-center gap-2 rounded-[8px] bg-[#0B2C25] px-3 py-2 font-poppins text-[10px] font-bold text-white transition-colors group-hover:bg-[#17664E] sm:py-[9px] sm:text-[11px]">
+            Voir l'offre
+            <ArrowRight size={14} />
+          </span>
+        </div>
       </div>
     </Link>
   );
@@ -451,11 +453,11 @@ export const HomePage: React.FC = () => {
           </div>
 
           {loading ? (
-            <div className="grid grid-cols-2 gap-2.5 sm:gap-5 sm:grid-cols-2 xl:grid-cols-4">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-5 xl:grid-cols-4">
               {[1, 2, 3, 4].map((item) => (
                 <div
                   key={item}
-                  className="h-[210px] animate-pulse rounded-[16px] bg-[#EEECE4] sm:h-[320px]"
+                  className="h-[104px] animate-pulse rounded-[14px] bg-[#EEECE4] sm:h-[320px] sm:rounded-[16px]"
                 />
               ))}
             </div>
@@ -472,7 +474,7 @@ export const HomePage: React.FC = () => {
               </button>
             </div>
           ) : nearbyOffers.length > 0 ? (
-            <div className="grid grid-cols-2 gap-2.5 sm:gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3 xl:grid-cols-4">
               {nearbyOffers.map((offer) => (
                 <HomeOfferCard key={offer.id} offer={offer} />
               ))}

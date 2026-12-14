@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import jsQR from 'jsqr';
 import { BackButton } from '../../components/ui';
 import {
   AlertCircle,
@@ -38,8 +39,8 @@ export const MerchantQrPickupPage: React.FC = () => {
   const [pickupBusy, setPickupBusy] = useState(false);
   const [pickupMessage, setPickupMessage] = useState<string | null>(null);
   const [cameraActive, setCameraActive] = useState(false);
-  // Quelle voie de scan est active : BarcodeDetector natif ou html5-qrcode.
-  const [scanMode, setScanMode] = useState<'none' | 'native' | 'html5'>('none');
+  // Quelle voie de scan est active : BarcodeDetector natif ou décodage jsQR.
+  const [scanMode, setScanMode] = useState<'none' | 'native' | 'jsqr'>('none');
   const [scanError, setScanError] = useState<string | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const codeInputRef = useRef<HTMLInputElement | null>(null);
@@ -159,36 +160,35 @@ export const MerchantQrPickupPage: React.FC = () => {
       }
     }
 
-    // Compatible path (all browsers): html5-qrcode renders its own <video>.
+    // Compatible path (all browsers): getUserMedia + jsQR canvas decoding.
     try {
-      // Dépendance optionnelle sur cette branche : html5-qrcode n'est pas encore
-      // au package.json partagé — chargement paresseux, saisie manuelle en repli.
-      const specifier = 'html5-qrcode';
-      const html5Module = await import(/* @vite-ignore */ specifier).catch(() => null);
-      if (!html5Module?.Html5Qrcode) {
-        setScanError('Scan QR indisponible sur ce navigateur : saisissez le code manuellement.');
+      stream.current = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+      const video = videoRef.current;
+      if (!video) {
+        stream.current?.getTracks().forEach((track) => track.stop());
+        stream.current = null;
         return;
       }
-      // Le conteneur existe en permanence dans le DOM (masqué tant que le scan
-      // est inactif), sinon la librairie ne peut pas y injecter sa vidéo.
-      setScanMode('html5');
+      video.srcObject = stream.current;
+      await video.play();
+      setScanMode('jsqr');
       setCameraActive(true);
-      await new Promise((resolve) => window.setTimeout(resolve, 60));
-      const scanner = new html5Module.Html5Qrcode(QR_READER_ID);
-      html5Scanner.current = scanner;
-      await scanner.start(
-        { facingMode: 'environment' },
-        { fps: 10, qrbox: { width: 240, height: 240 } },
-        (decodedText: string) => {
-          if (decodedText) {
-            setPickupCode(decodedText.trim());
-            stopScan();
-          }
-        },
-        () => {
-          /* scanning errors are frequent; ignore */
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      scanTimer.current = window.setInterval(() => {
+        if (!ctx || video.readyState < 2 || !video.videoWidth) return;
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        const image = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const found = jsQR(image.data, image.width, image.height, {
+          inversionAttempts: 'attemptBoth',
+        });
+        if (found?.data) {
+          setPickupCode(found.data.trim());
+          stopScan();
         }
-      );
+      }, 350);
     } catch (e: any) {
       stopScan();
       const denied =
@@ -245,12 +245,14 @@ export const MerchantQrPickupPage: React.FC = () => {
 
   return (
     <div className="mx-auto w-full max-w-[1120px] font-poppins text-[#0B2C25]">
-      <BackButton label="Retour aux réservations" to="/merchant/reservations" className="mb-4" />
+      <div className="mb-4 hidden md:block">
+        <BackButton label="Retour aux réservations" to="/merchant/reservations" />
+      </div>
 
-      <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
+      <div className="mb-4 flex flex-col items-start gap-3 sm:mb-6 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between sm:gap-4">
         <div className="min-w-0 flex-1">
           <h1 className="text-[19px] font-bold leading-tight tracking-tight sm:text-[30px]">QR Code &amp; codes de retrait</h1>
-          <p className="mt-1 max-w-[560px] text-sm leading-relaxed text-[#536159]">
+          <p className="mt-1 max-w-[560px] text-[12px] leading-relaxed text-[#536159] sm:text-sm">
             Scannez le QR code du client ou saisissez son code de retrait pour confirmer la
             récupération de sa commande.
           </p>
@@ -259,9 +261,9 @@ export const MerchantQrPickupPage: React.FC = () => {
           type="button"
           onClick={() => void load()}
           disabled={loading}
-          className="inline-flex h-[42px] shrink-0 items-center gap-2 rounded-[12px] border border-[#DBF0DD] bg-white px-4 text-[13px] font-semibold text-[#17664E] transition hover:border-[#17664E]/40 hover:bg-[#EEF7EC] disabled:opacity-50"
+          className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[10px] border border-[#DBF0DD] bg-white px-3 text-[11px] font-semibold text-[#17664E] transition hover:border-[#17664E]/40 hover:bg-[#EEF7EC] disabled:opacity-50 sm:h-[42px] sm:gap-2 sm:rounded-[12px] sm:px-4 sm:text-[13px]"
         >
-          <RefreshCw size={16} className={loading ? 'animate-spin' : undefined} />
+          <RefreshCw size={14} className={loading ? 'animate-spin' : undefined} />
           Actualiser
         </button>
       </div>
@@ -301,28 +303,19 @@ export const MerchantQrPickupPage: React.FC = () => {
             <span aria-hidden="true" className="pointer-events-none absolute right-3 top-3 z-10 h-6 w-6 rounded-tr-[8px] border-r-[3px] border-t-[3px] border-[#17664E]" />
             <span aria-hidden="true" className="pointer-events-none absolute bottom-3 left-3 z-10 h-6 w-6 rounded-bl-[8px] border-b-[3px] border-l-[3px] border-[#17664E]" />
             <span aria-hidden="true" className="pointer-events-none absolute bottom-3 right-3 z-10 h-6 w-6 rounded-br-[8px] border-b-[3px] border-r-[3px] border-[#17664E]" />
-            {/* Native BarcodeDetector path */}
+            {/* Flux caméra (BarcodeDetector ou jsQR) */}
             <video
               ref={videoRef}
               className={
-                cameraActive && scanMode === 'native'
+                cameraActive
                   ? 'mx-auto w-full max-w-[420px]'
                   : 'hidden'
               }
               muted
               playsInline
             />
-            {/* html5-qrcode path (all browsers) — renders its own <video> here.
-                Le conteneur reste monté en permanence : la librairie a besoin
-                de l'élément au moment exact où elle démarre. */}
-            <div
-              id={QR_READER_ID}
-              className={
-                cameraActive && scanMode === 'html5'
-                  ? 'mx-auto w-full max-w-[420px] [&_video]:w-full [&_video]:rounded-[12px]'
-                  : 'hidden'
-              }
-            />
+            {/* Conteneur historique (inutilisé) conservé hors écran */}
+            <div id={QR_READER_ID} className="hidden" />
             {!cameraActive && (
               <div className="flex flex-col items-center px-6 py-12 text-center">
                 <QrCode size={46} className="text-[#17664E]/60" />

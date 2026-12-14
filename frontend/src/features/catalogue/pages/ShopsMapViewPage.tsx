@@ -411,7 +411,7 @@ export const ShopsMapViewPage: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-[#FFFAF0] font-poppins text-[#0B2C25]">
-      <div className="mx-auto max-w-[1120px] space-y-3 sm:space-y-5">
+      <div className="mx-auto max-w-[1120px] space-y-3 pb-24 sm:space-y-5 sm:pb-0">
 
         {/* Page heading */}
         <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
@@ -592,77 +592,77 @@ export const ShopsMapViewPage: React.FC = () => {
               {filteredShops.length !== 1 ? 's' : ''} trouvé
               {filteredShops.length !== 1 ? 's' : ''}
             </div>
+          </div>
 
-            {/* Mobile selected-shop preview */}
-            {selectedShop && selectedOffer && (
-              <div className="absolute bottom-3 left-2.5 right-2.5 z-[400] rounded-[16px] bg-white p-2.5 shadow-[0_6px_25px_rgba(11,44,37,0.14)] lg:hidden">
-                <div className="mb-2 flex items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    <h3 className="truncate text-[13px] font-semibold text-[#0B2C25]">
-                      {selectedShop.shop.name}
-                    </h3>
+          {/* Mobile selected-shop preview — sous la carte pour ne pas la masquer */}
+          {selectedShop && selectedOffer && (
+            <div className="rounded-[16px] border border-[#0B2C25]/10 bg-white p-2.5 shadow-sm lg:hidden">
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <h3 className="truncate text-[13px] font-semibold text-[#0B2C25]">
+                    {selectedShop.shop.name}
+                  </h3>
 
-                    <p className="mt-0.5 truncate text-[10px] text-[#17664E]">
-                      {formatDistance(getShopDistance(selectedShop.shop))}
-                    </p>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => setSelectedShopId(null)}
-                    aria-label="Fermer l'aperçu"
-                    className="shrink-0 text-[#0B2C25]/50"
-                  >
-                    <X size={17} />
-                  </button>
+                  <p className="mt-0.5 truncate text-[10px] text-[#17664E]">
+                    {formatDistance(getShopDistance(selectedShop.shop))}
+                  </p>
                 </div>
 
-                <div className="flex items-center gap-3">
-                  <img
-                    src={selectedOffer.photos?.[0]?.url || ''}
-                    alt={selectedOffer.name}
-                    className="h-12 w-12 shrink-0 rounded-[10px] bg-[#EBEEE1] object-cover"
-                  />
+                <button
+                  type="button"
+                  onClick={() => setSelectedShopId(null)}
+                  aria-label="Fermer l'aperçu"
+                  className="shrink-0 text-[#0B2C25]/50"
+                >
+                  <X size={17} />
+                </button>
+              </div>
 
-                  <div className="min-w-0 flex-1">
-                    <p className="line-clamp-2 text-[11.5px] font-semibold leading-snug text-[#0B2C25]">
-                      {selectedOffer.name}
-                    </p>
+              <div className="flex items-center gap-3">
+                <img
+                  src={selectedOffer.photos?.[0]?.url || ''}
+                  alt={selectedOffer.name}
+                  className="h-12 w-12 shrink-0 rounded-[10px] bg-[#EBEEE1] object-cover"
+                />
 
-                    <p className="mt-1 flex items-center gap-1 text-[10px] text-[#0B2C25]/60">
-                      <Clock3 size={11} />
-                      {new Date(selectedOffer.expiresAt).toLocaleTimeString(
-                        'fr-FR',
-                        { hour: '2-digit', minute: '2-digit' },
-                      )}
-                    </p>
-                  </div>
+                <div className="min-w-0 flex-1">
+                  <p className="line-clamp-2 text-[11.5px] font-semibold leading-snug text-[#0B2C25]">
+                    {selectedOffer.name}
+                  </p>
 
-                  <div className="shrink-0 text-right">
-                    <p className="text-[13px] font-semibold text-[#17664E]">
-                      {formatPrice(selectedOffer.discountedPrice)}
-                    </p>
-
-                    <p className="text-[10px] text-[#0B2C25]/50 line-through">
-                      {formatPrice(selectedOffer.originalPrice)}
-                    </p>
-                  </div>
+                  <p className="mt-1 flex items-center gap-1 text-[10px] text-[#0B2C25]/60">
+                    <Clock3 size={11} />
+                    {new Date(selectedOffer.expiresAt).toLocaleTimeString(
+                      'fr-FR',
+                      { hour: '2-digit', minute: '2-digit' },
+                    )}
+                  </p>
                 </div>
 
-                <div className="mt-2 flex items-center justify-end gap-2 sm:justify-between">
-                  <span className="hidden text-[10px] text-[#17664E] sm:inline">{selectedOffer.quantityAvailable} restant(s)</span>
+                <div className="shrink-0 text-right">
+                  <p className="text-[13px] font-semibold text-[#17664E]">
+                    {formatPrice(selectedOffer.discountedPrice)}
+                  </p>
 
-                  <Link
-                    to={`/offers/${selectedOffer.id}`}
-                    className="inline-flex h-8 shrink-0 items-center justify-center gap-1 rounded-[9px] bg-[#0B2C25] px-3 text-[10.5px] font-semibold text-[#FFFAF0] transition hover:bg-[#17664E] sm:h-9 sm:px-4 sm:text-[11px]"
-                  >
-                    Voir l'offre
-                    <ArrowRight size={14} />
-                  </Link>
+                  <p className="text-[10px] text-[#0B2C25]/50 line-through">
+                    {formatPrice(selectedOffer.originalPrice)}
+                  </p>
                 </div>
               </div>
-            )}
-          </div>
+
+              <div className="mt-2 flex items-center justify-between gap-2">
+                <span className="text-[10px] text-[#17664E]">{selectedOffer.quantityAvailable} restant(s)</span>
+
+                <Link
+                  to={`/offers/${selectedOffer.id}`}
+                  className="inline-flex h-8 shrink-0 items-center justify-center gap-1 rounded-[9px] bg-[#0B2C25] px-3 text-[10.5px] font-semibold text-[#FFFAF0] transition hover:bg-[#17664E]"
+                >
+                  Voir l'offre
+                  <ArrowRight size={14} />
+                </Link>
+              </div>
+            </div>
+          )}
 
           {/* Desktop shop list */}
           <aside className="hidden h-[720px] flex-col overflow-hidden rounded-[20px] border border-[#0B2C25]/10 bg-white p-5 lg:flex">

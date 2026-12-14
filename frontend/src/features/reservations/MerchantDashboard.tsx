@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import jsQR from 'jsqr';
 import {
   AlertTriangle,
   Banknote,
@@ -402,32 +403,35 @@ export const MerchantDashboard: React.FC<MerchantDashboardProps> = ({
       }
     }
 
-    // Repli universel (Chrome/Safari/Firefox mobile) via html5-qrcode.
+    // Repli universel : getUserMedia + décodage jsQR dans un canvas.
+    // Fonctionne sur iOS/Android (Chrome, Safari, Firefox) dès que la page est en HTTPS.
     try {
-      const specifier = 'html5-qrcode';
-      const html5Module = await import(/* @vite-ignore */ specifier).catch(() => null);
-      if (!html5Module?.Html5Qrcode) {
-        setScanError('Scan QR indisponible sur ce navigateur : saisissez le code manuellement.');
+      stream.current = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+      const video = videoRef.current;
+      if (!video) {
+        stream.current?.getTracks().forEach((track) => track.stop());
+        stream.current = null;
         return;
       }
+      video.srcObject = stream.current;
+      await video.play();
       setCameraActive(true);
-      await new Promise((resolve) => window.setTimeout(resolve, 60));
-      const scanner = new html5Module.Html5Qrcode(MS3_DASH_QR_READER_ID);
-      html5Scanner.current = scanner;
-      scanTimer.current = null;
-      await scanner.start(
-        { facingMode: 'environment' },
-        { fps: 10, qrbox: { width: 220, height: 220 } },
-        (decodedText: string) => {
-          if (decodedText) {
-            setPickupCode(decodedText.trim());
-            stopScan();
-          }
-        },
-        () => {
-          /* images intermédiaires illisibles : on continue */
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      scanTimer.current = window.setInterval(() => {
+        if (!ctx || video.readyState < 2 || !video.videoWidth) return;
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        const image = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const found = jsQR(image.data, image.width, image.height, {
+          inversionAttempts: 'attemptBoth',
+        });
+        if (found?.data) {
+          setPickupCode(found.data.trim());
+          stopScan();
         }
-      );
+      }, 350);
     } catch (e: any) {
       stopScan();
       const denied = e?.name === 'NotAllowedError' || e?.name === 'SecurityError';
@@ -626,25 +630,25 @@ export const MerchantDashboard: React.FC<MerchantDashboardProps> = ({
               autoCapitalize="off"
               autoComplete="off"
               aria-label="Code de retrait"
-              className="h-[46px] w-full rounded-[12px] border border-white/10 bg-white px-4 font-mono text-[14px] font-semibold uppercase tracking-wide text-[#0B2C25] outline-none transition placeholder:font-normal placeholder:normal-case placeholder:tracking-normal placeholder:text-[#0B2C25]/35 focus:ring-2 focus:ring-[#8FD0A8]/60"
+              className="h-11 w-full rounded-[12px] border border-white/10 bg-white px-3.5 font-mono text-[13px] font-semibold uppercase tracking-wide text-[#0B2C25] outline-none transition placeholder:font-normal placeholder:normal-case placeholder:tracking-normal placeholder:text-[#0B2C25]/35 focus:ring-2 focus:ring-[#8FD0A8]/60 sm:h-[46px] sm:px-4 sm:text-[14px]"
             />
             <div className="flex gap-2">
             <button
               type="button"
               onClick={cameraActive ? stopScan : startScan}
-              className={`flex h-[46px] min-w-0 flex-1 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-[12px] border px-3 text-[13px] font-semibold transition ${
+              className={`flex h-11 min-w-0 flex-1 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-[12px] border px-2.5 text-[11.5px] font-semibold transition sm:h-[46px] sm:gap-2 sm:px-3 sm:text-[13px] ${
                 cameraActive
                   ? 'border-[#F0A49E] bg-[#FDECEA] text-[#9B2C2C]'
                   : 'border-white/25 bg-transparent text-[#FFFAF0] hover:bg-white/10'
               }`}
             >
               {cameraActive ? <X size={16} className="shrink-0" /> : <ScanLine size={17} className="shrink-0" />}
-              <span className="truncate">{cameraActive ? 'Arrêter' : 'Scanner le QR'}</span>
+              <span className="truncate">{cameraActive ? 'Arrêter' : 'Scanner'}<span className="hidden sm:inline"> le QR</span></span>
             </button>
             <button
               type="submit"
               disabled={pickupBusy || !pickupCode.trim()}
-              className="flex h-[46px] min-w-0 flex-1 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-[12px] bg-[#FFFAF0] px-3 text-[13px] font-bold text-[#0B2C25] transition hover:bg-white disabled:cursor-not-allowed disabled:bg-white/15 disabled:text-white/40"
+              className="flex h-11 min-w-0 flex-1 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-[12px] bg-[#FFFAF0] px-2.5 text-[11.5px] font-bold text-[#0B2C25] transition hover:bg-white disabled:cursor-not-allowed disabled:bg-white/15 disabled:text-white/40 sm:h-[46px] sm:gap-2 sm:px-3 sm:text-[13px]"
             >
               {pickupBusy ? <Loader2 size={16} className="shrink-0 animate-spin" /> : <Check size={16} strokeWidth={2.4} className="shrink-0" />}
               <span className="truncate">{pickupBusy ? 'En cours…' : 'Confirmer'}</span>
@@ -662,16 +666,16 @@ export const MerchantDashboard: React.FC<MerchantDashboardProps> = ({
             </p>
           )}
 
-          {cameraActive && (
-            <div className="overflow-hidden rounded-[16px] bg-black ring-1 ring-white/15">
-              <video ref={videoRef} className="aspect-video w-full object-cover" muted playsInline />
-              {/* Conteneur permanent du repli html5-qrcode */}
-              <div
-                id={MS3_DASH_QR_READER_ID}
-                className="[&_video]:aspect-video [&_video]:w-full [&_video]:object-cover"
-              />
-            </div>
-          )}
+          {/* La vidéo reste montée en permanence (masquée hors scan) : le flux
+              caméra doit pouvoir s'y attacher dès le clic sur « Scanner ». */}
+          <div className={cameraActive ? 'overflow-hidden rounded-[16px] bg-black ring-1 ring-white/15' : 'hidden'}>
+            <video ref={videoRef} className="aspect-video w-full object-cover" muted playsInline />
+            {/* Ancien conteneur html5-qrcode conservé pour compatibilité */}
+            <div
+              id={MS3_DASH_QR_READER_ID}
+              className="[&_video]:aspect-video [&_video]:w-full [&_video]:object-cover"
+            />
+          </div>
 
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
             <p className="flex items-start gap-1.5 text-[12px] leading-relaxed text-white/50">
