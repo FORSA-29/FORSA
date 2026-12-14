@@ -494,3 +494,35 @@ class AuthEndpointsTest(TestCase):
             )
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.json()["user"]["email"], "lie@forsa.dz")
+
+    @override_settings(GOOGLE_CLIENT_ID="test-google-client-id")
+    def test_google_login_existing_unlinked_account_auto_links_and_logs_in(self) -> None:
+        """E-mail Google vérifié correspondant à un compte FORSA non lié :
+        liaison automatique + connexion directe (sans mot de passe)."""
+        user = User.objects.create_user(
+            email="nonlie@forsa.dz",
+            password="Password123!",
+            full_name="Compte Non Lie",
+            phone_e164="+213550987655",
+            roles=[Role.CUSTOMER],
+        )
+        payload = {
+            "aud": "test-google-client-id",
+            "iss": "https://accounts.google.com",
+            "sub": "google-unlinked-1",
+            "email": "nonlie@forsa.dz",
+            "email_verified": "true",
+        }
+        fake_response = MagicMock(status_code=200)
+        fake_response.json.return_value = payload
+        with patch("authentication.views.http.get", return_value=fake_response):
+            res = self.client.post(
+                "/api/auth/google", {"idToken": "fake-token"}, format="json"
+            )
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json()["user"]["email"], "nonlie@forsa.dz")
+        self.assertTrue(
+            SocialAccount.objects.filter(
+                provider="GOOGLE", provider_user_id="google-unlinked-1", user=user
+            ).exists()
+        )

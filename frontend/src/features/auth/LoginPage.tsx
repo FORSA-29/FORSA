@@ -514,7 +514,10 @@ export const LoginPage: React.FC = () => {
       const data = await loginWithGoogle(credential);
       // Le backend ne renvoie plus NEEDS_ROLE : il ne crée jamais de compte
       // Google. E-mail absent de FORSA -> ACCOUNT_NOT_FOUND (catch ci-dessous,
-      // « inscrivez-vous d'abord »). Compte existant non lié -> ACCOUNT_EXISTS.
+      // « inscrivez-vous d'abord »). Compte existant non lié : le backend lie
+      // Google automatiquement (e-mail vérifié par Google) et connecte
+      // directement — le repli ACCOUNT_EXISTS (écran de liaison par mot de
+      // passe) n'est conservé que par sécurité.
       if (!data.user) {
         setErrorMessage('Réponse inattendue de la connexion Google.');
         return;

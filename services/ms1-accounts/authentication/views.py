@@ -912,6 +912,28 @@ class GoogleAuthView(APIView):
         )
         if account:
             user = account.user
+        else:
+            # Compte FORSA existant non encore lié, mais l'e-mail Google est
+            # vérifié par Google (contrôle ci-dessus) : Google a déjà prouvé
+            # la possession de cette adresse. On lie automatiquement et on
+            # connecte directement, sans re-demander le mot de passe FORSA
+            # (qui bloquait les utilisateurs connectés par e-mail).
+            # La liaison manuelle par mot de passe reste possible depuis le
+            # profil via POST /api/users/me/social/google.
+            user = User.objects.filter(email__iexact=email).first()
+            if user:
+                SocialAccount.objects.create(
+                    provider="GOOGLE", provider_user_id=google_id, user=user
+                )
+                log_audit(
+                    user_id=str(user.id),
+                    action="AUTH_GOOGLE_AUTO_LINK",
+                    ip_address=client_ip(request),
+                    user_agent=request.META.get("HTTP_USER_AGENT"),
+                    metadata={"email": email, "method": "google"},
+                )
+
+        if user:
             if user.status in {"SUSPENDED", "DELETED"}:
                 raise ApiError(
                     "Votre compte a été suspendu ou supprimé.",
@@ -928,20 +950,6 @@ class GoogleAuthView(APIView):
                 }
             )
             return Response({**session, "user": user_payload})
-
-        existing_user = User.objects.filter(email__iexact=email).first()
-        if existing_user:
-            return Response(
-                {
-                    "code": "ACCOUNT_EXISTS",
-                    "message": (
-                        "Un compte existe déjà avec cette adresse. Connectez-vous avec "
-                        "votre mot de passe pour lier Google."
-                    ),
-                    "email": email,
-                },
-                status=409,
-            )
 
         # Google est réservé aux comptes FORSA existants (décision équipe,
         # cf. docs/rapports/lot-f1.md §4.1) : on ne crée JAMAIS de compte ici.
