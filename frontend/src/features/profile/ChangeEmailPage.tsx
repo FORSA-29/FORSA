@@ -57,7 +57,7 @@ export const ChangeEmailPage: React.FC = () => {
         {!sent ? (
           <>
             <div className="flex flex-col gap-1 text-center">
-              <h1 className="text-[26px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]">
+              <h1 className="text-[19px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]">
                 Modifier mon adresse e-mail
               </h1>
               <p className="text-sm text-[rgba(11,44,37,0.65)]">

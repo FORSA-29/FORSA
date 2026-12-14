@@ -269,7 +269,7 @@ export const SecuritySettingsPage: React.FC = () => {
           {/* Introduction (994:20857) */}
           <div className="flex flex-col gap-[3px] text-[#0b2c25]" data-node-id="994:20857">
             <BackButton label="Retour aux paramètres" to="/settings" className="mb-3" />
-            <h1 className="text-[26px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]" data-node-id="994:20859">
+            <h1 className="text-[19px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]" data-node-id="994:20859">
               Sécurité du compte
             </h1>
             <p className="font-normal text-[16px] sm:text-[20px] text-[#0b2c25]/85" data-node-id="994:20860">
