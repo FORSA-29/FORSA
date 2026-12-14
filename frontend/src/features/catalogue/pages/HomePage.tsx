@@ -276,7 +276,7 @@ export const HomePage: React.FC = () => {
               Mon espace / Accueil
             </p>
 
-            <h1 className="text-[22px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0B2C25]">
+            <h1 className="text-[19px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0B2C25]">
               Bonjour !
             </h1>
 

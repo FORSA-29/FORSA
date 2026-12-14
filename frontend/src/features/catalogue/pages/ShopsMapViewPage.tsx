@@ -411,12 +411,12 @@ export const ShopsMapViewPage: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-[#FFFAF0] font-poppins text-[#0B2C25]">
-      <div className="mx-auto max-w-[1120px] space-y-5">
+      <div className="mx-auto max-w-[1120px] space-y-3 sm:space-y-5">
 
         {/* Page heading */}
         <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
           <div>
-            <h1 className="text-[22px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0B2C25]">
+            <h1 className="text-[19px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0B2C25]">
               Carte des commerces
             </h1>
 
@@ -539,7 +539,7 @@ export const ShopsMapViewPage: React.FC = () => {
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
 
           {/* Map */}
-          <div className="relative h-[300px] overflow-hidden rounded-[18px] border border-[#0B2C25]/10 bg-[#EBEEE1] shadow-sm sm:h-[650px] sm:rounded-[20px] lg:h-[720px]">
+          <div className="relative h-[230px] overflow-hidden rounded-[18px] border border-[#0B2C25]/10 bg-[#EBEEE1] shadow-sm sm:h-[650px] sm:rounded-[20px] lg:h-[720px]">
             <div
               ref={mapContainerRef}
               className="z-0 h-full w-full"
@@ -649,10 +649,8 @@ export const ShopsMapViewPage: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="mt-2 flex items-center justify-between gap-2">
-                  <span className="text-[10px] text-[#17664E]">
-                    {selectedOffer.quantityAvailable} restant(s)
-                  </span>
+                <div className="mt-2 flex items-center justify-end gap-2 sm:justify-between">
+                  <span className="hidden text-[10px] text-[#17664E] sm:inline">{selectedOffer.quantityAvailable} restant(s)</span>
 
                   <Link
                     to={`/offers/${selectedOffer.id}`}

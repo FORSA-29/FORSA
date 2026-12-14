@@ -110,7 +110,7 @@ export const EditOfferPage: React.FC = () => {
     return (
       <div className="mx-auto w-full max-w-[1120px] py-16 text-center">
         <AlertCircle className="mx-auto h-10 w-10 text-amber-500" />
-        <h1 className="text-[26px] font-bold leading-tight tracking-tight sm:text-[30px] mt-4 text-[#0B2C25]">
+        <h1 className="text-[19px] font-bold leading-tight tracking-tight sm:text-[30px] mt-4 text-[#0B2C25]">
           Offre introuvable
         </h1>
         <p className="mt-2 text-sm text-gray-500">

@@ -401,7 +401,7 @@ export const MerchantDashboardPage: React.FC = () => {
         <header className="flex w-full items-start justify-between gap-4">
           <div className="min-w-0 flex-1">
             <h1
-              className="text-[26px] font-bold leading-tight tracking-tight sm:text-[30px] overflow-hidden text-ellipsis whitespace-nowrap font-poppins text-[#0B2C25]"
+              className="text-[19px] font-bold leading-tight tracking-tight sm:text-[30px] overflow-hidden text-ellipsis whitespace-nowrap font-poppins text-[#0B2C25]"
               title={`Bonjour, ${shopName} !`}
             >
               Bonjour, {shopName} !

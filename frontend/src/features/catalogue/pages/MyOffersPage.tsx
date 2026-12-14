@@ -206,7 +206,7 @@ export const MyOffersPage: React.FC = () => {
       {/* ── En-tête ─────────────────────────────────────────────────────── */}
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
-          <h1 className="text-[26px] font-bold leading-tight tracking-tight sm:text-[30px]">
+          <h1 className="text-[19px] font-bold leading-tight tracking-tight sm:text-[30px]">
             Mes offres de paniers
           </h1>
           <p className="mt-1.5 max-w-[520px] text-[14px] leading-relaxed text-[#68756E]">
