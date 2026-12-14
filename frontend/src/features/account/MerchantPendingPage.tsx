@@ -23,10 +23,12 @@ export const MerchantPendingPage: React.FC = () => {
       {/* En-tête Figma (1:1165) */}
       <header className="flex items-start justify-between mb-8" data-node-id="1:1165">
         <div data-node-id="1:1166">
-          <BackButton label="Retour à mon compte" to="/merchant/account" className="mb-3" />
-          <h1 className="text-[19px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]" data-node-id="1:1168">
-            Ajouter une offre
-          </h1>
+          <div className="flex items-center gap-3">
+            <BackButton label="Retour à mon compte" to="/merchant/account" />
+            <h1 className="text-[19px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]" data-node-id="1:1168">
+              Ajouter une offre
+            </h1>
+          </div>
           <p className="text-lg lg:text-[20px] text-[#0b2c25]/80 mt-1" data-node-id="1:1169">
             Votre compte doit être validé avant de publier
           </p>

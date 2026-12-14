@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { ForsaLogo } from '../../components/ui/ForsaLogo';
 import {
   Stepper,
   Card,
@@ -93,7 +94,7 @@ export const MerchantStatusPage: React.FC = () => {
           to="/"
           className="font-extrabold text-[#0b2c25] text-[20px] sm:text-[24px] tracking-tight hover:opacity-90 transition"
         >
-          FORSA
+          <ForsaLogo className="text-[20px] sm:text-[24px]" />
         </Link>
         <span className="hidden sm:inline font-medium text-[14px] text-[rgba(11,44,37,0.85)]">
           Espace Commerçant
@@ -118,7 +119,7 @@ export const MerchantStatusPage: React.FC = () => {
 
                 <div className="space-y-2">
                   <Chip variant="warn">Vérification en cours</Chip>
-                  <h1 className="text-[26px] font-bold leading-tight tracking-tight sm:text-[30px] text-ui-ink">
+                  <h1 className="text-[19px] font-bold leading-tight tracking-tight sm:text-[30px] text-ui-ink">
                     Votre dossier est entre nos mains !
                   </h1>
                   <p className="text-sm text-ui-text-70 max-w-md mx-auto leading-relaxed">
@@ -159,7 +160,7 @@ export const MerchantStatusPage: React.FC = () => {
                         setStoredUser({ ...stored, activeMode: 'customer' });
                       }
                       await switchUserMode('CUSTOMER').catch(() => {});
-                      navigate('/profile');
+                      navigate('/home');
                     }}
                   >
                     Explorer en tant que client
@@ -192,7 +193,7 @@ export const MerchantStatusPage: React.FC = () => {
 
                 <div className="space-y-2">
                   <Chip variant="success">Boutique validée</Chip>
-                  <h1 className="text-[26px] font-bold leading-tight tracking-tight sm:text-[30px] text-ui-ink">
+                  <h1 className="text-[19px] font-bold leading-tight tracking-tight sm:text-[30px] text-ui-ink">
                     Félicitations !
                   </h1>
                   <p className="text-sm text-ui-text-70 max-w-md mx-auto leading-relaxed">
@@ -228,7 +229,7 @@ export const MerchantStatusPage: React.FC = () => {
 
                 <div className="space-y-2">
                   <Chip variant="error">Dossier non validé</Chip>
-                  <h1 className="text-[26px] font-bold leading-tight tracking-tight sm:text-[30px] text-ui-ink">
+                  <h1 className="text-[19px] font-bold leading-tight tracking-tight sm:text-[30px] text-ui-ink">
                     Votre dossier nécessite une correction
                   </h1>
                   <p className="text-sm text-ui-text-70 max-w-md mx-auto leading-relaxed">
@@ -292,7 +293,7 @@ export const MerchantStatusPage: React.FC = () => {
 
                 <div className="space-y-2">
                   <Chip variant="error">Activité suspendue</Chip>
-                  <h1 className="text-[26px] font-bold leading-tight tracking-tight sm:text-[30px] text-ui-ink">
+                  <h1 className="text-[19px] font-bold leading-tight tracking-tight sm:text-[30px] text-ui-ink">
                     Boutique suspendue temporairement
                   </h1>
                   <p className="text-sm text-ui-text-70 max-w-md mx-auto leading-relaxed">

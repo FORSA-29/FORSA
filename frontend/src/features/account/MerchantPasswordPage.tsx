@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { BackButton } from '../../components/ui';
+import { HeaderBellButton } from '../notifications/HeaderBellButton';
 import { useNavigate } from 'react-router-dom';
 import { getCurrentUser, getStoredUser, updateUserPassword } from '../auth/services/authService';
 import {
@@ -8,8 +9,6 @@ import {
   EyeOff,
 } from '../../components/ui/DsIcons';
 import {
-  figmaHeaderBell,
-  figmaUnreadIndicator,
   figmaLockInput,
   figmaSecurityCheck,
   figmaTickSave,
@@ -120,33 +119,25 @@ export const MerchantPasswordPage: React.FC = () => {
       {/* En-tête Figma (1:14516) */}
       <header className="flex items-start justify-between mb-8" data-node-id="1:14516">
         <div data-node-id="1:14517">
-          <BackButton label="Retour à mon compte" to="/merchant/account" className="mb-3" />
-          <h1 className="text-[19px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]" data-node-id="1:14519">
-            Changer le mot de passe
-          </h1>
+          <div className="flex items-center gap-3">
+            <BackButton label="Retour à mon compte" to="/merchant/account" />
+            <h1 className="text-[19px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]" data-node-id="1:14519">
+              Changer le mot de passe
+            </h1>
+          </div>
           <p className="text-lg lg:text-[20px] text-[#0b2c25]/80 mt-1" data-node-id="1:14520">
             Choisissez un mot de passe que vous n’utilisez nulle part ailleurs
           </p>
         </div>
 
-        <div className="flex items-center gap-4 pt-2" data-node-id="1:14521">
-          <button
-            type="button"
-            onClick={() => navigate('/merchant/notifications')}
-            className="relative size-[42px] rounded-full flex items-center justify-center cursor-pointer hover:bg-white/60 transition"
-            aria-label="Notifications"
-            title="Notifications"
-            data-node-id="1:14522"
-          >
-            <img src={figmaHeaderBell} alt="" className="size-[22px] shrink-0" />
-            <img src={figmaUnreadIndicator} alt="" className="absolute top-[8px] left-[27px] size-[7px]" />
-          </button>
+        <div className="hidden items-center gap-4 pt-2 md:flex" data-node-id="1:14521">
+          <HeaderBellButton to="/merchant/notifications" />
           <button
             type="button"
             onClick={() => navigate('/merchant/account')}
             aria-label="Mon compte"
             title="Mon compte"
-            className="flex size-[48px] shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-full bg-[#0B2C25] border border-black/5 text-white font-bold text-sm shadow-xs transition hover:opacity-90"
+            className="flex size-11 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-full bg-[#0B2C25] border border-black/5 text-white font-bold text-sm shadow-xs transition hover:opacity-90"
             data-node-id="1:14523"
           >
             {userMeta.avatarUrl ? (

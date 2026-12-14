@@ -147,12 +147,18 @@ class MeView(APIView):
                     if not low <= coord <= high:
                         raise BadRequestError(f"{key} hors limites")
                     prefs_changes[field] = coord
-        for key in ("pushEnabled", "telegramNotifications"):
+        for key in ("pushEnabled", "telegramNotifications", "emailNotifications"):
             if key in data:
                 value = data.get(key)
                 if not isinstance(value, bool):
                     raise BadRequestError(f"{key} doit être un booléen")
-                prefs_changes["push_enabled" if key == "pushEnabled" else "telegram_notifications"] = value
+                prefs_changes[
+                    {
+                        "pushEnabled": "push_enabled",
+                        "telegramNotifications": "telegram_notifications",
+                        "emailNotifications": "email_notifications",
+                    }[key]
+                ] = value
 
         with transaction.atomic():
             update_fields: list[str] = []
@@ -175,6 +181,7 @@ class MeView(APIView):
                         search_radius_km=prefs_changes.get("search_radius_km", 10),
                         push_enabled=prefs_changes.get("push_enabled", True),
                         telegram_notifications=prefs_changes.get("telegram_notifications", True),
+                        email_notifications=prefs_changes.get("email_notifications", True),
                     )
                 else:
                     for field, value in prefs_changes.items():

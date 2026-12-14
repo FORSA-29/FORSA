@@ -89,7 +89,7 @@ const RootRedirect: React.FC = () => {
     );
   }
 
-  return <Navigate to="/profile" replace />;
+  return <Navigate to="/home" replace />;
 };
 
 export const App: React.FC = () => {

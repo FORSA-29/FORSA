@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
-import { useNavigate, useSearchParams, Link } from 'react-router-dom';
-import { ArrowLeft, ShieldCheck, FileText, Lock } from '../../components/ui/DsIcons';
+import { useSearchParams, Link } from 'react-router-dom';
+import { ShieldCheck, FileText, Lock } from '../../components/ui/DsIcons';
+import { BackButton } from '../../components/ui/BackButton';
 
 export const TermsPage: React.FC = () => {
-  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const initialTab = searchParams.get('tab') === 'privacy' ? 'privacy' : 'cgu';
   const [activeTab, setActiveTab] = useState<'cgu' | 'privacy'>(initialTab);
@@ -13,14 +13,7 @@ export const TermsPage: React.FC = () => {
       <div className="max-w-3xl mx-auto">
         {/* Navigation retour */}
         <div className="mb-6 flex items-center justify-between">
-          <button
-            type="button"
-            onClick={() => navigate(-1)}
-            className="inline-flex items-center gap-2 text-xs font-semibold text-[#0b2c25] hover:text-[#17664e] transition cursor-pointer bg-white px-3.5 py-2 rounded-full border border-[#dbf0dd] shadow-2xs"
-          >
-            <ArrowLeft className="size-4" />
-            <span>Retour</span>
-          </button>
+          <BackButton label="Retour" />
 
           <Link
             to="/register"
@@ -37,7 +30,7 @@ export const TermsPage: React.FC = () => {
               <ShieldCheck className="size-6" />
             </div>
             <div>
-              <h1 className="text-[26px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]">
+              <h1 className="text-[19px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]">
                 Conditions &amp; Confidentialité
               </h1>
               <p className="text-xs text-[#0b2c25]/70 mt-0.5">

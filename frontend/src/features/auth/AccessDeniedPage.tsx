@@ -1,5 +1,6 @@
 import React from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
+import { ForsaLogo } from '../../components/ui/ForsaLogo';
 
 export const AccessDeniedPage: React.FC = () => {
   const navigate = useNavigate();
@@ -26,7 +27,7 @@ export const AccessDeniedPage: React.FC = () => {
           data-node-id="1179:20928"
           data-name="Logo"
         >
-          FORSA
+          <ForsaLogo className="text-2xl" />
         </span>
         <span
           className="hidden sm:inline font-medium text-sm text-[#0b2c25]/85"
@@ -78,7 +79,7 @@ export const AccessDeniedPage: React.FC = () => {
           data-name="Titre"
         >
           <h1
-            className="text-[26px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]"
+            className="text-[19px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]"
             data-node-id="1179:20935"
           >
             Accès refusé

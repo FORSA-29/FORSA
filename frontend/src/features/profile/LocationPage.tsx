@@ -4,6 +4,7 @@
 // 1:18507 (Saisir adresse / Lieu introuvable), 1:18936 (Service de cartes indisponible)
 
 import React, { useState, useEffect } from 'react';
+import { HeaderBellButton } from '../notifications/HeaderBellButton';
 import { BackButton } from '../../components/ui';
 import { useNavigate } from 'react-router-dom';
 import { MapContainer, TileLayer, Marker, Circle, ZoomControl, useMap, useMapEvents } from 'react-leaflet';
@@ -20,8 +21,6 @@ import { getCurrentPositionRobust, geoErrorMessage } from '../../utils/geolocati
 // ==========================================
 // Main Location Page (1:17298)
 import figmaHeaderLocation from '../../assets/figma/75308a51-17d2-48ed-b073-0380d0d8c1a1.svg';
-import figmaHeaderBell from '../../assets/figma/d3610344-953a-4a06-98d9-bfb74eaec46e.svg';
-import figmaUnreadIndicator from '../../assets/figma/38f5dbde-2af6-4355-87fa-fdc7979fddfd.svg';
 import figmaFondDeCarte from '../../assets/figma/e51efcf6-9fea-46a5-b87e-322bae2b19c1.svg';
 import figmaRayon from '../../assets/figma/23a69f27-79e3-4500-abc6-e2f458600e3d.svg';
 import figmaMaPosition from '../../assets/figma/2886e062-bec0-4677-aad9-bbb528bd883c.svg';
@@ -604,11 +603,12 @@ export const LocationPage: React.FC = () => {
         <header className="flex flex-col md:flex-row md:items-center justify-between gap-4 w-full" data-node-id="1:17301">
           {/* Introduction & Titres (1:17302) */}
           <div className="flex flex-col gap-[3px]">
-            <BackButton label="Retour à mon profil" to="/profile" className="mb-3" />
-            {/* Titre (1:17304) */}
-            <h1 className="text-[19px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]" data-node-id="1:17304">
-              Ma localisation
-            </h1>
+            <div className="flex items-center gap-3">
+              <BackButton label="Retour à mon profil" to="/profile" />
+              <h1 className="text-[19px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]" data-node-id="1:17304">
+                Ma localisation
+              </h1>
+            </div>
             {/* Description (1:17305) */}
             <p className="text-[18px] md:text-[20px] font-normal text-[#0b2c25]/85" data-node-id="1:17305">
               Choisissez la zone où trouver les offres près de vous.
@@ -635,22 +635,12 @@ export const LocationPage: React.FC = () => {
             </button>
 
             {/* Notifications entry (1:17310) : cloche -> page Notifications */}
-            <button
-              type="button"
-              onClick={() => navigate('/notifications')}
-              className="relative flex size-[42px] cursor-pointer items-center justify-center rounded-full hover:bg-black/5 transition"
-              data-node-id="1:17310"
-              title="Notifications"
-              aria-label="Notifications"
-            >
-              <img src={figmaHeaderBell} alt="Notifications" className="size-[22px]" data-node-id="1:17311" />
-              <img src={figmaUnreadIndicator} alt="" className="absolute top-[8px] right-[10px] size-[7px]" data-node-id="1:17312" />
-            </button>
+            <HeaderBellButton to="/notifications" className="hidden md:flex" />
 
             {/* Profile Avatar (1:17313) : Affichage réel du compte connecté */}
             <div
               onClick={() => navigate('/profile')}
-              className="size-[48px] rounded-full overflow-hidden cursor-pointer border border-[#dbf0dd] shadow-xs flex items-center justify-center bg-[#0b2c25]"
+              className="size-11 rounded-full overflow-hidden cursor-pointer border border-[#dbf0dd] shadow-xs hidden items-center justify-center bg-[#0b2c25] md:flex"
               data-node-id="1:17313"
               title={`Voir mon profil (${userName})`}
             >

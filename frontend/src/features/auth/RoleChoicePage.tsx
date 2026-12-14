@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { ForsaLogo } from '../../components/ui/ForsaLogo';
 import { ArrowRight } from '../../components/ui/DsIcons';
 
 export const RoleChoicePage: React.FC = () => {
@@ -19,7 +20,7 @@ export const RoleChoicePage: React.FC = () => {
       {/* En-tête Figma 1030:23466 / 1030:23587 */}
       <header className="absolute flex h-[32px] items-center justify-between left-[20px] sm:left-[64px] top-[24px] sm:top-[32px] right-[20px] sm:right-[64px] overflow-clip">
         <Link to="/" className="font-extrabold text-[#0b2c25] text-[20px] sm:text-[24px] tracking-tight hover:opacity-90 transition">
-          FORSA
+          <ForsaLogo className="text-[20px] sm:text-[24px]" />
         </Link>
         <span className="hidden sm:inline font-medium text-[14px] text-[rgba(11,44,37,0.85)]">
           Donnez une autre vie à vos invendus
@@ -29,7 +30,7 @@ export const RoleChoicePage: React.FC = () => {
       {/* 02 · Choix du profil · Carte Figma 1030:23469 (Desktop 520px) / 1030:23589 (Mobile 358px) */}
       <main className="backdrop-blur-[20px] bg-[rgba(255,255,255,0.34)] border-[1.2px] border-[rgba(255,255,255,0.7)] border-solid rounded-[24px] p-5 sm:rounded-[32px] sm:p-[48px] shadow-[0px_16px_40px_0px_rgba(0,0,0,0.1)] flex flex-col gap-[18px] sm:gap-[22px] my-auto max-w-[520px] w-full">
         <div className="flex flex-col gap-[8px] text-center w-full">
-          <h1 className="text-[26px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]">
+          <h1 className="text-[19px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]">
             Bienvenue sur FORSA
           </h1>
           <p className="font-normal text-[14px] sm:text-[15px] text-[rgba(11,44,37,0.65)]">

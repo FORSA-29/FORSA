@@ -32,19 +32,23 @@ describe('getPostLoginRedirect', () => {
     status: 'ACTIVE',
   };
 
-  it('redirects to / when user logs in with requestedRole CUSTOMER, even if merchant with pending shop', () => {
+  it('redirects to /home (Accueil) when user logs in with requestedRole CUSTOMER, even if merchant with pending shop', () => {
     const redirect = getPostLoginRedirect(merchantUserPending, 'CUSTOMER');
-    expect(redirect).toBe('/');
+    expect(redirect).toBe('/home');
   });
 
-  it('redirects to / when user logs in with requestedRole CUSTOMER, even if merchant with approved shop', () => {
+  it('redirects to /home (Accueil) when user logs in with requestedRole CUSTOMER, even if merchant with approved shop', () => {
     const redirect = getPostLoginRedirect(merchantUserApproved, 'CUSTOMER');
-    expect(redirect).toBe('/');
+    expect(redirect).toBe('/home');
   });
 
-  it('redirects to / for standard customer without merchant role', () => {
+  it('redirects to /home (Accueil) for standard customer without merchant role', () => {
     const redirect = getPostLoginRedirect(clientUser, 'CUSTOMER');
-    expect(redirect).toBe('/');
+    expect(redirect).toBe('/home');
+  });
+
+  it('redirects a plain customer (no requested role) to /home, never /profile', () => {
+    expect(getPostLoginRedirect(clientUser)).toBe('/home');
   });
 
   it('redirects to /merchant/status when user logs in with requestedRole MERCHANT and shop is pending', () => {

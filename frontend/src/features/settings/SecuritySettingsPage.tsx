@@ -1,5 +1,6 @@
 // frontend/src/features/settings/SecuritySettingsPage.tsx
 import React, { useState, useEffect } from 'react';
+import { HeaderBellButton } from '../notifications/HeaderBellButton';
 import { BackButton } from '../../components/ui';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -16,8 +17,6 @@ import { useUserProfile } from '../profile/useUserProfile';
 
 // Figma Icons (exact from Figma 994:20855)
 import figmaHeaderLocation from '../../assets/figma/7090d04e-8d41-40c8-b456-e05a52238850.svg';
-import figmaHeaderBell from '../../assets/figma/f89c7e84-9e83-48fb-b4ac-fd06f441e9e7.svg';
-import figmaUnreadIndicator from '../../assets/figma/b3aca0f1-5226-4b0d-89ed-70ecc5b0568d.svg';
 import figmaShieldHeader from '../../assets/figma/77248eb1-eeba-4eec-a424-b3ffbf22693a.svg';
 import figmaLockIcon from '../../assets/figma/85235bb1-a3d2-41d9-bdd2-d6be3745813f.svg';
 import figmaSecurityShield from '../../assets/figma/8c8ce27c-9fc6-4174-89e1-8b8b160363f6.svg';
@@ -268,10 +267,12 @@ export const SecuritySettingsPage: React.FC = () => {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-[24px] w-full" data-node-id="994:20856" data-name="Page header">
           {/* Introduction (994:20857) */}
           <div className="flex flex-col gap-[3px] text-[#0b2c25]" data-node-id="994:20857">
-            <BackButton label="Retour aux paramètres" to="/settings" className="mb-3" />
-            <h1 className="text-[19px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]" data-node-id="994:20859">
-              Sécurité du compte
-            </h1>
+            <div className="flex items-center gap-3">
+              <BackButton label="Retour aux paramètres" to="/settings" />
+              <h1 className="text-[19px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]" data-node-id="994:20859">
+                Sécurité du compte
+              </h1>
+            </div>
             <p className="text-[12px] font-normal leading-snug text-[#0b2c25]/85 sm:text-[20px]" data-node-id="994:20860">
               Protégez votre compte et vos réservations.
             </p>
@@ -293,24 +294,12 @@ export const SecuritySettingsPage: React.FC = () => {
             </div>
 
             {/* Notifications entry (994:20865) */}
-            <div
-              onClick={() => navigate('/notifications')}
-              className="relative hidden size-[42px] rounded-full flex items-center justify-center cursor-pointer hover:bg-white/60 transition bg-white/40 sm:flex"
-              data-node-id="994:20865"
-              title="Notifications"
-            >
-              <img src={figmaHeaderBell} alt="" className="size-[22px] shrink-0" />
-              <img
-                src={figmaUnreadIndicator}
-                alt=""
-                className="absolute top-[8px] left-[27px] size-[7px]"
-              />
-            </div>
+            <HeaderBellButton to="/notifications" className="hidden md:flex" />
 
             {/* Circular User Avatar Photo (994:20868) */}
             <div
               onClick={() => navigate('/profile')}
-              className="relative hidden size-[48px] rounded-full overflow-hidden shrink-0 bg-[#0B2C25] text-white border border-black/5 shadow-xs cursor-pointer hover:opacity-90 transition sm:flex items-center justify-center font-bold text-sm"
+              className="relative hidden size-11 rounded-full overflow-hidden shrink-0 bg-[#0B2C25] text-white border border-black/5 shadow-xs cursor-pointer hover:opacity-90 transition md:flex items-center justify-center font-bold text-sm"
               data-node-id="994:20868"
               title="Mon profil"
             >

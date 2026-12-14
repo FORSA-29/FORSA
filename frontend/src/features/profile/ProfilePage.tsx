@@ -1,6 +1,8 @@
 // frontend/src/features/profile/ProfilePage.tsx
 import React, { useState, useEffect, useRef } from 'react';
+import { HeaderBellButton } from '../notifications/HeaderBellButton';
 import { BackButton } from '../../components/ui';
+import { RefreshCw } from '../../components/ui/DsIcons';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import { UserProfile } from './types';
@@ -22,13 +24,12 @@ import {
   logout,
   resendEmailCode,
   updateUserProfile,
+  refreshAuthSession,
 } from '../auth/services/authService';
 import {
   defaultAvatar,
   figmaHeaderGear,
   figmaHeaderLocation,
-  figmaHeaderBell,
-  figmaUnreadIndicator,
   figmaCamera,
   figmaCameraWhite,
   figmaCrossPill,
@@ -309,44 +310,36 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
           const refreshToken = localStorage.getItem('forsa_refresh_token');
           if (refreshToken) {
             try {
-              const refreshRes = await fetch('/api/auth/refresh', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ refreshToken }),
-              });
-              if (refreshRes.ok) {
-                const refreshData = await refreshRes.json();
-                if (refreshData.accessToken) {
-                  localStorage.setItem('forsa_access_token', refreshData.accessToken);
-                  if (refreshData.refreshToken) {
-                    localStorage.setItem('forsa_refresh_token', refreshData.refreshToken);
+              // Refresh PARTAGÉ (dédoublonné dans authService) : ne jamais
+              // appeler /auth/refresh en direct ici — deux refresh parallèles
+              // se rejettent mutuellement (rotation à usage unique côté MS1).
+              const newToken = await refreshAuthSession();
+              if (newToken) {
+                const retryRes = await fetch('/api/users/me', {
+                  headers: { Authorization: `Bearer ${newToken}` },
+                });
+                if (retryRes.ok) {
+                  const retryData = await retryRes.json();
+                  const u = retryData.user;
+                  setProfile(u);
+                  setInitialProfile(u);
+                  setFullName(u.fullName || 'Mon Compte');
+                  setEmail(u.email || '');
+                  const clean = extractAlgerianMobile9(u.phone);
+                  setPhone(clean);
+                  setModalPhoneInput(clean);
+                  setAvatarPreview(u.avatarUrl || null);
+                  const locSaved = localStorage.getItem('forsa_user_location');
+                  let localSavedLabel = '';
+                  if (locSaved) {
+                    try {
+                      const parsed = JSON.parse(locSaved);
+                      if (parsed.label) localSavedLabel = parsed.label;
+                    } catch {}
                   }
-                  const retryRes = await fetch('/api/users/me', {
-                    headers: { Authorization: `Bearer ${refreshData.accessToken}` },
-                  });
-                  if (retryRes.ok) {
-                    const retryData = await retryRes.json();
-                    const u = retryData.user;
-                    setProfile(u);
-                    setInitialProfile(u);
-                    setFullName(u.fullName || 'Mon Compte');
-                    setEmail(u.email || '');
-                    const clean = extractAlgerianMobile9(u.phone);
-                    setPhone(clean);
-                    setModalPhoneInput(clean);
-                    setAvatarPreview(u.avatarUrl || null);
-                    const locSaved = localStorage.getItem('forsa_user_location');
-                    let localSavedLabel = '';
-                    if (locSaved) {
-                      try {
-                        const parsed = JSON.parse(locSaved);
-                        if (parsed.label) localSavedLabel = parsed.label;
-                      } catch {}
-                    }
-                    const loc = localSavedLabel || u.preferences?.preferredLocation || u.preferredLocation;
-                    if (loc) setPreferredLocation(loc);
-                    return;
-                  }
+                  const loc = localSavedLabel || u.preferences?.preferredLocation || u.preferredLocation;
+                  if (loc) setPreferredLocation(loc);
+                  return;
                 }
               }
             } catch {}
@@ -989,25 +982,29 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
             </p>
           </div>
 
-          {/* Account Actions (732:15080) */}
-          <div className="flex items-center gap-[12px] flex-wrap self-start md:self-center shrink-0">
-            {/* Bouton Changer de mode (732:15080) */}
+          {/* Account Actions (732:15080) : icônes seules (44px, comme la cloche
+              et l'avatar) — les libellés restent en aria-label/title. */}
+          <div className="flex items-center gap-2 flex-wrap self-start md:self-center shrink-0">
+            {/* Changer de mode : icône seule */}
             <button
               type="button"
               onClick={() => navigate('/settings/mode')}
-              className="h-9 px-3 rounded-[10px] border border-[#78847f] text-[#0b2c25] text-[12px] font-semibold flex items-center gap-[8px] hover:bg-white transition cursor-pointer bg-transparent"
+              aria-label="Changer de mode"
+              title="Changer de mode"
+              className="flex size-11 shrink-0 items-center justify-center rounded-full border border-[#DBF0DD] bg-white text-[#0b2c25] shadow-xs transition hover:bg-[#F4F7ED] cursor-pointer"
             >
-              <span>Changer de mode</span>
+              <RefreshCw size={20} />
             </button>
 
-            {/* Bouton Paramètres (793:23356) */}
+            {/* Paramètres : icône seule */}
             <button
               type="button"
               onClick={() => navigate('/settings')}
-              className="h-9 px-3 rounded-[10px] border border-[#78847f] text-[#0b2c25] text-[12px] font-semibold flex items-center gap-[8px] hover:bg-white transition cursor-pointer bg-transparent"
+              aria-label="Paramètres"
+              title="Paramètres"
+              className="flex size-11 shrink-0 items-center justify-center rounded-full border border-[#DBF0DD] bg-white text-[#0b2c25] shadow-xs transition hover:bg-[#F4F7ED] cursor-pointer"
             >
-              <img src={figmaHeaderGear} alt="" className="size-[16px] shrink-0" />
-              <span>Paramètres</span>
+              <img src={figmaHeaderGear} alt="" className="size-5 shrink-0" />
             </button>
 
             {/* Current Location (732:15081) : localisation réelle ->
@@ -1026,18 +1023,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
             </div>
 
             {/* Notifications Entry (732:15084) */}
-            <div
-              onClick={() => navigate('/notifications')}
-              className="relative hidden size-[42px] rounded-full md:flex items-center justify-center cursor-pointer hover:bg-white/60 transition"
-              title="Notifications"
-            >
-              <img src={figmaHeaderBell} alt="" className="size-[22px] shrink-0" />
-              <img
-                src={figmaUnreadIndicator}
-                alt=""
-                className="absolute top-[8px] left-[27px] size-[7px]"
-              />
-            </div>
+            <HeaderBellButton to="/notifications" className="hidden md:flex" />
 
             {/* Circular User Avatar Photo (732:15087) : photo réelle, clic -> profil */}
             <div
@@ -1045,7 +1031,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
               role="button"
               aria-label="Mon profil"
               title="Mon profil"
-              className="relative hidden size-[48px] overflow-hidden rounded-full border border-black/5 bg-[#0B2C25] text-sm font-bold text-white shadow-xs md:flex items-center justify-center cursor-pointer hover:opacity-90 transition"
+              className="relative hidden size-11 overflow-hidden rounded-full border border-black/5 bg-[#0B2C25] text-sm font-bold text-white shadow-xs md:flex items-center justify-center cursor-pointer hover:opacity-90 transition"
             >
               {currentAvatar ? (
                 <img
@@ -1206,13 +1192,13 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
         {viewMode === 'view' ? (
           <div className="flex flex-col lg:flex-row gap-[24px] items-start w-full">
             {/* ── COLONNE PRINCIPALE (758px) ─────────────────────────────────── */}
-            <div className="flex-1 w-full space-y-4 sm:space-y-[24px]">
+            <div className="flex-1 w-full space-y-3 sm:space-y-4">
               {/* 1. CARTE PROFIL (FRAME 994:13581) */}
-              <div className="w-full bg-gradient-to-r from-white to-[#eef7ec] border-[1.5px] border-[#dbf0dd] rounded-[18px] p-3 shadow-sm flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 sm:rounded-[24px] sm:p-[28px] sm:gap-[28px]">
-                <div className="flex flex-row items-start gap-3 sm:items-center sm:gap-[28px] text-left flex-1 min-w-0 w-full">
+              <div className="w-full bg-white border border-[#e3ead9] rounded-[18px] p-3.5 shadow-xs flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 sm:p-5">
+                <div className="flex flex-row items-start gap-3 sm:items-center sm:gap-4 text-left flex-1 min-w-0 w-full">
                   {/* Photo de profil (128x128) + bouton caméra */}
-                  <div className="relative size-[64px] shrink-0 sm:size-[128px]">
-                    <div className="size-[60px] rounded-full overflow-hidden sm:size-[120px] bg-[#0B2C25] text-white flex items-center justify-center font-bold text-2xl sm:text-3xl border-2 border-white sm:border-3 shadow-md">
+                  <div className="relative size-[64px] shrink-0 sm:size-[84px]">
+                    <div className="size-[60px] rounded-full overflow-hidden sm:size-[80px] bg-[#0B2C25] text-white flex items-center justify-center font-bold text-xl sm:text-2xl border-2 border-white shadow-xs">
                       {currentAvatar ? (
                         <img
                           src={currentAvatar}
@@ -1229,25 +1215,25 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
                         setViewMode('edit');
                         setTimeout(() => fileInputRef.current?.click(), 100);
                       }}
-                      className="absolute left-[42px] top-[42px] size-[24px] rounded-full bg-[#0b2c25] border-2 border-white flex items-center justify-center text-white shadow-md transition cursor-pointer hover:bg-[#17664e] sm:left-[88px] sm:top-[88px] sm:size-[38px] sm:border-3"
+                      className="absolute left-[42px] top-[42px] size-[24px] rounded-full bg-[#0b2c25] border-2 border-white flex items-center justify-center text-white shadow-xs transition cursor-pointer hover:bg-[#17664e] sm:left-[56px] sm:top-[56px] sm:size-[28px]"
                       title="Changer la photo"
                     >
-                      <img src={figmaCameraWhite} alt="" className="size-[13px] sm:size-[18px]" />
+                      <img src={figmaCameraWhite} alt="" className="size-[13px] sm:size-[14px]" />
                     </button>
                   </div>
 
                   {/* Identité (756:21209) */}
-                  <div className="flex flex-col gap-1.5 items-start flex-1 min-w-0 w-full sm:gap-[12px]">
+                  <div className="flex flex-col gap-1 items-start flex-1 min-w-0 w-full sm:gap-2">
                     {/* Ligne Nom + Badge vérifié + Bouton Modifier le profil aligné */}
                     <div className="flex items-center justify-between w-full gap-2 sm:gap-3">
                       <div className="flex min-w-0 items-center gap-2">
-                        <h2 className="truncate text-[18px] font-bold text-[#0b2c25] leading-none sm:whitespace-nowrap sm:text-[28px]">
+                        <h2 className="truncate text-[17px] font-bold text-[#0b2c25] leading-tight sm:whitespace-nowrap sm:text-[21px]">
                           {displayName}
                         </h2>
                         <img
                           src={figmaCheckmarkBadge}
                           alt="Badge vérifié"
-                          className="hidden size-[22px] shrink-0 sm:block sm:size-[26px]"
+                          className="hidden size-[20px] shrink-0 sm:block sm:size-[22px]"
                         />
                       </div>
 
@@ -1257,9 +1243,9 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
                         onClick={() => setViewMode('edit')}
                         aria-label="Modifier le profil"
                         title="Modifier le profil"
-                        className="bg-[#0b2c25] hover:bg-[#17664e] flex h-8 w-8 shrink-0 items-center justify-center gap-[6px] rounded-full px-0 text-white text-[12px] font-semibold transition cursor-pointer shadow-sm sm:h-[46px] sm:w-auto sm:gap-[10px] sm:rounded-[14px] sm:px-[22px] sm:text-[15px]"
+                        className="bg-[#0b2c25] hover:bg-[#17664e] flex h-8 w-8 shrink-0 items-center justify-center gap-2 rounded-full px-0 text-white text-[13px] font-semibold transition cursor-pointer shadow-xs sm:h-[38px] sm:w-auto sm:rounded-[12px] sm:px-4"
                       >
-                        <img src={figmaEditBtnWhite} alt="" className="size-[15px] shrink-0 sm:size-[20px]" />
+                        <img src={figmaEditBtnWhite} alt="" className="size-[15px] shrink-0 sm:size-4" />
                         <span className="hidden sm:inline">Modifier le profil</span>
                       </button>
                     </div>
@@ -1281,7 +1267,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
                     {/* Pastilles de vérification (756:21222) */}
                     <div className="flex items-center gap-1.5 flex-wrap pt-0.5 justify-start">
                       {/* E-mail vérifié / non vérifié */}
-                      <div className={`${isEmailVerified ? 'bg-[#dbf0dd] text-[#17664e]' : 'bg-[#f7dcd8] text-[#b13b3b]'} flex items-center gap-1 pl-2 pr-2.5 py-[3px] rounded-full shrink-0`}>
+                      <div className={`${isEmailVerified ? 'bg-[#e9f4ea] text-[#17664e]' : 'bg-[#f9e8e6] text-[#b13b3b]'} flex items-center gap-1 pl-2 pr-2.5 py-[3px] rounded-full shrink-0`}>
                         {isEmailVerified ? (
                           <img src={figmaTickPill} alt="" className="size-[14px] shrink-0" />
                         ) : (
@@ -1293,7 +1279,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
                       </div>
 
                       {/* Téléphone vérifié / non vérifié */}
-                      <div className={`${isPhoneVerified ? 'bg-[#dbf0dd] text-[#17664e]' : 'bg-[#f7dcd8] text-[#b13b3b]'} flex items-center gap-1 pl-2 pr-2.5 py-[3px] rounded-full shrink-0`}>
+                      <div className={`${isPhoneVerified ? 'bg-[#e9f4ea] text-[#17664e]' : 'bg-[#f9e8e6] text-[#b13b3b]'} flex items-center gap-1 pl-2 pr-2.5 py-[3px] rounded-full shrink-0`}>
                         {isPhoneVerified ? (
                           <img src={figmaTickPill} alt="" className="size-[14px] shrink-0" />
                         ) : (
@@ -1317,7 +1303,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
 
                       {/* Pastille Commerçant vérifié */}
                       {isMerchantVerified && (
-                        <div className="bg-[#dbf0dd] text-[#17664e] flex items-center gap-1 pl-2 pr-2.5 py-[3px] rounded-full shrink-0 font-semibold text-[12px]">
+                        <div className="bg-[#e9f4ea] text-[#17664e] flex items-center gap-1 pl-2 pr-2.5 py-[3px] rounded-full shrink-0 font-semibold text-[12px]">
                           <img src={figmaTickPill} alt="" className="size-[14px] shrink-0" />
                           <span>Commerçant vérifié</span>
                         </div>
@@ -1328,11 +1314,11 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
               </div>
 
               {/* 2. CARTE INFORMATIONS PERSONNELLES (FRAME 756:21242) */}
-              <div className="w-full bg-white border-[1.5px] border-[#dbf0dd] rounded-[24px] p-[24px] shadow-sm flex flex-col gap-[20px]">
+              <div className="w-full bg-white border border-[#e3ead9] rounded-[18px] p-4 shadow-xs flex flex-col gap-3.5 sm:p-5">
                 {/* En-tête de carte (756:21243) */}
                 <div className="flex items-center gap-[12px] w-full">
-                  <div className="size-[44px] rounded-full bg-[#eef7ec] border border-[#235347] flex items-center justify-center shrink-0">
-                    <img src={figmaUserCircle} alt="" className="size-[22px]" />
+                  <div className="size-9 rounded-full bg-[#eef7ec] flex items-center justify-center shrink-0">
+                    <img src={figmaUserCircle} alt="" className="size-[18px]" />
                   </div>
                   <h3 className="text-[16px] font-medium text-[#0b2c25]">
                     Informations personnelles
@@ -1341,7 +1327,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
                   <button
                     type="button"
                     onClick={() => setViewMode('edit')}
-                    className="border border-[#0b2c25] hover:bg-[#ebeee1] flex items-center justify-center gap-[8px] pl-[14px] pr-[16px] py-[8px] rounded-[100px] text-[12px] font-semibold text-[#0b2c25] transition cursor-pointer"
+                    className="border border-[#0b2c25] hover:bg-[#ebeee1] flex items-center justify-center gap-[8px] px-3 py-1.5 rounded-full text-[12px] font-semibold text-[#0b2c25] transition cursor-pointer"
                   >
                     <img src={figmaEditSmall} alt="" className="size-[16px]" />
                     <span>Modifier</span>
@@ -1349,13 +1335,13 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
                 </div>
 
                 {/* Grille informations (756:21260) */}
-                <div className="flex flex-col gap-[16px] w-full">
+                <div className="flex flex-col gap-2.5 w-full">
                   {/* Ligne 1 */}
-                  <div className="flex flex-col sm:flex-row gap-[16px] w-full">
+                  <div className="flex flex-col sm:flex-row gap-2.5 w-full">
                     {/* Tuile Nom complet (756:21263) */}
-                    <div className="flex-1 bg-[#fffaf0] border border-[#e8ebdf] rounded-[16px] p-[16px] flex items-center gap-[14px]">
-                      <div className="size-[44px] rounded-full bg-[#ebeee1] flex items-center justify-center shrink-0">
-                        <img src={figmaUserCircle} alt="" className="size-[22px]" />
+                    <div className="flex-1 bg-[#FFFAF0] border border-[#e8ebdf] rounded-[14px] px-3 py-2.5 flex items-center gap-2.5">
+                      <div className="size-9 rounded-full bg-[#ebeee1] flex items-center justify-center shrink-0">
+                        <img src={figmaUserCircle} alt="" className="size-[18px]" />
                       </div>
                       <div className="flex flex-col gap-[3px] min-w-0">
                         <p className="text-[11px] font-normal text-[#0b2c25]">Nom complet</p>
@@ -1366,16 +1352,16 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
                     </div>
 
                     {/* Tuile Téléphone (Figma 994:13623) */}
-                    <div className="flex-1 bg-[#fffaf0] border border-[#e8ebdf] rounded-[16px] p-[16px] flex items-center gap-[14px]">
-                      <div className="size-[44px] rounded-full bg-[#ebeee1] flex items-center justify-center shrink-0">
-                        <img src={figmaSmartPhone} alt="" className="size-[22px]" />
+                    <div className="flex-1 bg-[#FFFAF0] border border-[#e8ebdf] rounded-[14px] px-3 py-2.5 flex items-center gap-2.5">
+                      <div className="size-9 rounded-full bg-[#ebeee1] flex items-center justify-center shrink-0">
+                        <img src={figmaSmartPhone} alt="" className="size-[18px]" />
                       </div>
                       <div className="flex flex-col gap-[3px] min-w-0 flex-1">
                         {/* Libellé + Badge d'état (Figma 994:13627) */}
                         <div className="flex items-center gap-[8px]">
                           <span className="text-[11px] font-normal text-[#0b2c25]">Téléphone</span>
                           {isPhoneVerified ? (
-                            <div className="bg-[#dbf0dd] flex items-center gap-[4px] px-[8px] py-[2px] rounded-full">
+                            <div className="bg-[#e9f4ea] flex items-center gap-[4px] px-[8px] py-[2px] rounded-full">
                               <img src={figmaTickSmall} alt="" className="size-[11px]" />
                               <span className="text-[10px] font-semibold text-[#17664e]">Vérifié</span>
                             </div>
@@ -1383,7 +1369,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
                             <button
                               type="button"
                               onClick={handleOpenChangePhoneModal}
-                              className="bg-[#f7dcd8] hover:bg-[#fad4cf] flex items-center gap-[4px] px-[8px] py-[2px] rounded-full cursor-pointer transition"
+                              className="bg-[#f9e8e6] hover:bg-[#fad4cf] flex items-center gap-[4px] px-[8px] py-[2px] rounded-full cursor-pointer transition"
                             >
                               <img src={figmaCrossPill} alt="" className="size-[9px] shrink-0" />
                               <span className="text-[10px] font-semibold text-[#b13b3b]">Non vérifié</span>
@@ -1408,17 +1394,17 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
                   </div>
 
                   {/* Ligne 2 */}
-                  <div className="flex flex-col sm:flex-row gap-[16px] w-full">
+                  <div className="flex flex-col sm:flex-row gap-2.5 w-full">
                     {/* Tuile E-mail (756:21291) */}
-                    <div className="flex-1 bg-[#fffaf0] border border-[#e8ebdf] rounded-[16px] p-[16px] flex items-center gap-[14px]">
-                      <div className="size-[44px] rounded-full bg-[#ebeee1] flex items-center justify-center shrink-0">
-                        <img src={figmaMail} alt="" className="size-[22px]" />
+                    <div className="flex-1 bg-[#FFFAF0] border border-[#e8ebdf] rounded-[14px] px-3 py-2.5 flex items-center gap-2.5">
+                      <div className="size-9 rounded-full bg-[#ebeee1] flex items-center justify-center shrink-0">
+                        <img src={figmaMail} alt="" className="size-[18px]" />
                       </div>
                       <div className="flex flex-col gap-[3px] min-w-0 flex-1">
                         <div className="flex items-center gap-[8px]">
                           <span className="text-[11px] font-normal text-[#0b2c25]">E-mail</span>
                           {isEmailVerified ? (
-                            <div className="bg-[#dbf0dd] flex items-center gap-[4px] px-[8px] py-[2px] rounded-full">
+                            <div className="bg-[#e9f4ea] flex items-center gap-[4px] px-[8px] py-[2px] rounded-full">
                               <img src={figmaTickSmall} alt="" className="size-[11px]" />
                               <span className="text-[10px] font-semibold text-[#17664e]">Vérifié</span>
                             </div>
@@ -1426,7 +1412,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
                             <button
                               type="button"
                               onClick={handleResendEmail}
-                              className="bg-[#f7dcd8] hover:bg-[#fad4cf] flex items-center gap-[4px] px-[8px] py-[2px] rounded-full cursor-pointer transition"
+                              className="bg-[#f9e8e6] hover:bg-[#fad4cf] flex items-center gap-[4px] px-[8px] py-[2px] rounded-full cursor-pointer transition"
                             >
                               <img src={figmaCrossPill} alt="" className="size-[9px] shrink-0" />
                               <span className="text-[10px] font-semibold text-[#b13b3b]">Non vérifié</span>
@@ -1442,13 +1428,13 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
                     {/* Tuile Localisation préférée (756:21306) : clic -> page « Ma localisation » */}
                     <div
                       onClick={() => navigate('/profile/location')}
-                      className="flex-1 bg-[#fffaf0] border border-[#e8ebdf] rounded-[16px] p-[16px] flex items-center gap-[14px] cursor-pointer hover:border-[#17664e]/40 transition group"
+                      className="flex-1 bg-[#FFFAF0] border border-[#e8ebdf] rounded-[14px] px-3 py-2.5 flex items-center gap-2.5 cursor-pointer hover:border-[#17664e]/40 transition group"
                       title="Modifier ma localisation"
                       role="button"
                       aria-label="Modifier ma localisation"
                     >
-                      <div className="size-[44px] rounded-full bg-[#ebeee1] group-hover:bg-[#dbf0dd] flex items-center justify-center shrink-0 transition-colors">
-                        <img src={figmaLocationTile} alt="" className="size-[22px]" />
+                      <div className="size-9 rounded-full bg-[#ebeee1] group-hover:bg-[#e9f4ea] flex items-center justify-center shrink-0 transition-colors">
+                        <img src={figmaLocationTile} alt="" className="size-[18px]" />
                       </div>
                       <div className="flex flex-col gap-[3px] min-w-0">
                         <p className="text-[11px] font-normal text-[#0b2c25]">Localisation préférée</p>
@@ -1462,11 +1448,11 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
               </div>
 
               {/* 3. CARTE ZONE DE RECHERCHE (FRAME 757:21306) */}
-              <div className="w-full bg-white border-[1.5px] border-[#dbf0dd] rounded-[24px] p-[24px] shadow-sm flex flex-col gap-[20px]">
+              <div className="w-full bg-white border border-[#e3ead9] rounded-[18px] p-4 shadow-xs flex flex-col gap-3.5 sm:p-5">
                 {/* En-tête de carte */}
                 <div className="flex items-center gap-[12px] w-full">
-                  <div className="size-[44px] rounded-full bg-[#eef7ec] border border-[#235347] flex items-center justify-center shrink-0">
-                    <img src={figmaLocationPin} alt="" className="size-[22px]" />
+                  <div className="size-9 rounded-full bg-[#eef7ec] flex items-center justify-center shrink-0">
+                    <img src={figmaLocationPin} alt="" className="size-[18px]" />
                   </div>
                   <h3 className="text-[16px] font-medium text-[#0b2c25]">
                     Ma zone de recherche
@@ -1477,7 +1463,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
                     onClick={() => navigate('/profile/location')}
                     aria-label="Modifier ma zone de recherche"
                     title="Modifier ma zone de recherche"
-                    className="border border-[#0b2c25] hover:bg-[#ebeee1] flex items-center justify-center gap-[8px] pl-[14px] pr-[16px] py-[8px] rounded-[100px] text-[12px] font-semibold text-[#0b2c25] transition cursor-pointer"
+                    className="border border-[#0b2c25] hover:bg-[#ebeee1] flex items-center justify-center gap-[8px] px-3 py-1.5 rounded-full text-[12px] font-semibold text-[#0b2c25] transition cursor-pointer"
                   >
                     <img src={figmaEditSmall} alt="" className="size-[16px]" />
                     <span>Modifier</span>
@@ -1571,11 +1557,11 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
             {/* ── COLONNE LATÉRALE (340px) ─────────────────────────────────── */}
             <div className="w-full lg:w-[340px] space-y-[24px] shrink-0">
               {/* 1. CARTE ACTIVITÉ (FRAME 756:21346) */}
-              <div className="w-full bg-white border-[1.5px] border-[#dbf0dd] rounded-[24px] p-[24px] shadow-sm flex flex-col gap-[20px]">
+              <div className="w-full bg-white border border-[#e3ead9] rounded-[18px] p-4 shadow-xs flex flex-col gap-3.5 sm:p-5">
                 {/* En-tête de carte (756:21347) */}
                 <div className="flex items-center gap-[12px] w-full">
-                  <div className="size-[44px] rounded-full bg-[#eef7ec] border border-[#235347] flex items-center justify-center shrink-0">
-                    <img src={figmaCalendar03} alt="" className="size-[22px]" />
+                  <div className="size-9 rounded-full bg-[#eef7ec] flex items-center justify-center shrink-0">
+                    <img src={figmaCalendar03} alt="" className="size-[18px]" />
                   </div>
                   <h3 className="text-[16px] font-medium text-[#0b2c25]">Mon activité</h3>
                 </div>
@@ -1642,8 +1628,8 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
                   onClick={() => navigate('/settings')}
                   className="flex items-center gap-[12px] w-full cursor-pointer hover:opacity-80 transition"
                 >
-                  <div className="size-[44px] rounded-full bg-[#eef7ec] border border-[#235347] flex items-center justify-center shrink-0">
-                    <img src={figmaCardGear} alt="" className="size-[22px]" />
+                  <div className="size-9 rounded-full bg-[#eef7ec] flex items-center justify-center shrink-0">
+                    <img src={figmaCardGear} alt="" className="size-[18px]" />
                   </div>
                   <p className="text-[16px] font-medium text-[#0b2c25]">Paramètres</p>
                 </div>
@@ -1821,7 +1807,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
                       {email}
                     </span>
                     {isEmailVerified ? (
-                      <div className="bg-[#dbf0dd] flex items-center gap-[3px] pl-[6px] pr-[8px] py-[3px] rounded-[100px] shrink-0">
+                      <div className="bg-[#e9f4ea] flex items-center gap-[3px] pl-[6px] pr-[8px] py-[3px] rounded-[100px] shrink-0">
                         <img src={figmaTickVerified} alt="" className="size-[12px]" />
                         <span className="text-[10px] font-semibold text-[#17664e]">Vérifié</span>
                       </div>
@@ -1868,7 +1854,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
                     {/* Badge vérifié ou badge non vérifié si un numéro est saisi */}
                     {isPhoneVerified && phone === extractAlgerianMobile9(profile?.phone) ? (
                       <div className="flex items-center gap-2 shrink-0">
-                        <div className="bg-[#dbf0dd] flex items-center gap-[3px] pl-[6px] pr-[8px] py-[3px] rounded-[100px]">
+                        <div className="bg-[#e9f4ea] flex items-center gap-[3px] pl-[6px] pr-[8px] py-[3px] rounded-[100px]">
                           <img src={figmaTickVerified} alt="" className="size-[12px]" />
                           <span className="text-[10px] font-semibold text-[#17664e]">Vérifié</span>
                         </div>
@@ -1958,8 +1944,8 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
               {/* 1. CARTE COMPTE ET SÉCURITÉ (797:29431) */}
               <div className="w-full bg-white border-[1.5px] border-[#dbf0dd] rounded-[24px] p-[24px] shadow-sm flex flex-col gap-[8px]">
                 <div className="flex items-center gap-[12px] w-full">
-                  <div className="size-[44px] rounded-full bg-[#eef7ec] border border-[#235347] flex items-center justify-center shrink-0">
-                    <img src={figmaSecurityCheck} alt="" className="size-[22px]" />
+                  <div className="size-9 rounded-full bg-[#eef7ec] flex items-center justify-center shrink-0">
+                    <img src={figmaSecurityCheck} alt="" className="size-[18px]" />
                   </div>
                   <p className="text-[16px] font-medium text-[#0b2c25]">Compte et sécurité</p>
                 </div>
@@ -2010,7 +1996,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
                 <div className="flex items-end justify-between w-full">
                   <div className="flex flex-col gap-[12px]">
                     <div className="size-[44px] rounded-full bg-white flex items-center justify-center shadow-xs">
-                      <img src={figmaHeadsetHelp} alt="" className="size-[22px]" />
+                      <img src={figmaHeadsetHelp} alt="" className="size-[18px]" />
                     </div>
                     <p className="text-[18px] font-semibold text-[#0b2c25]">Besoin d’aide ?</p>
                   </div>

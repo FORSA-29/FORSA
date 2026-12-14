@@ -642,9 +642,9 @@ export function getPostLoginRedirect(user: AuthUser, requestedRole?: 'CUSTOMER' 
     return '/account/suspended';
   }
 
-  // 1. Si le rôle demandé est explicitement CLIENT : toujours rediriger vers l'espace client
+  // 1. Si le rôle demandé est explicitement CLIENT : toujours l'Accueil client
   if (requestedRole === 'CUSTOMER') {
-    return '/';
+    return '/home';
   }
 
   // 2. Si le rôle demandé est explicitement COMMERÇANT
@@ -665,7 +665,8 @@ export function getPostLoginRedirect(user: AuthUser, requestedRole?: 'CUSTOMER' 
     return '/merchant/status';
   }
 
-  return '/';
+  // Client (ou mode client actif) : Accueil, jamais le profil.
+  return '/home';
 }
 
 /**
