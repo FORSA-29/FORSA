@@ -426,6 +426,43 @@ export async function getCurrentUser(): Promise<AuthUser> {
 }
 
 /**
+ * PUT /api/users/me — mise à jour du profil et des préférences (top-level).
+ * Utilisé par la page Notifications MS5 pour pushEnabled /
+ * telegramNotifications / emailNotifications. Jamais de PATCH.
+ */
+export async function updateUserProfile(payload: {
+  fullName?: string;
+  email?: string;
+  preferredLocation?: string | null;
+  preferredLatitude?: number | null;
+  preferredLongitude?: number | null;
+  searchRadiusKm?: number;
+  pushEnabled?: boolean;
+  telegramNotifications?: boolean;
+  emailNotifications?: boolean;
+  twoFactorEnabled?: boolean;
+  password?: string;
+  currentPassword?: string;
+}): Promise<any> {
+  const res = await authFetch('/api/users/me', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  const data = await parseJsonSafe(res);
+  if (!res.ok) {
+    throw buildApiError(res, data, 'Erreur lors de la mise à jour du profil.');
+  }
+  if (data?.accessToken) {
+    setAccessToken(data.accessToken);
+  }
+  if (data?.user) {
+    setStoredUser(data.user);
+  }
+  return data?.user || data;
+}
+
+/**
  * Helper de redirection post-connexion selon le profil et statut
  */
 export function getPostLoginRedirect(user: AuthUser, requestedRole?: 'CUSTOMER' | 'MERCHANT'): string {

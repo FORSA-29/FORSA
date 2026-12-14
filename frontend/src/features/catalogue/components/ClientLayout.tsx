@@ -4,8 +4,9 @@ import { Link, Outlet } from 'react-router-dom';
 import { MapPin, UserRound } from 'lucide-react';
 import { MerchantSidebar } from './MerchantSidebar';
 import { LocationModal } from './LocationModal';
+import { ForsaLogo } from '../../../components/ui/ForsaLogo';
 import { NotificationsProvider, useNotifications } from '../../notifications/NotificationsProvider';
-import { NotificationBell } from '../../notifications/NotificationBell';
+import { HeaderBellButton } from '../../notifications/HeaderBellButton';
 
 const ClientShell: React.FC = () => {
   const { unreadCount } = useNotifications();
@@ -16,23 +17,19 @@ const ClientShell: React.FC = () => {
 
       {/* Mobile header */}
       <header className="sticky top-0 z-40 flex items-center justify-between bg-[#0B2C25] px-5 py-4 text-white md:hidden">
-        <Link to="/" className="text-xl font-extrabold tracking-wide">
-          FORSA
+        <Link to="/" className="hover:opacity-90 transition">
+          <ForsaLogo tone="light" className="text-xl" />
         </Link>
 
-        <div className="flex items-center gap-5">
-          <Link to="/map" aria-label="Carte">
-            <MapPin size={21} />
+        <div className="flex items-center gap-3">
+          <Link to="/map" aria-label="Carte" className="flex size-10 items-center justify-center rounded-full hover:bg-white/10 transition">
+            <MapPin size={20} />
           </Link>
 
-          <NotificationBell
-            className="flex"
-            iconClassName="size-[21px]"
-            align="right"
-          />
+          <HeaderBellButton to="/notifications" dark compact />
 
-          <Link to="/profile" aria-label="Mon Profil">
-            <UserRound size={21} />
+          <Link to="/profile" aria-label="Mon Profil" className="flex size-10 items-center justify-center rounded-full hover:bg-white/10 transition">
+            <UserRound size={20} />
           </Link>
         </div>
       </header>

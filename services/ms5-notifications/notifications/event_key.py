@@ -43,6 +43,7 @@ BUSINESS_EVENT_KEYS: dict[str, tuple[str, str]] = {
     "merchant.reactivated": ("reactivatedAt", "shopId"),
     "user.suspended": ("suspendedAt", "userId"),
     "user.reactivated": ("reactivatedAt", "userId"),
+    "review.created": ("createdAt", "reviewId"),
 }
 
 

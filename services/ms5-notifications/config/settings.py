@@ -51,7 +51,9 @@ IS_TEST = "test" in sys.argv or DJANGO_ENV == "test"
 DEBUG = DJANGO_ENV != "production"
 
 SECRET_KEY = env("SECRET_KEY", "forsa-ms5-django-dev-secret-change-me")
-ALLOWED_HOSTS = ["*"]
+ALLOWED_HOSTS = [
+    h.strip() for h in (env("ALLOWED_HOSTS", "*") or "*").split(",") if h.strip()
+] or ["*"]
 APPEND_SLASH = False
 
 INSTALLED_APPS = [

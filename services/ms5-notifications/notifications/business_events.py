@@ -23,8 +23,10 @@ from notifications.queues import (
     QUEUE_MERCHANTS,
     QUEUE_OFFERS,
     QUEUE_RESERVATIONS,
+    QUEUE_REVIEWS,
     QUEUE_USERS,
     RESERVATION_EVENTS,
+    REVIEW_EVENTS,
     USER_EVENTS,
 )
 from ops.events import consume_queue
@@ -72,6 +74,12 @@ OFFER_KINDS = {
 }
 
 OFFER_TEMPLATES = dict(OFFER_KINDS)
+
+REVIEW_KINDS = {
+    "review.created": "review-created",
+}
+
+REVIEW_TEMPLATES = dict(REVIEW_KINDS)
 
 
 def _is_uuid(value: object) -> bool:
@@ -403,6 +411,65 @@ def handle_offer_event(event: dict) -> None:
     run_once(event_key, _work)
 
 
+def handle_review_event(event: dict) -> None:
+    ev_type = _event_type(event)
+    payload = _payload(event)
+    review_id = payload.get("reviewId")
+    shop_id = payload.get("shopId")
+    offer_id = payload.get("offerId")
+    rating = payload.get("rating")
+
+    if not _is_uuid(review_id) or not _is_uuid(shop_id):
+        raise ValueError(f"Payload invalide pour {ev_type} (reviewId et shopId requis).")
+    if offer_id is not None and not _is_uuid(offer_id):
+        raise ValueError(f"Payload invalide pour {ev_type} (offerId invalide).")
+    if rating is not None and (not isinstance(rating, int) or rating < 1 or rating > 5):
+        raise ValueError(f"Payload invalide pour {ev_type} (rating invalide).")
+
+    kind = REVIEW_KINDS.get(ev_type)
+    template = REVIEW_TEMPLATES.get(ev_type)
+    if not kind or not template:
+        raise ValueError(f"Événement avis non supporté: {ev_type}")
+
+    locale = _resolve_locale(event)
+    event_key = resolve_business_event_key(event)
+
+    def _work() -> None:
+        now = datetime.now(timezone.utc)
+        shop = Shop.objects.filter(shop_id=shop_id).only("shop_id", "user_id", "name").first()
+        if not shop:
+            logger.warning(
+                "[Notifications] Boutique introuvable (event=%s, shopId=%s) — notification avis ignorée.",
+                ev_type,
+                shop_id,
+            )
+            return
+
+        owner_id = str(shop.user_id)
+        contact = Contact.objects.filter(user_id=owner_id).only("user_id", "email", "full_name").first()
+        vars_dict = _compact(
+            {
+                "reviewId": review_id,
+                "offerId": offer_id,
+                "shopName": shop.name,
+                "rating": rating,
+            }
+        )
+        rows = [_make_in_app(owner_id, ev_type, kind, vars_dict, locale, now)]
+        if contact and contact.email:
+            rows.append(_make_email(owner_id, ev_type, kind, template, vars_dict, locale, now))
+        else:
+            logger.warning(
+                "[Notifications] Contact introuvable ou sans e-mail (event=%s, userId=%s) — e-mail ignoré.",
+                ev_type,
+                owner_id,
+            )
+
+        Notification.objects.bulk_create(rows)
+
+    run_once(event_key, _work)
+
+
 def run_reservations_consumer() -> None:
     consume_queue(QUEUE_RESERVATIONS, list(RESERVATION_EVENTS), handle_reservation_event)
 
@@ -417,3 +484,7 @@ def run_users_consumer() -> None:
 
 def run_offers_consumer() -> None:
     consume_queue(QUEUE_OFFERS, list(OFFER_EVENTS), handle_offer_event)
+
+
+def run_reviews_consumer() -> None:
+    consume_queue(QUEUE_REVIEWS, list(REVIEW_EVENTS), handle_review_event)

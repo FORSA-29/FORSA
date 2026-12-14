@@ -128,9 +128,17 @@ export const NotificationsProvider: React.FC<NotificationsProviderProps> = ({
 
   useEffect(() => {
     void refresh();
-    return source.subscribe(() => {
+    const onChanged = () => {
+      void refresh();
+    };
+    window.addEventListener('forsa:notifications-changed', onChanged);
+    const unsubscribe = source.subscribe(() => {
       void refresh();
     });
+    return () => {
+      window.removeEventListener('forsa:notifications-changed', onChanged);
+      unsubscribe();
+    };
   }, [refresh, source]);
 
   const setLocale = useCallback((next: NotificationLocale) => {

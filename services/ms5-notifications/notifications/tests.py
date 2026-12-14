@@ -170,6 +170,34 @@ class NotificationsApiTests(TestCase):
             self.assertEqual(all_res.status_code, 200)
             self.assertEqual(all_res.json()["updated"], 1)
 
+    def test_read_all_ignores_email_rows(self) -> None:
+        with patch.dict("os.environ", {"JWT_PUBLIC_KEY": self.pub_pem}):
+            reset_public_key_cache()
+            in_app = Notification.objects.create(
+                user_id=self.user_id,
+                type="reservation.created",
+                title="In-app",
+                body="Body",
+                channel=NotificationChannel.IN_APP,
+                status=NotificationStatus.SENT,
+            )
+            email_row = Notification.objects.create(
+                user_id=self.user_id,
+                type="reservation.created",
+                title="Email",
+                body="Body",
+                channel=NotificationChannel.EMAIL,
+                status=NotificationStatus.QUEUED,
+                template="reservation-created",
+            )
+            res = Client().post("/api/notifications/read-all", **self.auth_headers)
+            self.assertEqual(res.status_code, 200)
+            self.assertEqual(res.json()["updated"], 1)
+            in_app.refresh_from_db()
+            email_row.refresh_from_db()
+            self.assertIsNotNone(in_app.read_at)
+            self.assertIsNone(email_row.read_at)
+
 
 class IngestAndBusinessEventsTests(TestCase):
     def test_ingest_user_registered_and_shop_created_idempotent(self) -> None:
@@ -262,6 +290,55 @@ class IngestAndBusinessEventsTests(TestCase):
         e1 = {"type": "offer.date_verified", "payload": {"a": 1, "b": {"y": 2, "x": 3}}}
         e2 = {"type": "offer.date_verified", "payload": {"b": {"x": 3, "y": 2}, "a": 1}}
         self.assertEqual(resolve_event_key(e1), resolve_event_key(e2))
+
+    def test_review_created_notifies_shop_owner_and_ignores_unknown_shop(self) -> None:
+        merchant_id = str(uuid.uuid4())
+        shop_id = str(uuid.uuid4())
+        review_id = str(uuid.uuid4())
+        offer_id = str(uuid.uuid4())
+        customer_id = str(uuid.uuid4())
+
+        Contact.objects.create(user_id=merchant_id, email="owner@forsa.dz", role="MERCHANT")
+        Shop.objects.create(shop_id=shop_id, user_id=merchant_id, name="Pâtisserie Délice")
+
+        evt = {
+            "eventId": "evt-rev-1",
+            "type": "review.created",
+            "payload": {
+                "reviewId": review_id,
+                "shopId": shop_id,
+                "offerId": offer_id,
+                "customerId": customer_id,
+                "rating": 5,
+                "createdAt": "2026-12-14T20:00:00Z",
+            },
+        }
+        business_events.handle_review_event(evt)
+        business_events.handle_review_event({**evt, "eventId": "evt-rev-duplicate"})
+
+        notifs = Notification.objects.filter(user_id=merchant_id)
+        self.assertEqual(notifs.count(), 2)
+        in_app = notifs.get(channel=NotificationChannel.IN_APP)
+        email_row = notifs.get(channel=NotificationChannel.EMAIL)
+        self.assertEqual(in_app.type, "review.created")
+        self.assertIn("5/5", in_app.body)
+        self.assertIn("Pâtisserie Délice", in_app.body)
+        self.assertEqual(email_row.template, "review-created")
+
+        # Unknown shopId should not crash or create notifications
+        business_events.handle_review_event(
+            {
+                "eventId": "evt-rev-missing-shop",
+                "type": "review.created",
+                "payload": {
+                    "reviewId": str(uuid.uuid4()),
+                    "shopId": str(uuid.uuid4()),
+                    "rating": 4,
+                    "createdAt": "2026-12-14T20:05:00Z",
+                },
+            }
+        )
+        self.assertEqual(Notification.objects.filter(user_id=merchant_id).count(), 2)
 
 
 class EmailPipelineTests(TestCase):

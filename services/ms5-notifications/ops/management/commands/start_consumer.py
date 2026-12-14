@@ -25,6 +25,7 @@ class Command(BaseCommand):
             ("consumer-merchants", business_events.run_merchants_consumer),
             ("consumer-users", business_events.run_users_consumer),
             ("consumer-offers", business_events.run_offers_consumer),
+            ("consumer-reviews", business_events.run_reviews_consumer),
             ("email-worker", email_worker.run_forever),
             ("telegram-bot", telegram.start_telegram_bot),
         ]

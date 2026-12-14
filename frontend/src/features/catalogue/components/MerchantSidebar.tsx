@@ -9,6 +9,7 @@ import {
   User,
   LogOut,
 } from 'lucide-react';
+import { ForsaLogo } from '../../../components/ui/ForsaLogo';
 
 interface MerchantSidebarProps {
   variant?: 'merchant' | 'client';
@@ -234,9 +235,9 @@ export const MerchantSidebar: React.FC<MerchantSidebarProps> = ({
           <div className="pt-[38px] pb-[28px] pl-[75px]">
             <Link
               to="/"
-              className="text-[18.5px] font-extrabold text-white tracking-wide hover:opacity-90 transition"
+              className="inline-block hover:opacity-90 transition"
             >
-              FORSA
+              <ForsaLogo tone="light" className="text-[18.5px]" />
             </Link>
           </div>
 
@@ -359,9 +360,9 @@ export const MerchantSidebar: React.FC<MerchantSidebarProps> = ({
     <aside className="fixed inset-y-0 left-0 z-30 hidden w-[238px] rounded-r-[31px] bg-[#0B2C25] shadow-[10px_11px_72px_rgba(0,0,0,0.18)] md:block font-poppins">
       <Link
         to="/merchant/dashboard"
-        className="absolute left-[75px] top-[71px] font-poppins text-[18.49px] font-extrabold leading-[28px] text-white"
+        className="absolute left-[75px] top-[71px] font-poppins leading-[28px] hover:opacity-90 transition"
       >
-        FORSA
+        <ForsaLogo tone="light" className="text-[18.49px]" />
       </Link>
 
       <nav className="absolute inset-x-0 top-[190px] flex flex-col gap-[3px]">

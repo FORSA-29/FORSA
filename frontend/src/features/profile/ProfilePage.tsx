@@ -15,7 +15,7 @@ import {
   verifyPhoneChange,
   getTelegramChallengeStatus,
 } from '../auth/services/authService';
-import { NotificationBell } from '../notifications/NotificationBell';
+import { HeaderBellButton } from '../notifications/HeaderBellButton';
 import {
   defaultAvatar,
   figmaHeaderGear,
@@ -843,7 +843,7 @@ export const ProfilePage: React.FC = () => {
             </div>
 
             {/* Notifications Entry (732:15084) */}
-            <NotificationBell className="size-[42px] rounded-full text-[#0b2c25] hover:bg-white/60 transition" />
+            <HeaderBellButton to="/notifications" className="text-[#0b2c25] hover:bg-white/60" />
 
             {/* Circular User Avatar Photo (732:15087) */}
             <div className="relative size-[48px] rounded-full overflow-hidden shrink-0 border border-black/5 shadow-xs bg-[#0B2C25] text-white flex items-center justify-center font-bold text-sm">

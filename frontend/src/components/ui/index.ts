@@ -13,3 +13,5 @@ export * from './BottomSheet';
 export * from './ResponsiveDialog';
 export * from './Stepper';
 export * from './Dropzone';
+export * from './BackButton';
+export * from './ForsaLogo';

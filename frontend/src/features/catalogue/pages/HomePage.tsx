@@ -15,7 +15,7 @@ import {
 import { CatalogueApi } from '../services/api';
 import { Category, Offer } from '../types';
 import { useLocation } from '../context/LocationContext';
-import { NotificationBell } from '../../notifications/NotificationBell';
+import { HeaderBellButton } from '../../notifications/HeaderBellButton';
 
 const CATEGORY_IMAGES: Record<string, string> = {
   epicerie:
@@ -278,7 +278,7 @@ export const HomePage: React.FC = () => {
               <span className="max-w-[160px] truncate">{location.label}</span>
             </button>
 
-            <NotificationBell className="flex h-[45px] w-[45px] rounded-full text-[#0B2C25]" />
+            <HeaderBellButton to="/notifications" className="text-[#0B2C25]" />
 
             <button
               type="button"

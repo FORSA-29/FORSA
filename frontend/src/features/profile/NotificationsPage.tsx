@@ -11,7 +11,7 @@ import {
   Loader2,
   AlertCircle,
 } from 'lucide-react';
-import { getCurrentUser, authFetch, AuthUser } from '../auth/services/authService';
+import { getCurrentUser, updateUserProfile, AuthUser } from '../auth/services/authService';
 import { listNotifications } from '../notifications/api';
 import { useNotifications } from '../notifications/NotificationsProvider';
 import { NotificationIcon } from '../notifications/NotificationIcon';
@@ -166,7 +166,7 @@ export const NotificationsPage: React.FC = () => {
   };
 
   const handleTogglePreference = async (
-    key: 'emailNotifications' | 'telegramNotifications' | 'pushNotifications',
+    key: 'emailNotifications' | 'telegramNotifications' | 'pushEnabled',
     curr: boolean,
     setter: (v: boolean) => void
   ) => {
@@ -182,13 +182,7 @@ export const NotificationsPage: React.FC = () => {
         u.preferences[key] = nextVal;
         localStorage.setItem('forsa_user', JSON.stringify(parsed));
       }
-      await authFetch('/api/users/me', {
-        method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ [key]: nextVal }),
-      }).catch(() => {});
+      await updateUserProfile({ [key]: nextVal }).catch(() => {});
     } catch (err) {
       console.warn('Error saving pref:', err);
     } finally {
@@ -368,7 +362,7 @@ export const NotificationsPage: React.FC = () => {
                   role="switch"
                   aria-checked={pushAlerts}
                   onClick={() =>
-                    handleTogglePreference('pushNotifications', pushAlerts, setPushAlerts)
+                    handleTogglePreference('pushEnabled', pushAlerts, setPushAlerts)
                   }
                   className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out ${
                     pushAlerts ? 'bg-[#0b2c25]' : 'bg-stone-300'

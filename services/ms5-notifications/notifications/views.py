@@ -96,7 +96,9 @@ class NotificationMarkAllReadView(View):
     def post(self, request):
         user_id = request.auth_user["sub"]
         now = datetime.now(timezone.utc)
-        updated = Notification.objects.filter(user_id=user_id, read_at__isnull=True).update(
-            read_at=now
-        )
+        updated = Notification.objects.filter(
+            user_id=user_id,
+            channel=NotificationChannel.IN_APP,
+            read_at__isnull=True,
+        ).update(read_at=now)
         return JsonResponse({"updated": updated}, status=200)

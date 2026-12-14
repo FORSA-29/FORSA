@@ -23,7 +23,8 @@ import { EditOfferPage } from './features/catalogue/pages/EditOfferPage';
 import { ShopEditPage } from './features/catalogue/pages/ShopEditPage';
 
 // Profil & Compte MS1 (Sections B, C, D)
-import { ProfilePage, NotificationsPage } from './features/profile';
+import { ProfilePage } from './features/profile';
+import { NotificationsPage } from './features/notifications';
 import {
   SettingsPage,
   ModeSwitchPage,
@@ -77,6 +78,10 @@ export const App: React.FC = () => {
             <Route
               path="/merchant/shop"
               element={<ShopEditPage />}
+            />
+            <Route
+              path="/merchant/notifications"
+              element={<NotificationsPage />}
             />
           </Route>
 

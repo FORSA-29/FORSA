@@ -559,4 +559,28 @@ def render_email(
             f"<p>Bonjour,</p><p>Votre offre <strong>{offer_id}</strong> a été refusée.</p>{reason_p}",
         )
 
+    if template == "review-created":
+        raw_shop = str(vars_dict.get("shopName") or "")
+        raw_rating = vars_dict.get("rating")
+        shop_html = f" <strong>{_esc(raw_shop)}</strong>" if raw_shop else ""
+        rating_txt = f" ({raw_rating}/5)" if raw_rating is not None else ""
+        rating_html = f" (<strong>{_esc(raw_rating)}/5</strong>)" if raw_rating is not None else ""
+        if is_ar:
+            shop_txt = f" {raw_shop}" if raw_shop else ""
+            return _build_email(
+                "فرصة (FORSA) — تقييم جديد لمتجرك",
+                f"مرحبا،\n\nتلقى متجرك{shop_txt} تقييماً جديداً{rating_txt}.",
+                True,
+                "FORSA — تقييم جديد",
+                f"<p>مرحباً،</p><p>تلقى متجرك{shop_html} تقييماً جديداً{rating_html}.</p>",
+            )
+        shop_txt = f" {raw_shop}" if raw_shop else ""
+        return _build_email(
+            "FORSA — Nouvel avis reçu",
+            f"Bonjour,\n\nVotre boutique{shop_txt} a reçu un nouvel avis{rating_txt}.",
+            False,
+            "FORSA — Nouvel avis reçu",
+            f"<p>Bonjour,</p><p>Votre boutique{shop_html} a reçu un nouvel avis{rating_html}.</p>",
+        )
+
     raise ValueError(f"Unknown email template: {template}")
