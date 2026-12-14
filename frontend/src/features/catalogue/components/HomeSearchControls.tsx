@@ -60,15 +60,15 @@ const HomeSearchControls: React.FC<HomeSearchControlsProps> = ({
   return (
     <>
       {/* SEARCH BAR */}
-      <div className="relative mb-6 flex max-w-[666px] gap-3">
+      <div className="relative mb-4 flex max-w-[666px] gap-2 sm:mb-6 sm:gap-3">
         <form
           onSubmit={(event) => {
             event.preventDefault();
             submitSearch();
           }}
-          className="relative flex h-[46px] min-w-0 flex-1 items-center gap-3 rounded-[13px] border border-[#E6E4DD] bg-white px-4"
+          className="relative flex h-11 min-w-0 flex-1 items-center gap-2 rounded-[13px] border border-[#E6E4DD] bg-white px-3 sm:h-[46px] sm:gap-3 sm:px-4"
         >
-          <Search size={19} className="shrink-0 text-[#0B2C25]" />
+          <Search size={18} className="shrink-0 text-[#0B2C25]" />
 
           <input
             type="search"
@@ -79,7 +79,7 @@ const HomeSearchControls: React.FC<HomeSearchControlsProps> = ({
               if (event.key === 'Escape') setSearchOpen(false);
             }}
             placeholder="Rechercher une offre, un produit..."
-            className="h-full w-full bg-transparent text-sm text-[#0B2C25] outline-none placeholder:text-[#8A9088]"
+            className="h-full w-full bg-transparent text-[13px] text-[#0B2C25] outline-none placeholder:text-[#8A9088] sm:text-sm"
           />
 
           {searchInput && (
@@ -104,7 +104,7 @@ const HomeSearchControls: React.FC<HomeSearchControlsProps> = ({
             setFilterOpen(true);
           }}
           aria-label="Ouvrir les filtres"
-          className="flex h-[46px] shrink-0 items-center gap-2 rounded-[13px] border border-[#E6E4DD] bg-white px-4 text-[12px] font-semibold text-[#0B2C25] transition hover:border-[#A8C6AD] hover:bg-[#F4F7EF]"
+          className="flex h-11 shrink-0 items-center gap-2 rounded-[13px] border border-[#E6E4DD] bg-white px-3 text-[12px] font-semibold text-[#0B2C25] transition hover:border-[#A8C6AD] hover:bg-[#F4F7EF] sm:h-[46px] sm:px-4"
         >
           <SlidersHorizontal size={18} />
           <span className="hidden sm:inline">Filtres</span>
