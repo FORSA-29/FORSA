@@ -90,6 +90,7 @@ def user_dict(user: User, *, with_shop: bool = True) -> dict:
         "email_verified": bool(user.email_verified_at),
         "pendingEmail": user.pending_email,
         "roles": list(user.roles or []),
+        "isAdmin": "ADMIN" in (user.roles or []),
         "activeMode": user.active_mode,
         "role": (
             "ADMIN"
@@ -116,6 +117,16 @@ def auth_user_dict(user: User) -> dict:
         "phone": user.phone_e164,
         "phoneE164": user.phone_e164,
         "roles": list(user.roles or []),
+        "isAdmin": "ADMIN" in (user.roles or []),
+        "role": (
+            "ADMIN"
+            if "ADMIN" in (user.roles or [])
+            else (
+                "MERCHANT"
+                if user.active_mode == "merchant" and "MERCHANT" in (user.roles or [])
+                else "CUSTOMER"
+            )
+        ),
         "activeMode": user.active_mode,
         "status": user.status,
         "email": user.email,

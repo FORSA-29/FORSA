@@ -3,11 +3,13 @@ from __future__ import annotations
 
 from datetime import timedelta
 
-from django.test import TestCase
+from unittest.mock import MagicMock, patch
+
+from django.test import TestCase, override_settings
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from accounts.models import Role, User
+from accounts.models import Role, SocialAccount, User
 from authentication.models import AuthChallenge, ChallengePurpose, ChallengeStatus
 from authentication.services_session import create_session
 from ops import consumers
@@ -59,6 +61,87 @@ class AuthEndpointsTest(TestCase):
         self.assertEqual(replay.status_code, 401)
         rot_after = self.client.post("/api/auth/refresh", {"refreshToken": refresh2}, format="json")
         self.assertEqual(rot_after.status_code, 401)
+
+    def _make_admin(self, email: str = "admin@forsa.dz", password: str = "Admin123!") -> User:
+        return User.objects.create_user(
+            email=email,
+            password=password,
+            full_name="Admin FORSA",
+            roles=[Role.ADMIN],
+        )
+
+    def test_admin_login_succeeds_and_admin_profile_roundtrip(self) -> None:
+        self._make_admin()
+
+        res = self.client.post(
+            "/api/auth/admin/login",
+            {"email": "admin@forsa.dz", "password": "Admin123!"},
+            format="json",
+        )
+        self.assertEqual(res.status_code, 200)
+        data = res.json()
+        self.assertIn("accessToken", data)
+        self.assertIn("refreshToken", data)
+        self.assertEqual(data["user"]["role"], "ADMIN")
+        self.assertTrue(data["user"]["isAdmin"])
+        self.assertIn("ADMIN", data["user"]["roles"])
+
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {data['accessToken']}")
+        me = self.client.get("/api/auth/admin/me")
+        self.assertEqual(me.status_code, 200)
+        self.assertEqual(me.json()["user"]["fullName"], "Admin FORSA")
+        self.assertTrue(me.json()["user"]["isAdmin"])
+
+        upd = self.client.put(
+            "/api/auth/admin/me",
+            {"fullName": "Admin Modifié"},
+            format="json",
+        )
+        self.assertEqual(upd.status_code, 200)
+        self.assertEqual(upd.json()["user"]["fullName"], "Admin Modifié")
+
+        me_after = self.client.get("/api/users/me")
+        self.assertEqual(me_after.json()["user"]["fullName"], "Admin Modifié")
+
+    def test_admin_login_rejects_non_admin_and_wrong_password(self) -> None:
+        User.objects.create_user(
+            email="client@forsa.dz",
+            password="Secret123!",
+            full_name="Client Test",
+        )
+        res = self.client.post(
+            "/api/auth/admin/login",
+            {"email": "client@forsa.dz", "password": "Secret123!"},
+            format="json",
+        )
+        self.assertEqual(res.status_code, 403)
+        self.assertNotIn("accessToken", res.json())
+
+        self._make_admin()
+        bad = self.client.post(
+            "/api/auth/admin/login",
+            {"email": "admin@forsa.dz", "password": "wrong"},
+            format="json",
+        )
+        self.assertEqual(bad.status_code, 401)
+
+    def test_admin_me_rejects_non_admin(self) -> None:
+        reg = self.client.post(
+            "/api/auth/register",
+            {
+                "email": "client2@forsa.dz",
+                "password": "Secret123!",
+                "fullName": "Client Deux",
+                "role": "CUSTOMER",
+            },
+            format="json",
+        )
+        self.assertEqual(reg.status_code, 201)
+        self.client.credentials(
+            HTTP_AUTHORIZATION=f"Bearer {reg.json()['accessToken']}"
+        )
+        me = self.client.get("/api/auth/admin/me")
+        self.assertEqual(me.status_code, 403)
 
     def test_register_cannot_take_over_existing_passwordless_account(self) -> None:
         User.objects.create_user(
@@ -343,3 +426,71 @@ class AuthEndpointsTest(TestCase):
             format="json",
         )
         self.assertEqual(res.status_code, 409)
+
+    @override_settings(GOOGLE_CLIENT_ID="test-google-client-id")
+    def test_google_login_refused_when_email_not_in_database(self) -> None:
+        """Google réservé aux comptes FORSA existants : e-mail absent de la
+        base -> 404 ACCOUNT_NOT_FOUND, et aucun compte créé."""
+        payload = {
+            "aud": "test-google-client-id",
+            "iss": "https://accounts.google.com",
+            "sub": "google-unknown-1",
+            "email": "inconnu@gmail.com",
+            "email_verified": "true",
+            "name": "Inconnu",
+        }
+        fake_response = MagicMock(status_code=200)
+        fake_response.json.return_value = payload
+        with patch("authentication.views.http.get", return_value=fake_response):
+            res = self.client.post(
+                "/api/auth/google", {"idToken": "fake-token"}, format="json"
+            )
+        self.assertEqual(res.status_code, 404)
+        self.assertEqual(res.json()["error"]["code"], "ACCOUNT_NOT_FOUND")
+        self.assertFalse(User.objects.filter(email__iexact="inconnu@gmail.com").exists())
+
+    @override_settings(GOOGLE_CLIENT_ID="test-google-client-id")
+    def test_google_login_unverified_email_refused(self) -> None:
+        payload = {
+            "aud": "test-google-client-id",
+            "iss": "https://accounts.google.com",
+            "sub": "google-unverified-1",
+            "email": "non-verifie@gmail.com",
+            "email_verified": "false",
+        }
+        fake_response = MagicMock(status_code=200)
+        fake_response.json.return_value = payload
+        with patch("authentication.views.http.get", return_value=fake_response):
+            res = self.client.post(
+                "/api/auth/google", {"idToken": "fake-token"}, format="json"
+            )
+        self.assertEqual(res.status_code, 403)
+        self.assertEqual(res.json()["error"]["code"], "EMAIL_NOT_VERIFIED")
+
+    @override_settings(GOOGLE_CLIENT_ID="test-google-client-id")
+    def test_google_login_existing_linked_account_succeeds(self) -> None:
+        user = User.objects.create_user(
+            email="lie@forsa.dz",
+            password="Password123!",
+            full_name="Compte Lie",
+            phone_e164="+213550987654",
+            roles=[Role.CUSTOMER],
+        )
+        SocialAccount.objects.create(
+            provider="GOOGLE", provider_user_id="google-linked-1", user=user
+        )
+        payload = {
+            "aud": "test-google-client-id",
+            "iss": "https://accounts.google.com",
+            "sub": "google-linked-1",
+            "email": "lie@forsa.dz",
+            "email_verified": "true",
+        }
+        fake_response = MagicMock(status_code=200)
+        fake_response.json.return_value = payload
+        with patch("authentication.views.http.get", return_value=fake_response):
+            res = self.client.post(
+                "/api/auth/google", {"idToken": "fake-token"}, format="json"
+            )
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json()["user"]["email"], "lie@forsa.dz")
