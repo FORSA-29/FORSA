@@ -89,7 +89,8 @@ const RootRedirect: React.FC = () => {
     );
   }
 
-  return <Navigate to="/profile" replace />;
+  // Client connecté : toujours l'Accueil (plus le profil) après connexion/inscription.
+  return <Navigate to="/home" replace />;
 };
 
 /**

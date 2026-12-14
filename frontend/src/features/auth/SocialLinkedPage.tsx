@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
+import { ForsaLogo } from '../../components/ui/ForsaLogo';
 import googleIcon from '../../assets/icons/google.svg';
 import appleIcon from '../../assets/icons/apple.svg';
 import { getStoredUser } from './services/authService';
+import { BackButton } from '../../components/ui/BackButton';
 
 export const SocialLinkedPage: React.FC = () => {
-  const navigate = useNavigate();
   const user = getStoredUser();
 
   const [googleLinked, setGoogleLinked] = useState(true);
@@ -40,7 +41,7 @@ export const SocialLinkedPage: React.FC = () => {
       {/* En-tête Figma 1070:23579 */}
       <header className="absolute flex h-[32px] items-center justify-between left-[20px] sm:left-[64px] top-[24px] sm:top-[32px] right-[20px] sm:right-[64px] overflow-clip">
         <Link to="/" className="font-extrabold text-[#0b2c25] text-[20px] sm:text-[24px] tracking-tight">
-          FORSA
+          <ForsaLogo className="text-[20px] sm:text-[24px]" />
         </Link>
         <span className="hidden sm:inline font-medium text-[14px] text-[rgba(11,44,37,0.85)]">
           Donnez une autre vie à vos invendus
@@ -50,7 +51,7 @@ export const SocialLinkedPage: React.FC = () => {
       {/* 22 · Sécurité du compte — Comptes liés · Carte Figma 1070:23582 */}
       <main className="backdrop-blur-[20px] bg-[rgba(255,255,255,0.34)] border-[1.2px] border-[rgba(255,255,255,0.7)] flex flex-col gap-[22px] items-start p-[28px] sm:p-[48px] rounded-[32px] shadow-[0px_16px_40px_0px_rgba(0,0,0,0.1)] w-full max-w-[520px]">
         <div className="flex flex-col gap-[8px] items-center text-center w-full">
-          <h1 className="text-[26px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]">
+          <h1 className="text-[19px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]">
             Comptes liés
           </h1>
           <p className="font-normal text-[14px] sm:text-[15px] text-[rgba(11,44,37,0.65)] leading-relaxed">
@@ -103,14 +104,8 @@ export const SocialLinkedPage: React.FC = () => {
           </div>
         </div>
 
-        {/* Bouton retour */}
-        <button
-          type="button"
-          onClick={() => navigate(-1)}
-          className="bg-[rgba(255,255,255,0.3)] hover:bg-white/50 border-[1.2px] border-[rgba(11,44,37,0.5)] flex gap-[10px] h-[56px] items-center justify-center px-[24px] py-[16px] rounded-[16px] w-full text-[#0b2c25] font-medium text-[16px] sm:text-[17px] transition cursor-pointer"
-        >
-          Retour à la sécurité du compte
-        </button>
+        {/* Bouton retour (flèche ←, composant unique du site) */}
+        <BackButton label="Retour à la sécurité du compte" className="mt-2" />
 
         <p className="font-normal text-[14px] text-[rgba(11,44,37,0.65)] text-center w-full">
           Votre mot de passe reste nécessaire en cas de problème.

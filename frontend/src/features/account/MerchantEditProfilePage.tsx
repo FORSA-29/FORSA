@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { BackButton } from '../../components/ui';
+import { HeaderBellButton } from '../notifications/HeaderBellButton';
 import { useNavigate } from 'react-router-dom';
 import {
   authFetch,
@@ -9,8 +10,6 @@ import {
   updateUserProfile,
 } from '../auth/services/authService';
 import {
-  figmaHeaderBell,
-  figmaUnreadIndicator,
   figmaUserCircleInput,
   figmaPhoneInput,
   figmaLocationInput,
@@ -126,33 +125,25 @@ export const MerchantEditProfilePage: React.FC = () => {
       {/* En-tête Figma (1:14350) */}
       <header className="flex items-start justify-between mb-8" data-node-id="1:14350">
         <div data-node-id="1:14351">
-          <BackButton label="Retour à mon compte" to="/merchant/account" className="mb-3" />
-          <h1 className="text-[19px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]" data-node-id="1:14353">
-            Modifier le profil
-          </h1>
+          <div className="flex items-center gap-3">
+            <BackButton label="Retour à mon compte" to="/merchant/account" />
+            <h1 className="text-[19px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]" data-node-id="1:14353">
+              Modifier le profil
+            </h1>
+          </div>
           <p className="text-lg lg:text-[20px] text-[#0b2c25]/80 mt-1" data-node-id="1:14354">
             Mettez à jour les informations de votre compte commerçant
           </p>
         </div>
 
-        <div className="flex items-center gap-4 pt-2" data-node-id="1:14355">
-          <button
-            type="button"
-            onClick={() => navigate('/merchant/notifications')}
-            className="relative size-[42px] rounded-full flex items-center justify-center cursor-pointer hover:bg-white/60 transition"
-            aria-label="Notifications"
-            title="Notifications"
-            data-node-id="1:14356"
-          >
-            <img src={figmaHeaderBell} alt="" className="size-[22px] shrink-0" />
-            <img src={figmaUnreadIndicator} alt="" className="absolute top-[8px] left-[27px] size-[7px]" />
-          </button>
+        <div className="hidden items-center gap-4 pt-2 md:flex" data-node-id="1:14355">
+          <HeaderBellButton to="/merchant/notifications" />
           <button
             type="button"
             onClick={() => navigate('/merchant/account')}
             aria-label="Mon compte"
             title="Mon compte"
-            className="flex size-[48px] shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-full bg-[#0B2C25] border border-black/5 text-white font-bold text-sm shadow-xs transition hover:opacity-90"
+            className="flex size-11 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-full bg-[#0B2C25] border border-black/5 text-white font-bold text-sm shadow-xs transition hover:opacity-90"
             data-node-id="1:14357"
           >
             {avatarUrl ? (
@@ -257,22 +248,21 @@ export const MerchantEditProfilePage: React.FC = () => {
                 </p>
               </div>
 
-              {/* Ville */}
+              {/* Ville / Adresse de la boutique — lecture seule :
+                  conforme aux documents d'enregistrement, non modifiable */}
               <div className="flex flex-col gap-2" data-node-id="1:14381">
                 <label className="text-sm font-medium text-[#0b2c25]" data-node-id="1:14382">
                   Ville / Adresse
                 </label>
-                <div className="bg-white border border-[#e8ebdf] rounded-[14px] flex items-center px-4 py-3.5 focus-within:border-[#17664e] focus-within:ring-2 focus-within:ring-[#17664e]/20 transition-all" data-node-id="1:14383">
+                <div className="bg-[#ebeee1] border border-[#e8ebdf] rounded-[14px] flex items-center px-4 py-3.5 cursor-not-allowed opacity-90" data-node-id="1:14383">
                   <img src={figmaLocationInput} alt="" className="size-5 mr-3 shrink-0" />
-                  <input
-                    type="text"
-                    required
-                    value={formData.city}
-                    onChange={(e) => setFormData({ ...formData, city: e.target.value })}
-                    className="flex-1 outline-none text-[15px] text-[#0b2c25] bg-transparent"
-                    data-node-id="1:14385"
-                  />
+                  <span className="flex-1 text-[15px] text-[#0b2c25]" data-node-id="1:14385">
+                    {formData.city || 'Non renseignée'}
+                  </span>
                 </div>
+                <p className="text-xs text-[#0b2c25]/70 mt-1 leading-normal">
+                  Adresse du commerce conforme à vos documents d'enregistrement : non modifiable dans l'application.
+                </p>
               </div>
 
               {/* Adresse e-mail (disabled avec caption) */}

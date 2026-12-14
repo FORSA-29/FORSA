@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { BackButton } from '../../components/ui';
+import { HeaderBellButton } from '../notifications/HeaderBellButton';
 import { useNavigate } from 'react-router-dom';
 import {
   getCurrentUser,
@@ -18,8 +19,6 @@ import iconPin from '../../assets/figma/merchant-icon-pin.svg';
 import iconCheckCircle from '../../assets/figma/merchant-icon-check-circle.svg';
 import supportIllustration from '../../assets/figma/merchant-support-help.png';
 import {
-  figmaHeaderBell,
-  figmaUnreadIndicator,
   figmaEditBtn,
   figmaUserCircle,
   figmaCardBell,
@@ -145,20 +144,8 @@ export const MerchantAccountPage: React.FC = () => {
       {/* En-tête Figma (1:1037) */}
       <header className="mb-3 flex items-start justify-between sm:mb-8" data-node-id="1:1037">
         <div data-node-id="1:1038">
-          <div className="mb-3 hidden md:block">
+          <div className="flex items-center gap-3">
             <BackButton label="Retour" />
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => navigate(-1)}
-              aria-label="Retour"
-              className="flex size-9 shrink-0 items-center justify-center rounded-full border border-[#0b2c25]/20 bg-white text-[#0b2c25] shadow-xs transition active:scale-95 md:hidden"
-            >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M19 12H5M12 19l-7-7 7-7" />
-              </svg>
-            </button>
             <h1 className="text-[19px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]" data-node-id="1:1040">
               Mon compte
             </h1>
@@ -177,27 +164,13 @@ export const MerchantAccountPage: React.FC = () => {
             <span>Changer de mode</span>
           </button>
           <div className="hidden items-center gap-[14px] md:flex">
-          <button
-            type="button"
-            onClick={() => navigate('/merchant/notifications')}
-            className="relative size-[42px] rounded-full flex items-center justify-center cursor-pointer hover:bg-white/60 transition"
-            aria-label="Notifications"
-            title="Notifications"
-            data-node-id="1:1043"
-          >
-            <img src={figmaHeaderBell} alt="" className="size-[22px] shrink-0" />
-            <img
-              src={figmaUnreadIndicator}
-              alt=""
-              className="absolute top-[8px] left-[27px] size-[7px]"
-            />
-          </button>
+          <HeaderBellButton to="/merchant/notifications" />
           <button
             type="button"
             onClick={() => navigate('/merchant/account')}
             aria-label="Mon compte"
             title="Mon compte"
-            className="flex size-[48px] shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-full bg-[#0B2C25] border border-black/5 text-white font-bold text-sm shadow-xs transition hover:opacity-90"
+            className="flex size-11 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-full bg-[#0B2C25] border border-black/5 text-white font-bold text-sm shadow-xs transition hover:opacity-90"
             data-node-id="1:1044"
           >
             {profile.avatarUrl ? (

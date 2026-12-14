@@ -136,23 +136,11 @@ export const ModeSwitchPage: React.FC = () => {
         {/* ── EN-TÊTE FIGMA (1:1899) ── */}
         <div className="flex flex-col sm:flex-row items-start justify-between gap-[20px] w-full" data-node-id="1:1899" data-name="En-tête">
           <div className="flex flex-col gap-[4px] items-start" data-node-id="1:1900">
-            <div className="mb-3 hidden md:block">
+            <div className="flex items-center gap-3">
               <BackButton
                 label={isMerchantSpace ? 'Retour à mon compte' : 'Retour aux paramètres'}
                 to={isMerchantSpace ? '/merchant/account' : '/settings'}
               />
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => navigate(isMerchantSpace ? '/merchant/account' : '/settings')}
-                aria-label={isMerchantSpace ? 'Retour à mon compte' : 'Retour aux paramètres'}
-                className="flex size-9 shrink-0 items-center justify-center rounded-full border border-[#0b2c25]/20 bg-white text-[#0b2c25] shadow-xs transition active:scale-95 md:hidden"
-              >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="M19 12H5M12 19l-7-7 7-7" />
-                </svg>
-              </button>
               <h1 className="text-[19px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]" data-node-id="1:1902">
                 Mode d’utilisation
               </h1>
@@ -178,7 +166,7 @@ export const ModeSwitchPage: React.FC = () => {
             {/* Avatar utilisateur Figma (1:1906) */}
             <div
               onClick={() => navigate(isMerchantSpace ? '/merchant/account' : '/profile')}
-              className="size-[48px] rounded-full bg-[#0b2c25] text-white border border-[#dbf0dd] flex items-center justify-center overflow-hidden shrink-0 cursor-pointer hover:opacity-90 transition font-semibold text-[15px]"
+              className="size-11 rounded-full bg-[#0b2c25] text-white border border-[#dbf0dd] flex items-center justify-center overflow-hidden shrink-0 cursor-pointer hover:opacity-90 transition font-semibold text-[15px]"
               data-node-id="1:1906"
               title="Mon profil"
               role="button"

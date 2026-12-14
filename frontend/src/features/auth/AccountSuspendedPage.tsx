@@ -1,5 +1,6 @@
 import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { ForsaLogo } from '../../components/ui/ForsaLogo';
 import {
   Banner,
   Button,
@@ -24,7 +25,7 @@ export const AccountSuspendedPage: React.FC = () => {
           to="/"
           className="font-extrabold text-[#0b2c25] text-[20px] sm:text-[24px] tracking-tight hover:opacity-90 transition"
         >
-          FORSA
+          <ForsaLogo className="text-[20px] sm:text-[24px]" />
         </Link>
         <span className="hidden sm:inline font-medium text-[14px] text-[rgba(11,44,37,0.85)]">
           Donnez une autre vie à vos invendus
@@ -41,7 +42,7 @@ export const AccountSuspendedPage: React.FC = () => {
           <span className="bg-[rgba(253,236,234,0.9)] border border-[#b22222]/30 text-[#b22222] text-xs font-semibold px-3 py-1 rounded-full">
             Sécurité du réseau FORSA
           </span>
-          <h1 className="text-[26px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]">
+          <h1 className="text-[19px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]">
             Compte suspendu
           </h1>
           <p className="font-normal text-[14px] sm:text-[15px] text-[rgba(11,44,37,0.65)] leading-relaxed max-w-sm mx-auto">

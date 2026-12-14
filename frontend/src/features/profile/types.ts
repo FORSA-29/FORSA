@@ -17,6 +17,7 @@ export interface UserProfile {
     searchRadiusKm?: number;
     pushEnabled?: boolean;
     telegramNotifications?: boolean;
+    emailNotifications?: boolean;
   } | null;
   preferredLocation?: string | null;
   createdAt: string;

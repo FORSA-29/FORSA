@@ -1,10 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { BackButton } from '../../components/ui';
+import { HeaderBellButton } from '../notifications/HeaderBellButton';
 import { useNavigate } from 'react-router-dom';
 import { getCurrentUser, getStoredUser, updateUserProfile } from '../auth/services/authService';
 import {
-  figmaHeaderBell,
-  figmaUnreadIndicator,
   figmaCardBell,
   figmaTickSave,
   figmaTickPill,
@@ -24,7 +23,8 @@ export const MerchantPreferencesPage: React.FC = () => {
 
   const cachedUser = getStoredUser();
   const [notifs, setNotifs] = useState(() => ({
-    emailReservations: cachedUser?.preferences?.pushEnabled !== false,
+    // « Notifications par e-mail » = emailNotifications MS1 (pas pushEnabled).
+    emailReservations: cachedUser?.preferences?.emailNotifications !== false,
     reminderAlerts: cachedUser?.preferences?.telegramNotifications !== false,
     newReviews: true,
     expiringOffers: false,
@@ -48,7 +48,7 @@ export const MerchantPreferencesPage: React.FC = () => {
         if (user.preferences) {
           setNotifs((prev) => ({
             ...prev,
-            emailReservations: user.preferences?.pushEnabled !== false,
+            emailReservations: user.preferences?.emailNotifications !== false,
             reminderAlerts: user.preferences?.telegramNotifications !== false,
           }));
         }
@@ -64,7 +64,7 @@ export const MerchantPreferencesPage: React.FC = () => {
     setError('');
     try {
       await updateUserProfile({
-        pushEnabled: notifs.emailReservations,
+        emailNotifications: notifs.emailReservations,
         telegramNotifications: notifs.reminderAlerts,
       });
       setSavedSuccess(true);
@@ -83,33 +83,25 @@ export const MerchantPreferencesPage: React.FC = () => {
       {/* En-tête Figma (1:14435) */}
       <header className="flex items-start justify-between mb-8" data-node-id="1:14435">
         <div data-node-id="1:14436">
-          <BackButton label="Retour à mon compte" to="/merchant/account" className="mb-3" />
-          <h1 className="text-[19px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]" data-node-id="1:14438">
-            Préférences &amp; notifications
-          </h1>
+          <div className="flex items-center gap-3">
+            <BackButton label="Retour à mon compte" to="/merchant/account" />
+            <h1 className="text-[19px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]" data-node-id="1:14438">
+              Préférences &amp; notifications
+            </h1>
+          </div>
           <p className="text-lg lg:text-[20px] text-[#0b2c25]/80 mt-1" data-node-id="1:14439">
             Choisissez comment FORSA vous tient informé
           </p>
         </div>
 
-        <div className="flex items-center gap-4 pt-2" data-node-id="1:14440">
-          <button
-            type="button"
-            onClick={() => navigate('/merchant/notifications')}
-            className="relative size-[42px] rounded-full flex items-center justify-center cursor-pointer hover:bg-white/60 transition"
-            aria-label="Notifications"
-            title="Notifications"
-            data-node-id="1:14441"
-          >
-            <img src={figmaHeaderBell} alt="" className="size-[22px] shrink-0" />
-            <img src={figmaUnreadIndicator} alt="" className="absolute top-[8px] left-[27px] size-[7px]" />
-          </button>
+        <div className="hidden items-center gap-4 pt-2 md:flex" data-node-id="1:14440">
+          <HeaderBellButton to="/merchant/notifications" />
           <button
             type="button"
             onClick={() => navigate('/merchant/account')}
             aria-label="Mon compte"
             title="Mon compte"
-            className="flex size-[48px] shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-full bg-[#0B2C25] border border-black/5 text-white font-bold text-sm shadow-xs transition hover:opacity-90"
+            className="flex size-11 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-full bg-[#0B2C25] border border-black/5 text-white font-bold text-sm shadow-xs transition hover:opacity-90"
             data-node-id="1:14442"
           >
             {userMeta.avatarUrl ? (

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { ForsaLogo } from '../../components/ui/ForsaLogo';
 import arrowRightIcon from '../../assets/icons/arrow-right.svg';
 import arrowLeftIcon from '../../assets/icons/arrow-left.svg';
 import mailIcon from '../../assets/icons/input-mail.svg';
@@ -35,7 +36,7 @@ export const ForgotPasswordPage: React.FC = () => {
       {/* En-tête Figma 1030:23919 */}
       <header className="absolute flex h-[32px] items-center justify-between left-[20px] sm:left-[64px] top-[24px] sm:top-[32px] right-[20px] sm:right-[64px] overflow-clip">
         <Link to="/" className="font-extrabold text-[#0b2c25] text-[20px] sm:text-[24px] tracking-tight">
-          FORSA
+          <ForsaLogo className="text-[20px] sm:text-[24px]" />
         </Link>
         <span className="hidden sm:inline font-medium text-[14px] text-[rgba(11,44,37,0.85)]">
           Donnez une autre vie à vos invendus
@@ -46,7 +47,7 @@ export const ForgotPasswordPage: React.FC = () => {
       {!sent ? (
         <main className="backdrop-blur-[20px] bg-[rgba(255,255,255,0.34)] border-[1.2px] border-[rgba(255,255,255,0.7)] flex flex-col gap-[22px] items-start p-[28px] sm:p-[48px] rounded-[32px] shadow-[0px_16px_40px_0px_rgba(0,0,0,0.1)] w-full max-w-[520px]">
           <div className="flex flex-col gap-[8px] items-center text-center w-full">
-            <h1 className="text-[26px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]">
+            <h1 className="text-[19px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]">
               Mot de passe oublié ?
             </h1>
             <p className="font-normal text-[14px] sm:text-[15px] text-[rgba(11,44,37,0.65)] leading-relaxed">
@@ -101,7 +102,7 @@ export const ForgotPasswordPage: React.FC = () => {
           </div>
 
           <div className="flex flex-col gap-[8px] items-center text-center w-full">
-            <h1 className="text-[26px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]">
+            <h1 className="text-[19px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]">
               E-mail envoyé
             </h1>
             <p className="font-normal text-[14px] sm:text-[15px] text-[rgba(11,44,37,0.65)] leading-relaxed">

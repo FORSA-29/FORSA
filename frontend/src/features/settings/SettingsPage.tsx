@@ -1,5 +1,6 @@
 // frontend/src/features/settings/SettingsPage.tsx
 import React, { useState, useEffect } from 'react';
+import { HeaderBellButton } from '../notifications/HeaderBellButton';
 import { BackButton } from '../../components/ui';
 import { useNavigate } from 'react-router-dom';
 import { getCurrentUser, logout, AuthUser } from '../auth/services/authService';
@@ -7,8 +8,6 @@ import { useUserProfile } from '../profile/useUserProfile';
 
 // Figma Icons (exact from Figma 994:20744)
 import figmaHeaderLocation from '../../assets/figma/423cff92-c550-42d1-b4fe-371a5535cf1a.svg';
-import figmaHeaderBell from '../../assets/figma/c23b074e-1229-436c-9d23-a01534e8e968.svg';
-import figmaUnreadIndicator from '../../assets/figma/7b49c9a6-2c16-4353-a466-57742c6a7ba9.svg';
 import figmaFoodAvatar from '../../assets/figma/2b6c7bd1-5d3c-41bf-9e66-f19424baa74e.png';
 import figmaUserCircleHeader from '../../assets/figma/0fdf24b7-51f9-4635-a2f9-af2bc8060d40.svg';
 import figmaReservationsTicket from '../../assets/figma/10c96e64-188f-49c1-ada2-3dc381159365.svg';
@@ -17,7 +16,6 @@ import figmaSecurity from '../../assets/figma/b20b8dcc-9360-4b87-9be2-cf72038bfb
 import figmaSmartPhone from '../../assets/figma/df47d7c6-a8ac-4730-a87b-c249af84ade2.svg';
 import figmaBellPref from '../../assets/figma/274f6b9e-5b2a-4962-bad0-86f50e84ff6a.svg';
 import figmaLogoutRed from '../../assets/figma/ea302c06-cd3d-47f0-863b-1147a7951587.svg';
-import figmaTickVerified from '../../assets/figma/ba854eb3-8ae3-4295-8f91-411a250ed859.svg';
 import figmaHeadset from '../../assets/figma/c0842e12-1b58-41c5-928a-ea55c0da7b24.svg';
 import figmaHelpCircle from '../../assets/figma/0d77419f-d49b-4fcf-bc22-50ccb152951c.svg';
 import figmaInfoCircle from '../../assets/figma/63d30b3d-6dd2-4964-b4d1-065c45b60062.svg';
@@ -103,21 +101,9 @@ export const SettingsPage: React.FC = () => {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-[24px] w-full" data-node-id="994:20745" data-name="Page header">
           {/* Introduction (994:20746) */}
           <div className="flex flex-col gap-[3px] text-[#0b2c25]" data-node-id="994:20746">
-            <div className="mb-3 hidden md:block">
+            <div className="flex items-center gap-3">
               <BackButton label="Retour à mon profil" to="/profile" />
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => navigate('/profile')}
-                aria-label="Retour à mon profil"
-                className="flex size-8 shrink-0 items-center justify-center rounded-full border border-[#0b2c25]/20 bg-white text-[#0b2c25] shadow-xs transition active:scale-95 md:hidden"
-              >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="M19 12H5M12 19l-7-7 7-7" />
-                </svg>
-              </button>
-              <h1 className="text-[20px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]" data-node-id="994:20748">
+              <h1 className="text-[19px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]" data-node-id="994:20748">
                 Paramètres
               </h1>
             </div>
@@ -142,24 +128,12 @@ export const SettingsPage: React.FC = () => {
             </div>
 
             {/* Notifications entry (994:20754) */}
-            <div
-              onClick={() => navigate('/notifications')}
-              className="relative size-[42px] rounded-full flex items-center justify-center cursor-pointer hover:bg-white/60 transition bg-white/40"
-              data-node-id="994:20754"
-              title="Notifications"
-            >
-              <img src={figmaHeaderBell} alt="" className="size-[22px] shrink-0" />
-              <img
-                src={figmaUnreadIndicator}
-                alt=""
-                className="absolute top-[8px] left-[27px] size-[7px]"
-              />
-            </div>
+            <HeaderBellButton to="/notifications" className="hidden md:flex" />
 
             {/* Circular User Avatar Photo (994:20757) */}
             <div
               onClick={() => navigate('/profile')}
-              className="relative size-[48px] rounded-full overflow-hidden shrink-0 border border-black/5 shadow-xs bg-[#0B2C25] text-white flex items-center justify-center font-bold text-sm cursor-pointer hover:opacity-90 transition"
+              className="relative size-11 rounded-full overflow-hidden shrink-0 border border-black/5 shadow-xs bg-[#0B2C25] text-white hidden items-center justify-center md:flex font-bold text-sm cursor-pointer hover:opacity-90 transition"
               data-node-id="994:20757"
               title="Mon profil"
             >
@@ -368,64 +342,6 @@ export const SettingsPage: React.FC = () => {
 
           {/* ── COLONNE LATÉRALE DROITE (340px - 994:20820) ── */}
           <div className="w-full lg:w-[340px] flex flex-col gap-3 sm:gap-[24px] shrink-0" data-node-id="994:20820" data-name="Colonne latérale">
-            {/* CARTE PROFIL (994:20821) */}
-            <div
-              className="bg-white border-[1.5px] border-[#dbf0dd] rounded-[24px] p-4 flex flex-col items-center gap-[12px] shadow-sm w-full sm:p-[24px]"
-              data-node-id="994:20821"
-              data-name="Carte sécurité"
-            >
-              {/* Photo de profil (96px) */}
-              <div className="size-16 rounded-full overflow-hidden border-2 border-[#17664e]/20 shadow-xs shrink-0 bg-[#0B2C25] text-white flex items-center justify-center font-bold text-xl sm:size-[96px] sm:text-2xl" data-node-id="994:20822">
-                {userAvatar ? (
-                  <img
-                    src={userAvatar}
-                    alt={displayName}
-                    className="size-full object-cover"
-                  />
-                ) : (
-                  <span>{initials}</span>
-                )}
-              </div>
-
-              {/* Nom & Email */}
-              <h3 className="font-semibold text-[16px] text-[#0b2c25] text-center sm:text-[18px]" data-node-id="994:20823">
-                {displayName}
-              </h3>
-              <p className="font-normal text-[12px] text-[#0b2c25]/70 text-center truncate w-full" data-node-id="994:20824">
-                {displayEmail}
-              </p>
-
-              {/* Badge vérifié (994:20825) */}
-              <div className="bg-[#dbf0dd] flex items-center justify-center gap-[3px] px-[8px] py-[3px] rounded-full" data-node-id="994:20825">
-                <img src={figmaTickVerified} alt="" className="size-[12px]" />
-                <span className="font-semibold text-[10px] text-[#17664e]" data-node-id="994:20827">
-                  E-mail et téléphone vérifiés
-                </span>
-              </div>
-
-              {/* Boutons : même ligne sur téléphone, colonne sur PC */}
-              <div className="flex w-full flex-row gap-2 sm:flex-col">
-              <button
-                type="button"
-                onClick={() => navigate('/profile?mode=edit')}
-                className="flex h-10 flex-1 items-center justify-center rounded-[12px] bg-[#0b2c25] hover:bg-[#17664e] text-white font-semibold text-[12px] transition cursor-pointer shadow-xs sm:h-[38px] sm:flex-none"
-                data-node-id="994:20828"
-              >
-                Modifier le profil
-              </button>
-
-              {/* Bouton Changer la photo (994:20830) */}
-              <button
-                type="button"
-                onClick={() => navigate('/profile?mode=edit')}
-                className="flex h-10 flex-1 items-center justify-center rounded-[12px] border border-[#0b2c25] hover:bg-[#ebeee1] text-[#0b2c25] font-semibold text-[12px] transition cursor-pointer sm:h-[38px] sm:flex-none"
-                data-node-id="994:20830"
-              >
-                Changer la photo
-              </button>
-              </div>
-            </div>
-
             {/* CARTE ASSISTANCE (994:20832) */}
             <div
               className="bg-white border-[1.5px] border-[#dbf0dd] rounded-[20px] p-3 flex flex-col gap-[6px] shadow-sm w-full sm:rounded-[24px] sm:p-[24px]"

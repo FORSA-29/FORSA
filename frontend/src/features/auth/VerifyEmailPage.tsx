@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useSearchParams, useNavigate } from 'react-router-dom';
+import { ForsaLogo } from '../../components/ui/ForsaLogo';
 import arrowRightIcon from '../../assets/icons/arrow-right.svg';
 import arrowLeftIcon from '../../assets/icons/arrow-left.svg';
 import mailSentIcon from '../../assets/icons/illustration-mail-sent.svg';
@@ -147,7 +148,7 @@ export const VerifyEmailPage: React.FC = () => {
       {/* En-tête Figma 1030:23849 */}
       <header className="absolute flex h-[32px] items-center justify-between left-[20px] sm:left-[64px] top-[24px] sm:top-[32px] right-[20px] sm:right-[64px] overflow-clip">
         <Link to="/" className="font-extrabold text-[#0b2c25] text-[20px] sm:text-[24px] tracking-tight">
-          FORSA
+          <ForsaLogo className="text-[20px] sm:text-[24px]" />
         </Link>
         <span className="hidden sm:inline font-medium text-[14px] text-[rgba(11,44,37,0.85)]">
           Donnez une autre vie à vos invendus
@@ -164,7 +165,7 @@ export const VerifyEmailPage: React.FC = () => {
           </div>
 
           <div className="flex flex-col gap-[8px] items-center text-center w-full">
-            <h1 className="text-[26px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]">
+            <h1 className="text-[19px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]">
               Vérifiez votre e-mail
             </h1>
             <p className="font-normal text-[14px] sm:text-[15px] text-[rgba(11,44,37,0.65)] leading-relaxed">
@@ -276,7 +277,7 @@ export const VerifyEmailPage: React.FC = () => {
           </div>
 
           <div className="flex flex-col gap-[8px] items-center text-center w-full">
-            <h1 className="text-[26px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]">
+            <h1 className="text-[19px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]">
               E-mail vérifié !
             </h1>
             <p className="font-normal text-[14px] sm:text-[15px] text-[rgba(11,44,37,0.65)] leading-relaxed">
@@ -285,10 +286,10 @@ export const VerifyEmailPage: React.FC = () => {
           </div>
 
           <Link
-            to={isAuthenticated ? '/profile' : '/login'}
+            to={isAuthenticated ? '/home' : '/login'}
             className="bg-[#0b2c25] hover:bg-[#17664e] flex gap-[10px] h-[56px] items-center justify-center px-[24px] py-[16px] rounded-[16px] w-full text-white font-medium text-[16px] sm:text-[17px] transition shadow-sm"
           >
-            <span>{isAuthenticated ? 'Continuer vers mon profil' : 'Se connecter'}</span>
+            <span>{isAuthenticated ? 'Continuer vers l’accueil' : 'Se connecter'}</span>
             <img src={arrowRightIcon} alt="" className="size-[20px]" />
           </Link>
         </main>
@@ -308,7 +309,7 @@ export const VerifyEmailPage: React.FC = () => {
           </div>
 
           <div className="flex flex-col gap-[8px] items-center text-center w-full">
-            <h1 className="text-[26px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]">
+            <h1 className="text-[19px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]">
               Lien expiré
             </h1>
             <p className="font-normal text-[14px] sm:text-[15px] text-[rgba(11,44,37,0.65)] leading-relaxed">

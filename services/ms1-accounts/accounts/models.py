@@ -151,6 +151,7 @@ class UserPreferences(models.Model):
     search_radius_km = models.IntegerField(default=10)
     push_enabled = models.BooleanField(default=True)
     telegram_notifications = models.BooleanField(default=True)
+    email_notifications = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

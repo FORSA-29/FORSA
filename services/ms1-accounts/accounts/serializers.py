@@ -19,6 +19,7 @@ def preferences_dict(prefs: UserPreferences | None) -> dict:
             "searchRadiusKm": 10,
             "pushEnabled": True,
             "telegramNotifications": True,
+            "emailNotifications": True,
         }
     return {
         "preferredLocation": prefs.preferred_location,
@@ -27,6 +28,7 @@ def preferences_dict(prefs: UserPreferences | None) -> dict:
         "searchRadiusKm": prefs.search_radius_km,
         "pushEnabled": prefs.push_enabled,
         "telegramNotifications": prefs.telegram_notifications,
+        "emailNotifications": prefs.email_notifications,
     }
 
 

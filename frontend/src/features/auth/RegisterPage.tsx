@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { ForsaLogo } from '../../components/ui/ForsaLogo';
 import { QRCodeSVG } from 'qrcode.react';
 import { ArrowRight, Eye, EyeOff, Lock, Mail } from '../../components/ui/DsIcons';
 import {
@@ -496,7 +497,7 @@ export const RegisterPage: React.FC = () => {
       await verifyEmailCode(code);
       await getCurrentUser();
       if (role === 'CUSTOMER') {
-        navigate('/profile', { replace: true });
+        navigate('/home', { replace: true });
       } else {
         setMerchantAuthStep('AUTH_DONE');
         setMerchantStep(2);
@@ -692,7 +693,7 @@ export const RegisterPage: React.FC = () => {
       {/* En-tête Figma 1030:23481 */}
       <header className="absolute flex h-[32px] items-center justify-between left-[20px] sm:left-[64px] top-[24px] sm:top-[32px] right-[20px] sm:right-[64px] overflow-clip">
         <Link to="/" className="font-extrabold text-[#0b2c25] text-[20px] sm:text-[24px] tracking-tight hover:opacity-90 transition">
-          FORSA
+          <ForsaLogo className="text-[20px] sm:text-[24px]" />
         </Link>
         <span className="hidden sm:inline font-medium text-[14px] text-[rgba(11,44,37,0.85)]">
           Rejoignez le mouvement anti-gaspillage
@@ -754,7 +755,7 @@ export const RegisterPage: React.FC = () => {
         {role === 'CUSTOMER' && clientStep === 'FORM' && (
           <>
             <div className="flex flex-col gap-[8px] items-center text-center w-full">
-              <h1 className="text-[26px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]">
+              <h1 className="text-[19px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]">
                 Créer un compte client
               </h1>
               <p className="font-normal text-[14px] sm:text-[15px] text-[rgba(11,44,37,0.65)] leading-relaxed">
@@ -1127,7 +1128,7 @@ export const RegisterPage: React.FC = () => {
         {role === 'MERCHANT' && merchantStep === 1 && merchantAuthStep === 'FORM' && (
           <>
             <div className="flex flex-col gap-[8px] items-center text-center w-full">
-              <h1 className="text-[26px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]">
+              <h1 className="text-[19px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]">
                 Étape 1 : Votre compte gérant
               </h1>
               <p className="font-normal text-[14px] sm:text-[15px] text-[rgba(11,44,37,0.65)] leading-relaxed">
@@ -1272,7 +1273,7 @@ export const RegisterPage: React.FC = () => {
         {role === 'MERCHANT' && merchantStep === 2 && (
           <>
             <div className="flex flex-col gap-[8px] items-center text-center w-full">
-              <h1 className="text-[26px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]">
+              <h1 className="text-[19px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]">
                 Étape 2 : Votre commerce
               </h1>
               <p className="font-normal text-[14px] sm:text-[15px] text-[rgba(11,44,37,0.65)] leading-relaxed">
@@ -1395,7 +1396,7 @@ export const RegisterPage: React.FC = () => {
         {role === 'MERCHANT' && merchantStep === 3 && (
           <>
             <div className="flex flex-col gap-[8px] items-center text-center w-full">
-              <h1 className="text-[26px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]">
+              <h1 className="text-[19px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0b2c25]">
                 Étape 3 : Justificatifs d'activité
               </h1>
               <p className="font-normal text-[14px] sm:text-[15px] text-[rgba(11,44,37,0.65)] leading-relaxed">
