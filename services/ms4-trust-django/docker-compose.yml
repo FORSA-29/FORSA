@@ -1,0 +1,85 @@
+# FORSA MS4 Trust (Django) — mono-PC deployment.
+# MS4 runs on its own host/port (3004) with its own PostgreSQL database
+# (forsa_trust). MS1 (3001) and MS2 (3002) are reached via host.docker.internal
+# when they run on the same PC; override MS1_BASE_URL / MS2_BASE_URL /
+# MS1_PUBLIC_KEY_URL to point at another machine if MS4 is on a dedicated PC.
+
+services:
+  ms4-db:
+    image: postgres:16-alpine
+    container_name: forsa-ms4-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-forsa_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-forsa_secret_ms4}
+      POSTGRES_DB: ${POSTGRES_DB:-forsa_trust}
+    ports:
+      - "${MS4_DB_PORT:-5437}:5432"
+    volumes:
+      - ms4_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-forsa_user} -d ${POSTGRES_DB:-forsa_trust}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  ms4-trust:
+    build: .
+    container_name: forsa-ms4-trust
+    restart: unless-stopped
+    depends_on:
+      ms4-db:
+        condition: service_healthy
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?DJANGO_SECRET_KEY must be set}
+      DEBUG: "${DEBUG:-false}"
+      PORT: "3004"
+      HOST: "0.0.0.0"
+      DATABASE_URL: postgresql://${POSTGRES_USER:-forsa_user}:${POSTGRES_PASSWORD:-forsa_secret_ms4}@ms4-db:5432/${POSTGRES_DB:-forsa_trust}
+      RABBITMQ_URL: ${RABBITMQ_URL:-amqp://forsa_user:forsa_password@host.docker.internal:5672}
+      MS1_JWT_PUBLIC_KEY: ${MS1_JWT_PUBLIC_KEY:-}
+      MS1_PUBLIC_KEY_URL: ${MS1_PUBLIC_KEY_URL:-http://host.docker.internal:3001/api/auth/public-key}
+      MS1_BASE_URL: ${MS1_BASE_URL:-http://host.docker.internal:3001}
+      MS2_BASE_URL: ${MS2_BASE_URL:-http://host.docker.internal:3002}
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:-}
+      CORS_ORIGINS: ${CORS_ORIGINS:-*}
+      REPORT_SUSPENSION_THRESHOLD: "${REPORT_SUSPENSION_THRESHOLD:-5}"
+      OCR_CONFIDENCE_THRESHOLD: "${OCR_CONFIDENCE_THRESHOLD:-0.7}"
+      UPLOAD_DIR: /app/uploads/reports
+    ports:
+      - "${MS4_PORT:-3004}:3004"
+    volumes:
+      - ms4_uploads:/app/uploads
+
+  ms4-consumers:
+    build: .
+    container_name: forsa-ms4-consumers
+    restart: unless-stopped
+    depends_on:
+      ms4-db:
+        condition: service_healthy
+      ms4-trust:
+        condition: service_started
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?DJANGO_SECRET_KEY must be set}
+      DEBUG: "${DEBUG:-false}"
+      PORT: "3004"
+      DATABASE_URL: postgresql://${POSTGRES_USER:-forsa_user}:${POSTGRES_PASSWORD:-forsa_secret_ms4}@ms4-db:5432/${POSTGRES_DB:-forsa_trust}
+      RABBITMQ_URL: ${RABBITMQ_URL:-amqp://forsa_user:forsa_password@host.docker.internal:5672}
+      MS1_JWT_PUBLIC_KEY: ${MS1_JWT_PUBLIC_KEY:-}
+      MS1_PUBLIC_KEY_URL: ${MS1_PUBLIC_KEY_URL:-http://host.docker.internal:3001/api/auth/public-key}
+      MS1_BASE_URL: ${MS1_BASE_URL:-http://host.docker.internal:3001}
+      MS2_BASE_URL: ${MS2_BASE_URL:-http://host.docker.internal:3002}
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:-}
+      UPLOAD_DIR: /app/uploads/reports
+    volumes:
+      - ms4_uploads:/app/uploads
+    command: ["consumers"]
+
+volumes:
+  ms4_pgdata:
+  ms4_uploads:
