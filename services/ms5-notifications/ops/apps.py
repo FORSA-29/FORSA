@@ -1,4 +1,4 @@
-"""Démarrage des consommateurs RabbitMQ, du bot Telegram et de Consul pour MS5."""
+"""Démarrage des consommateurs RabbitMQ, du worker e-mail, du bot Telegram et de Consul pour MS5."""
 from __future__ import annotations
 
 import os
@@ -41,7 +41,7 @@ class OpsConfig(AppConfig):
 
         from django.conf import settings
 
-        from notifications import telegram
+        from notifications import business_events, email_worker, ingest, telegram
         from notifications.email_consumer import run as run_email_consumer
         from ops import consul
         from ops.events import bus
@@ -67,7 +67,40 @@ class OpsConfig(AppConfig):
             threading.Thread(
                 target=run_email_consumer, name="consumer-email", daemon=True
             ).start()
+            threading.Thread(
+                target=ingest.run_user_registered_consumer,
+                name="consumer-user-registered",
+                daemon=True,
+            ).start()
+            threading.Thread(
+                target=ingest.run_shop_created_consumer,
+                name="consumer-shop-created",
+                daemon=True,
+            ).start()
+            threading.Thread(
+                target=business_events.run_reservations_consumer,
+                name="consumer-reservations",
+                daemon=True,
+            ).start()
+            threading.Thread(
+                target=business_events.run_merchants_consumer,
+                name="consumer-merchants",
+                daemon=True,
+            ).start()
+            threading.Thread(
+                target=business_events.run_users_consumer,
+                name="consumer-users",
+                daemon=True,
+            ).start()
+            threading.Thread(
+                target=business_events.run_offers_consumer,
+                name="consumer-offers",
+                daemon=True,
+            ).start()
 
+        threading.Thread(
+            target=email_worker.run_forever, name="email-worker", daemon=True
+        ).start()
         threading.Thread(
             target=telegram.start_telegram_bot, name="telegram-bot", daemon=True
         ).start()

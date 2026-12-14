@@ -8,14 +8,16 @@ from datetime import datetime
 from django.conf import settings
 
 from notifications.email_sender import create_email_sender
-from notifications.email_templates import VALID_TEMPLATES
-from ops.events import BoundedIdempotencyCache, consume_queue
+from notifications.email_templates import VALID_AUTH_TEMPLATES
+from notifications.event_key import resolve_event_key
+from notifications.idempotency import claim_processed_event
+from notifications.models import ProcessedEvent
+from ops.events import consume_queue
 from ops.masking import mask_email
 
 logger = logging.getLogger(__name__)
 
 QUEUE_EMAIL = "q.ms5-notifications.email.send"
-_processed = BoundedIdempotencyCache(max_size=5000, ttl_seconds=86400)
 _sender = create_email_sender()
 
 
@@ -36,18 +38,21 @@ def handle_email_send(event: dict) -> None:
         return
 
     template = payload.get("template")
-    if template not in VALID_TEMPLATES:
+    if template not in VALID_AUTH_TEMPLATES:
         raise ValueError(f'Unknown email template: "{template}". Routage vers DLQ.')
 
-    event_id = payload.get("eventId") or event.get("eventId") or event.get("id")
-    if _processed.seen(event_id):
+    event_id = resolve_event_key(event)
+    if ProcessedEvent.objects.filter(event_id=event_id).exists():
         logger.info("[EmailConsumer] Événement dupliqué ignoré (eventId=%s).", event_id)
         return
-    _processed.add(event_id)
 
     data = payload.get("data") or {}
-    code = payload.get("code") or data.get("code")
-    delay_hours = payload.get("delayHours") or data.get("delayHours")
+    code = payload.get("code") if payload.get("code") is not None else data.get("code")
+    delay_hours = (
+        payload.get("delayHours")
+        if payload.get("delayHours") is not None
+        else data.get("delayHours")
+    )
 
     occurred = _epoch(event.get("occurredAt"))
     if occurred is not None and code:
@@ -62,16 +67,22 @@ def handle_email_send(event: dict) -> None:
                 ttl,
                 mask_email(to),
             )
+            claim_processed_event(event_id)
             return
 
-    _sender.send(
+    sent = _sender.send(
         to=to,
         template=template,
         code=str(code) if code is not None else None,
         delay_hours=delay_hours,
         data=data,
-        locale=payload.get("locale") or "fr",
+        locale=payload.get("locale") or settings.EMAIL_DEFAULT_LOCALE,
     )
+    if not sent:
+        logger.error("[EmailConsumer] Envoi refusé par le transport pour %s.", mask_email(to))
+        raise RuntimeError("EMAIL_SEND_FAILED")
+
+    claim_processed_event(event_id)
 
 
 def run() -> None:

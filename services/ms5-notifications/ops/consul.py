@@ -1,4 +1,4 @@
-"""Enregistrement Consul pour MS5 (service interne, sans exposition Traefik)."""
+"""Enregistrement Consul pour MS5."""
 from __future__ import annotations
 
 import logging
@@ -21,7 +21,7 @@ def is_registered() -> bool:
 
 
 def _service_id() -> str:
-    host = (settings.SERVICE_HOST or "localhost").replace(".", "-")
+    host = (settings.SERVICE_HOST or "127.0.0.1").replace(".", "-")
     return f"{SERVICE_NAME}-{host}-{settings.SERVICE_PORT}"
 
 
@@ -33,7 +33,11 @@ def register() -> bool:
         "Name": SERVICE_NAME,
         "Address": settings.SERVICE_HOST,
         "Port": settings.SERVICE_PORT,
-        "Tags": ["traefik.enable=false"],
+        "Tags": [
+            "traefik.enable=true",
+            "traefik.http.routers.ms5-notifications.rule=PathPrefix(`/api/notifications`)",
+            "traefik.http.routers.ms5-notifications.entrypoints=web",
+        ],
         "Check": {
             "HTTP": f"http://{settings.SERVICE_HOST}:{settings.SERVICE_PORT}/health",
             "Interval": "10s",

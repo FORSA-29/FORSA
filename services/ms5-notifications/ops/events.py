@@ -1,4 +1,4 @@
-"""Bus RabbitMQ de MS5 (pika) — topologie et enveloppe FORSA."""
+"""Bus RabbitMQ de MS5 (pika) — topologie durable, DLQ et enveloppe FORSA."""
 from __future__ import annotations
 
 import json
@@ -47,8 +47,8 @@ class EventBus:
                 return
             params = pika.URLParameters(self.url)
             params.connection_attempts = 1
-            params.socket_timeout = 3
-            params.blocked_connection_timeout = 3
+            params.socket_timeout = 5
+            params.blocked_connection_timeout = 5
             params.heartbeat = 0
             connection = pika.BlockingConnection(params)
             channel = connection.channel()
@@ -103,6 +103,7 @@ class EventBus:
                 except Exception:  # noqa: BLE001
                     logger.exception("[EventBus:memory] Erreur handler %s", name)
             return event_id
+
         last_exc: Exception | None = None
         for attempt in range(2):
             try:
@@ -132,7 +133,9 @@ class EventBus:
                 last_exc = exc
                 self.close()
                 if attempt == 0:
-                    logger.warning("Reconnexion RabbitMQ avant nouvelle tentative (%s): %s", name, exc)
+                    logger.warning(
+                        "Reconnexion RabbitMQ avant nouvelle tentative (%s): %s", name, exc
+                    )
                     continue
 
         if last_exc is not None:
@@ -142,6 +145,9 @@ class EventBus:
     def subscribe_memory(self, names: list[str], handler: Callable) -> None:
         for name in names:
             self._memory_handlers.setdefault(name, []).append(handler)
+
+    def clear_memory_handlers(self) -> None:
+        self._memory_handlers.clear()
 
     def close(self) -> None:
         with self._lock:
@@ -204,7 +210,7 @@ def consume_queue(
         try:
             params = pika.URLParameters(settings.RABBITMQ_URL)
             params.connection_attempts = 1
-            params.socket_timeout = 5
+            params.socket_timeout = 10
             params.heartbeat = 30
             connection = pika.BlockingConnection(params)
             channel = connection.channel()
@@ -233,14 +239,18 @@ def consume_queue(
                     ch.basic_nack(method.delivery_tag, requeue=False)
                     return
 
-                event_id = envelope.get("eventId")
-                if idempotency.seen(event_id):
+                if isinstance(envelope, dict) and method.routing_key:
+                    envelope.setdefault("type", method.routing_key)
+
+                event_id = envelope.get("eventId") if isinstance(envelope, dict) else None
+                if event_id and idempotency.seen(event_id):
                     ch.basic_ack(method.delivery_tag)
                     return
 
                 try:
                     handler(envelope)
-                    idempotency.add(event_id)
+                    if event_id:
+                        idempotency.add(event_id)
                     ch.basic_ack(method.delivery_tag)
                 except Exception:  # noqa: BLE001
                     logger.exception(

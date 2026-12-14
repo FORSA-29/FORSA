@@ -148,7 +148,7 @@ def send_telegram_message(chat_id, text: str, reply_markup: dict | None = None) 
     token = settings.TELEGRAM_BOT_TOKEN
     if not token:
         return False
-    payload = {"chat_id": chat_id, "text": text, "parse_mode": "Markdown"}
+    payload: dict = {"chat_id": chat_id, "text": text, "parse_mode": "Markdown"}
     if reply_markup:
         payload["reply_markup"] = reply_markup
     try:
@@ -245,92 +245,90 @@ def handle_telegram_update(update: dict) -> None:
             "👇 *Appuyez sur le bouton ci-dessous pour confirmer votre numéro :*",
             {
                 "keyboard": [[{"text": "📱 Partager mon contact", "request_contact": True}]],
-                "resize_keyboard": True,
+                "resize_keyboard": true_if_needed(),
                 "one_time_keyboard": True,
             },
         )
         return
 
     contact = message.get("contact")
-    if contact:
-        contact_phone = normalize_to_e164(contact.get("phone_number"))
-        contact_user_id = contact.get("user_id")
+    if not contact:
+        return
 
-        with _lock:
-            session = chat_to_challenge.get(chat_id)
-        if not session:
-            send_telegram_message(
-                chat_id,
-                "⚠️ *Session expirée ou introuvable.*\n\n"
-                "Veuillez relancer votre demande sur FORSA.",
-                {"remove_keyboard": True},
-            )
-            return
+    contact_phone = normalize_to_e164(contact.get("phone_number"))
+    contact_user_id = contact.get("user_id")
+    with _lock:
+        session = chat_to_challenge.get(chat_id)
 
-        if not contact_phone:
-            send_telegram_message(
-                chat_id,
-                "❌ Numéro de téléphone invalide. Utilisez un numéro mobile algérien.",
-                {"remove_keyboard": True},
-            )
-            _publish_rejection(session["challengeId"], "INVALID_PHONE_FORMAT", sender_id, chat_id)
-            with _lock:
-                chat_to_challenge.pop(chat_id, None)
-            return
+    if not session:
+        send_telegram_message(
+            chat_id,
+            "⚠️ *Session expirée ou introuvable.*\n\nVeuillez relancer votre demande sur FORSA.",
+            {"remove_keyboard": True},
+        )
+        return
 
-        if contact_user_id and sender_id and contact_user_id != sender_id:
-            send_telegram_message(
-                chat_id,
-                "❌ *Attention — Sécurité :* Le contact partagé ne correspond pas à "
-                "votre propre compte Telegram. Défi annulé.",
-                {"remove_keyboard": True},
-            )
-            _publish_rejection(session["challengeId"], "TELEGRAM_USER_MISMATCH", sender_id, chat_id)
-            with _lock:
-                chat_to_challenge.pop(chat_id, None)
-            return
-
-        if session["phone"] != contact_phone:
-            if settings.DEBUG:
-                logger.warning(
-                    "[TelegramSecurity] Mismatch : Contact (%s) != Attendu (%s)",
-                    mask_phone(contact_phone),
-                    mask_phone(session["phone"]),
-                )
-            send_telegram_message(
-                chat_id,
-                "❌ *Numéro non concordant*\n\n"
-                "Le contact partagé ne correspond pas au numéro de la demande.\n\n"
-                "Défi annulé. Veuillez utiliser le compte Telegram correspondant "
-                "à votre numéro.",
-                {"remove_keyboard": True},
-            )
-            _publish_rejection(session["challengeId"], "PHONE_MISMATCH", sender_id, chat_id)
-            with _lock:
-                chat_to_challenge.pop(chat_id, None)
-            return
-
-        try:
-            bus.publish(
-                "telegram.contact.received",
-                {
-                    "challengeId": session["challengeId"],
-                    "phone": contact_phone,
-                    "telegramUserId": str(sender_id),
-                    "chatId": str(chat_id),
-                },
-            )
-        except Exception as exc:  # noqa: BLE001
-            logger.warning("[EventBus] Erreur publish telegram.contact.received: %s", exc)
-
+    if not contact_phone:
+        send_telegram_message(
+            chat_id,
+            "❌ Numéro de téléphone invalide. Utilisez un numéro mobile algérien.",
+            {"remove_keyboard": True},
+        )
+        _publish_rejection(session["challengeId"], "INVALID_PHONE_FORMAT", sender_id, chat_id)
         with _lock:
             chat_to_challenge.pop(chat_id, None)
+        return
+
+    if contact_user_id and sender_id and contact_user_id != sender_id:
+        send_telegram_message(
+            chat_id,
+            "❌ *Attention — Sécurité :* Le contact partagé ne correspond pas à votre propre compte Telegram. Défi annulé.",
+            {"remove_keyboard": True},
+        )
+        _publish_rejection(session["challengeId"], "TELEGRAM_USER_MISMATCH", sender_id, chat_id)
+        with _lock:
+            chat_to_challenge.pop(chat_id, None)
+        return
+
+    expected_phone = session["phone"]
+    if expected_phone != contact_phone:
+        if settings.DEBUG:
+            logger.warning(
+                "[TelegramSecurity] Mismatch : Contact (%s) != Attendu (%s)",
+                mask_phone(contact_phone),
+                mask_phone(expected_phone),
+            )
+        send_telegram_message(
+            chat_id,
+            "❌ *Numéro non concordant*\n\n"
+            "Le contact partagé ne correspond pas au numéro de la demande.\n\n"
+            "Défi annulé. Veuillez utiliser le compte Telegram correspondant à votre numéro.",
+            {"remove_keyboard": True},
+        )
+        _publish_rejection(session["challengeId"], "PHONE_MISMATCH", sender_id, chat_id)
+        with _lock:
+            chat_to_challenge.pop(chat_id, None)
+        return
+
+    try:
+        bus.publish(
+            "telegram.contact.received",
+            {
+                "challengeId": session["challengeId"],
+                "phone": contact_phone,
+                "telegramUserId": str(sender_id),
+                "chatId": str(chat_id),
+            },
+        )
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("[EventBus] Erreur publish telegram.contact.received: %s", exc)
+
+    with _lock:
+        chat_to_challenge.pop(chat_id, None)
 
 
-# ─── Abonnements aux événements émis par MS1 ───────────────────────────────────
-QUEUE_CHALLENGE = "q.ms5-notifications.telegram.challenge.created"
-QUEUE_OTP = "q.ms5-notifications.telegram.send.otp"
-QUEUE_MESSAGE = "q.ms5-notifications.telegram.send.message"
+def true_if_needed() -> bool:
+    return True
 
 
 def handle_challenge_created(event: dict) -> None:
@@ -353,7 +351,7 @@ def handle_send_otp(event: dict) -> None:
     occurred = _expires_epoch(event.get("occurredAt"))
     if occurred is not None and time.time() > occurred + settings.OTP_TTL_SECONDS:
         logger.warning(
-            "[TelegramBot] OTP expiré (émis il y a > %ss). Message abandonné.",
+            "[TelegramBot] OTP expiré (> %ss). Message abandonné.",
             settings.OTP_TTL_SECONDS,
         )
         return
@@ -365,78 +363,70 @@ def handle_send_otp(event: dict) -> None:
 def handle_send_message(event: dict) -> None:
     payload = event.get("payload") or event.get("data") or {}
     if payload.get("chatId") and payload.get("text"):
-        send_telegram_message(
-            payload["chatId"], str(payload["text"]), {"remove_keyboard": True}
-        )
+        send_telegram_message(payload["chatId"], payload["text"], {"remove_keyboard": True})
 
 
 def run_challenge_consumer() -> None:
-    consume_queue(QUEUE_CHALLENGE, ["telegram.challenge.created"], handle_challenge_created)
+    consume_queue(
+        "q.ms5-notifications.telegram.challenge.created",
+        ["telegram.challenge.created"],
+        handle_challenge_created,
+    )
 
 
 def run_otp_consumer() -> None:
-    consume_queue(QUEUE_OTP, ["telegram.send.otp"], handle_send_otp)
+    consume_queue(
+        "q.ms5-notifications.telegram.send.otp",
+        ["telegram.send.otp"],
+        handle_send_otp,
+    )
 
 
 def run_message_consumer() -> None:
-    consume_queue(QUEUE_MESSAGE, ["telegram.send.message"], handle_send_message)
+    consume_queue(
+        "q.ms5-notifications.telegram.send.message",
+        ["telegram.send.message"],
+        handle_send_message,
+    )
 
 
 def poll_updates_once() -> bool:
-    global _offset
+    global _is_polling, _offset
     token = settings.TELEGRAM_BOT_TOKEN
     if not token:
         return False
-    url = f"{API_BASE.format(token=token)}/getUpdates"
-    try:
-        response = requests.get(
-            url, params={"offset": _offset, "timeout": 20}, timeout=25
-        )
-    except requests.RequestException as exc:
-        logger.warning("[TelegramBot] Erreur réseau getUpdates: %s", exc)
-        time.sleep(4)
-        return True
 
+    url = f"{API_BASE.format(token=token)}/getUpdates?offset={_offset}&timeout=20"
+    response = requests.get(url, timeout=25)
     if not response.ok:
         if response.status_code == 409:
             logger.error(
-                "[TelegramBot] ERREUR 409 CONFLICT: une autre instance du bot utilise déjà ce token."
+                "[TelegramBot] ERREUR 409 CONFLICT: Une autre instance du bot tourne déjà."
             )
-            _stop_event.set()
-            if not settings.DEBUG:
-                os._exit(1)
-            return False
+            _is_polling = False
+            os._exit(1)
         if response.status_code in {401, 404}:
             logger.error("[TelegramBot] Token bot invalide (HTTP %s).", response.status_code)
-            _stop_event.set()
+            _is_polling = False
             return False
         time.sleep(3)
         return True
 
-    try:
-        data = response.json()
-    except ValueError:
-        time.sleep(3)
-        return True
-
+    data = response.json()
     if data.get("ok") and isinstance(data.get("result"), list):
         for update in data["result"]:
-            _offset = int(update.get("update_id", 0)) + 1
-            try:
-                handle_telegram_update(update)
-            except Exception:  # noqa: BLE001
-                logger.exception("[TelegramBot] Erreur traitement update")
+            _offset = update["update_id"] + 1
+            handle_telegram_update(update)
     return True
 
 
 def _poll_loop() -> None:
-    logger.info("[TelegramBot] Bot Telegram actif en mode Long Polling (Singleton MS5)...")
-    while not _stop_event.is_set():
+    while _is_polling:
         try:
             if not poll_updates_once():
                 break
-        except Exception:  # noqa: BLE001
-            logger.exception("[TelegramBot] Erreur boucle polling")
+        except Exception as exc:  # noqa: BLE001
+            logger.debug("[TelegramBot] Polling retry: %s", exc)
             time.sleep(4)
 
 
@@ -461,6 +451,7 @@ def start_telegram_bot() -> None:
         _purge_started = True
         threading.Thread(target=_cleanup_loop, name="telegram-purge", daemon=True).start()
 
+    logger.info("[TelegramBot] Bot Telegram actif en mode Long Polling (Singleton MS5)...")
     threading.Thread(target=_poll_loop, name="telegram-poll", daemon=True).start()
 
 

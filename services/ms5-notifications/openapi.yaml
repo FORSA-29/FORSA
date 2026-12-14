@@ -1,0 +1,252 @@
+openapi: 3.0.3
+info:
+  title: FORSA - MS5 Notifications API
+  version: 1.0.0
+  description: >
+    Centre de notifications in-app de la plateforme FORSA.
+    Chaque endpoint est protégé par un JWT RS256 émis par MS1 et ne renvoie
+    que les données de l'utilisateur connecté.
+servers:
+  - url: http://localhost:3005
+    description: Serveur de développement direct
+  - url: http://localhost
+    description: Passerelle Traefik (Production / Démo)
+
+tags:
+  - name: Notifications
+    description: Historique et état de lecture des notifications in-app
+
+paths:
+  /api/notifications:
+    get:
+      summary: Lister les notifications de l'utilisateur connecté
+      description: >
+        Retourne les notifications in-app paginées de l'utilisateur connecté,
+        triées de la plus récente à la plus ancienne. Les notifications e-mail
+        sont exclues. La valeur de `limit` est plafonnée à 100. `unreadCount`
+        compte toutes les notifications in-app non lues de l'utilisateur,
+        indépendamment de la page et du filtre `unread`.
+      tags: [Notifications]
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: unread
+          in: query
+          required: false
+          description: Si `true`, ne retourne que les notifications in-app non lues.
+          schema:
+            type: string
+            enum: ['true', 'false']
+      responses:
+        '200':
+          description: Page de notifications
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationList'
+        '400':
+          description: Paramètres de pagination ou filtre invalides
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Token absent, expiré ou invalide
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Erreur serveur inattendue
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/notifications/{id}/read:
+    patch:
+      summary: Marquer une notification comme lue
+      description: >
+        Idempotent : si la notification est déjà lue, `read_at` est conservé.
+        Retourne 404 si la notification n'existe pas ou n'appartient pas à
+        l'utilisateur connecté.
+      tags: [Notifications]
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Notification mise à jour
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [notification]
+                properties:
+                  notification:
+                    $ref: '#/components/schemas/Notification'
+        '400':
+          description: Identifiant de notification invalide
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Token absent, expiré ou invalide
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Notification introuvable ou non possédée
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Erreur serveur inattendue
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/notifications/read-all:
+    post:
+      summary: Marquer toutes les notifications comme lues
+      description: Marque comme lues toutes les notifications non lues de l'utilisateur connecté.
+      tags: [Notifications]
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Nombre de notifications mises à jour
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [updated]
+                properties:
+                  updated:
+                    type: integer
+                    example: 3
+        '401':
+          description: Token absent, expiré ou invalide
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Erreur serveur inattendue
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    Notification:
+      type: object
+      required: [id, type, title, body, channel, status, attempts, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          type: string
+          example: OFFER
+        title:
+          type: string
+        body:
+          type: string
+        data:
+          type: object
+          nullable: true
+          additionalProperties: true
+        channel:
+          type: string
+          enum: [IN_APP, EMAIL]
+        status:
+          type: string
+          enum: [QUEUED, SENT, FAILED]
+        attempts:
+          type: integer
+        lastError:
+          type: string
+          nullable: true
+        readAt:
+          type: string
+          format: date-time
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        sentAt:
+          type: string
+          format: date-time
+          nullable: true
+
+    NotificationList:
+      type: object
+      required: [items, page, limit, total, unreadCount]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Notification'
+        page:
+          type: integer
+          minimum: 1
+        limit:
+          type: integer
+          maximum: 100
+        total:
+          type: integer
+          minimum: 0
+        unreadCount:
+          type: integer
+          minimum: 0
+          description: Nombre total de notifications in-app non lues de l'utilisateur.
+
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, details]
+          properties:
+            code:
+              type: string
+              example: BAD_REQUEST
+            message:
+              type: string
+            details:
+              type: array
+              items: {}

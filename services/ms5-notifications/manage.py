@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""Point d'entrée CLI Django pour le microservice MS5 — Notifications & Telegram."""
+"""Point d'entrée CLI Django pour MS5 Notifications & Telegram Bot."""
 import os
 import sys
 
