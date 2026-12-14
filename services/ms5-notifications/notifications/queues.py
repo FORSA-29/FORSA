@@ -7,6 +7,7 @@ QUEUE_RESERVATIONS = "q.ms5-notifications.reservations"
 QUEUE_MERCHANTS = "q.ms5-notifications.merchants"
 QUEUE_USERS = "q.ms5-notifications.users"
 QUEUE_OFFERS = "q.ms5-notifications.offers"
+QUEUE_REVIEWS = "q.ms5-notifications.reviews"
 
 RESERVATION_EVENTS = [
     "reservation.created",
@@ -31,3 +32,5 @@ OFFER_EVENTS = [
     "offer.date_verified.rejected",
     "offer.manual_review",
 ]
+
+REVIEW_EVENTS = ["review.created"]

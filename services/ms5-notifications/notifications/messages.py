@@ -165,4 +165,18 @@ def render_notification_text(kind: str, data: dict | None, locale: str = "fr") -
         suffix = f" Motif : {reason}." if reason else ""
         return ("Offre refusée", f"Votre offre {offer} a été refusée.{suffix}")
 
+    if kind == "review-created":
+        rating = vars_dict.get("rating")
+        rating_fr = f" ({rating}/5)" if rating is not None else ""
+        rating_ar = f" ({rating}/5)" if rating is not None else ""
+        if is_ar:
+            return (
+                "تقييم جديد",
+                f"تلقى متجرك{_shop_suffix_ar(shop_name)} تقييماً جديداً{rating_ar}.",
+            )
+        return (
+            "Nouvel avis reçu",
+            f"Votre boutique{_shop_suffix_fr(shop_name)} a reçu un nouvel avis{rating_fr}.",
+        )
+
     raise ValueError(f"Unknown notification kind: {kind}")

@@ -97,6 +97,11 @@ class OpsConfig(AppConfig):
                 name="consumer-offers",
                 daemon=True,
             ).start()
+            threading.Thread(
+                target=business_events.run_reviews_consumer,
+                name="consumer-reviews",
+                daemon=True,
+            ).start()
 
         threading.Thread(
             target=email_worker.run_forever, name="email-worker", daemon=True

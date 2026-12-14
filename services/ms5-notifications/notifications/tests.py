@@ -329,6 +329,54 @@ class IngestAndBusinessEventsTests(TestCase):
         e2 = {"type": "offer.date_verified", "payload": {"b": {"x": 3, "y": 2}, "a": 1}}
         self.assertEqual(resolve_event_key(e1), resolve_event_key(e2))
 
+    def test_review_created_notifies_shop_owner_and_ignores_unknown_shop(self) -> None:
+        merchant_id = str(uuid.uuid4())
+        shop_id = str(uuid.uuid4())
+        review_id = str(uuid.uuid4())
+        offer_id = str(uuid.uuid4())
+        customer_id = str(uuid.uuid4())
+
+        Contact.objects.create(user_id=merchant_id, email="owner@forsa.dz", role="MERCHANT")
+        Shop.objects.create(shop_id=shop_id, user_id=merchant_id, name="Pâtisserie Délice")
+
+        evt = {
+            "eventId": "evt-rev-1",
+            "type": "review.created",
+            "payload": {
+                "reviewId": review_id,
+                "shopId": shop_id,
+                "offerId": offer_id,
+                "customerId": customer_id,
+                "rating": 5,
+                "createdAt": "2026-12-14T20:00:00Z",
+            },
+        }
+        business_events.handle_review_event(evt)
+        business_events.handle_review_event({**evt, "eventId": "evt-rev-duplicate"})
+
+        notifs = Notification.objects.filter(user_id=merchant_id)
+        self.assertEqual(notifs.count(), 2)
+        in_app = notifs.get(channel=NotificationChannel.IN_APP)
+        email_row = notifs.get(channel=NotificationChannel.EMAIL)
+        self.assertEqual(in_app.type, "review.created")
+        self.assertIn("5/5", in_app.body)
+        self.assertIn("Pâtisserie Délice", in_app.body)
+        self.assertEqual(email_row.template, "review-created")
+
+        business_events.handle_review_event(
+            {
+                "eventId": "evt-rev-missing-shop",
+                "type": "review.created",
+                "payload": {
+                    "reviewId": str(uuid.uuid4()),
+                    "shopId": str(uuid.uuid4()),
+                    "rating": 4,
+                    "createdAt": "2026-12-14T20:05:00Z",
+                },
+            }
+        )
+        self.assertEqual(Notification.objects.filter(user_id=merchant_id).count(), 2)
+
 
 class EmailPipelineTests(TestCase):
     def test_email_consumer_valid_invalid_and_idempotent(self) -> None:

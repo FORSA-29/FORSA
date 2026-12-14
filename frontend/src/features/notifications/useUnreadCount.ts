@@ -4,7 +4,7 @@
 // - Aucune session (visiteur catalogue public) : compteur à 0, aucun appel.
 // - Resynchronisé à l'événement NOTIFICATIONS_CHANGED_EVENT + polling léger.
 import { useEffect, useState } from 'react';
-import { getAccessToken } from '../auth/services/authService';
+import { getAccessToken, getStoredAccessToken, getStoredRefreshToken } from '../auth/services/authService';
 import {
   listNotifications,
   NOTIFICATIONS_CHANGED_EVENT,
@@ -19,7 +19,7 @@ export function useUnreadCount(): number {
     let cancelled = false;
 
     const refresh = async () => {
-      if (!getAccessToken()) {
+      if (!getAccessToken() && !getStoredAccessToken() && !getStoredRefreshToken()) {
         if (!cancelled) setCount(0);
         return;
       }

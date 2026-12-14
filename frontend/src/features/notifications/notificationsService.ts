@@ -1,7 +1,7 @@
 // frontend/src/features/notifications/notificationsService.ts
 // Appels MS5 (/api/notifications) via authFetch MS1 : même session, même
 // rafraîchissement dédoublonné du token access pour tous les services.
-import { authFetch } from '../auth/services/authService';
+import { authFetch, parseJsonSafe } from '../auth/services/authService';
 
 export interface AppNotification {
   id: string;
@@ -32,7 +32,7 @@ export function notifyNotificationsChanged(): void {
 }
 
 async function assertOk(res: Response, fallback: string): Promise<any> {
-  const data = await res.json().catch(() => null);
+  const data = await parseJsonSafe(res);
   if (!res.ok) {
     throw new Error(data?.error?.message || data?.message || fallback);
   }

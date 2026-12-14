@@ -23,6 +23,7 @@ import {
   Send,
   ShieldCheck,
   SlidersHorizontal,
+  Star,
   Store,
   Tag,
   User,
@@ -60,6 +61,7 @@ function iconForType(type: string): DsIconComponent {
   if (type.startsWith('reservation')) return CalendarCheck;
   if (type.startsWith('merchant') || type.startsWith('shop')) return Store;
   if (type.startsWith('offer')) return Tag;
+  if (type.startsWith('review')) return Star;
   if (type.startsWith('user.suspended') || type.startsWith('user.reactivated')) return ShieldCheck;
   if (type.startsWith('user')) return User;
   return Bell;
