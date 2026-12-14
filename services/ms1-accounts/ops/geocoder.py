@@ -142,5 +142,115 @@ class GeocoderService:
             self._cache[cache_key] = (time.time(), result)
         return result
 
+    def reverse(self, lat: float, lng: float, user_id: str | None = None) -> dict:
+        """Géocodage inverse : coordonnées GPS -> adresse affichable.
+
+        Utilisé quand le commerçant clique directement sur la carte pour
+        positionner sa boutique : on renvoie l'adresse du point cliqué
+        (même forme de réponse que :meth:`geocode`).
+        """
+        try:
+            lat_value = float(lat)
+            lng_value = float(lng)
+        except (TypeError, ValueError) as exc:
+            raise GeocoderError(400, "BAD_REQUEST", "Coordonnées GPS invalides.") from exc
+        if not (-90 <= lat_value <= 90) or not (-180 <= lng_value <= 180):
+            raise GeocoderError(400, "BAD_REQUEST", "Coordonnées GPS invalides.")
+        if user_id:
+            self._check_user_limit(str(user_id))
+
+        cache_key = f"reverse:{lat_value:.5f},{lng_value:.5f}"
+        with self._lock:
+            cached = self._cache.get(cache_key)
+            if cached and time.time() - cached[0] < self._cache_ttl:
+                return cached[1]
+
+        self._throttle()
+        if self.url.endswith("/search"):
+            base = f"{self.url[: -len('/search')]}/reverse"
+        elif self.url.endswith("/reverse"):
+            base = self.url
+        else:
+            base = f"{self.url}/reverse"
+        try:
+            response = requests.get(
+                base,
+                params={
+                    "format": "json",
+                    "countrycodes": "dz",
+                    "lat": lat_value,
+                    "lon": lng_value,
+                    "zoom": 18,
+                    "addressdetails": 1,
+                },
+                headers={"User-Agent": self.user_agent, "Accept": "application/json"},
+                timeout=5,
+            )
+        except requests.RequestException as exc:
+            logger.warning("Nominatim reverse indisponible: %s", exc)
+            raise GeocoderError(
+                503, "GEOCODER_UNAVAILABLE", "Service de géocodage temporairement indisponible"
+            ) from exc
+
+        if response.status_code >= 400:
+            raise GeocoderError(
+                503, "GEOCODER_UNAVAILABLE", "Service de géocodage temporairement indisponible"
+            )
+
+        try:
+            data = response.json()
+        except ValueError as exc:
+            raise GeocoderError(
+                503, "GEOCODER_UNAVAILABLE", "Service de géocodage temporairement indisponible"
+            ) from exc
+
+        # Nominatim répond HTTP 200 avec {"error": "Unable to geocode"} quand
+        # aucun lieu ne correspond au point (mer, zone sans adresse...).
+        if not isinstance(data, dict) or data.get("error") or not data.get("display_name"):
+            raise GeocoderError(404, "ADDRESS_NOT_FOUND", "Adresse introuvable pour ce point.")
+
+        address = data.get("address") or {}
+        city = (
+            address.get("city")
+            or address.get("town")
+            or address.get("village")
+            or address.get("municipality")
+        )
+        wilaya = address.get("state") or address.get("province") or address.get("county")
+        # Adresse affichable courte (« Rue X, Quartier, Ville, Wilaya »)
+        # plutôt que le display_name Nominatim complet (long, multilingue),
+        # puisque le commerçant la voit dans son champ adresse.
+        road = address.get("road") or address.get("pedestrian") or address.get("footway")
+        street = " ".join(
+            part for part in [address.get("house_number"), road] if part
+        ).strip()
+        parts: list[str] = []
+        for part in [
+            street,
+            address.get("suburb"),
+            address.get("neighbourhood"),
+            address.get("quarter"),
+            city,
+            wilaya,
+        ]:
+            if part and part not in parts:
+                parts.append(part)
+        display_name = ", ".join(parts) or data.get("display_name")
+        result = {
+            "lat": lat_value,
+            "lng": lng_value,
+            "latitude": lat_value,
+            "longitude": lng_value,
+            "displayName": display_name,
+            "city": city or address.get("suburb"),
+            "wilaya": wilaya,
+        }
+
+        with self._lock:
+            if len(self._cache) >= 300:
+                self._cache.pop(next(iter(self._cache)), None)
+            self._cache[cache_key] = (time.time(), result)
+        return result
+
 
 geocoder = GeocoderService()

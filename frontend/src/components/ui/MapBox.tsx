@@ -1,5 +1,5 @@
 import React from 'react';
-import { MapContainer, TileLayer, Marker, useMap } from 'react-leaflet';
+import { MapContainer, TileLayer, Marker, useMap, useMapEvents } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 
@@ -21,6 +21,9 @@ export interface MapBoxProps {
   zoom?: number;
   /** Callback lors du clic sur le bouton 'Réessayer' (état down) */
   onRetry?: () => void;
+  /** Si fourni, la carte devient cliquable : chaque clic remonte les
+   * coordonnées du point cliqué (positionnement direct du repère). */
+  onPositionPick?: (latitude: number, longitude: number) => void;
   /** Déclenché si >= 3 erreurs de tuiles en moins de 10s */
   onTileError?: () => void;
   /** Afficher la pastille et le texte d'aide sous la carte (défaut: true) */
@@ -113,6 +116,21 @@ function createMarkerIcon(address?: string): L.DivIcon {
 /**
  * Sous-composant contrôleur de la carte pour recentrage et redimensionnement automatique.
  */
+/**
+ * Écouteur de clics carte : remonte les coordonnées du point cliqué
+ * quand un positionnement direct par clic est activé.
+ */
+const MapClickHandler: React.FC<{
+  onPositionPick?: (latitude: number, longitude: number) => void;
+}> = ({ onPositionPick }) => {
+  useMapEvents({
+    click: (e) => {
+      onPositionPick?.(e.latlng.lat, e.latlng.lng);
+    },
+  });
+  return null;
+};
+
 const MapController: React.FC<{ center: [number, number] }> = ({ center }) => {
   const map = useMap();
 
@@ -142,6 +160,7 @@ export const MapBox: React.FC<MapBoxProps> = ({
   address,
   zoom = 15,
   onRetry,
+  onPositionPick,
   onTileError,
   showFooter = true,
   className,
@@ -175,17 +194,24 @@ export const MapBox: React.FC<MapBoxProps> = ({
   // Si status est 'ok' mais pas de position valide, basculer sur 'empty'
   const effectiveStatus = status === 'ok' && !position ? 'empty' : status;
 
+  // Positionnement par clic : même sans position connue, on affiche la
+  // carte (centrée sur Alger par défaut) pour permettre de cliquer un lieu.
+  const fallbackCenter: [number, number] = [36.7588, 3.4756];
+  const showPickableMap =
+    effectiveStatus === 'ok' || (effectiveStatus === 'empty' && Boolean(onPositionPick));
+
   return (
     <div className={cn('flex flex-col gap-3 w-full', className)}>
       {/* Conteneur principal de la carte */}
       <div className="w-full h-[170px] md:h-[260px] rounded-ui-panel overflow-hidden relative border border-ui-card-border bg-ui-map-ok">
-        {effectiveStatus === 'ok' && position && (
+        {showPickableMap && (effectiveStatus === 'ok' ? Boolean(position) : true) && (
           <MapContainer
-            center={position}
+            center={position ?? fallbackCenter}
             zoom={zoom}
             scrollWheelZoom={false}
             attributionControl={false}
             className="w-full h-full z-0"
+            style={onPositionPick ? { cursor: 'crosshair' } : undefined}
           >
             <TileLayer
               attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
@@ -194,12 +220,13 @@ export const MapBox: React.FC<MapBoxProps> = ({
                 tileerror: handleTileError,
               }}
             />
-            <Marker position={position} icon={markerIcon} />
-            <MapController center={position} />
+            {position && <Marker position={position} icon={markerIcon} />}
+            {onPositionPick && <MapClickHandler onPositionPick={onPositionPick} />}
+            {position && <MapController center={position} />}
           </MapContainer>
         )}
 
-        {effectiveStatus === 'empty' && (
+        {effectiveStatus === 'empty' && !onPositionPick && (
           <div className="w-full h-full flex flex-col items-center justify-center text-center p-6 bg-ui-map-ok">
             <Icon name="pin-empty" size={34} className="mb-2 opacity-90" />
             <h3 className="text-[15px] font-semibold text-ui-ink">
@@ -249,9 +276,11 @@ export const MapBox: React.FC<MapBoxProps> = ({
           </div>
 
           <p className="hidden md:block text-[13px] font-normal text-ui-text-70">
-            {effectiveStatus === 'empty'
-              ? 'Corrigez l’adresse pour que les clients puissent vous trouver sur la carte.'
-              : 'Les clients proches de vous verront votre commerce sur la carte et dans les résultats.'}
+            {effectiveStatus === 'empty' && onPositionPick
+              ? 'Cliquez sur un lieu de la carte pour y placer votre commerce, ou saisissez une adresse ci-dessus.'
+              : effectiveStatus === 'empty'
+                ? 'Corrigez l’adresse pour que les clients puissent vous trouver sur la carte.'
+                : 'Les clients proches de vous verront votre commerce sur la carte et dans les résultats.'}
           </p>
         </div>
       )}

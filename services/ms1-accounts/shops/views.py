@@ -556,3 +556,31 @@ class GeocodeView(APIView):
             return Response(geocoder.geocode(query or "", request.user.id))
         except GeocoderError as exc:
             return Response({"message": exc.message, "code": exc.code}, status=exc.status)
+
+
+class ReverseGeocodeView(APIView):
+    """GET /api/shops/geocode/reverse?lat=..&lng=..
+
+    Adresse affichable du point cliqué sur la carte par le commerçant
+    (positionnement direct du repère de la boutique).
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        raw_lat = request.query_params.get("lat")
+        raw_lng = request.query_params.get("lng")
+        try:
+            lat = float(raw_lat) if raw_lat is not None else None
+            lng = float(raw_lng) if raw_lng is not None else None
+        except (TypeError, ValueError):
+            lat = lng = None
+        if lat is None or lng is None or not (-90 <= lat <= 90) or not (-180 <= lng <= 180):
+            return Response(
+                {"message": "Paramètres lat/lng invalides.", "code": "BAD_REQUEST"},
+                status=400,
+            )
+        try:
+            return Response(geocoder.reverse(lat, lng, request.user.id))
+        except GeocoderError as exc:
+            return Response({"message": exc.message, "code": exc.code}, status=exc.status)

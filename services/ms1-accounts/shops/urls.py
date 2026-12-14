@@ -12,6 +12,7 @@ urlpatterns = [
     path("me/documents", views.MyDocumentsView.as_view(), name="shop-documents"),
     path("my/documents", views.MyDocumentsView.as_view(), name="shop-documents-alias"),
     path("geocode", views.GeocodeView.as_view(), name="shop-geocode"),
+    path("geocode/reverse", views.ReverseGeocodeView.as_view(), name="shop-geocode-reverse"),
     path(
         "<uuid:shop_id>/documents/<str:filename>",
         views.AdminDocumentDownloadView.as_view(),

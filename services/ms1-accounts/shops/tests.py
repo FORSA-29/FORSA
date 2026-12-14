@@ -295,3 +295,36 @@ class ShopEndpointsTest(TestCase):
         self.assertIsNone(evt_explicit["latitude"])
         self.assertIsNone(evt_explicit["longitude"])
         self.assertTrue(evt_explicit["locationCleared"])
+
+    def test_reverse_geocode_returns_address_of_clicked_point(self) -> None:
+        """Clic sur la carte : lat/lng -> adresse affichable pour le repère."""
+        with patch.object(
+            geocoder,
+            "reverse",
+            return_value={
+                "lat": 36.75,
+                "lng": 3.06,
+                "latitude": 36.75,
+                "longitude": 3.06,
+                "displayName": "Rue Fouar Ahmed, Alger, Algérie",
+                "city": "Alger",
+                "wilaya": "Alger",
+            },
+        ) as reverse_mock:
+            res = self.client.get("/api/shops/geocode/reverse?lat=36.75&lng=3.06")
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json()["displayName"], "Rue Fouar Ahmed, Alger, Algérie")
+        self.assertEqual(res.json()["latitude"], 36.75)
+        self.assertEqual(res.json()["longitude"], 3.06)
+        reverse_mock.assert_called_once()
+        self.assertEqual(reverse_mock.call_args.args[0], 36.75)
+        self.assertEqual(reverse_mock.call_args.args[1], 3.06)
+
+        # Paramètres invalides/absents : 400 sans appeler le service.
+        with patch.object(geocoder, "reverse") as reverse_mock:
+            invalid = self.client.get("/api/shops/geocode/reverse?lat=999&lng=abc")
+        self.assertEqual(invalid.status_code, 400)
+        reverse_mock.assert_not_called()
+
+        missing = self.client.get("/api/shops/geocode/reverse")
+        self.assertEqual(missing.status_code, 400)

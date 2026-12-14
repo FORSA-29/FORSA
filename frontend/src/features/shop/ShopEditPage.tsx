@@ -98,6 +98,7 @@ export const ShopEditPage: React.FC = () => {
     handleKeyDown,
     retry,
     executeLookup,
+    pickCoordinates,
     setInitialLocation,
   } = useShopGeocode();
 
@@ -198,6 +199,18 @@ export const ShopEditPage: React.FC = () => {
       }
     },
     [setAddress, fieldErrors.address]
+  );
+
+  // Clic sur la carte : repère placé sur le lieu cliqué, adresse affichée
+  // dans le champ (modifiable ensuite à la main).
+  const handleMapPositionPick = useCallback(
+    async (latitude: number, longitude: number) => {
+      const pickedAddress = await pickCoordinates(latitude, longitude);
+      if (pickedAddress) {
+        onAddressInputChange(pickedAddress);
+      }
+    },
+    [pickCoordinates, onAddressInputChange]
   );
 
   // Gestion des modifications génériques de champ
@@ -560,6 +573,7 @@ export const ShopEditPage: React.FC = () => {
                   }
                   address={form.address}
                   onRetry={handleRetryMap}
+                  onPositionPick={handleMapPositionPick}
                   onTileError={handleTileError}
                   showFooter={false}
                 />

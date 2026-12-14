@@ -188,6 +188,80 @@ export function useShopGeocode({
   );
 
   /**
+   * Positionnement direct par clic sur la carte.
+   *
+   * Pose immédiatement les coordonnées cliquées (le repère se déplace tout
+   * de suite), puis demande l'adresse affichable du point au backend
+   * (GET /api/shops/geocode/reverse). Retourne cette adresse — ou, si le
+   * service ne répond pas / ne trouve rien, le texte « lat, lng » pour que
+   * le champ adresse ne reste jamais vide. Retourne null si un clic plus
+   * récent a entre-temps remplacé celui-ci (protection anti-course).
+   */
+  const pickCoordinates = useCallback(
+    async (latitude: number, longitude: number): Promise<string | null> => {
+      const coords: Coordinates = { latitude, longitude };
+      const fallback = `${latitude.toFixed(6)}, ${longitude.toFixed(6)}`;
+
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+        abortControllerRef.current = null;
+      }
+      const abortController = new AbortController();
+      abortControllerRef.current = abortController;
+      const currentRequestId = ++requestCounterRef.current;
+
+      // Placement immédiat du repère sur le point cliqué.
+      setCoordinates(coords);
+      setDisplayName(null);
+      setGeoStatus('found');
+
+      try {
+        const res = await authFetch(
+          `/api/shops/geocode/reverse?lat=${latitude}&lng=${longitude}`,
+          { method: 'GET', signal: abortController.signal }
+        );
+        if (currentRequestId !== requestCounterRef.current) {
+          return null;
+        }
+        if (res.status === 200) {
+          const data = await res.json();
+          const display =
+            typeof data.displayName === 'string' && data.displayName.trim()
+              ? data.displayName.trim()
+              : fallback;
+          setCoordinates(coords);
+          setDisplayName(display);
+          setAddressState(display);
+          setGeoStatus('found');
+          lastLookupAddressRef.current = display;
+          return display;
+        }
+      } catch (err: any) {
+        if (err.name === 'AbortError' || currentRequestId !== requestCounterRef.current) {
+          return null;
+        }
+      } finally {
+        if (currentRequestId === requestCounterRef.current) {
+          abortControllerRef.current = null;
+        }
+      }
+
+      if (currentRequestId !== requestCounterRef.current) {
+        return null;
+      }
+      // Reverse indisponible ou point sans adresse : on garde le point
+      // cliqué et ses coordonnées comme adresse éditable.
+      setCoordinates(coords);
+      setDisplayName(fallback);
+      setAddressState(fallback);
+      setGeoStatus('found');
+      lastLookupAddressRef.current = fallback;
+      return fallback;
+    },
+    []
+  );
+
+  /**
    * Déclencheur Réessayer (carte dégradée)
    */
   const retry = useCallback(() => {
@@ -241,6 +315,7 @@ export function useShopGeocode({
     handleKeyDown,
     retry,
     executeLookup,
+    pickCoordinates,
     setInitialLocation,
     lastLookupAddress: lastLookupAddressRef.current,
   };

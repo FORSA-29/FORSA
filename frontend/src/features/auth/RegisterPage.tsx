@@ -124,6 +124,7 @@ export const RegisterPage: React.FC = () => {
     handleBlur: handleGeoBlur,
     handleKeyDown: handleGeoKeyDown,
     retry: retryGeocode,
+    pickCoordinates: pickMapCoordinates,
   } = useShopGeocode({
     initialAddress: merchantData.address,
     initialCoordinates: { latitude: merchantData.latitude, longitude: merchantData.longitude },
@@ -579,6 +580,34 @@ export const RegisterPage: React.FC = () => {
   };
 
   /**
+   * Clic sur la carte (Étape 2) : le repère se place immédiatement sur le
+   * lieu cliqué, puis l'adresse affichable du point remplit le champ
+   * adresse (modifiable ensuite par le commerçant).
+   */
+  const handleMapPositionPick = async (latitude: number, longitude: number) => {
+    setMerchantData((prev) => ({ ...prev, latitude, longitude }));
+    const pickedAddress = await pickMapCoordinates(latitude, longitude);
+    if (pickedAddress) {
+      setMerchantData((prev) =>
+        prev.latitude === latitude && prev.longitude === longitude
+          ? { ...prev, latitude, longitude, address: pickedAddress }
+          : prev
+      );
+    }
+  };
+
+  /** Mise à jour d'un jour des horaires (choisis par le commerçant). */
+  const updateDaySchedule = (dayKey: string, patch: Partial<DaySchedule>) => {
+    setMerchantData((prev) => ({
+      ...prev,
+      openingHours: {
+        ...prev.openingHours,
+        [dayKey]: { ...prev.openingHours[dayKey], ...patch },
+      },
+    }));
+  };
+
+  /**
    * Commerçant Étape 2 : Commerce & Horaires
    */
   const handleMerchantStep2Submit = (e: React.FormEvent) => {
@@ -592,6 +621,22 @@ export const RegisterPage: React.FC = () => {
     if (!merchantData.address.trim()) {
       setErrorMessage('L’adresse physique de votre boutique est requise.');
       return;
+    }
+    for (const [dayKey, sched] of Object.entries(merchantData.openingHours)) {
+      if (sched.closed) continue;
+      const dayLabel = DAY_LABELS[dayKey] ?? dayKey;
+      if (!sched.open || !sched.close) {
+        setErrorMessage(
+          `Choisissez vos heures d’ouverture et de fermeture du ${dayLabel.toLowerCase()}, ou marquez ce jour comme fermé.`
+        );
+        return;
+      }
+      if (sched.close <= sched.open) {
+        setErrorMessage(
+          `Horaires invalides le ${dayLabel.toLowerCase()} : l’heure de fermeture doit être après l’heure d’ouverture.`
+        );
+        return;
+      }
     }
 
     setMerchantStep(3);
@@ -1349,35 +1394,70 @@ export const RegisterPage: React.FC = () => {
                   onBlur={handleGeoBlur}
                   onKeyDown={handleGeoKeyDown}
                   leftIcon={<Icon name="pin" size={18} />}
-                  helperText="Appuyez sur Entrée ou cliquez hors du champ pour actualiser la position"
+                  helperText="Appuyez sur Entrée pour géolocaliser, ou cliquez directement sur la carte pour placer votre boutique : l'adresse s'affichera ici"
                 />
               </div>
 
-              {/* Aperçu cartographique MapBox */}
+              {/* Aperçu cartographique MapBox : cliquable pour placer la boutique */}
               <div className="pt-1">
                 <MapBox
                   status={geoStatus === 'found' ? 'ok' : geoStatus === 'unavailable' ? 'down' : 'empty'}
                   position={geoCoordinates ? [geoCoordinates.latitude, geoCoordinates.longitude] : undefined}
                   address={geoDisplayName || merchantData.address}
                   onRetry={retryGeocode}
+                  onPositionPick={handleMapPositionPick}
                 />
               </div>
 
-              {/* Horaires d'ouverture */}
+              {/* Horaires d'ouverture : choisis par le commerçant, jour par jour */}
               <div className="space-y-2 pt-2 border-t border-ui-field-border">
-                <span className="text-[14px] font-medium text-ui-ink">
-                  Horaires d'ouverture habituels
-                </span>
+                <div>
+                  <span className="text-[14px] font-medium text-ui-ink">
+                    Horaires d'ouverture habituels
+                  </span>
+                  <p className="text-[12px] text-ui-text-70">
+                    Choisissez vos heures pour chaque jour, et cochez « Fermé » les jours de fermeture.
+                  </p>
+                </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
                   {Object.entries(merchantData.openingHours).map(([dayKey, sched]) => (
                     <div
                       key={dayKey}
-                      className="flex items-center justify-between p-2 rounded-ui-ctl bg-stone-50 border border-ui-field-border"
+                      className="flex flex-wrap items-center gap-x-2 gap-y-1.5 p-2 rounded-ui-ctl bg-stone-50 border border-ui-field-border"
                     >
-                      <span className="font-medium text-ui-ink">{DAY_LABELS[dayKey]}</span>
-                      <span className="text-ui-text-70">
-                        {sched.closed ? 'Fermé' : `${sched.open} - ${sched.close}`}
+                      <span className="w-[68px] shrink-0 font-medium text-ui-ink">
+                        {DAY_LABELS[dayKey]}
                       </span>
+                      {sched.closed ? (
+                        <span className="font-semibold text-[#94483A]">Fermé</span>
+                      ) : (
+                        <>
+                          <input
+                            type="time"
+                            aria-label={`Heure d’ouverture le ${DAY_LABELS[dayKey]}`}
+                            value={sched.open}
+                            onChange={(e) => updateDaySchedule(dayKey, { open: e.target.value })}
+                            className="rounded-md border border-ui-field-border bg-white px-1.5 py-1 text-xs text-ui-ink focus:border-ui-emerald focus:outline-none"
+                          />
+                          <span className="text-ui-text-70">-</span>
+                          <input
+                            type="time"
+                            aria-label={`Heure de fermeture le ${DAY_LABELS[dayKey]}`}
+                            value={sched.close}
+                            onChange={(e) => updateDaySchedule(dayKey, { close: e.target.value })}
+                            className="rounded-md border border-ui-field-border bg-white px-1.5 py-1 text-xs text-ui-ink focus:border-ui-emerald focus:outline-none"
+                          />
+                        </>
+                      )}
+                      <label className="ml-auto flex cursor-pointer items-center gap-1 text-ui-text-70">
+                        <input
+                          type="checkbox"
+                          checked={sched.closed}
+                          onChange={(e) => updateDaySchedule(dayKey, { closed: e.target.checked })}
+                          className="rounded border-ui-field-border text-ui-emerald focus:ring-ui-emerald"
+                        />
+                        Fermé
+                      </label>
                     </div>
                   ))}
                 </div>
