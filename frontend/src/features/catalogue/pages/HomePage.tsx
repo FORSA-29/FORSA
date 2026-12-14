@@ -272,15 +272,15 @@ export const HomePage: React.FC = () => {
         {/* HEADING */}
         <section className="mb-6 flex flex-wrap items-center justify-between gap-5">
           <div>
-            <p className="mb-2 text-xs font-medium text-[#7B8178]">
+            <p className="mb-1.5 text-[11px] font-medium text-[#7B8178] sm:mb-2 sm:text-xs">
               Mon espace / Accueil
             </p>
 
-            <h1 className="text-[26px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0B2C25]">
+            <h1 className="text-[22px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0B2C25]">
               Bonjour !
             </h1>
 
-            <p className="mt-1 text-sm text-[#73796F]">
+            <p className="mt-0.5 text-[12px] text-[#73796F] sm:mt-1 sm:text-sm">
               Que souhaitez-vous acheter aujourd'hui ?
             </p>
           </div>
@@ -336,10 +336,9 @@ export const HomePage: React.FC = () => {
         <Link
           to="/profile/location"
           aria-label="Modifier ma localisation"
-          className="mb-5 flex w-full items-center gap-2 rounded-xl border border-[#EAE8E1] bg-white px-4 py-3 text-left text-xs text-[#0B2C25] sm:hidden"
+          className="mb-4 flex w-full items-center gap-2 rounded-xl border border-[#EAE8E1] bg-white px-3 py-2.5 text-left text-[12px] text-[#0B2C25] sm:hidden"
         >
-          <MapPin size={17} />
-          <span className="truncate">{location.label || LOCATION_UNSET_LABEL}</span>
+          <MapPin size={15} /><span className="truncate">{location.label || LOCATION_UNSET_LABEL}</span>
         </Link>
 
         {/* SEARCH AND FILTERS */}
@@ -379,7 +378,7 @@ export const HomePage: React.FC = () => {
             referrerPolicy="no-referrer"
           />
 
-          <div className="pointer-events-none absolute bottom-4 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded-full bg-[#0B2C25] px-4 py-2 text-xs font-semibold text-white shadow-lg">
+          <div className="pointer-events-none absolute bottom-7 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded-full bg-[#0B2C25] px-4 py-2 text-xs font-semibold text-white shadow-lg">
             {nearbyOffers.length > 0
               ? `${nearbyOffers.length} offres disponibles près de vous`
               : 'Découvrez les commerces près de vous'}
@@ -437,7 +436,7 @@ export const HomePage: React.FC = () => {
         {/* OFFERS */}
         <section>
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-[17px] font-semibold text-[#0B2C25] sm:text-[20px]">
+            <h2 className="text-[16px] font-semibold text-[#0B2C25] sm:text-[20px]">
               Offres à proximité
             </h2>
 

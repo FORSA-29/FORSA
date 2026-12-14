@@ -416,7 +416,7 @@ export const ShopsMapViewPage: React.FC = () => {
         {/* Page heading */}
         <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
           <div>
-            <h1 className="text-[26px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0B2C25]">
+            <h1 className="text-[22px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0B2C25]">
               Carte des commerces
             </h1>
 
@@ -428,17 +428,17 @@ export const ShopsMapViewPage: React.FC = () => {
           <button
             type="button"
             onClick={openModal}
-            className="inline-flex items-center gap-2 self-start rounded-xl border border-[#0B2C25]/10 bg-white px-4 py-3 text-xs font-medium text-[#0B2C25] transition hover:bg-[#DBF0DD] sm:self-auto"
+            className="inline-flex items-center gap-1.5 self-start rounded-[10px] border border-[#0B2C25]/10 bg-white px-3 py-2 text-[11px] font-medium text-[#0B2C25] transition hover:bg-[#DBF0DD] sm:self-auto sm:gap-2 sm:rounded-xl sm:px-4 sm:py-3 sm:text-xs"
           >
-            <Navigation size={15} className="text-[#17664E]" />
+            <Navigation size={13} className="text-[#17664E] sm:size-[15px]" />
             Changer de zone
           </button>
         </div>
 
         {/* Search and filters */}
         <div className="relative z-[500] flex gap-2">
-          <div className="flex h-[48px] min-w-0 flex-1 items-center gap-3 rounded-[14px] border border-[#0B2C25]/10 bg-white px-4">
-            <Search size={19} className="shrink-0 text-[#17664E]" />
+          <div className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-[12px] border border-[#0B2C25]/10 bg-white px-3 sm:h-[48px] sm:gap-3 sm:rounded-[14px] sm:px-4">
+            <Search size={17} className="shrink-0 text-[#17664E] sm:size-[19px]" />
 
             <input
               type="text"
@@ -466,7 +466,7 @@ export const ShopsMapViewPage: React.FC = () => {
             onClick={() => setShowFilters((value) => !value)}
             aria-label="Afficher les filtres"
             aria-expanded={showFilters}
-            className={`flex h-[48px] w-[48px] shrink-0 items-center justify-center rounded-[14px] border transition ${
+            className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] border transition sm:h-[48px] sm:w-[48px] sm:rounded-[14px] ${
               showFilters
                 ? 'border-[#17664E] bg-[#DBF0DD] text-[#17664E]'
                 : 'border-[#0B2C25]/10 bg-white text-[#0B2C25]'
@@ -539,7 +539,7 @@ export const ShopsMapViewPage: React.FC = () => {
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
 
           {/* Map */}
-          <div className="relative h-[340px] overflow-hidden rounded-[20px] border border-[#0B2C25]/10 bg-[#EBEEE1] shadow-sm sm:h-[650px] lg:h-[720px]">
+          <div className="relative h-[300px] overflow-hidden rounded-[18px] border border-[#0B2C25]/10 bg-[#EBEEE1] shadow-sm sm:h-[650px] sm:rounded-[20px] lg:h-[720px]">
             <div
               ref={mapContainerRef}
               className="z-0 h-full w-full"
@@ -595,10 +595,10 @@ export const ShopsMapViewPage: React.FC = () => {
 
             {/* Mobile selected-shop preview */}
             {selectedShop && selectedOffer && (
-              <div className="absolute bottom-4 left-3 right-3 z-[400] rounded-[18px] bg-white p-3 shadow-[0_6px_25px_rgba(11,44,37,0.14)] lg:hidden">
-                <div className="mb-3 flex items-center justify-between gap-2">
+              <div className="absolute bottom-3 left-2.5 right-2.5 z-[400] rounded-[16px] bg-white p-2.5 shadow-[0_6px_25px_rgba(11,44,37,0.14)] lg:hidden">
+                <div className="mb-2 flex items-center justify-between gap-2">
                   <div className="min-w-0">
-                    <h3 className="truncate text-[14px] font-semibold text-[#0B2C25]">
+                    <h3 className="truncate text-[13px] font-semibold text-[#0B2C25]">
                       {selectedShop.shop.name}
                     </h3>
 
@@ -621,11 +621,11 @@ export const ShopsMapViewPage: React.FC = () => {
                   <img
                     src={selectedOffer.photos?.[0]?.url || ''}
                     alt={selectedOffer.name}
-                    className="h-16 w-16 shrink-0 rounded-[10px] bg-[#EBEEE1] object-cover"
+                    className="h-12 w-12 shrink-0 rounded-[10px] bg-[#EBEEE1] object-cover"
                   />
 
                   <div className="min-w-0 flex-1">
-                    <p className="line-clamp-2 text-[12px] font-semibold text-[#0B2C25]">
+                    <p className="line-clamp-2 text-[11.5px] font-semibold leading-snug text-[#0B2C25]">
                       {selectedOffer.name}
                     </p>
 
@@ -639,7 +639,7 @@ export const ShopsMapViewPage: React.FC = () => {
                   </div>
 
                   <div className="shrink-0 text-right">
-                    <p className="text-[14px] font-semibold text-[#17664E]">
+                    <p className="text-[13px] font-semibold text-[#17664E]">
                       {formatPrice(selectedOffer.discountedPrice)}
                     </p>
 
@@ -649,14 +649,14 @@ export const ShopsMapViewPage: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="mt-3 flex items-center justify-between gap-3">
+                <div className="mt-2 flex items-center justify-between gap-2">
                   <span className="text-[10px] text-[#17664E]">
                     {selectedOffer.quantityAvailable} restant(s)
                   </span>
 
                   <Link
                     to={`/offers/${selectedOffer.id}`}
-                    className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-xl bg-[#0B2C25] text-[11px] font-semibold text-[#FFFAF0] transition hover:bg-[#17664E]"
+                    className="inline-flex h-8 shrink-0 items-center justify-center gap-1 rounded-[9px] bg-[#0B2C25] px-3 text-[10.5px] font-semibold text-[#FFFAF0] transition hover:bg-[#17664E] sm:h-9 sm:px-4 sm:text-[11px]"
                   >
                     Voir l'offre
                     <ArrowRight size={14} />

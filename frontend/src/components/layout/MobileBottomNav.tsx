@@ -84,7 +84,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({ variant = 'cli
                   <img
                     src={item.svgIcon}
                     alt=""
-                    className={`size-[21px] object-contain ${isActive ? '' : 'brightness-0 opacity-75'}`}
+                    className={`size-[21px] object-contain brightness-0 ${isActive ? 'opacity-100' : 'opacity-60'}`}
                   />
                 ) : (
                   <Icon
