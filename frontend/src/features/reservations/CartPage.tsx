@@ -98,9 +98,6 @@ export const CartPage: React.FC = () => {
     return (
       <div className="min-h-screen bg-[#FFFAF0] pb-32 font-poppins text-[#0B2C25]">
         <div className="mx-auto max-w-[1120px]">
-          <p className="mb-2 text-xs font-medium text-[#7B8178]">
-            Mon espace / Panier
-          </p>
           <h1 className="text-[19px] font-bold leading-tight tracking-tight sm:text-[30px]">
             Réservation confirmée
           </h1>
@@ -163,9 +160,6 @@ export const CartPage: React.FC = () => {
     return (
       <div className="min-h-screen bg-[#FFFAF0] pb-32 font-poppins text-[#0B2C25]">
         <div className="mx-auto max-w-[1120px]">
-          <p className="mb-2 text-xs font-medium text-[#7B8178]">
-            Mon espace / Panier
-          </p>
           <h1 className="text-[19px] font-bold leading-tight tracking-tight sm:text-[30px]">
             Mon panier
           </h1>
@@ -197,9 +191,6 @@ export const CartPage: React.FC = () => {
   return (
     <div className="min-h-screen bg-[#FFFAF0] pb-32 font-poppins text-[#0B2C25]">
       <div className="mx-auto max-w-[1120px]">
-        <p className="mb-2 text-xs font-medium text-[#7B8178]">
-          Mon espace / Panier
-        </p>
         <h1 className="text-[19px] font-bold leading-tight tracking-tight sm:text-[30px]">
           Mon panier
         </h1>

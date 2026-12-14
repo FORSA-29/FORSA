@@ -537,7 +537,7 @@ export const MerchantDashboard: React.FC<MerchantDashboardProps> = ({
       {/* ── En-tête de page ─────────────────────────────────────────────── */}
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
-          <h1 className="text-[20px] font-bold leading-tight tracking-tight sm:text-[30px]">
+          <h1 className="text-[19px] font-bold leading-tight tracking-tight sm:text-[30px]">
             Réservations de ma boutique
           </h1>
           <p className="mt-1 max-w-[520px] text-[12px] leading-relaxed text-[#68756E] sm:mt-1.5 sm:text-[14px]">

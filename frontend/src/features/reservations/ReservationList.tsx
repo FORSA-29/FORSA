@@ -1,7 +1,5 @@
 
 import IconHeaderLocation from './assets/icons/header-location.svg';
-import IconHeaderBell from './assets/icons/header-bell.svg';
-import IconHeaderDot from './assets/icons/header-unread-dot.svg';
 import React, { useEffect, useState, useMemo, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import type { Reservation, ReservationStatus } from './types';
@@ -9,6 +7,7 @@ import { ReservationsApi } from './services/reservationsApi';
 import { useMs1Profile, headerLocationLabel, headerInitials } from './useMs1Profile';
 import { useLocation } from '../../context/LocationContext';
 import { Package, X } from '../../components/ui/DsIcons';
+import { HeaderBellButton } from '../notifications/HeaderBellButton';
 import { CancelReservationModal } from './CancelReservationModal';
 import { CancelImpossibleModal } from './CancelImpossibleModal';
 import { ReservationSkeleton } from './ReservationSkeleton';
@@ -140,6 +139,32 @@ export const ReservationList: React.FC<ReservationListProps> = ({
   const [notification, setNotification] = useState<{ message: string; type: 'success' | 'info' | 'error' } | null>(null);
   const [activeTab, setActiveTab] = useState<FilterTab>('all');
 
+  // Notifications « Réservation expirée » supprimées par l'utilisateur via le
+  // petit × : mémorisées localement (par id de réservation) pour ne plus réapparaître.
+  const [dismissedExpiredIds, setDismissedExpiredIds] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem('forsa_dismissed_expired_banners');
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed)
+        ? parsed.filter((v: unknown): v is string => typeof v === 'string')
+        : [];
+    } catch {
+      return [];
+    }
+  });
+  const dismissExpiredBanner = useCallback((id: string) => {
+    setDismissedExpiredIds((prev) => {
+      if (prev.includes(id)) return prev;
+      const next = [...prev, id];
+      try {
+        localStorage.setItem('forsa_dismissed_expired_banners', JSON.stringify(next));
+      } catch {
+        // Stockage local indisponible : la notification reste masquée cette session.
+      }
+      return next;
+    });
+  }, []);
+
   // Modal states
   const [qrModalReservation, setQrModalReservation] = useState<Reservation | null>(null);
   const [confirmCancelReservation, setConfirmCancelReservation] = useState<Reservation | null>(null);
@@ -204,10 +229,13 @@ export const ReservationList: React.FC<ReservationListProps> = ({
     [reservations]
   );
 
-  // Check for expired reservations
+  // Check for expired reservations (hors notifications déjà supprimées via le ×)
   const expiredReservation = useMemo(
-    () => reservations.find((r) => r.status === 'EXPIRED'),
-    [reservations]
+    () =>
+      reservations.find(
+        (r) => r.status === 'EXPIRED' && !dismissedExpiredIds.includes(r.id)
+      ),
+    [reservations, dismissedExpiredIds]
   );
 
   // Filtered list — ALL reservations for desktop list
@@ -459,9 +487,6 @@ export const ReservationList: React.FC<ReservationListProps> = ({
       <div className="flex items-start justify-between gap-4 md:gap-[24px]">
         {/* Page introduction */}
         <div className="flex flex-col gap-[2px] md:gap-[3px] flex-1 min-w-0">
-          <span className="font-poppins font-normal text-[11px] text-forsa-dark">
-            Mon espace / Mes réservations
-          </span>
           <h1 className="text-[19px] font-bold leading-tight tracking-tight sm:text-[30px] font-poppins text-forsa-dark break-words">
             Mes réservations
           </h1>
@@ -492,29 +517,14 @@ export const ReservationList: React.FC<ReservationListProps> = ({
             </span>
           </Link>
 
-          {/* Notifications entry - Mobile: white round 38x38 with red badge; Desktop: 42x42 with green dot.
-              Clic -> page des notifications */}
-          <Link
-            to="/notifications"
-            className="relative hidden size-[38px] md:flex md:size-[42px] shrink-0 items-center justify-center rounded-full bg-white md:bg-transparent shadow-xs md:shadow-none border border-black/5 md:border-0 cursor-pointer"
-            title="Notifications"
-            aria-label="Notifications"
-          >
-            <div className="relative size-[20px] md:size-[22px] shrink-0 overflow-clip">
-              <div className="absolute inset-[8.33%_12.5%]">
-                <div className="absolute inset-[-4.09%_-4.55%]">
-                  <img src={IconHeaderBell} alt="Notifications" className="block size-full max-w-none" />
-                </div>
-              </div>
-            </div>
-            <div className="absolute right-[4px] top-[4px] md:right-[8px] md:top-[8px] size-[10px] md:size-[7px] rounded-full bg-[#A3362B] md:bg-forsa-emerald border-2 md:border-[1.5px] border-white" />
-          </Link>
+          {/* Cloche unique du site (44px/glyphe 24px, badge non-lues MS5) — desktop seulement ici */}
+          <HeaderBellButton to="/notifications" className="hidden md:flex" />
 
           {/* Avatar - Desktop only : photo du profil MS1 (initiales si aucune
               photo), clic -> page profil */}
           <Link
             to="/profile"
-            className="hidden md:flex size-[48px] shrink-0 items-center justify-center rounded-full bg-[#D9D9D9] font-bold text-xs text-forsa-dark overflow-hidden cursor-pointer"
+            className="hidden md:flex size-11 shrink-0 items-center justify-center rounded-full bg-[#D9D9D9] font-bold text-xs text-forsa-dark overflow-hidden cursor-pointer"
             title="Mon profil"
             aria-label="Mon profil"
           >
@@ -551,6 +561,7 @@ export const ReservationList: React.FC<ReservationListProps> = ({
               <ExpiredBanner
                 reservation={expiredReservation}
                 onExploreOffers={handleExploreOffers}
+                onClose={() => dismissExpiredBanner(expiredReservation.id)}
               />
             )}
 

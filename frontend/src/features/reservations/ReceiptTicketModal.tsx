@@ -4,11 +4,11 @@ import type { Reservation } from './types';
 import { useMs1Profile, headerLocationLabel, headerInitials } from './useMs1Profile';
 import { useLocation } from '../../context/LocationContext';
 import { BackButton } from '../../components/ui';
+import { HeaderBellButton } from '../notifications/HeaderBellButton';
+import { MobileTopBar } from '../../components/layout/MobileTopBar';
 import './ticket-animation.css';
 
 import IconHeaderLocation from './assets/icons/header-location.svg';
-import IconHeaderBell from './assets/icons/header-bell.svg';
-import IconHeaderDot from './assets/icons/header-unread-dot.svg';
 
 import ImgTicketZigzag from './assets/receipt/ticket-zigzag.svg';
 import ImgTicketBorder from './assets/receipt/ticket-border.svg';
@@ -235,12 +235,28 @@ export const ReceiptTicketModal: React.FC<ReceiptTicketModalProps> = ({
       role="dialog"
       aria-modal="true"
     >
+      {/* Barre du haut mobile (composant unique, style FORSA) : ce plein
+          écran recouvre le layout, la barre doit donc être réaffichée ici */}
+      <MobileTopBar
+        logoTo="/welcome"
+        bellTo="/notifications"
+        profileTo="/profile"
+        avatarUrl={avatarError ? undefined : (profileUser?.avatarUrl ?? undefined)}
+        initials={avatarInitials}
+        displayName={profileUser?.fullName ?? undefined}
+        locationLabel={locationLabel}
+        locationTo="/profile/location"
+      />
+
       <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-3 px-3 pt-3 pb-[calc(92px+env(safe-area-inset-bottom))] sm:gap-[24px] sm:px-8 sm:pt-[30px] sm:pb-[40px]">
         {/* ===== Page header — Figma 1:16543 ===== */}
         <div className="flex w-full flex-row flex-wrap items-center justify-between gap-[16px]">
           <div className="flex min-w-[260px] flex-1 flex-col gap-[3px] text-[#0B2C25]">
-            <p className="text-[12px] font-medium text-[#7B8178]">Mon espace / Mes réservations / Justificatif</p>
-            <h1 className="text-[19px] font-bold leading-tight tracking-tight sm:text-[30px]">Justificatif de retrait</h1>
+            {/* Flèche retour sur la même ligne que le titre */}
+            <div className="flex items-center gap-3">
+              <BackButton label="Mes réservations" onClick={onClose} />
+              <h1 className="text-[19px] font-bold leading-tight tracking-tight sm:text-[30px]">Justificatif de retrait</h1>
+            </div>
             <p className="max-w-[560px] text-[14px] leading-relaxed text-[#68756E]">
               {isPending
                 ? 'Votre QR code sera activé dès que le commerçant confirmera votre réservation. Présentez-le ensuite en magasin pour le retrait.'
@@ -248,7 +264,6 @@ export const ReceiptTicketModal: React.FC<ReceiptTicketModalProps> = ({
             </p>
           </div>
           <div className="flex shrink-0 flex-wrap items-center gap-[14px]">
-            <BackButton label="Mes réservations" onClick={onClose} size="md" />
             <Link
               to="/profile/location"
               title="Ma localisation"
@@ -260,24 +275,15 @@ export const ReceiptTicketModal: React.FC<ReceiptTicketModalProps> = ({
                 {locationLabel}
               </span>
             </Link>
-            <Link
-              to="/notifications"
-              title="Notifications"
-              aria-label="Notifications"
-              className="relative hidden size-[42px] shrink-0 items-center justify-center rounded-full cursor-pointer md:flex"
-            >
-              <FigIcon src={IconHeaderBell} size={22} inset="8.33% 12.5%" inner="-4.09% -4.55%" />
-              <div className="absolute left-[27px] top-[8px] size-[7px]">
-                <img src={IconHeaderDot} alt="" className="absolute inset-0 block size-full max-w-none" />
-              </div>
-            </Link>
+            {/* Cloche unique du site (44px/glyphe 24px, badge non-lues MS5) */}
+            <HeaderBellButton to="/notifications" className="hidden md:flex" />
             {/* Avatar : photo du profil MS1 (initiales si aucune photo),
                 clic -> page profil */}
             <Link
               to="/profile"
               title="Mon profil"
               aria-label="Mon profil"
-              className="hidden size-[48px] shrink-0 items-center justify-center rounded-full bg-[#D9D9D9] text-xs font-bold text-[#0B2C25] overflow-hidden cursor-pointer md:flex"
+              className="hidden size-11 shrink-0 items-center justify-center rounded-full bg-[#D9D9D9] text-xs font-bold text-[#0B2C25] overflow-hidden cursor-pointer md:flex"
             >
               {profileUser?.avatarUrl && !avatarError ? (
                 <img
@@ -294,12 +300,12 @@ export const ReceiptTicketModal: React.FC<ReceiptTicketModalProps> = ({
         </div>
 
         {/* ===== Colonnes — Figma 1:16559 ===== */}
-        <div className="content-start flex flex-wrap gap-[24px] items-start overflow-clip w-full">
+        <div className="flex w-full flex-col items-center gap-6 overflow-clip lg:flex-row lg:items-start lg:gap-[24px]">
           {/* ---------- Scène du ticket (1:16560) ---------- */}
           {/* Mobile : la scène Figma (500×787) est réduite proportionnellement
               pour tenir dans la largeur de l'écran au lieu d'être coupée. */}
-          <div className="relative flex h-[394px] w-full shrink-0 justify-center overflow-hidden min-[400px]:h-[472px] sm:h-[787px] sm:w-[500px]">
-            <div className="flex h-[787px] w-[500px] shrink-0 origin-top flex-col items-center justify-center rounded-[32px] p-[16px] scale-[0.5] min-[400px]:scale-[0.6] sm:scale-100">
+          <div className="relative flex h-[520px] w-full shrink-0 justify-center overflow-hidden min-[400px]:h-[614px] sm:h-[787px] lg:h-[567px] lg:w-[46%] xl:h-[787px] xl:w-[500px]">
+            <div className="flex h-[787px] w-[500px] shrink-0 origin-top flex-col items-center justify-center rounded-[32px] p-[16px] scale-[0.66] min-[400px]:scale-[0.78] sm:scale-100 lg:scale-[0.72] xl:scale-100">
             <div className="relative h-[743px] shrink-0 w-[468px]">
                   {/* Sortie du ticket : rogne le ticket (1:16562) */}
                   <div className="absolute left-0 top-[25.2px] h-[717.6px] w-[468px] overflow-clip">
@@ -425,9 +431,9 @@ export const ReceiptTicketModal: React.FC<ReceiptTicketModalProps> = ({
           </div>
 
           {/* ---------- Colonne principale (1:16603) ---------- */}
-          <div className="flex w-full min-w-0 flex-1 flex-col gap-[24px] overflow-clip lg:min-w-[460px]">
+          <div className="flex w-full min-w-0 flex-1 flex-col gap-3 overflow-clip sm:gap-[24px]">
     {/* Carte retrait à venir (1:16604) */}
-    <div className="flex w-full flex-col gap-3 overflow-clip rounded-[20px] bg-[#0B2C25] p-3.5 sm:gap-[20px] sm:rounded-[24px] sm:p-[28px]">
+    <div className="flex w-full flex-col gap-2 overflow-clip rounded-[20px] bg-[#0B2C25] p-3 sm:gap-3 sm:rounded-[24px] sm:p-[22px]">
       <div className="flex w-full items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2 sm:gap-[12px]">
           <div className="flex size-[30px] shrink-0 items-center justify-center rounded-full bg-[#41967D] sm:size-[40px]">
@@ -452,14 +458,14 @@ export const ReceiptTicketModal: React.FC<ReceiptTicketModalProps> = ({
       <div className="flex w-full items-end justify-between gap-2 whitespace-nowrap">
         <div className="flex min-w-0 flex-col gap-[1px] sm:gap-[2px]">
           <p className="text-[10px] font-normal text-[#DBF0DD] sm:text-[12px]">À retirer avant</p>
-          <p className="text-[30px] font-bold leading-none text-white sm:text-[56px]">{endStr}</p>
+          <p className="text-[24px] font-bold leading-none text-white sm:text-[48px]">{endStr}</p>
           <p className="truncate text-[10px] font-normal text-[#DBF0DD] sm:text-[12px]">
             {slotDayLabel} · créneau {slotStr}
           </p>
         </div>
         <div className="flex shrink-0 flex-col items-end gap-[1px] text-[#DBF0DD] sm:gap-[2px]">
           <p className="text-[10px] font-normal sm:text-[12px]">À payer sur place</p>
-          <p className="text-[20px] font-bold leading-none sm:text-[36px]">{price}</p>
+          <p className="text-[17px] font-bold leading-none sm:text-[30px]">{price}</p>
         </div>
       </div>
 
@@ -483,7 +489,7 @@ export const ReceiptTicketModal: React.FC<ReceiptTicketModalProps> = ({
     </div>
 
     {/* Carte suivi (1:16631) */}
-    <div className="flex w-full flex-col gap-3 overflow-clip rounded-[20px] border-[1.5px] border-solid border-[#DBF0DD] bg-white p-3.5 sm:gap-[20px] sm:rounded-[24px] sm:p-[24px]">
+    <div className="flex w-full flex-col gap-2.5 overflow-clip rounded-[20px] border-[1.5px] border-solid border-[#DBF0DD] bg-white p-3 sm:gap-3.5 sm:rounded-[24px] sm:p-[20px]">
       <div className="flex w-full items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2 sm:gap-[12px]">
           <div className="flex size-[30px] shrink-0 items-center justify-center rounded-full border border-solid border-[#235347] bg-[#EEF7EC] sm:size-[44px]">
@@ -503,27 +509,29 @@ export const ReceiptTicketModal: React.FC<ReceiptTicketModalProps> = ({
         </div>
       </div>
 
-      <div className="flex w-full flex-col gap-2 sm:flex-row sm:items-start sm:gap-0">
+      {/* Suivi : une seule ligne horizontale (icônes + traits + libellés
+          centrés), mobile comme desktop */}
+      <div className="flex w-full flex-row items-start">
         {trackingSteps.map((s, i) => {
           const done = s.state === 'done';
           const current = s.state === 'current';
           const nextStep = trackingSteps[i + 1];
           const traitGreen = done && !!nextStep && nextStep.state !== 'todo';
           return (
-            <div key={s.label} className="flex min-w-px flex-1 items-start gap-2 sm:flex-col sm:gap-[10px]">
-              <div className="flex shrink-0 items-center gap-[8px] sm:w-full">
+            <div key={s.label} className="flex min-w-px flex-1 flex-col items-center gap-1.5 sm:gap-[10px]">
+              <div className="relative flex w-full justify-center">
                 {done ? (
-                  <div className="flex size-[26px] shrink-0 items-center justify-center rounded-full bg-[#17664E] sm:size-[34px]">
+                  <div className="flex size-6 shrink-0 items-center justify-center rounded-full bg-[#17664E] sm:size-[34px]">
                     <div className="scale-[0.76] sm:scale-100">
                       <FigIcon src={ImgStepTick} size={18} inset="27.08% 20.83%" inner="-9.09% -7.14%" />
                     </div>
                   </div>
                 ) : current ? (
-                  <div className="relative size-[26px] shrink-0 sm:size-[34px]">
+                  <div className="relative size-6 shrink-0 sm:size-[34px]">
                     <img src={ImgStepCurrent} alt="" className="absolute inset-0 block size-full max-w-none" />
                   </div>
                 ) : (
-                  <div className="flex size-[26px] shrink-0 items-center justify-center rounded-full border-2 border-solid border-[#DBF0DD] bg-white sm:size-[34px]">
+                  <div className="flex size-6 shrink-0 items-center justify-center rounded-full border-2 border-solid border-[#DBF0DD] bg-white sm:size-[34px]">
                     <div className="scale-[0.76] sm:scale-100">
                       <FigIcon
                         src={ImgStepStar}
@@ -534,17 +542,17 @@ export const ReceiptTicketModal: React.FC<ReceiptTicketModalProps> = ({
                     </div>
                   </div>
                 )}
-                {i < 3 && (
+                {i < trackingSteps.length - 1 && (
                   <div
-                    className={`hidden h-[4px] min-w-px flex-1 rounded-[2px] sm:block ${traitGreen ? 'bg-[#17664E]' : 'bg-[#EBEEE1]'}`}
+                    className={`absolute left-[calc(50%+15px)] right-[calc(-50%+15px)] top-1/2 h-[3px] -translate-y-1/2 rounded-[2px] sm:left-[calc(50%+21px)] sm:right-[calc(-50%+21px)] sm:h-[4px] ${traitGreen ? 'bg-[#17664E]' : 'bg-[#EBEEE1]'}`}
                   />
                 )}
               </div>
-              <div className="flex min-w-0 flex-col gap-px sm:pr-[8px]">
-                <p className={`text-[11px] font-semibold leading-snug sm:text-[14px] ${current ? 'text-[#17664E]' : 'text-[#0B2C25]'}`}>
+              <div className="flex min-w-0 flex-col items-center gap-px px-0.5 text-center">
+                <p className={`text-[9.5px] font-semibold leading-snug sm:text-[14px] ${current ? 'text-[#17664E]' : 'text-[#0B2C25]'}`}>
                   {s.label}
                 </p>
-                <p className="text-[9px] font-normal leading-snug text-[rgba(11,44,37,0.71)] sm:text-[11px]">{s.sub}</p>
+                <p className="text-[8px] font-normal leading-snug text-[rgba(11,44,37,0.71)] sm:text-[11px]">{s.sub}</p>
               </div>
             </div>
           );
@@ -556,7 +564,7 @@ export const ReceiptTicketModal: React.FC<ReceiptTicketModalProps> = ({
     <div className="flex w-full flex-wrap content-start items-start gap-3 overflow-clip sm:gap-[24px]">
       {/* Carte commerce */}
       <div className="flex w-full min-w-[240px] flex-1 flex-col gap-2.5 overflow-clip rounded-[20px] border-[1.5px] border-solid border-[#DBF0DD] bg-white p-3 sm:gap-[12px] sm:rounded-[24px] sm:p-[16px]">
-        <div className="relative h-[76px] w-full shrink-0 overflow-hidden rounded-[12px] sm:h-[96px] sm:rounded-[16px]">
+        <div className="relative h-[60px] w-full shrink-0 overflow-hidden rounded-[12px] sm:h-[96px] sm:rounded-[16px]">
           <img src={ImgMapBg} alt="" className="absolute inset-0 block h-full w-full object-cover" />
           <div className="absolute inset-0 origin-top-left scale-[0.8] sm:scale-100">
             {/* Repères : photos des produits fournies par le backend (gris en attendant) */}

@@ -1,4 +1,5 @@
 import React from 'react';
+import { X } from '../../components/ui/DsIcons';
 import type { Reservation } from './types';
 import IconClock from './assets/icons/Icône clock-01.svg';
 
@@ -6,6 +7,8 @@ import IconClock from './assets/icons/Icône clock-01.svg';
 interface ExpiredBannerProps {
   reservation?: Reservation;
   onExploreOffers?: () => void;
+  /** Affiche le petit × de suppression de la notification (haut à droite) */
+  onClose?: () => void;
 }
 
 /**
@@ -20,6 +23,7 @@ interface ExpiredBannerProps {
 export const ExpiredBanner: React.FC<ExpiredBannerProps> = ({
   reservation,
   onExploreOffers,
+  onClose,
 }) => {
   const productName = reservation?.offerTitle || 'votre réservation';
 
@@ -41,7 +45,7 @@ export const ExpiredBanner: React.FC<ExpiredBannerProps> = ({
   };
 
   return (
-    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-[16px] pl-[18px] pr-[20px] py-[16px] bg-[#FCF3D6] border border-[#EED686] rounded-[16px]">
+    <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-[16px] pl-[18px] pr-[20px] py-[16px] bg-[#FCF3D6] border border-[#EED686] rounded-[16px]">
       <div className="flex items-center gap-[16px] flex-1 min-w-0">
         <div className="flex items-center justify-center w-[44px] h-[44px] rounded-full bg-white shrink-0">
           <img
@@ -55,7 +59,7 @@ export const ExpiredBanner: React.FC<ExpiredBannerProps> = ({
           />
         </div>
 
-        <div className="flex flex-col gap-[3px] min-w-0 flex-1">
+        <div className={`flex flex-col gap-[3px] min-w-0 flex-1${onClose ? ' pr-5' : ''}`}>
           <span className="font-poppins font-semibold text-[16px] text-[#0B2C25] leading-normal">
             Réservation expirée
           </span>
@@ -74,6 +78,19 @@ export const ExpiredBanner: React.FC<ExpiredBannerProps> = ({
       >
         Explorer les offres
       </button>
+
+      {/* Petit × de suppression de cette notification */}
+      {onClose && (
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Supprimer cette notification"
+          title="Supprimer cette notification"
+          className="absolute right-2 top-2 flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full text-[#0B2C25]/45 transition hover:bg-black/5 hover:text-[#0B2C25]"
+        >
+          <X size={12} />
+        </button>
+      )}
     </div>
   );
 };
