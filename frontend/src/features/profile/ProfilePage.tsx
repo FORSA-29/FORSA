@@ -963,15 +963,16 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
       <div className="mx-auto w-full max-w-[1120px] pb-[28px]">
         {/* Bouton retour vers Mon Profil (quand en mode édition) */}
         {viewMode === 'edit' && (
-          <BackButton
-            label="Retour à mon profil"
-            size="sm"
-            className="mb-4"
-            onClick={() => {
-              if (initialMode === 'edit') navigate('/profile');
-              else setViewMode('view');
-            }}
-          />
+          <div className="mb-4 hidden md:block">
+            <BackButton
+              label="Retour à mon profil"
+              size="sm"
+              onClick={() => {
+                if (initialMode === 'edit') navigate('/profile');
+                else setViewMode('view');
+              }}
+            />
+          </div>
         )}
 
         {/* ── PAGE HEADER (FRAME 617:5057) ──────────────────────────────────── */}
@@ -1239,14 +1240,14 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
                   <div className="flex flex-col gap-[12px] items-center sm:items-start flex-1 min-w-0 w-full">
                     {/* Ligne Nom + Badge vérifié + Bouton Modifier le profil aligné */}
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between w-full gap-3">
-                      <div className="flex items-center gap-[10px]">
-                        <h2 className="text-[20px] font-bold text-[#0b2c25] leading-none whitespace-nowrap sm:text-[28px]">
+                      <div className="flex items-center gap-2">
+                        <h2 className="text-[18px] font-bold text-[#0b2c25] leading-none whitespace-nowrap sm:text-[28px]">
                           {displayName}
                         </h2>
                         <img
                           src={figmaCheckmarkBadge}
                           alt="Badge vérifié"
-                          className="size-[26px] shrink-0"
+                          className="hidden size-[22px] shrink-0 sm:block sm:size-[26px]"
                         />
                       </div>
 
@@ -1254,9 +1255,9 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
                       <button
                         type="button"
                         onClick={() => setViewMode('edit')}
-                        className="bg-[#0b2c25] hover:bg-[#17664e] flex items-center justify-center gap-[10px] px-[22px] h-[46px] rounded-[14px] text-white text-[15px] font-semibold transition cursor-pointer shadow-sm shrink-0 self-center sm:self-auto"
+                        className="bg-[#0b2c25] hover:bg-[#17664e] flex items-center justify-center gap-[6px] px-3.5 h-9 rounded-[10px] text-white text-[12px] font-semibold transition cursor-pointer shadow-sm shrink-0 self-center sm:gap-[10px] sm:px-[22px] sm:h-[46px] sm:rounded-[14px] sm:text-[15px]"
                       >
-                        <img src={figmaEditBtnWhite} alt="" className="size-[20px] shrink-0" />
+                        <img src={figmaEditBtnWhite} alt="" className="size-[15px] shrink-0 sm:size-[20px]" />
                         <span>Modifier le profil</span>
                       </button>
                     </div>
@@ -1278,25 +1279,25 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
                     {/* Pastilles de vérification (756:21222) */}
                     <div className="flex items-center gap-[8px] flex-wrap pt-1 justify-center sm:justify-start">
                       {/* E-mail vérifié / non vérifié */}
-                      <div className={`${isEmailVerified ? 'bg-[#dbf0dd] text-[#17664e]' : 'bg-[#f7dcd8] text-[#b13b3b]'} flex items-center gap-[6px] pl-[10px] pr-[12px] py-[5px] rounded-[100px] shrink-0`}>
+                      <div className={`${isEmailVerified ? 'bg-[#dbf0dd] text-[#17664e]' : 'bg-[#f7dcd8] text-[#b13b3b]'} flex items-center gap-1 pl-2 pr-2.5 py-[3px] rounded-full shrink-0`}>
                         {isEmailVerified ? (
                           <img src={figmaTickPill} alt="" className="size-[14px] shrink-0" />
                         ) : (
                           <img src={figmaCrossPill} alt="" className="size-[12px] shrink-0" />
                         )}
-                        <span className="text-[12px] font-semibold">
+                        <span className="text-[10.5px] font-semibold">
                           {isEmailVerified ? 'E-mail vérifié' : 'E-mail non vérifié'}
                         </span>
                       </div>
 
                       {/* Téléphone vérifié / non vérifié */}
-                      <div className={`${isPhoneVerified ? 'bg-[#dbf0dd] text-[#17664e]' : 'bg-[#f7dcd8] text-[#b13b3b]'} flex items-center gap-[6px] pl-[10px] pr-[12px] py-[5px] rounded-[100px] shrink-0`}>
+                      <div className={`${isPhoneVerified ? 'bg-[#dbf0dd] text-[#17664e]' : 'bg-[#f7dcd8] text-[#b13b3b]'} flex items-center gap-1 pl-2 pr-2.5 py-[3px] rounded-full shrink-0`}>
                         {isPhoneVerified ? (
                           <img src={figmaTickPill} alt="" className="size-[14px] shrink-0" />
                         ) : (
                           <img src={figmaCrossPill} alt="" className="size-[12px] shrink-0" />
                         )}
-                        <span className="text-[12px] font-semibold">
+                        <span className="text-[10.5px] font-semibold">
                           {isPhoneVerified
                             ? 'Téléphone vérifié'
                             : hasPhone
@@ -1306,7 +1307,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
                       </div>
 
                       {/* Membre depuis oct. 2026 */}
-                      <div className="bg-[#ebeee1] flex items-center gap-[6px] pl-[10px] pr-[12px] py-[5px] rounded-[100px] shrink-0">
+                      <div className="bg-[#ebeee1] flex items-center gap-1 pl-2 pr-2.5 py-[3px] rounded-full shrink-0">
                         <span className="text-[12px] font-semibold text-[#0b2c25]">
                           Membre depuis oct. 2026
                         </span>
@@ -1314,7 +1315,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
 
                       {/* Pastille Commerçant vérifié */}
                       {isMerchantVerified && (
-                        <div className="bg-[#dbf0dd] text-[#17664e] flex items-center gap-[6px] pl-[10px] pr-[12px] py-[5px] rounded-[100px] shrink-0 font-semibold text-[12px]">
+                        <div className="bg-[#dbf0dd] text-[#17664e] flex items-center gap-1 pl-2 pr-2.5 py-[3px] rounded-full shrink-0 font-semibold text-[12px]">
                           <img src={figmaTickPill} alt="" className="size-[14px] shrink-0" />
                           <span>Commerçant vérifié</span>
                         </div>
