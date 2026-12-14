@@ -2,6 +2,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { Heart, ShieldCheck, Leaf, Globe } from '../../../components/ui/DsIcons';
+import { ForsaLogo } from '../../../components/ui/ForsaLogo';
 
 export const Footer: React.FC = () => {
   return (
@@ -14,7 +15,7 @@ export const Footer: React.FC = () => {
               <div className="w-8 h-8 rounded-lg bg-emerald-500 flex items-center justify-center text-white font-bold text-lg">
                 ف
               </div>
-              <span className="text-xl font-black text-white">FORSA فرصة</span>
+              <span className="text-xl"><ForsaLogo tone="light" className="text-xl" /> فرصة</span>
             </div>
             <p className="text-xs text-gray-400 leading-relaxed">
               Plateforme universitaire solidaire luttant contre le gaspillage alimentaire et commercial en Algérie.

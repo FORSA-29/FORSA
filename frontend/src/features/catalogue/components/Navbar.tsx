@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import { Link, useNavigate, useLocation as useRouterLocation } from 'react-router-dom';
 import { useLocation, LOCATION_UNSET_LABEL } from '../../../context/LocationContext';
 import { MapPin, Search, Store, ShoppingBag, LayoutDashboard, Menu, X } from '../../../components/ui/DsIcons';
+import { ForsaLogo } from '../../../components/ui/ForsaLogo';
 
 export const Navbar: React.FC = () => {
   const { location, openModal } = useLocation();
@@ -32,8 +33,8 @@ export const Navbar: React.FC = () => {
               ف
             </div>
             <div>
-              <span className="text-xl font-black tracking-tight text-gray-900">
-                FORSA <span className="text-emerald-600 font-bold">فرصة</span>
+              <span className="text-xl">
+                <ForsaLogo className="text-xl" /> <span className="text-emerald-600 font-bold">فرصة</span>
               </span>
               <span className="hidden sm:block text-[10px] text-gray-400 tracking-wider font-medium uppercase -mt-1">
                 Anti-gaspillage solidaire

@@ -4,7 +4,6 @@ import { Link, useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
   ArrowRight,
-  Bell,
   CalendarDays,
   Camera,
   Check,
@@ -18,6 +17,7 @@ import {
   FileImage,
   ScanSearch,
 } from '../../../components/ui/DsIcons';
+import { HeaderBellButton } from '../../notifications/HeaderBellButton';
 
 import { CatalogueApi } from '../services/api';
 import { Category } from '../types';
@@ -26,9 +26,9 @@ import { useMs1Profile, headerInitials } from '../../reservations/useMs1Profile'
 const inputClass =
   'w-full h-[42px] rounded-[12px] border border-black/15 bg-white px-4 text-[13px] text-[#0B2C25] outline-none focus:border-[#0B2C25] focus:ring-2 focus:ring-[#0B2C25]/10';
 
-const labelClass = 'mb-2 block text-[15px] font-medium text-black';
+const labelClass = 'mb-1.5 block text-[13px] font-medium text-black sm:mb-2 sm:text-[15px]';
 
-const cardClass = 'rounded-[30px] bg-white p-6 sm:p-8 lg:p-[43px]';
+const cardClass = 'rounded-[20px] bg-white p-4 sm:rounded-[30px] sm:p-8 lg:p-[43px]';
 
 const today = () => {
   const date = new Date();
@@ -329,34 +329,27 @@ export const CreateOfferPage: React.FC = () => {
     <div className="mx-auto w-full max-w-[1120px] pb-10 text-[#0B2C25]">
 
       {/* HEADER */}
-      <header className="mb-7 flex items-start justify-between gap-5">
+      <header className="mb-4 flex items-start justify-between gap-5 sm:mb-7">
         <div>
           <h1 className="text-[19px] font-bold leading-tight tracking-tight sm:text-[30px] font-poppins">
             Ajouter une offre
           </h1>
 
-          <p className="mt-2 font-poppins text-[15px] text-[#0B2C25]/75 sm:text-[20px]">
+          <p className="mt-1 font-poppins text-[13px] leading-snug text-[#0B2C25]/75 sm:mt-2 sm:text-[20px]">
             Donnez une autre vie à vos produits invendus
           </p>
         </div>
 
-        <div className="mt-1 flex shrink-0 items-center gap-3">
-          {/* Cloche -> page Notifications commerçant */}
-          <Link
-            to="/merchant/notifications"
-            aria-label="Notifications"
-            title="Notifications"
-            className="flex items-center justify-center rounded-full p-2 transition hover:bg-black/5"
-          >
-            <Bell size={28} />
-          </Link>
+        <div className="mt-1 hidden shrink-0 items-center gap-3 md:flex">
+          {/* Cloche unique du site (44px/glyphe 24px, badge non-lues MS5) */}
+          <HeaderBellButton to="/merchant/notifications" />
 
           {/* Avatar réel MS1 -> compte commerçant */}
           <Link
             to="/merchant/account"
             aria-label="Mon compte"
             title="Mon compte"
-            className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#E9E0D0] text-sm font-bold text-[#0B2C25] transition hover:opacity-90"
+            className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#E9E0D0] text-sm font-bold text-[#0B2C25] transition hover:opacity-90"
           >
             {profileUser?.avatarUrl && !avatarError ? (
               <img
@@ -373,7 +366,7 @@ export const CreateOfferPage: React.FC = () => {
       </header>
 
       {/* PROGRESS INDICATOR */}
-      <div className="mb-8 flex items-center justify-between gap-2 px-0 sm:px-2">
+      <div className="mb-5 flex items-center justify-between gap-2 px-0 sm:mb-8 sm:px-2">
         {[
           { number: 1, title: 'Produit' },
           { number: 2, title: 'Prix et stock' },
@@ -382,7 +375,7 @@ export const CreateOfferPage: React.FC = () => {
           <React.Fragment key={item.number}>
             <div className="flex min-w-0 items-center gap-2 sm:gap-3">
               <div
-                className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full border text-lg sm:h-[58px] sm:w-[58px] ${
+                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border text-sm sm:h-[58px] sm:w-[58px] sm:text-lg ${
                   step >= item.number
                     ? 'border-[#0B2C25] bg-[#0B2C25] text-white'
                     : 'border-[#0B2C25]/25 text-black/30'
@@ -396,7 +389,7 @@ export const CreateOfferPage: React.FC = () => {
               </div>
 
               <span
-                className={`whitespace-nowrap text-[12px] sm:text-[17px] ${
+                className={`whitespace-nowrap text-[11px] sm:text-[17px] ${
                   step === item.number
                     ? 'font-medium text-[#0B2C25]'
                     : 'text-[#0B2C25]/55'
@@ -427,9 +420,9 @@ export const CreateOfferPage: React.FC = () => {
       {/* STEP 1: PRODUCT */}
       {step === 1 && (
         <section
-          className={`${cardClass} grid gap-8 lg:grid-cols-[312px_minmax(0,1fr)] lg:items-center lg:gap-[58px]`}
+          className={`${cardClass} grid gap-5 sm:gap-8 lg:grid-cols-[312px_minmax(0,1fr)] lg:items-center lg:gap-[58px]`}
         >
-          <label className="relative flex min-h-[260px] cursor-pointer flex-col items-center justify-center overflow-hidden rounded-[20px] border-[1.5px] border-dashed border-[#0B2C25]/45 bg-[#FFFAF0] p-5 text-center lg:h-[300px]">
+          <label className="relative flex min-h-[185px] cursor-pointer flex-col items-center justify-center overflow-hidden rounded-[20px] border-[1.5px] border-dashed border-[#0B2C25]/45 bg-[#FFFAF0] p-4 text-center sm:min-h-[260px] sm:p-5 lg:h-[300px]">
             {photoPreviews.length > 0 ? (
               <div className="grid h-full w-full grid-cols-2 gap-2">
                 {photoPreviews.map((src, index) => (
@@ -445,7 +438,7 @@ export const CreateOfferPage: React.FC = () => {
               <>
                 <ImagePlus size={44} strokeWidth={1.4} />
 
-                <span className="mt-3 text-[18px] font-medium">
+                <span className="mt-2 text-[16px] font-medium sm:mt-3 sm:text-[18px]">
                   Ajouter une photo
                 </span>
 
@@ -472,7 +465,7 @@ export const CreateOfferPage: React.FC = () => {
             />
           </label>
 
-          <div className="space-y-5">
+          <div className="space-y-4 sm:space-y-5">
             <div>
               <label className={labelClass} htmlFor="offer-name">
                 Nom du produit
@@ -538,7 +531,7 @@ export const CreateOfferPage: React.FC = () => {
       {/* STEP 2: PRICE AND STOCK */}
       {step === 2 && (
         <section
-          className={`${cardClass} grid gap-8 lg:grid-cols-[312px_minmax(0,1fr)] lg:gap-[58px]`}
+          className={`${cardClass} grid gap-5 sm:gap-8 lg:grid-cols-[312px_minmax(0,1fr)] lg:gap-[58px]`}
         >
           <div className="relative flex min-h-[300px] items-center justify-center overflow-hidden rounded-[20px] bg-[#FFFAF0]">
             {photoPreviews[0] ? (
@@ -802,7 +795,7 @@ export const CreateOfferPage: React.FC = () => {
       {/* STEP 3: VERIFICATION */}
       {step === 3 && (
         <section
-          className={`${cardClass} grid gap-8 lg:grid-cols-[312px_minmax(0,1fr)] lg:gap-[58px]`}
+          className={`${cardClass} grid gap-5 sm:gap-8 lg:grid-cols-[312px_minmax(0,1fr)] lg:gap-[58px]`}
         >
           {/* PRODUCT IMAGE */}
           <div className="flex min-h-[300px] items-center justify-center overflow-hidden rounded-[20px] bg-[#FFFAF0]">
@@ -1051,7 +1044,7 @@ export const CreateOfferPage: React.FC = () => {
       )}
 
       {/* NAVIGATION BUTTONS */}
-      <footer className="mt-8 flex flex-wrap items-center justify-end gap-3">
+      <footer className="mt-8 flex flex-wrap items-center justify-center gap-3">
         <Link
           to="/merchant/my-offers"
           className="rounded-[10px] border border-black/30 px-5 py-3 text-[13px] font-medium text-[#0B2C25]/75 hover:bg-white"
@@ -1101,7 +1094,7 @@ export const CreateOfferPage: React.FC = () => {
       </footer>
 
       {loading && (
-        <p className="mt-3 text-right text-xs text-[#0B2C25]/55">
+        <p className="mt-3 text-center text-xs text-[#0B2C25]/55">
           Chargement des catégories et du commerce…
         </p>
       )}

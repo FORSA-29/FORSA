@@ -4,7 +4,6 @@ import { Link, useLocation as useRouterLocation } from 'react-router-dom';
 
 import {
   MapPin,
-  Bell,
   ArrowRight,
   Clock,
   ChevronRight,
@@ -12,6 +11,7 @@ import {
   Package,
   CalendarCheck,
 } from '../../../components/ui/DsIcons';
+import { HeaderBellButton } from '../../notifications/HeaderBellButton';
 
 import { CatalogueApi } from '../services/api';
 import { Category, Offer, OfferFilterParams } from '../types';
@@ -274,10 +274,6 @@ export const HomePage: React.FC = () => {
         {/* HEADING */}
         <section className="mb-6 flex flex-wrap items-center justify-between gap-5">
           <div>
-            <p className="mb-1.5 text-[11px] font-medium text-[#7B8178] sm:mb-2 sm:text-xs">
-              Mon espace / Accueil
-            </p>
-
             <h1 className="text-[19px] font-bold leading-tight tracking-tight sm:text-[30px] text-[#0B2C25]">
               Bonjour !
             </h1>
@@ -303,22 +299,15 @@ export const HomePage: React.FC = () => {
               </span>
             </Link>
 
-            {/* Cloche -> page Notifications */}
-            <Link
-              to="/notifications"
-              aria-label="Notifications"
-              title="Notifications"
-              className="flex h-[45px] w-[45px] items-center justify-center rounded-full text-[#0B2C25] transition hover:bg-black/5"
-            >
-              <Bell size={22} />
-            </Link>
+            {/* Cloche unique du site (44px/glyphe 24px, badge non-lues MS5) */}
+            <HeaderBellButton to="/notifications" className="hidden md:flex" />
 
             {/* Avatar réel MS1 -> profil */}
             <Link
               to="/profile"
               aria-label="Mon profil"
               title="Mon profil"
-              className="flex h-[45px] w-[45px] items-center justify-center overflow-hidden rounded-full bg-[#E8E9DF] text-xs font-bold text-[#0B2C25] transition hover:opacity-85"
+              className="hidden size-11 items-center justify-center overflow-hidden rounded-full bg-[#E8E9DF] text-xs font-bold text-[#0B2C25] transition hover:opacity-85 md:flex"
             >
               {profileUser?.avatarUrl && !avatarError ? (
                 <img

@@ -1,5 +1,6 @@
 
 import React, { useEffect, useState } from 'react';
+import { HeaderBellButton } from '../../notifications/HeaderBellButton';
 import { Link } from 'react-router-dom';
 import {
   Plus,
@@ -414,21 +415,14 @@ export const MerchantDashboardPage: React.FC = () => {
 
           <div className="hidden shrink-0 items-center gap-[14px] pt-[2px] md:flex">
             {/* Cloche -> page Notifications commerçant */}
-            <Link
-              to="/merchant/notifications"
-              aria-label="Notifications"
-              title="Notifications"
-              className="flex h-[42px] w-[42px] items-center justify-center rounded-full text-[#17233D] transition hover:bg-black/5"
-            >
-              <Bell size={34} strokeWidth={1.8} />
-            </Link>
+            <HeaderBellButton to="/merchant/notifications" />
 
             {/* Avatar réel MS1 -> compte commerçant */}
             <Link
               to="/merchant/account"
               aria-label="Mon compte"
               title="Mon compte"
-              className="flex h-[48px] w-[48px] shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#0B2C25] text-sm font-bold text-white transition hover:opacity-90"
+              className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#0B2C25] text-sm font-bold text-white transition hover:opacity-90"
             >
               {profileUser?.avatarUrl && !avatarError ? (
                 <img

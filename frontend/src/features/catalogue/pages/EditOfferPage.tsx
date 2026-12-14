@@ -3,7 +3,8 @@ import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { CatalogueApi } from '../services/api';
 import { Category, Offer } from '../types';
-import { ArrowLeft, Sparkles, AlertCircle, Save } from '../../../components/ui/DsIcons';
+import { Sparkles, AlertCircle, Save } from '../../../components/ui/DsIcons';
+import { BackButton } from '../../../components/ui/BackButton';
 
 export const EditOfferPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -116,13 +117,9 @@ export const EditOfferPage: React.FC = () => {
         <p className="mt-2 text-sm text-gray-500">
           Cette offre n’existe pas ou n’appartient pas à votre boutique.
         </p>
-        <Link
-          to="/merchant/my-offers"
-          className="mt-6 inline-flex items-center gap-2 rounded-xl bg-[#0B2C25] px-4 py-2 text-sm font-medium text-white"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          Retour à mes offres
-        </Link>
+        <div className="mt-6">
+          <BackButton label="Retour à mes offres" to="/merchant/my-offers" />
+        </div>
       </div>
     );
   }
@@ -130,13 +127,7 @@ export const EditOfferPage: React.FC = () => {
   return (
     <div className="mx-auto w-full max-w-[1120px] space-y-6">
       <div className="flex items-center justify-between border-b border-gray-100 pb-5">
-        <Link
-          to="/merchant/my-offers"
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-gray-500 hover:text-emerald-600 transition"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          <span>Retour à mes offres</span>
-        </Link>
+        <BackButton label="Retour à mes offres" to="/merchant/my-offers" />
         <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full">
           Modifier l’Offre #{id?.slice(0, 8)}
         </span>
