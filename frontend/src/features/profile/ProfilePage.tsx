@@ -1208,11 +1208,11 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
             {/* ── COLONNE PRINCIPALE (758px) ─────────────────────────────────── */}
             <div className="flex-1 w-full space-y-4 sm:space-y-[24px]">
               {/* 1. CARTE PROFIL (FRAME 994:13581) */}
-              <div className="w-full bg-gradient-to-r from-white to-[#eef7ec] border-[1.5px] border-[#dbf0dd] rounded-[18px] p-4 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4 sm:rounded-[24px] sm:p-[28px] sm:gap-[28px]">
-                <div className="flex flex-col sm:flex-row items-center gap-4 sm:gap-[28px] text-center sm:text-left flex-1 min-w-0">
+              <div className="w-full bg-gradient-to-r from-white to-[#eef7ec] border-[1.5px] border-[#dbf0dd] rounded-[18px] p-3 shadow-sm flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 sm:rounded-[24px] sm:p-[28px] sm:gap-[28px]">
+                <div className="flex flex-row items-start gap-3 sm:items-center sm:gap-[28px] text-left flex-1 min-w-0 w-full">
                   {/* Photo de profil (128x128) + bouton caméra */}
-                  <div className="relative size-[96px] shrink-0 sm:size-[128px]">
-                    <div className="size-[88px] rounded-full overflow-hidden sm:size-[120px] bg-[#0B2C25] text-white flex items-center justify-center font-bold text-3xl border-3 border-white shadow-md">
+                  <div className="relative size-[64px] shrink-0 sm:size-[128px]">
+                    <div className="size-[60px] rounded-full overflow-hidden sm:size-[120px] bg-[#0B2C25] text-white flex items-center justify-center font-bold text-2xl sm:text-3xl border-2 border-white sm:border-3 shadow-md">
                       {currentAvatar ? (
                         <img
                           src={currentAvatar}
@@ -1229,19 +1229,19 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
                         setViewMode('edit');
                         setTimeout(() => fileInputRef.current?.click(), 100);
                       }}
-                      className="absolute left-[62px] top-[62px] size-[30px] rounded-full bg-[#0b2c25] border-2 border-white flex items-center justify-center text-white shadow-md transition cursor-pointer hover:bg-[#17664e] sm:left-[88px] sm:top-[88px] sm:size-[38px] sm:border-3"
+                      className="absolute left-[42px] top-[42px] size-[24px] rounded-full bg-[#0b2c25] border-2 border-white flex items-center justify-center text-white shadow-md transition cursor-pointer hover:bg-[#17664e] sm:left-[88px] sm:top-[88px] sm:size-[38px] sm:border-3"
                       title="Changer la photo"
                     >
-                      <img src={figmaCameraWhite} alt="" className="size-[18px]" />
+                      <img src={figmaCameraWhite} alt="" className="size-[13px] sm:size-[18px]" />
                     </button>
                   </div>
 
                   {/* Identité (756:21209) */}
-                  <div className="flex flex-col gap-[12px] items-center sm:items-start flex-1 min-w-0 w-full">
+                  <div className="flex flex-col gap-1.5 items-start flex-1 min-w-0 w-full sm:gap-[12px]">
                     {/* Ligne Nom + Badge vérifié + Bouton Modifier le profil aligné */}
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between w-full gap-3">
-                      <div className="flex items-center gap-2">
-                        <h2 className="text-[18px] font-bold text-[#0b2c25] leading-none whitespace-nowrap sm:text-[28px]">
+                    <div className="flex items-center justify-between w-full gap-2 sm:gap-3">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <h2 className="truncate text-[18px] font-bold text-[#0b2c25] leading-none sm:whitespace-nowrap sm:text-[28px]">
                           {displayName}
                         </h2>
                         <img
@@ -1251,33 +1251,35 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
                         />
                       </div>
 
-                      {/* Bouton Modifier le profil agrandi et aligné sur la même ligne (994:13602) */}
+                      {/* Modifier le profil : icône sur téléphone, bouton complet sur PC */}
                       <button
                         type="button"
                         onClick={() => setViewMode('edit')}
-                        className="bg-[#0b2c25] hover:bg-[#17664e] flex items-center justify-center gap-[6px] px-3.5 h-9 rounded-[10px] text-white text-[12px] font-semibold transition cursor-pointer shadow-sm shrink-0 self-center sm:gap-[10px] sm:px-[22px] sm:h-[46px] sm:rounded-[14px] sm:text-[15px]"
+                        aria-label="Modifier le profil"
+                        title="Modifier le profil"
+                        className="bg-[#0b2c25] hover:bg-[#17664e] flex h-8 w-8 shrink-0 items-center justify-center gap-[6px] rounded-full px-0 text-white text-[12px] font-semibold transition cursor-pointer shadow-sm sm:h-[46px] sm:w-auto sm:gap-[10px] sm:rounded-[14px] sm:px-[22px] sm:text-[15px]"
                       >
                         <img src={figmaEditBtnWhite} alt="" className="size-[15px] shrink-0 sm:size-[20px]" />
-                        <span>Modifier le profil</span>
+                        <span className="hidden sm:inline">Modifier le profil</span>
                       </button>
                     </div>
 
                     {/* Localisation (756:21216) : clic -> page « Ma localisation » */}
                     <div
                       onClick={() => navigate('/profile/location')}
-                      className="flex items-center gap-[6px] cursor-pointer hover:opacity-80 transition"
+                      className="flex min-w-0 items-center gap-1.5 cursor-pointer hover:opacity-80 transition"
                       title="Modifier ma localisation"
                       role="button"
                       aria-label="Modifier ma localisation"
                     >
-                      <img src={figmaLocationPin} alt="" className="size-[16px] shrink-0" />
-                      <span className="text-[14px] font-medium text-[#0b2c25]">
+                      <img src={figmaLocationPin} alt="" className="size-[14px] shrink-0 sm:size-[16px]" />
+                      <span className="truncate text-[12px] font-medium text-[#0b2c25] sm:text-[14px]">
                         {preferredLocation || 'Ma localisation à définir'}
                       </span>
                     </div>
 
                     {/* Pastilles de vérification (756:21222) */}
-                    <div className="flex items-center gap-[8px] flex-wrap pt-1 justify-center sm:justify-start">
+                    <div className="flex items-center gap-1.5 flex-wrap pt-0.5 justify-start">
                       {/* E-mail vérifié / non vérifié */}
                       <div className={`${isEmailVerified ? 'bg-[#dbf0dd] text-[#17664e]' : 'bg-[#f7dcd8] text-[#b13b3b]'} flex items-center gap-1 pl-2 pr-2.5 py-[3px] rounded-full shrink-0`}>
                         {isEmailVerified ? (
@@ -1308,7 +1310,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
 
                       {/* Membre depuis oct. 2026 */}
                       <div className="bg-[#ebeee1] flex items-center gap-1 pl-2 pr-2.5 py-[3px] rounded-full shrink-0">
-                        <span className="text-[12px] font-semibold text-[#0b2c25]">
+                        <span className="text-[10.5px] font-semibold text-[#0b2c25]">
                           Membre depuis oct. 2026
                         </span>
                       </div>
