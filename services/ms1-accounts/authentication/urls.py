@@ -7,6 +7,9 @@ from ops.views import JwksView, PublicKeyView
 urlpatterns = [
     # Authentification E-mail & Mot de passe
     path("login", views.LoginView.as_view(), name="login"),
+    # Administration : login + profil réservés au rôle ADMIN (profil délégué à /users/me)
+    path("admin/login", views.AdminLoginView.as_view(), name="admin-login"),
+    path("admin/me", views.AdminMeView.as_view(), name="admin-me"),
     path("register", views.RegisterView.as_view(), name="register"),
     # Télégramme : démarrage, statut, vérification OTP
     path("telegram/start", views.TelegramStartView.as_view(), name="telegram-start"),

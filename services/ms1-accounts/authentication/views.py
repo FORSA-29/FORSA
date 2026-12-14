@@ -115,6 +115,9 @@ class LoginView(APIView):
 
     authentication_classes: list = []
     permission_classes = [AllowAny]
+    # AdminLoginView passe ce drapeau à True : même authentification, mais
+    # seuls les comptes portant le rôle ADMIN peuvent ouvrir une session.
+    admin_only = False
 
     def post(self, request):
         email_raw = request.data.get("email")
@@ -158,6 +161,11 @@ class LoginView(APIView):
         if not user.check_password(password):
             raise UnauthorizedError("Adresse e-mail ou mot de passe incorrect.")
 
+        if self.admin_only and "ADMIN" not in (user.roles or []):
+            # Login admin : identifiants valides mais compte non administrateur.
+            # Aucune session n'est créée.
+            raise ForbiddenError("Accès réservé aux administrateurs.")
+
         ratelimit.reset("login-email", email)
 
         session = create_session(user, request)
@@ -166,7 +174,10 @@ class LoginView(APIView):
             action="AUTH_LOGIN",
             ip_address=client_ip(request),
             user_agent=request.META.get("HTTP_USER_AGENT"),
-            metadata={"email": email, "method": "password"},
+            metadata={
+                "email": email,
+                "method": "admin_password" if self.admin_only else "password",
+            },
         )
         return Response(
             {
@@ -176,6 +187,46 @@ class LoginView(APIView):
                 "expiresIn": session["expiresIn"],
             }
         )
+
+
+class AdminLoginView(LoginView):
+    """POST /auth/admin/login — connexion réservée aux administrateurs.
+
+    Même e-mail + mot de passe que /auth/login, mais seuls les comptes
+    portant le rôle ADMIN obtiennent une session (403 sinon, aucune
+    session créée). Le login classique reste ouvert à tous les rôles,
+    admin compris.
+    """
+
+    admin_only = True
+
+
+class AdminMeView(APIView):
+    """GET/PUT /auth/admin/me — profil administrateur (rôle ADMIN requis).
+
+    Délègue à MeView (profil MS1) : mêmes champs, mêmes règles de
+    validation (fullName, préférences top-level, e-mail via la procédure
+    sécurisée). Le changement de mot de passe reste sur
+    PUT /api/users/me/password.
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def _require_admin(self, request) -> None:
+        if "ADMIN" not in (getattr(request.user, "roles", None) or []):
+            raise ForbiddenError("Accès réservé aux administrateurs.")
+
+    def get(self, request):
+        self._require_admin(request)
+        from accounts.views import MeView
+
+        return MeView().get(request)
+
+    def put(self, request):
+        self._require_admin(request)
+        from accounts.views import MeView
+
+        return MeView().put(request)
 
 
 class RegisterView(APIView):

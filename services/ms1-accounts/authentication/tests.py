@@ -62,6 +62,87 @@ class AuthEndpointsTest(TestCase):
         rot_after = self.client.post("/api/auth/refresh", {"refreshToken": refresh2}, format="json")
         self.assertEqual(rot_after.status_code, 401)
 
+    def _make_admin(self, email: str = "admin@forsa.dz", password: str = "Admin123!") -> User:
+        return User.objects.create_user(
+            email=email,
+            password=password,
+            full_name="Admin FORSA",
+            roles=[Role.ADMIN],
+        )
+
+    def test_admin_login_succeeds_and_admin_profile_roundtrip(self) -> None:
+        self._make_admin()
+
+        res = self.client.post(
+            "/api/auth/admin/login",
+            {"email": "admin@forsa.dz", "password": "Admin123!"},
+            format="json",
+        )
+        self.assertEqual(res.status_code, 200)
+        data = res.json()
+        self.assertIn("accessToken", data)
+        self.assertIn("refreshToken", data)
+        self.assertEqual(data["user"]["role"], "ADMIN")
+        self.assertTrue(data["user"]["isAdmin"])
+        self.assertIn("ADMIN", data["user"]["roles"])
+
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {data['accessToken']}")
+        me = self.client.get("/api/auth/admin/me")
+        self.assertEqual(me.status_code, 200)
+        self.assertEqual(me.json()["user"]["fullName"], "Admin FORSA")
+        self.assertTrue(me.json()["user"]["isAdmin"])
+
+        upd = self.client.put(
+            "/api/auth/admin/me",
+            {"fullName": "Admin Modifié"},
+            format="json",
+        )
+        self.assertEqual(upd.status_code, 200)
+        self.assertEqual(upd.json()["user"]["fullName"], "Admin Modifié")
+
+        me_after = self.client.get("/api/users/me")
+        self.assertEqual(me_after.json()["user"]["fullName"], "Admin Modifié")
+
+    def test_admin_login_rejects_non_admin_and_wrong_password(self) -> None:
+        User.objects.create_user(
+            email="client@forsa.dz",
+            password="Secret123!",
+            full_name="Client Test",
+        )
+        res = self.client.post(
+            "/api/auth/admin/login",
+            {"email": "client@forsa.dz", "password": "Secret123!"},
+            format="json",
+        )
+        self.assertEqual(res.status_code, 403)
+        self.assertNotIn("accessToken", res.json())
+
+        self._make_admin()
+        bad = self.client.post(
+            "/api/auth/admin/login",
+            {"email": "admin@forsa.dz", "password": "wrong"},
+            format="json",
+        )
+        self.assertEqual(bad.status_code, 401)
+
+    def test_admin_me_rejects_non_admin(self) -> None:
+        reg = self.client.post(
+            "/api/auth/register",
+            {
+                "email": "client2@forsa.dz",
+                "password": "Secret123!",
+                "fullName": "Client Deux",
+                "role": "CUSTOMER",
+            },
+            format="json",
+        )
+        self.assertEqual(reg.status_code, 201)
+        self.client.credentials(
+            HTTP_AUTHORIZATION=f"Bearer {reg.json()['accessToken']}"
+        )
+        me = self.client.get("/api/auth/admin/me")
+        self.assertEqual(me.status_code, 403)
+
     def test_register_cannot_take_over_existing_passwordless_account(self) -> None:
         User.objects.create_user(
             email="telegram-only@forsa.dz",
