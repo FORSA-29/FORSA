@@ -427,6 +427,71 @@ class AuthEndpointsTest(TestCase):
         )
         self.assertEqual(res.status_code, 409)
 
+    def test_telegram_merchant_registration_converts_existing_customer_account(self) -> None:
+        """Même personne : un client existant dépose un dossier commerçant
+        avec le même e-mail et le même numéro. Le démarrage et la
+        vérification Telegram passent, le rôle MERCHANT est ajouté au
+        compte (la confirmation du mode commerçant reste soumise à la
+        boutique approuvée via SwitchModeView)."""
+        user = User.objects.create_user(
+            email="client2commercant@forsa.dz",
+            password="Password123!",
+            full_name="Cliente Existante",
+            phone_e164="+213550778899",
+            roles=[Role.CUSTOMER],
+        )
+        user.email_verified_at = timezone.now()
+        user.save(update_fields=["email_verified_at"])
+
+        # L'e-mail d'un AUTRE compte (numéro différent) reste bloqué.
+        blocked = self.client.post(
+            "/api/auth/telegram/start",
+            {
+                "phone": "+213666778899",
+                "email": "client2commercant@forsa.dz",
+                "isRegistration": True,
+            },
+            format="json",
+        )
+        self.assertEqual(blocked.status_code, 409)
+        self.assertEqual(blocked.json()["error"]["code"], "EMAIL_ALREADY_USED")
+
+        start = self.client.post(
+            "/api/auth/telegram/start",
+            {
+                "phone": "+213550778899",
+                "email": "client2commercant@forsa.dz",
+                "isRegistration": True,
+            },
+            format="json",
+        )
+        self.assertEqual(start.status_code, 200)
+        challenge_id = start.json()["challengeId"]
+        AuthChallenge.objects.filter(id=challenge_id).update(code_hash=hash_string("334455"))
+
+        verify = self.client.post(
+            "/api/auth/telegram/verify",
+            {
+                "challengeId": challenge_id,
+                "code": "334455",
+                "role": "MERCHANT",
+                "isRegistration": True,
+                "fullName": "Cliente Existante",
+                "email": "client2commercant@forsa.dz",
+                "password": "Password123!",
+            },
+            format="json",
+        )
+        self.assertEqual(verify.status_code, 200)
+        body = verify.json()
+        self.assertTrue(body["user"]["emailVerified"])
+        self.assertEqual(body["user"]["activeMode"], "merchant")
+
+        user.refresh_from_db()
+        self.assertEqual(user.roles, [Role.CUSTOMER, Role.MERCHANT])
+        self.assertEqual(user.active_mode, "merchant")
+        self.assertEqual(User.objects.filter(email__iexact="client2commercant@forsa.dz").count(), 1)
+
     @override_settings(GOOGLE_CLIENT_ID="test-google-client-id")
     def test_google_login_refused_when_email_not_in_database(self) -> None:
         """Google réservé aux comptes FORSA existants : e-mail absent de la

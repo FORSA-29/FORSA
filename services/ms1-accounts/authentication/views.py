@@ -335,14 +335,34 @@ class TelegramStartView(APIView):
 
         is_registration = bool(request.data.get("isRegistration"))
         raw_email = request.data.get("email")
+        normalized_start_email = None
         if isinstance(raw_email, str) and raw_email.strip():
             normalized_start_email = _require_email(raw_email.strip()).lower()
-            if User.objects.filter(email__iexact=normalized_start_email).exists():
-                raise ConflictError(
-                    "Cette adresse e-mail est déjà utilisée par un autre compte.",
-                    code="EMAIL_ALREADY_USED",
-                )
-        if is_registration and User.objects.filter(phone_e164=phone).exists():
+
+        # Même personne, même compte : un client existant peut déposer un
+        # dossier commerçant avec le même e-mail et le même numéro (le rôle
+        # MERCHANT sera ajouté au compte lors de la vérification, après
+        # preuve Telegram ; le mode commerçant ne s'activera qu'après
+        # acceptation du dossier). L'e-mail ou le numéro d'un AUTRE compte
+        # restent bloqués.
+        phone_user = User.objects.filter(phone_e164=phone).first()
+        email_user = (
+            User.objects.filter(email__iexact=normalized_start_email).first()
+            if normalized_start_email
+            else None
+        )
+        same_account = False
+        if phone_user is not None and normalized_start_email:
+            same_account = email_user is not None and email_user.id == phone_user.id
+            if not same_account and (phone_user.pending_email or "").lower() == normalized_start_email:
+                same_account = True
+
+        if email_user is not None and not same_account:
+            raise ConflictError(
+                "Cette adresse e-mail est déjà utilisée par un autre compte.",
+                code="EMAIL_ALREADY_USED",
+            )
+        if is_registration and phone_user is not None and not same_account:
             raise ConflictError(
                 "Un compte existe déjà avec ce numéro de téléphone. Veuillez vous connecter.",
                 code="PHONE_ALREADY_EXISTS",
@@ -501,7 +521,19 @@ class TelegramVerifyView(APIView):
                     code="EMAIL_ALREADY_USED",
                 )
 
-        if is_registration and user is not None:
+        # Inscription sur un compte existant : autorisée uniquement si
+        # l'e-mail soumis est celui du compte du numéro (même personne qui
+        # ajoute le rôle commerçant à son compte client). Tout autre
+        # e-mail sur un numéro déjà connu reste un conflit.
+        same_account_registration = (
+            user is not None
+            and bool(normalized_email)
+            and (
+                (user.email or "").lower() == normalized_email
+                or (user.pending_email or "").lower() == normalized_email
+            )
+        )
+        if is_registration and user is not None and not same_account_registration:
             raise ConflictError(
                 "Un compte existe déjà avec ce numéro de téléphone. Veuillez vous connecter.",
                 code="PHONE_ALREADY_EXISTS",
@@ -517,14 +549,29 @@ class TelegramVerifyView(APIView):
             if user.status in {"SUSPENDED", "DELETED"}:
                 raise ForbiddenError("Ce compte a été suspendu ou supprimé.")
 
-            target_mode = (
-                "merchant"
-                if requested_role == Role.MERCHANT and "MERCHANT" in (user.roles or [])
-                else "customer"
-            )
             updates: dict[str, object] = {}
             if user.status == "DEACTIVATED":
                 updates["status"] = "ACTIVE"
+            # Conversion client -> commerçant (inscription commerçant avec
+            # le même compte) : ajout du rôle MERCHANT au compte existant.
+            # Preuves déjà apportées : OTP Telegram sur le numéro du compte
+            # + e-mail du compte. Le passage en mode commerçant reste
+            # soumis à la boutique approuvée (SwitchModeView) ; ici le mode
+            # bascule comme pour un nouveau commerçant afin de déposer le
+            # dossier, puis l'utilisateur peut revenir en mode client.
+            roles_after = list(user.roles or [])
+            if (
+                is_registration
+                and requested_role == Role.MERCHANT
+                and "MERCHANT" not in roles_after
+            ):
+                roles_after.append(Role.MERCHANT)
+                updates["roles"] = roles_after
+            target_mode = (
+                "merchant"
+                if requested_role == Role.MERCHANT and "MERCHANT" in roles_after
+                else "customer"
+            )
             if user.active_mode != target_mode:
                 updates["active_mode"] = target_mode
             pending_email_to_verify: str | None = None

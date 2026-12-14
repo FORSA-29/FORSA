@@ -451,12 +451,25 @@ export const RegisterPage: React.FC = () => {
       const email = role === 'CUSTOMER' ? clientData.email : merchantData.email;
       const password = role === 'CUSTOMER' ? clientData.password : merchantData.password;
 
-      await verifyTelegramAuth(challengeId, code, targetRole, {
+      const data = await verifyTelegramAuth(challengeId, code, targetRole, {
         email: email.trim(),
         fullName: fullName.trim(),
         password,
         isRegistration: true,
       });
+
+      // Compte existant déjà vérifié (ex. client qui ajoute le rôle
+      // commerçant avec le même e-mail) : aucun code e-mail n'est envoyé,
+      // on passe directement à la suite (accueil ou étape 2 commerçant).
+      if (data.user?.emailVerified) {
+        if (role === 'CUSTOMER') {
+          navigate('/home', { replace: true });
+        } else {
+          setMerchantAuthStep('AUTH_DONE');
+          setMerchantStep(2);
+        }
+        return;
+      }
 
       setEmailOtp(['', '', '', '', '', '']);
       setEmailCountdown(600);
