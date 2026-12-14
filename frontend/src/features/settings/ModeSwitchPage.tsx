@@ -339,53 +339,55 @@ export const ModeSwitchPage: React.FC = () => {
 
       {/* ── MODALE DE CONFIRMATION FIGMA (1:1991 / 1:2069) ── */}
       {showConfirmModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-[90] flex items-center justify-center p-4">
           <div
-            className="fixed inset-0 bg-black/50 transition-opacity animate-fade-in"
+            className="fixed inset-0 bg-black/45 transition-opacity animate-fade-in"
             onClick={() => !switching && setShowConfirmModal(false)}
             data-node-id="1:1990"
           />
 
           <div
-            className="relative bg-white rounded-[24px] p-[32px] w-full max-w-[560px] shadow-[0px_12px_20px_rgba(0,0,0,0.18)] flex flex-col gap-[18px] z-10 animate-scale-up"
+            className="relative z-10 flex w-full max-w-[330px] animate-scale-up flex-col gap-3 rounded-[22px] bg-white p-4 shadow-[0px_16px_40px_rgba(11,44,37,0.25)]"
             data-node-id="1:1991"
             data-name="Modale"
           >
             {/* En-tête modale */}
-            <div className="flex items-start justify-between w-full" data-node-id="1:1992">
-              <div className="size-[56px] rounded-full bg-[#eef7ec] flex items-center justify-center p-[14px] shrink-0" data-node-id="1:1993">
-                <img src={figmaModalSwitchIcon} alt="" className="size-[28px]" />
+            <div className="flex w-full items-start justify-between" data-node-id="1:1992">
+              <div className="flex size-[38px] shrink-0 items-center justify-center rounded-full bg-[#eef7ec] p-[9px]" data-node-id="1:1993">
+                <img src={figmaModalSwitchIcon} alt="" className="size-[20px]" />
               </div>
 
               <button
                 type="button"
                 onClick={() => !switching && setShowConfirmModal(false)}
-                className="size-[38px] rounded-full border border-[#e8ebdf] hover:bg-stone-100 flex items-center justify-center transition cursor-pointer"
+                className="flex size-[28px] cursor-pointer items-center justify-center rounded-full border border-[#e8ebdf] transition hover:bg-stone-100"
                 data-node-id="1:1995"
                 title="Fermer"
               >
-                <img src={figmaModalCloseIcon} alt="" className="size-[16px]" />
+                <img src={figmaModalCloseIcon} alt="" className="size-[12px]" />
               </button>
             </div>
 
             {/* Titre & Description */}
-            <h3 className="font-semibold text-[24px] text-[#0b2c25]" data-node-id="1:1997">
-              {targetRole === 'MERCHANT' ? 'Passer en mode commerçant ?' : 'Revenir en mode client ?'}
-            </h3>
+            <div className="flex flex-col gap-1">
+              <h3 className="text-[15px] font-semibold leading-tight text-[#0b2c25]" data-node-id="1:1997">
+                {targetRole === 'MERCHANT' ? 'Passer en mode commerçant ?' : 'Revenir en mode client ?'}
+              </h3>
 
-            <p className="font-normal text-[15px] leading-[24px] text-[rgba(11,44,37,0.7)]" data-node-id="1:1998">
-              {targetRole === 'MERCHANT'
-                ? 'Vous accéderez à votre tableau de bord commerçant : offres, réservations et avis. Vous pourrez revenir en mode client à tout moment.'
-                : 'Vous accéderez à votre espace client : recherche d’offres, réservations et commerces favoris. Vous pourrez repasser en mode commerçant à tout moment.'}
-            </p>
+              <p className="text-[11px] font-normal leading-snug text-[rgba(11,44,37,0.7)]" data-node-id="1:1998">
+                {targetRole === 'MERCHANT'
+                  ? 'Vous accéderez à votre tableau de bord commerçant : offres, réservations et avis. Vous pourrez revenir en mode client à tout moment.'
+                  : 'Vous accéderez à votre espace client : recherche d’offres, réservations et commerces favoris. Vous pourrez repasser en mode commerçant à tout moment.'}
+              </p>
+            </div>
 
             {/* Actions */}
-            <div className="flex items-center justify-end gap-[12px] w-full pt-2" data-node-id="1:1999">
+            <div className="flex w-full items-center gap-2 border-t border-stone-100 pt-3" data-node-id="1:1999">
               <button
                 type="button"
                 onClick={() => setShowConfirmModal(false)}
                 disabled={switching}
-                className="border border-[#0b2c25] hover:bg-[#ebeee1] text-[#0b2c25] font-medium text-[15px] px-[26px] py-[14px] rounded-[14px] transition cursor-pointer"
+                className="flex h-9 flex-1 items-center justify-center rounded-lg border border-[#0b2c25]/20 px-2 text-[12px] font-medium text-[#0b2c25] transition hover:bg-[#ebeee1] cursor-pointer"
                 data-node-id="1:2000"
               >
                 Annuler
@@ -395,16 +397,16 @@ export const ModeSwitchPage: React.FC = () => {
                 type="button"
                 onClick={handleConfirmSwitch}
                 disabled={switching}
-                className="bg-[#0b2c25] hover:bg-[#17664e] text-white font-medium text-[15px] px-[26px] py-[14px] rounded-[14px] flex items-center justify-center gap-[10px] transition cursor-pointer shadow-xs disabled:opacity-50"
+                className="flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#0b2c25] px-2 text-[11px] font-medium text-white shadow-xs transition hover:bg-[#17664e] cursor-pointer disabled:opacity-50"
                 data-node-id="1:2002"
               >
-                <img src={figmaSwapIcon} alt="" className="size-[14px] md:size-[18px]" />
-                <span>
+                <img src={figmaSwapIcon} alt="" className="size-[12px] shrink-0" />
+                <span className="truncate">
                   {switching
                     ? 'Basculement...'
                     : targetRole === 'MERCHANT'
-                    ? 'Passer en mode commerçant'
-                    : 'Revenir en mode client'}
+                    ? 'Passer en commerçant'
+                    : 'Revenir en client'}
                 </span>
               </button>
             </div>
