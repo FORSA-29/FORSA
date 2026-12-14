@@ -1,16 +1,20 @@
 import React, { useEffect, useState } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import {
+  fetchCurrentUser,
   getSession,
   getStoredRefreshToken,
+  getStoredUser,
+  getUserShopStatus,
   restoreSession,
 } from '../services/adminAuth';
-import type { AuthSession } from '../services/adminAuth';
+import type { AuthSession, AuthUser } from '../services/adminAuth';
 
 type TrustRole = 'CUSTOMER' | 'MERCHANT' | 'ADMIN';
 
 interface RequireRoleProps {
   allowedRoles: TrustRole[];
+  requiredShopStatus?: string;
   children: React.ReactNode;
 }
 
@@ -29,31 +33,48 @@ function hasAllowedRole(
 
 export const RequireRole: React.FC<RequireRoleProps> = ({
   allowedRoles,
+  requiredShopStatus,
   children,
 }) => {
   const location = useLocation();
   const [session, setSession] = useState<AuthSession | null>(() => getSession());
-  const [checking, setChecking] = useState<boolean>(
-    () => !getSession() && Boolean(getStoredRefreshToken())
+  const [storedUser, setStoredUser] = useState<AuthUser | null>(() =>
+    getStoredUser()
   );
+  const [checking, setChecking] = useState<boolean>(() => {
+    const current = getSession();
+    if (!current) return Boolean(getStoredRefreshToken());
+    return Boolean(requiredShopStatus) && hasAllowedRole(current.payload, allowedRoles);
+  });
 
   useEffect(() => {
     if (!checking) return;
 
     let cancelled = false;
 
-    void restoreSession().then(() => {
+    void (async () => {
+      let activeSession = getSession();
+      if (!activeSession && getStoredRefreshToken()) {
+        await restoreSession();
+        activeSession = getSession();
+      }
+
+      if (activeSession && requiredShopStatus) {
+        await fetchCurrentUser();
+      }
+
       if (cancelled) return;
       // Read the live in-memory session so a concurrent logout or login
       // cannot be overwritten by a stale restoration result.
       setSession(getSession());
+      setStoredUser(getStoredUser());
       setChecking(false);
-    });
+    })();
 
     return () => {
       cancelled = true;
     };
-  }, [checking]);
+  }, [checking, requiredShopStatus]);
 
   useEffect(() => {
     if (!session || typeof session.payload.exp !== 'number') return;
@@ -77,6 +98,7 @@ export const RequireRole: React.FC<RequireRoleProps> = ({
     const syncSession = () => {
       const current = getSession();
       setSession(current);
+      setStoredUser(getStoredUser());
       if (current || !getStoredRefreshToken()) {
         setChecking(false);
       }
@@ -108,6 +130,13 @@ export const RequireRole: React.FC<RequireRoleProps> = ({
 
   if (!hasAllowedRole(session.payload, allowedRoles)) {
     return <Navigate to="/" replace />;
+  }
+
+  if (requiredShopStatus) {
+    const shopStatus = getUserShopStatus(storedUser, session.payload);
+    if (shopStatus !== requiredShopStatus.toUpperCase()) {
+      return <Navigate to="/merchant/dashboard" replace />;
+    }
   }
 
   return <>{children}</>;

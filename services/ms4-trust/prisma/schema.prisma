@@ -53,6 +53,14 @@ enum DateCheckStatus {
   REJECTED
 }
 
+enum EligibleReservationStatus {
+  CREATED
+  PICKED_UP
+  CANCELLED
+  EXPIRED
+  REFUSED
+}
+
 model VerificationRequest {
   id               String             @id @default(uuid())
   shopId           String             @unique
@@ -182,18 +190,20 @@ model Review {
 }
 
 model EligibleReservation {
-  reservationId String    @id
+  reservationId String                    @id
   customerId    String
   customerEmail String?
   customerName  String?
   shopId        String
   offerId       String
-  pickedUp      Boolean   @default(false)
+  status        EligibleReservationStatus @default(CREATED)
+  pickedUp      Boolean                   @default(false)
   completedAt   DateTime?
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  createdAt     DateTime                  @default(now())
+  updatedAt     DateTime                  @updatedAt
 
   @@index([customerId, shopId, pickedUp])
+  @@index([customerId, shopId, status])
   @@map("eligible_reservations")
 }
 
