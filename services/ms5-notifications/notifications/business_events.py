@@ -313,14 +313,42 @@ def handle_merchant_event(event: dict) -> None:
         shop = Shop.objects.filter(shop_id=shop_id).only("shop_id", "user_id", "name").first()
         contact = Contact.objects.filter(user_id=user_id).only("user_id", "email", "full_name").first()
 
+        # Repli payload : si l'ingestion user.registered / shop.created a été
+        # manquée (MS5 arrêté à l'inscription), l'e-mail de décision admin ne
+        # doit pas être perdu. MS4 joint shopName ; l'e-mail peut aussi venir
+        # du payload. On répare alors Contact/Shop au passage (auto-guérison).
+        payload_shop_name = payload.get("shopName") or payload.get("name")
+        payload_email = payload.get("email") or payload.get("merchantEmail")
+        if shop is None and isinstance(payload_shop_name, str) and payload_shop_name.strip():
+            Shop.objects.update_or_create(
+                shop_id=shop_id,
+                defaults={"user_id": user_id, "name": payload_shop_name},
+            )
+            shop = Shop.objects.filter(shop_id=shop_id).only("shop_id", "user_id", "name").first()
+        if contact is None and isinstance(payload_email, str) and "@" in payload_email:
+            Contact.objects.update_or_create(
+                user_id=user_id,
+                defaults={
+                    "email": payload_email,
+                    "full_name": payload.get("fullName"),
+                    "role": "MERCHANT",
+                },
+            )
+            contact = (
+                Contact.objects.filter(user_id=user_id)
+                .only("user_id", "email", "full_name")
+                .first()
+            )
+
         vars_dict = _compact(
             {
-                "shopName": shop.name if shop else None,
+                "shopName": (shop.name if shop else None) or payload_shop_name,
                 "reason": payload.get("reason"),
             }
         )
         rows = [_make_in_app(user_id, ev_type, kind, vars_dict, locale, now)]
-        if contact and contact.email:
+        recipient = (contact.email if contact else None) or payload_email
+        if recipient:
             rows.append(_make_email(user_id, ev_type, kind, template, vars_dict, locale, now))
         else:
             logger.warning(
@@ -353,14 +381,32 @@ def handle_user_event(event: dict) -> None:
         now = datetime.now(timezone.utc)
         contact = Contact.objects.filter(user_id=user_id).only("user_id", "email", "full_name").first()
 
+        # Même repli payload que pour les commerçants (voir ci-dessus).
+        payload_email = payload.get("email")
+        if contact is None and isinstance(payload_email, str) and "@" in payload_email:
+            Contact.objects.update_or_create(
+                user_id=user_id,
+                defaults={
+                    "email": payload_email,
+                    "full_name": payload.get("fullName"),
+                    "role": payload.get("role") or "CUSTOMER",
+                },
+            )
+            contact = (
+                Contact.objects.filter(user_id=user_id)
+                .only("user_id", "email", "full_name")
+                .first()
+            )
+
         vars_dict = _compact(
             {
-                "fullName": contact.full_name if contact else None,
+                "fullName": (contact.full_name if contact else None) or payload.get("fullName"),
                 "reason": payload.get("reason"),
             }
         )
         rows = [_make_in_app(user_id, ev_type, kind, vars_dict, locale, now)]
-        if contact and contact.email:
+        recipient = (contact.email if contact else None) or payload_email
+        if recipient:
             rows.append(_make_email(user_id, ev_type, kind, template, vars_dict, locale, now))
         else:
             logger.warning(

@@ -866,7 +866,25 @@ export async function updateMyShop(payload: {
 }
 
 /**
- * POST /api/auth/recovery/start
+ * POST /api/auth/password-reset/start — envoie un LIEN de réinitialisation
+ * (/reset-password?token=...) par e-mail. Réponse générique côté serveur.
+ */
+export async function startPasswordReset(email: string): Promise<any> {
+  const res = await fetch('/api/auth/password-reset/start', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email }),
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok) {
+    throw new Error(data?.error?.message || data?.message || 'Erreur lors de l’envoi du lien de réinitialisation.');
+  }
+  return data;
+}
+
+/**
+ * POST /api/auth/recovery/start (récupération du numéro par code e-mail —
+ * utilisé par la modale « mot de passe / numéro oublié » du compte)
  */
 export async function startEmailRecovery(email: string): Promise<any> {
   const res = await fetch('/api/auth/recovery/start', {

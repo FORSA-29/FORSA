@@ -110,6 +110,7 @@ def suspend_merchant_in_tx(
 
     event_payload = {
         "shopId": shop_id,
+        "shopName": existing.shop_name,
         "userId": existing.user_id,
         "merchantId": existing.user_id,
         "reason": reason,

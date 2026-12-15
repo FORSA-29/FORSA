@@ -5,7 +5,7 @@ import arrowRightIcon from '../../assets/icons/arrow-right.svg';
 import arrowLeftIcon from '../../assets/icons/arrow-left.svg';
 import mailIcon from '../../assets/icons/input-mail.svg';
 import mailSentIcon from '../../assets/icons/illustration-mail-sent.svg';
-import { startEmailRecovery } from './services/authService';
+import { startPasswordReset } from './services/authService';
 
 export const ForgotPasswordPage: React.FC = () => {
   const [email, setEmail] = useState('');
@@ -22,7 +22,7 @@ export const ForgotPasswordPage: React.FC = () => {
     setLoading(true);
     setError(null);
     try {
-      await startEmailRecovery(email.trim());
+      await startPasswordReset(email.trim());
       setSent(true);
     } catch (err: any) {
       setError(err?.message || 'Erreur lors de l’envoi de la demande.');

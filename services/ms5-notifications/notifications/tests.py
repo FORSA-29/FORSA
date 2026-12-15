@@ -324,6 +324,33 @@ class IngestAndBusinessEventsTests(TestCase):
             1,
         )
 
+    def test_merchant_decision_email_falls_back_to_payload_when_contact_missing(self) -> None:
+        """Décision admin : si Contact/Shop MS5 manquent (ingestion ratée),
+        le payload (shopName + email) suffit à créer l'e-mail commerçant."""
+        shop_id = str(uuid.uuid4())
+        user_id = str(uuid.uuid4())
+        evt = {
+            "eventId": "evt-merchant-fallback-1",
+            "type": "merchant.suspended",
+            "payload": {
+                "shopId": shop_id,
+                "shopName": "Épicerie Test",
+                "userId": user_id,
+                "merchantId": user_id,
+                "email": "marchand-test@forsa.dz",
+                "reason": "Signalements répétés",
+            },
+        }
+        business_events.handle_merchant_event(evt)
+
+        email_row = Notification.objects.get(
+            user_id=user_id, channel=NotificationChannel.EMAIL, template="merchant-suspended"
+        )
+        self.assertEqual(email_row.data.get("shopName"), "Épicerie Test")
+        self.assertEqual(email_row.data.get("reason"), "Signalements répétés")
+        self.assertEqual(Contact.objects.get(user_id=user_id).email, "marchand-test@forsa.dz")
+        self.assertEqual(Shop.objects.get(shop_id=shop_id).name, "Épicerie Test")
+
     def test_resolve_event_key_is_deterministic_regardless_of_key_order(self) -> None:
         e1 = {"type": "offer.date_verified", "payload": {"a": 1, "b": {"y": 2, "x": 3}}}
         e2 = {"type": "offer.date_verified", "payload": {"b": {"x": 3, "y": 2}, "a": 1}}
@@ -466,6 +493,14 @@ class EmailPipelineTests(TestCase):
         rendered_ar = render_email("verify", {"code": "112233"}, "ar")
         self.assertIn('direction: rtl', rendered_ar.html)
         self.assertIn("112233", rendered_ar.text)
+
+    def test_password_reset_template_contains_link_not_code(self) -> None:
+        url = "http://localhost:5173/reset-password?token=abc123-token"
+        rendered = render_email("password-reset", {"resetUrl": url}, "fr")
+        self.assertIn("Réinitialisation", rendered.subject)
+        self.assertIn(url, rendered.text)
+        self.assertIn(f'href="{url}"', rendered.html)
+        self.assertIn("Réinitialiser mon mot de passe", rendered.html)
 
 
 class TelegramBotTests(TestCase):

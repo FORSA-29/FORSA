@@ -42,6 +42,14 @@ urlpatterns = [
     # Récupération de compte
     path("recovery/start", views.RecoveryStartView.as_view(), name="recovery-start"),
     path("recovery/verify", views.RecoveryVerifyView.as_view(), name="recovery-verify"),
+    # Réinitialisation par LIEN e-mail (page /reset-password?token=...)
+    path("password-reset/start", views.PasswordResetStartView.as_view(), name="password-reset-start"),
+    path("recover/reset", views.PasswordResetCompleteView.as_view(), name="password-reset-complete"),
+    path(
+        "password-reset/complete",
+        views.PasswordResetCompleteView.as_view(),
+        name="password-reset-complete-alias",
+    ),
     path(
         "recovery/rebind-phone/start",
         views.RecoveryRebindPhoneView.as_view(),

@@ -492,6 +492,87 @@ class AuthEndpointsTest(TestCase):
         self.assertEqual(user.active_mode, "merchant")
         self.assertEqual(User.objects.filter(email__iexact="client2commercant@forsa.dz").count(), 1)
 
+    def test_password_reset_sends_link_and_new_password_logs_in(self) -> None:
+        """Mot de passe oublié : un LIEN /reset-password?token=... est envoyé
+        (pas un code), valide 1 usage, puis le nouveau mot de passe connecte."""
+        import time
+        from urllib.parse import parse_qs, urlparse
+
+        user = User.objects.create_user(
+            email="oubli@forsa.dz",
+            password="Ancien123!",
+            full_name="Compte Oublié",
+            phone_e164="+213550112233",
+            roles=[Role.CUSTOMER],
+        )
+        user.email_verified_at = timezone.now()
+        user.save(update_fields=["email_verified_at"])
+
+        sent: list[dict] = []
+        bus.subscribe_memory(["email.send"], lambda env: sent.append(env))
+
+        start = self.client.post(
+            "/api/auth/password-reset/start", {"email": "oubli@forsa.dz"}, format="json"
+        )
+        self.assertEqual(start.status_code, 202)
+
+        # L'envoi est asynchrone (anti-énumération) : attendre le message.
+        reset_url = None
+        for _ in range(50):
+            for env in sent:
+                payload = env.get("payload") or {}
+                if payload.get("template") == "password-reset":
+                    reset_url = (payload.get("data") or {}).get("resetUrl")
+            if reset_url:
+                break
+            time.sleep(0.05)
+        self.assertIsNotNone(reset_url)
+        self.assertIn("/reset-password?token=", reset_url)
+        token = parse_qs(urlparse(reset_url).query)["token"][0]
+
+        # Mot de passe faible : rejeté SANS brûler le token.
+        weak = self.client.post(
+            "/api/auth/recover/reset",
+            {"token": token, "newPassword": "faible"},
+            format="json",
+        )
+        self.assertEqual(weak.status_code, 400)
+
+        done = self.client.post(
+            "/api/auth/recover/reset",
+            {"token": token, "newPassword": "Nouveau123!"},
+            format="json",
+        )
+        self.assertEqual(done.status_code, 200)
+
+        # Le lien est à usage unique.
+        reuse = self.client.post(
+            "/api/auth/recover/reset",
+            {"token": token, "newPassword": "Autre12345!"},
+            format="json",
+        )
+        self.assertEqual(reuse.status_code, 401)
+
+        # Nouveau mot de passe actif, ancien refusé.
+        login = self.client.post(
+            "/api/auth/login",
+            {"email": "oubli@forsa.dz", "password": "Nouveau123!"},
+            format="json",
+        )
+        self.assertEqual(login.status_code, 200)
+        old_login = self.client.post(
+            "/api/auth/login",
+            {"email": "oubli@forsa.dz", "password": "Ancien123!"},
+            format="json",
+        )
+        self.assertNotEqual(old_login.status_code, 200)
+
+        # E-mail inconnu : même réponse générique (pas d'énumération).
+        unknown = self.client.post(
+            "/api/auth/password-reset/start", {"email": "inconnu@forsa.dz"}, format="json"
+        )
+        self.assertEqual(unknown.status_code, 202)
+
     @override_settings(GOOGLE_CLIENT_ID="test-google-client-id")
     def test_google_login_refused_when_email_not_in_database(self) -> None:
         """Google réservé aux comptes FORSA existants : e-mail absent de la

@@ -138,6 +138,12 @@ class ShopEndpointsTest(TestCase):
         self.assertNotIn("merchant.approved", published)
         self.assertNotIn("merchant.suspended", published)
         self.assertNotIn("merchant.reactivated", published)
+        # Le commerçant reçoit un e-mail d'approbation (email.send direct).
+        emails = [call.args[1] for call in publish.call_args_list if call.args[0] == "email.send"]
+        self.assertEqual(len(emails), 1)
+        self.assertEqual(emails[0]["template"], "merchant-approved")
+        self.assertEqual(emails[0]["to"], "merchant@forsa.dz")
+        self.assertEqual(emails[0]["data"]["shopName"], "Boutique Modération")
 
         with patch.object(bus, "publish") as publish:
             suspend = self.admin_client.patch(
@@ -150,6 +156,11 @@ class ShopEndpointsTest(TestCase):
         self.assertIn("shop.status_changed", published)
         self.assertIn("account.status.changed", published)
         self.assertNotIn("merchant.suspended", published)
+        emails = [call.args[1] for call in publish.call_args_list if call.args[0] == "email.send"]
+        self.assertEqual(len(emails), 1)
+        self.assertEqual(emails[0]["template"], "merchant-suspended")
+        self.assertEqual(emails[0]["to"], "merchant@forsa.dz")
+        self.assertEqual(emails[0]["data"]["reason"], "Signalements")
         self.merchant.refresh_from_db()
         self.assertEqual(self.merchant.status, "SUSPENDED")
 

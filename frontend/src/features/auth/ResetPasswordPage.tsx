@@ -41,7 +41,9 @@ export const ResetPasswordPage: React.FC = () => {
       });
       const data = await res.json().catch(() => null);
       if (!res.ok) {
-        throw new Error(data?.message || 'Erreur lors de la réinitialisation.');
+        throw new Error(
+          data?.error?.message || data?.message || 'Erreur lors de la réinitialisation.'
+        );
       }
       navigate('/login?reset=success');
     } catch (err: any) {

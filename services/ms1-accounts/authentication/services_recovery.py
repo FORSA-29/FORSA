@@ -30,6 +30,7 @@ from ops.errors import (
     UnauthorizedError,
 )
 from ops.events import bus
+from ops.passwords import validate_password_strength
 from ops.phone import is_valid_algerian_e164, normalize_to_e164
 
 logger = logging.getLogger(__name__)
@@ -320,3 +321,124 @@ def check_and_apply_pending_phone(user_id) -> bool:
             )
         return True
     return False
+
+
+# ---------------------------------------------------------------------------
+# Réinitialisation de mot de passe par LIEN e-mail (page /reset-password)
+# ---------------------------------------------------------------------------
+
+PASSWORD_RESET_TTL = timedelta(hours=1)
+PASSWORD_RESET_SCOPE = "password_reset"
+
+
+def start_password_reset(email: str, locale: str = "fr") -> dict:
+    """Demande un lien de réinitialisation (réponse générique anti-énumération).
+
+    Seul le hash du token aléatoire est stocké (scope ``password_reset``,
+    validité 1 heure, usage unique) ; le lien part en e-mail via MS5.
+    """
+    normalized = email.lower().strip()
+    email_hash = hash_string(normalized)
+
+    one_day_ago = timezone.now() - timedelta(hours=24)
+    recent = RecoveryAttempt.objects.filter(
+        email_hash=email_hash, created_at__gte=one_day_ago
+    ).count()
+    if recent >= 3:
+        raise RateLimitError(
+            "Trop de demandes de réinitialisation pour cette adresse e-mail. "
+            "Veuillez réessayer dans 24 heures."
+        )
+    RecoveryAttempt.objects.create(email_hash=email_hash)
+
+    # Traitement synchrone (DB + publication RabbitMQ uniquement) : l'envoi
+    # SMTP lui-même reste asynchrone dans MS5. La réponse reste générique.
+    _process_password_reset(normalized, locale)
+
+    return {
+        "message": "Si un compte existe avec cet e-mail, un lien de réinitialisation vient d'être envoyé."
+    }
+
+
+def _process_password_reset(normalized: str, locale: str) -> None:
+    try:
+        user = User.objects.filter(email__iexact=normalized, status="ACTIVE").first()
+        if user is None or not user.email:
+            return
+
+        # Un nouveau lien invalide les précédents encore utilisables.
+        RecoveryToken.objects.filter(
+            user_id=user.id, scope=PASSWORD_RESET_SCOPE, used_at__isnull=True
+        ).update(used_at=timezone.now())
+
+        raw_token = secrets.token_urlsafe(32)
+        RecoveryToken.objects.create(
+            token_hash=hash_string(raw_token),
+            user_id=str(user.id),
+            email=normalized,
+            scope=PASSWORD_RESET_SCOPE,
+            expires_at=timezone.now() + PASSWORD_RESET_TTL,
+        )
+
+        frontend_url = (getattr(settings, "FRONTEND_URL", "") or "http://localhost:5173").rstrip("/")
+        reset_url = f"{frontend_url}/reset-password?token={raw_token}"
+        bus.publish(
+            "email.send",
+            {
+                "eventId": f"evt-password-reset-{int(timezone.now().timestamp() * 1000)}-{user.id}",
+                "to": normalized,
+                "template": "password-reset",
+                "locale": locale,
+                "data": {"resetUrl": reset_url},
+            },
+        )
+        log_audit(
+            user_id=str(user.id),
+            action="PASSWORD_RESET_REQUESTED",
+            metadata={"method": "email-link"},
+        )
+    except Exception:  # noqa: BLE001
+        logger.exception("Erreur traitement de réinitialisation de mot de passe")
+
+
+def complete_password_reset(token: str, new_password: str) -> dict:
+    """Applique le nouveau mot de passe si le token du lien est valide.
+
+    Le mot de passe est validé AVANT consommation du token (une erreur de
+    saisie ne brûle pas le lien). Succès : token marqué utilisé, autres
+    tokens de récupération et toutes les sessions existantes révoquées.
+    """
+    if not isinstance(token, str) or not token.strip():
+        raise BadRequestError("Lien de réinitialisation invalide ou expiré.")
+    token_record = RecoveryToken.objects.filter(
+        token_hash=hash_string(token.strip()), scope=PASSWORD_RESET_SCOPE
+    ).first()
+    if (
+        token_record is None
+        or token_record.used_at is not None
+        or token_record.expires_at <= timezone.now()
+    ):
+        raise UnauthorizedError("Lien de réinitialisation invalide ou expiré. Veuillez refaire une demande.")
+
+    validate_password_strength(new_password)
+
+    now = timezone.now()
+    with transaction.atomic():
+        locked = RecoveryToken.objects.select_for_update().filter(id=token_record.id).first()
+        if locked is None or locked.used_at is not None or locked.expires_at <= now:
+            raise UnauthorizedError("Lien de réinitialisation invalide ou expiré. Veuillez refaire une demande.")
+        user = User.objects.select_for_update().filter(id=locked.user_id).first()
+        if user is None:
+            raise UnauthorizedError("Lien de réinitialisation invalide ou expiré. Veuillez refaire une demande.")
+        user.set_password(new_password)
+        user.save(update_fields=["password"])
+        RecoveryToken.objects.filter(id=locked.id).update(used_at=now)
+        RecoveryToken.objects.filter(user_id=user.id, used_at__isnull=True).update(used_at=now)
+        RefreshToken.objects.filter(user_id=user.id).update(revoked=True)
+
+    log_audit(
+        user_id=str(user.id),
+        action="PASSWORD_RESET_COMPLETED",
+        metadata={"method": "email-link"},
+    )
+    return {"success": True, "message": "Mot de passe réinitialisé avec succès."}

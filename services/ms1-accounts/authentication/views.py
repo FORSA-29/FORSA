@@ -33,7 +33,9 @@ from authentication.services_email import (
 )
 from authentication.services_recovery import (
     check_and_apply_pending_phone,
+    complete_password_reset,
     complete_phone_recovery,
+    start_password_reset,
     start_rebind_phone,
     start_recovery,
     verify_recovery,
@@ -899,6 +901,55 @@ class RecoveryRebindPhoneView(APIView):
         if not isinstance(new_phone, str) or not new_phone:
             raise BadRequestError("Nouveau numéro requis")
         return Response(start_rebind_phone(token, new_phone))
+
+
+class PasswordResetStartView(APIView):
+    """POST /auth/password-reset/start — envoie un LIEN de réinitialisation.
+
+    Réponse générique (202) que le compte existe ou non, comme la
+    récupération par code : aucune énumération d'e-mails possible.
+    """
+
+    authentication_classes: list = []
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        email = _require_email(str(request.data.get("email") or ""))
+        ratelimit.enforce(
+            "password-reset-ip",
+            client_ip(request),
+            limit=10,
+            window_seconds=3600,
+            message="Trop de demandes depuis cette adresse. Veuillez réessayer plus tard.",
+        )
+        return Response(start_password_reset(email), status=202)
+
+
+class PasswordResetCompleteView(APIView):
+    """POST /auth/recover/reset (et /auth/password-reset/complete).
+
+    Corps attendu par la page /reset-password : {token, newPassword}.
+    Le token vient du lien reçu par e-mail (?token=...), usage unique.
+    """
+
+    authentication_classes: list = []
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        ratelimit.enforce(
+            "password-reset-complete-ip",
+            client_ip(request),
+            limit=20,
+            window_seconds=900,
+            message="Trop de tentatives. Veuillez patienter avant de réessayer.",
+        )
+        token = request.data.get("token")
+        new_password = request.data.get("newPassword")
+        if not isinstance(token, str) or not token.strip():
+            raise BadRequestError("Lien de réinitialisation invalide ou expiré.")
+        if not isinstance(new_password, str) or not new_password:
+            raise BadRequestError("Le nouveau mot de passe est requis.")
+        return Response(complete_password_reset(token, new_password))
 
 
 class GoogleAuthView(APIView):

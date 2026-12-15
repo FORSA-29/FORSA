@@ -295,6 +295,10 @@ TRAEFIK_START_RATE_LIMIT_BURST = env_int("TRAEFIK_START_RATE_LIMIT_BURST", 20)
 TRAEFIK_RECOVERY_RATE_LIMIT_AVERAGE = env_int("TRAEFIK_RECOVERY_RATE_LIMIT_AVERAGE", 5)
 TRAEFIK_RECOVERY_RATE_LIMIT_BURST = env_int("TRAEFIK_RECOVERY_RATE_LIMIT_BURST", 10)
 
+# URL publique du frontend (liens envoyés par e-mail, ex. réinitialisation
+# de mot de passe). Défaut : le dev local sur le port Vite.
+FRONTEND_URL = env("FRONTEND_URL", "http://localhost:5173")
+
 # Géocodage Nominatim
 NOMINATIM_URL = env("NOMINATIM_URL", "https://nominatim.openstreetmap.org/search")
 GEOCODER_USER_AGENT = env("GEOCODER_USER_AGENT", "FORSA-MS1-Geocoder/1.0 (contact@forsa-dz.com)")

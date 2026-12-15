@@ -483,6 +483,7 @@ class AdminShopStatusView(APIView):
         if shop is None:
             raise NotFoundError("Boutique non trouvée.")
         previous_user_status = shop.user.status
+        previous_shop_status = shop.verification_status
 
         with transaction.atomic():
             Shop.objects.filter(id=shop.id).update(
@@ -520,6 +521,37 @@ class AdminShopStatusView(APIView):
                 "reason": shop.suspension_reason or shop.reject_reason or None,
             },
         )
+        # E-mail d'information au commerçant quand SON dossier change de
+        # statut via cette vue admin (approuvé / refusé / suspendu). Le
+        # parcours admin MS4 publie merchant.approved/rejected/suspended,
+        # que MS5 transforme déjà en e-mail ; ici on couvre la décision
+        # prise directement dans MS1, sans republier ces événements
+        # (MS1 les consomme, il ne les émet pas : pas de doublon MS5).
+        merchant_email_templates = {
+            ShopStatus.APPROVED: "merchant-approved",
+            ShopStatus.REJECTED: "merchant-rejected",
+            ShopStatus.SUSPENDED: "merchant-suspended",
+        }
+        email_template = merchant_email_templates.get(status)
+        recipient = (user.email or user.pending_email) if user is not None else None
+        if email_template and status != previous_shop_status and recipient:
+            reason = shop.suspension_reason or shop.reject_reason or None
+            email_data: dict[str, object] = {"shopName": shop.name}
+            if reason:
+                email_data["reason"] = reason
+            _publish(
+                "email.send",
+                {
+                    "eventId": (
+                        f"evt-merchant-{status.lower()}-{shop.id}-"
+                        f"{int(shop.updated_at.timestamp() * 1000)}"
+                    ),
+                    "to": recipient,
+                    "template": email_template,
+                    "locale": "fr",
+                    "data": email_data,
+                },
+            )
         # Les événements de modération (merchant.approved / suspended / reactivated)
         # appartiennent à MS4 (Trust & Moderation). MS1 ne fait que les consommer
         # pour rester aligné ; il ne les republie plus (évite les doublons MS5).

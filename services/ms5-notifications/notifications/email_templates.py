@@ -4,7 +4,19 @@ from __future__ import annotations
 from dataclasses import dataclass
 from html import escape
 
-VALID_AUTH_TEMPLATES = ("verify", "recovery", "phone-changed", "phone-change-pending")
+VALID_AUTH_TEMPLATES = (
+    "verify",
+    "recovery",
+    "phone-changed",
+    "phone-change-pending",
+    "password-reset",
+    # Décisions admin notifiées directement par MS1 (vue statut boutique) ;
+    # le parcours MS4 passe par les événements merchant.* (business_events).
+    "merchant-approved",
+    "merchant-rejected",
+    "merchant-suspended",
+    "merchant-reactivated",
+)
 VALID_TEMPLATES = VALID_AUTH_TEMPLATES  # Alias rétrocompatibilité
 
 
@@ -135,6 +147,40 @@ def render_email(
             "<p>Bonjour,</p><p>Une demande de changement de numéro de téléphone a été enregistrée pour votre boutique vérifiée sur FORSA.</p>"
             f"<p>🔒 <strong>Délai de sécurité :</strong> Pour protéger votre boutique et vos réservations, le nouveau numéro ne sera activé que dans <strong>{_esc(delay)} heures</strong>.</p>"
             '<p style="color: #ef4444; font-size: 14px;">⚠️ Si vous n\'êtes pas à l\'origine de cette demande, contactez immédiatement l\'assistance FORSA pour bloquer la modification: support@forsa.dz</p>',
+        )
+
+    if template == "password-reset":
+        raw_url = str(vars_dict.get("resetUrl") or "")
+        url_html = _esc(raw_url)
+        button = (
+            '<p style="text-align: center; margin: 24px 0;">'
+            f'<a href="{url_html}" style="background-color: #0b2c25; color: #ffffff; '
+            'padding: 12px 28px; border-radius: 100px; text-decoration: none; '
+            'font-weight: bold; display: inline-block;">Réinitialiser mon mot de passe</a></p>'
+        )
+        if is_ar:
+            button_ar = button.replace(
+                "Réinitialiser mon mot de passe", "إعادة تعيين كلمة المرور"
+            )
+            return _build_email(
+                "فرصة (FORSA) — إعادة تعيين كلمة المرور",
+                f"مرحبا،\n\nتم طلب إعادة تعيين كلمة المرور لحسابك على FORSA.\nاضغط على الرابط التالي لاختيار كلمة مرور جديدة (صالح لمدة ساعة واحدة، استعمال واحد):\n{raw_url}\nإذا لم تكن أنت صاحب هذا الطلب، يمكنك تجاهل هذه الرسالة بأمان ولن يتغير شيء.",
+                True,
+                "FORSA — إعادة تعيين كلمة المرور",
+                "<p>مرحباً،</p><p>تم طلب إعادة تعيين كلمة المرور لحسابك. اضغط على الزر لاختيار كلمة مرور جديدة:</p>"
+                f"{button_ar}"
+                f'<p>أو انسخ هذا الرابط في متصفحك:<br>{url_html}</p>'
+                '<p style="color: #6b7280; font-size: 14px;">⏱️ هذا الرابط صالح لمدة ساعة واحدة فقط ولا يمكن استخدامه إلا مرة واحدة. إذا لم تكن أنت صاحب هذا الطلب، تجاهل هذه الرسالة بأمان.</p>',
+            )
+        return _build_email(
+            "FORSA — Réinitialisation de votre mot de passe",
+            f"Bonjour,\n\nUne réinitialisation de mot de passe a été demandée pour votre compte FORSA.\nCliquez sur le lien suivant pour choisir un nouveau mot de passe (valable 1 heure, usage unique) :\n{raw_url}\n\nSi vous n'êtes pas à l'origine de cette demande, ignorez cet e-mail : votre mot de passe ne sera pas modifié.",
+            False,
+            "FORSA — Réinitialisation de votre mot de passe",
+            "<p>Bonjour,</p><p>Une réinitialisation de mot de passe a été demandée pour votre compte FORSA. Cliquez sur le bouton ci-dessous pour choisir un nouveau mot de passe :</p>"
+            f"{button}"
+            f'<p>Ou copiez ce lien dans votre navigateur :<br><a href="{url_html}">{url_html}</a></p>'
+            '<p style="color: #6b7280; font-size: 14px;">⏱️ Ce lien est valable 1 heure et ne peut être utilisé qu’une seule fois. Si vous n’êtes pas à l’origine de cette demande, ignorez cet e-mail en toute sécurité.</p>',
         )
 
     if template == "reservation-created":

@@ -646,6 +646,13 @@ export const LoginPage: React.FC = () => {
               </p>
             </div>
 
+            {/* Mot de passe réinitialisé via le lien e-mail */}
+            {searchParams.get('reset') === 'success' && (
+              <div className="bg-[rgba(228,240,232,0.95)] border border-[#2f5d46]/30 rounded-[14px] p-3.5 text-[13px] text-[#2f5d46] w-full text-left">
+                <p>Mot de passe réinitialisé avec succès. Vous pouvez maintenant vous connecter avec votre nouveau mot de passe.</p>
+              </div>
+            )}
+
             {/* Message d'erreur */}
             {errorMessage && (
               <div className="bg-[rgba(253,236,234,0.9)] border border-[#b22222]/30 rounded-[14px] p-3.5 text-[13px] text-[#b22222] w-full text-left">

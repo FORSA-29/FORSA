@@ -483,6 +483,7 @@ def approve_merchant(request, shop_id: str):
                 "merchant.approved",
                 {
                     "shopId": shop_id,
+                    "shopName": updated.shop_name,
                     "userId": updated.user_id,
                     "merchantId": updated.user_id,
                     "adminId": admin_id,
@@ -532,6 +533,7 @@ def reject_merchant(request, shop_id: str):
                 "merchant.rejected",
                 {
                     "shopId": shop_id,
+                    "shopName": updated.shop_name,
                     "userId": updated.user_id,
                     "merchantId": updated.user_id,
                     "adminId": admin_id,
@@ -939,6 +941,7 @@ def reactivate_account(request, target_id: str):
                 "merchant.reactivated",
                 {
                     "shopId": updated.shop_id,
+                    "shopName": updated.shop_name,
                     "userId": updated.user_id,
                     "merchantId": updated.user_id,
                     "adminId": admin_id,
