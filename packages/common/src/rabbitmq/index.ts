@@ -1,5 +1,21 @@
 import amqp, { Channel, ChannelModel } from 'amqplib';
-import { v4 as uuidv4 } from 'uuid';
+import { v4 as uuidv4, v5 as uuidv5 } from 'uuid';
+
+/**
+ * Namespace UUIDv5 figé pour tous les eventId déterministes FORSA.
+ * ⚠️ NE JAMAIS LE CHANGER : les consumers (MS4, etc.) s'appuient dessus pour
+ * dédupliquer les événements republiés.
+ */
+export const FORSA_EVENT_NAMESPACE = '0f9c8b1e-2f4a-5b6c-8d7e-1a2b3c4d5e6f';
+
+/**
+ * Construit un eventId déterministe : même (eventType, aggregateId) ⇒ même UUID.
+ * Utilisé pour les événements de cycle de vie des réservations afin qu'un
+ * republish soit dédupliqué par les consumers (ProcessedEvent).
+ */
+export function buildDeterministicEventId(eventType: string, aggregateId: string): string {
+  return uuidv5(`${eventType}:${aggregateId}`, FORSA_EVENT_NAMESPACE);
+}
 
 export interface EventEnvelope<T = any> {
   eventId: string;
@@ -46,15 +62,18 @@ export class RabbitMQClient {
   }
 
   /**
-   * Publie un événement métier avec l'enveloppe standardisée
+   * Publie un événement métier avec l'enveloppe standardisée.
+   * `eventId` optionnel : fournir un UUID déterministe (cf. buildDeterministicEventId)
+   * pour rendre les republishes idempotents côté consumers.
+   * Retourne l'enveloppe publiée (eventId + occurredAt utilisables par l'appelant).
    */
-  async publish<T>(routingKey: string, payload: T): Promise<void> {
+  async publish<T>(routingKey: string, payload: T, eventId?: string): Promise<EventEnvelope<T>> {
     if (!this.channel) {
       throw new Error('[RabbitMQ] Canal non initialisé. Appelez connect() d abord.');
     }
 
     const envelope: EventEnvelope<T> = {
-      eventId: uuidv4(),
+      eventId: eventId ?? uuidv4(),
       type: routingKey,
       occurredAt: new Date().toISOString(),
       data: payload,
@@ -69,6 +88,7 @@ export class RabbitMQClient {
     });
 
     console.log(`📤 [RabbitMQ] Publié: ${routingKey} (eventId: ${envelope.eventId})`);
+    return envelope;
   }
 
   /**

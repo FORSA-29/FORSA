@@ -23,6 +23,8 @@ import { MyOffersPage } from './features/catalogue/pages/MyOffersPage';
 import { CreateOfferPage } from './features/catalogue/pages/CreateOfferPage';
 import { EditOfferPage } from './features/catalogue/pages/EditOfferPage';
 import { LoginPage } from './features/auth/LoginPage';
+import { ReservationScreen } from './features/reservations/ReservationScreen';
+import { MerchantReservationsPage } from './features/reservations/MerchantReservationsPage';
 
 export const App: React.FC = () => {
   return (
@@ -56,6 +58,11 @@ export const App: React.FC = () => {
               path="/merchant/edit-offer/:id"
               element={<EditOfferPage />}
             />
+
+            <Route
+              path="/merchant/reservations"
+              element={<MerchantReservationsPage />}
+            />
           </Route>
 
           {/* CLIENT LAYOUT */}
@@ -64,6 +71,7 @@ export const App: React.FC = () => {
             <Route path="/explore" element={<ExploreOffersPage />} />
             <Route path="/offers/:id" element={<OfferDetailsPage />} />
             <Route path="/map" element={<ShopsMapViewPage />} />
+            <Route path="/my-reservations" element={<ReservationScreen />} />
           </Route>
 
           {/* AUTHENTICATION */}

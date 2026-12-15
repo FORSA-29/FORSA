@@ -1,6 +1,6 @@
-# MS4 — Trust & Moderation Service 👤 @Rafes-Maroua
+# MS4 — Trust & Moderation Service 👤 @Khoumeri-Asma
 
-**Responsable :** Rafes Maroua (Personne 4)  
+**Responsable :** Khoumeri Asma (Personne 5)  
 **Serveur de déploiement :** S4 (`10.0.0.14`)  
 **Port HTTP :** `3004`  
 **Base de données :** `forsa_ms4_trust` (PostgreSQL 16 - Port 5432 sur S4)  

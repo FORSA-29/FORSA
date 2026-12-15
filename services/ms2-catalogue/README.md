@@ -1,6 +1,6 @@
-# MS2 — Catalogue & Search Service 👤 @Lydia-Mokrani (Mokrani May Lydia)
+# MS2 — Catalogue & Search Service 👤 @Itshannahh (Rebahi Doua)
 
-**Responsable :** Mokrani May Lydia (Personne 2 — GitHub : `@Lydia-Mokrani`)  
+**Responsable :** Rebahi Doua (Personne 3 — GitHub : `@Itshannahh`)  
 **Serveur de déploiement :** S2 (`10.0.0.12`)  
 **Port HTTP :** `3002`  
 **Base de données :** `forsa_ms2_catalogue` (PostgreSQL 16 - Port 5432 sur S2 / 5433 local)  

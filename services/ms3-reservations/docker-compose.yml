@@ -1,0 +1,73 @@
+version: "3.9"
+
+# ─────────────────────────────────────────────────────────────────────────────
+# MS3 — Reservations: service + its own PostgreSQL database (one DB per service).
+# Run from this folder:  docker compose up -d --build
+# Infrastructure (RabbitMQ, Consul, Traefik) lives on S0:
+#   docker compose -f infra/docker-compose.infra.yml up -d
+# ─────────────────────────────────────────────────────────────────────────────
+
+networks:
+  forsa-net:
+    external: true
+    name: forsa-net
+
+volumes:
+  ms3-db-data:
+
+services:
+  ms3-db:
+    image: postgres:16-alpine
+    container_name: forsa-ms3-db
+    networks: [forsa-net]
+    environment:
+      POSTGRES_DB:       ms3_reservations
+      POSTGRES_USER:     ms3_user
+      POSTGRES_PASSWORD: ${MS3_DB_PASSWORD:-ms3_password}
+    volumes:
+      - ms3-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ms3_user -d ms3_reservations"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  ms3-reservations:
+    build:
+      context: ../..
+      dockerfile: services/ms3-reservations/Dockerfile
+      target: production
+    container_name: forsa-ms3
+    networks: [forsa-net]
+    depends_on:
+      ms3-db: { condition: service_healthy }
+    environment:
+      NODE_ENV:                     production
+      PORT:                         3003
+      SERVICE_HOST:                 ms3-reservations
+      DATABASE_URL:                 postgresql://ms3_user:${MS3_DB_PASSWORD:-ms3_password}@ms3-db:5432/ms3_reservations
+      MS2_URL:                      ${MS2_URL:-http://ms2-catalogue:3002}
+      MS1_URL:                      ${MS1_URL:-http://ms1-accounts:3001}
+      INTERNAL_API_KEY:             ${INTERNAL_API_KEY:?INTERNAL_API_KEY is required}
+      RABBITMQ_URL:                 ${RABBITMQ_URL:-amqp://forsa:forsa_password@rabbitmq:5672}
+      CONSUL_HOST:                  ${CONSUL_HOST:-consul}
+      CONSUL_PORT:                  8500
+      CORS_ORIGINS:                 ${CORS_ORIGINS:-http://localhost}
+      DEFAULT_PICKUP_WINDOW_MINUTES: ${DEFAULT_PICKUP_WINDOW_MINUTES:-120}
+      NO_SHOW_LIMIT:                ${NO_SHOW_LIMIT:-3}
+      JWT_PUBLIC_KEY_PATH:          /app/keys/public.pem
+      JWT_PRIVATE_KEY_PATH:         /app/keys/private.pem
+    volumes:
+      - ../keys:/app/keys:ro
+    labels:
+      # Traefik routing — PUBLIC business routes only.
+      # /internal/** is intentionally NOT routed: recovery endpoints stay private.
+      - "traefik.enable=true"
+      - "traefik.http.routers.ms3-api.rule=PathPrefix(`/api/reservations`)"
+      - "traefik.http.routers.ms3-api.entrypoints=web"
+      - "traefik.http.services.ms3.loadbalancer.server.port=3003"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3003/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5

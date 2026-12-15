@@ -11,10 +11,14 @@
 
 # Services Backend Dédiés
 /services/ms1-accounts/ @hyb0hb
-/services/ms2-catalogue/ @Lydia-Mokrani
-/services/ms3-reservations/ @Itshannahh
+/services/ms2-catalogue/ @Itshannahh
+/services/ms3-reservations/ @Lydia-Mokrani
+/services/ms4-trust/ @Khoumeri-Asma
+/services/ms5-notifications/ @Rafes-Maroua
 
 # Fonctionnalités Frontend
 /frontend/src/features/auth/ @hyb0hb
-/frontend/src/features/catalogue/ @Lydia-Mokrani
-/frontend/src/features/reservations/ @Itshannahh
+/frontend/src/features/catalogue/ @Itshannahh
+/frontend/src/features/reservations/ @Lydia-Mokrani
+/frontend/src/features/trust/ @Khoumeri-Asma
+/frontend/src/features/notifications/ @Rafes-Maroua

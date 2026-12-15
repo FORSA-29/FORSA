@@ -1,8 +1,14 @@
 // frontend/src/features/catalogue/pages/OfferDetailsPage.tsx
 import React, { useEffect, useState } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, Link, useNavigate } from 'react-router-dom';
 import { CatalogueApi } from '../services/api';
 import { Offer } from '../types';
+import {
+  ReservationDialog,
+  type OfferDetail,
+} from '../../reservations/ReservationDialog';
+import type { Reservation } from '../../reservations/types';
+import { ReservationsApi } from '../../reservations/services/reservationsApi';
 import {
   ArrowLeft,
   Clock,
@@ -19,11 +25,13 @@ import { useLocation } from '../context/LocationContext';
 export const OfferDetailsPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const { location } = useLocation();
+  const navigate = useNavigate();
 
   const [offer, setOffer] = useState<Offer | null>(null);
   const [loading, setLoading] = useState(true);
   const [activePhotoIdx, setActivePhotoIdx] = useState(0);
-  const [reservationNotice, setReservationNotice] = useState(false);
+  const [reservationOpen, setReservationOpen] = useState(false);
+  const [createdReservation, setCreatedReservation] = useState<Reservation | null>(null);
 
   useEffect(() => {
     if (!id) return;
@@ -84,6 +92,24 @@ export const OfferDetailsPage: React.FC = () => {
 
   const stockRatio = (offer.quantityAvailable / (offer.quantityInitial || offer.quantityAvailable || 1)) * 100;
   const isLowStock = offer.quantityAvailable <= 3;
+  const canReserve = offer.status === 'ACTIVE' && offer.quantityAvailable > 0;
+
+  const dialogOffer: OfferDetail = {
+    id: offer.id,
+    name: offer.name,
+    categoryName: offer.category?.nameFr,
+    photoUrl: photos[0]?.url,
+    discountedPrice: offer.discountedPrice,
+    originalPrice: offer.originalPrice,
+    quantityAvailable: offer.quantityAvailable,
+    description: offer.description,
+    pickupEnd: offer.expiresAt,
+    shopId: offer.shopId,
+    shopName: offer.shop?.name || 'Commerce',
+    shopAddress: offer.shop?.address,
+    shopRating: offer.shop?.averageRating,
+    shopReviewCount: offer.shop?.salesCount,
+  };
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
@@ -239,11 +265,11 @@ export const OfferDetailsPage: React.FC = () => {
             {/* Action / Reserve button */}
             <div className="space-y-2">
               <button
-                onClick={() => setReservationNotice(true)}
-                disabled={offer.quantityAvailable === 0}
+                onClick={() => setReservationOpen(true)}
+                disabled={!canReserve}
                 className="w-full py-3.5 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm rounded-xl shadow-lg shadow-emerald-600/25 transition disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-2"
               >
-                <span>{offer.quantityAvailable > 0 ? 'Réserver ce panier' : 'Panier épuisé'}</span>
+                <span>{canReserve ? 'Réserver ce panier' : 'Panier indisponible'}</span>
               </button>
 
               <p className="text-[11px] text-gray-400 text-center">
@@ -251,26 +277,23 @@ export const OfferDetailsPage: React.FC = () => {
               </p>
             </div>
 
-            {/* Notice modal when clicked */}
-            {reservationNotice && (
+            {/* Confirmation after a successful reservation */}
+            {createdReservation && (
               <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 text-xs text-emerald-950 space-y-2 animate-fadeIn">
                 <div className="flex items-center gap-2 font-bold text-emerald-800">
                   <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                  <span>Module de Réservation (MS3)</span>
+                  <span>Réservation confirmée</span>
                 </div>
                 <p>
-                  Dans l'architecture FORSA, la réservation appelle l'endpoint interne de MS2 :
-                  <code className="block bg-white p-1 rounded font-mono text-[10px] text-gray-800 my-1">
-                    POST /internal/offers/{offer.id}/reserve
-                  </code>
-                  qui décrémente le stock de façon atomique et sécurisée.
+                  Code de retrait :
+                  <strong className="ml-1 font-mono">{createdReservation.pickupCode}</strong>
                 </p>
-                <button
-                  onClick={() => setReservationNotice(false)}
-                  className="text-emerald-700 font-bold underline hover:text-emerald-900"
+                <Link
+                  to="/my-reservations"
+                  className="inline-block text-emerald-700 font-bold underline hover:text-emerald-900"
                 >
-                  Fermer la notification
-                </button>
+                  Voir mes réservations
+                </Link>
               </div>
             )}
           </div>
@@ -307,6 +330,21 @@ export const OfferDetailsPage: React.FC = () => {
           {offer.description}
         </div>
       </div>
+
+      <ReservationDialog
+        isOpen={reservationOpen}
+        offer={dialogOffer}
+        onClose={() => setReservationOpen(false)}
+        onReserve={async (params) => ReservationsApi.createReservation(params)}
+        onSuccess={(reservation) => {
+          setReservationOpen(false);
+          setCreatedReservation(reservation);
+        }}
+        onNavigateToReservations={() => {
+          setReservationOpen(false);
+          navigate('/my-reservations');
+        }}
+      />
     </div>
   );
 };
