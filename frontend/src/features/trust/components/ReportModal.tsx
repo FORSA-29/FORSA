@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AlertTriangle, Camera, X, CheckCircle2 } from 'lucide-react';
 import { TrustApi, hasAuthSession } from '../services/trustApi';
@@ -44,6 +44,31 @@ export const ReportModal: React.FC<ReportModalProps> = ({
     autoSuspended: boolean;
   } | null>(null);
 
+  // Une nouvelle ouverture repart d'un formulaire vierge : sans ça, le
+  // message de succès (ou un ancien motif) restait affiché à la réouverture.
+  useEffect(() => {
+    if (!isOpen) return;
+    setReason('EXPIRED_PRODUCT');
+    setDescription('');
+    setPhoto(null);
+    setError(null);
+    setSuccess(null);
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !submitting) onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [isOpen, submitting, onClose]);
+
   if (!isOpen) return null;
 
   const isAuthenticated = hasAuthSession();
@@ -85,26 +110,40 @@ export const ReportModal: React.FC<ReportModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 backdrop-blur-xs p-4">
-      <div className="w-full max-w-lg rounded-3xl bg-[#FFFAF0] border border-[#0B2C25]/15 shadow-2xl p-6 sm:p-7 relative">
+    <div
+      className="fixed inset-0 z-[100] flex items-end justify-center bg-black/45 p-0 backdrop-blur-xs sm:items-center sm:p-4"
+      onClick={submitting ? undefined : onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="report-modal-title"
+    >
+      <div
+        className="relative max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-[28px] border border-[#0B2C25]/15 bg-[#FFFAF0] px-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-3 shadow-2xl sm:rounded-3xl sm:p-7"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <span
+          aria-hidden="true"
+          className="mx-auto mb-3 block h-1.5 w-12 rounded-full bg-[#0B2C25]/15 sm:hidden"
+        />
         <button
           type="button"
           onClick={onClose}
-          className="absolute right-5 top-5 p-1.5 rounded-full hover:bg-black/5 text-[#0B2C25]"
+          disabled={submitting}
+          className="absolute right-4 top-4 rounded-full p-1.5 text-[#0B2C25] hover:bg-black/5 disabled:opacity-40 sm:right-5 sm:top-5"
           aria-label="Fermer"
         >
           <X className="w-5 h-5" />
         </button>
 
-        <div className="flex items-center gap-3 mb-5">
-          <div className="w-11 h-11 rounded-2xl bg-red-100 text-red-700 flex items-center justify-center">
+        <div className="mb-5 flex items-center gap-3 pr-10">
+          <div className="w-11 h-11 shrink-0 rounded-2xl bg-red-100 text-red-700 flex items-center justify-center">
             <AlertTriangle className="w-5 h-5" />
           </div>
-          <div>
-            <h3 className="text-lg font-bold text-[#0B2C25]">
+          <div className="min-w-0">
+            <h3 id="report-modal-title" className="text-lg font-bold text-[#0B2C25]">
               Signaler une anomalie
             </h3>
-            <p className="text-xs text-[#78847F]">
+            <p className="truncate text-xs text-[#78847F]">
               {shopName || 'Commerçant'} · Réservé aux clients ayant retiré leur panier
             </p>
           </div>
@@ -217,18 +256,18 @@ export const ReportModal: React.FC<ReportModalProps> = ({
               </p>
             )}
 
-            <div className="flex items-center justify-end gap-3 pt-2">
+            <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:items-center sm:justify-end sm:gap-3">
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2.5 rounded-xl text-sm font-medium text-[#0B2C25]/70 hover:bg-black/5"
+                className="h-11 rounded-xl px-4 text-sm font-medium text-[#0B2C25]/70 hover:bg-black/5"
               >
                 Annuler
               </button>
               <button
                 type="submit"
                 disabled={submitting}
-                className="px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm font-semibold shadow-sm transition disabled:opacity-60"
+                className="h-11 rounded-xl bg-red-600 px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-red-700 disabled:opacity-60"
               >
                 {submitting ? 'Envoi...' : 'Envoyer le signalement'}
               </button>

@@ -13,6 +13,8 @@ import { CancelImpossibleModal } from './CancelImpossibleModal';
 import { ReservationSkeleton } from './ReservationSkeleton';
 import { ExpiredBanner } from './ExpiredBanner';
 import { ReceiptTicketModal } from './ReceiptTicketModal';
+import { ReviewModal } from '../trust/components/ReviewModal';
+import { ReportModal } from '../trust/components/ReportModal';
 import { ReservationDialog, type OfferDetail, type ReservationCreateParams, type ReservationCreateResult } from './ReservationDialog';
 
 // SVG icon imports from assets/icons
@@ -167,6 +169,8 @@ export const ReservationList: React.FC<ReservationListProps> = ({
 
   // Modal states
   const [qrModalReservation, setQrModalReservation] = useState<Reservation | null>(null);
+  const [reviewReservation, setReviewReservation] = useState<Reservation | null>(null);
+  const [reportReservation, setReportReservation] = useState<Reservation | null>(null);
   const [confirmCancelReservation, setConfirmCancelReservation] = useState<Reservation | null>(null);
   const [impossibleCancelReservation, setImpossibleCancelReservation] = useState<{
     reservation: Reservation;
@@ -391,16 +395,14 @@ export const ReservationList: React.FC<ReservationListProps> = ({
               label: 'Donner un avis',
               variant: 'primary',
               icon: IconStar,
-              onClick: () =>
-                setNotification({ message: 'Module avis disponible prochainement.', type: 'info' }),
+              onClick: () => setReviewReservation(r),
             },
             {
               id: 'report',
               label: 'Signaler',
               variant: 'outline',
               icon: IconFlag,
-              onClick: () =>
-                setNotification({ message: 'Signalement transmis à la modération MS4.', type: 'info' }),
+              onClick: () => setReportReservation(r),
             },
           ],
         };
@@ -1134,6 +1136,34 @@ export const ReservationList: React.FC<ReservationListProps> = ({
       />
 
       {/* ================================================================
+          MODALES AVIS & SIGNALEMENT (MS4) — flottantes, mobile & PC
+          ================================================================ */}
+      <ReviewModal
+        isOpen={Boolean(reviewReservation)}
+        onClose={() => setReviewReservation(null)}
+        shopId={reviewReservation?.shopId ?? ''}
+        offerId={reviewReservation?.offerId}
+        reservationId={reviewReservation?.id}
+        shopName={reviewReservation?.shopName}
+        offerName={reviewReservation?.offerTitle}
+        onSubmitted={() =>
+          setNotification({ message: 'Merci ! Votre avis vérifié a été publié.', type: 'success' })
+        }
+      />
+
+      <ReportModal
+        isOpen={Boolean(reportReservation)}
+        onClose={() => setReportReservation(null)}
+        shopId={reportReservation?.shopId ?? ''}
+        offerId={reportReservation?.offerId}
+        reservationId={reportReservation?.id}
+        shopName={reportReservation?.shopName}
+        onReported={() =>
+          setNotification({ message: 'Signalement transmis à la modération.', type: 'success' })
+        }
+      />
+
+      {/* ================================================================
           MODAL: Confirmation d'annulation (Figma #994:17901)
           ================================================================ */}
       <CancelReservationModal
@@ -1342,19 +1372,31 @@ const ReservationRowItem: React.FC<ReservationRowItemProps> = ({
             />
           </button>
         ) : d.status === 'PICKED_UP' ? (
-          <button
-            type="button"
-            onClick={() => d.actions[0]?.onClick()}
-            className="size-[36px] rounded-full bg-forsa-dark flex items-center justify-center shrink-0 cursor-pointer hover:bg-black/90 active:scale-95 transition-all"
-            title="Donner un avis"
-          >
-            <img
-              src={IconStar}
-              alt="Avis"
-              className="size-[14px]"
-              style={{ filter: 'brightness(0) invert(1)' }}
-            />
-          </button>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => d.actions[0]?.onClick()}
+              className="size-[36px] rounded-full bg-forsa-dark flex items-center justify-center shrink-0 cursor-pointer hover:bg-black/90 active:scale-95 transition-all"
+              title="Donner un avis"
+              aria-label="Donner un avis"
+            >
+              <img
+                src={IconStar}
+                alt=""
+                className="size-[14px]"
+                style={{ filter: 'brightness(0) invert(1)' }}
+              />
+            </button>
+            <button
+              type="button"
+              onClick={() => d.actions[1]?.onClick()}
+              className="size-[36px] rounded-full bg-white border border-[#78847F] flex items-center justify-center shrink-0 cursor-pointer hover:bg-gray-50 active:scale-95 transition-all"
+              title="Signaler un problème"
+              aria-label="Signaler un problème"
+            >
+              <img src={IconFlag} alt="" className="size-[14px]" />
+            </button>
+          </div>
         ) : (
           <button
             type="button"
