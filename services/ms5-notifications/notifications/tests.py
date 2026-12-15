@@ -75,6 +75,38 @@ class NotificationsApiTests(TestCase):
         self.assertEqual(res.status_code, 401)
         self.assertEqual(res.json()["error"]["code"], "UNAUTHORIZED")
 
+    def test_public_key_fetched_from_ms1_url(self) -> None:
+        """MS1_PUBLIC_KEY_URL : la clé du signataire est récupérée auprès de
+        MS1 (prioritaire sur un fichier local potentiellement périmé)."""
+
+        class _FakeResponse:
+            status = 200
+
+            def __init__(self, body: bytes) -> None:
+                self._body = body
+
+            def read(self) -> bytes:
+                return self._body
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc) -> bool:
+                return False
+
+        env = {
+            "JWT_PUBLIC_KEY": "",
+            "JWT_PUBLIC_KEY_PATH": "",
+            "MS1_PUBLIC_KEY_URL": "http://ms1.invalid/api/auth/public-key",
+        }
+        with patch.dict("os.environ", env), patch(
+            "ops.auth.urllib.request.urlopen",
+            return_value=_FakeResponse(self.pub_pem.encode("utf-8")),
+        ):
+            reset_public_key_cache()
+            res = Client().get("/api/notifications", **self.auth_headers)
+            self.assertEqual(res.status_code, 200)
+
     def test_list_returns_only_in_app_with_pagination_and_unread_count(self) -> None:
         with patch.dict("os.environ", {"JWT_PUBLIC_KEY": self.pub_pem}):
             reset_public_key_cache()

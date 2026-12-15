@@ -29,6 +29,8 @@ services:
       DATABASE_URL: ${MS5_DATABASE_URL:?MS5_DATABASE_URL est obligatoire}
       # Clé publique RS256 émise par MS1 pour valider les JWT localement
       JWT_PUBLIC_KEY: ${JWT_PUBLIC_KEY:?JWT_PUBLIC_KEY (PEM RS256 MS1) est obligatoire}
+      # Alternative/repli documenté : clé récupérée auprès de MS1 (voir settings.py MS5)
+      MS1_PUBLIC_KEY_URL: ${MS1_PUBLIC_KEY_URL:-}
       # Bot Telegram Officiel (Singleton poller)
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:?TELEGRAM_BOT_TOKEN requis pour MS5}
       TELEGRAM_BOT_USERNAME: ${TELEGRAM_BOT_USERNAME:-forsa_auth_bot}

@@ -102,6 +102,14 @@ USE_TZ = True
 # ─── JWT RS256 (clé publique émise par MS1) ─────────────────────────────────────
 JWT_PUBLIC_KEY = (env("JWT_PUBLIC_KEY", "") or "").replace("\\n", "\n")
 JWT_PUBLIC_KEY_PATH = env("JWT_PUBLIC_KEY_PATH", "") or ""
+# Alternative robuste (même mécanisme que MS4/MS2/MS3) : récupérer la clé
+# publique directement auprès de MS1 (`GET /api/auth/public-key`). Évite le
+# piège du fichier local : une clé copiée depuis une AUTRE copie du dépôt
+# (ex. worktree devops vs dossier_ms1 conteneurisé) est une clé différente →
+# tous les tokens valides étaient rejetés en 401, ce qui forçait le frontend
+# à rafraîchir la session chaque minute et finissait par la faire révoquer.
+MS1_PUBLIC_KEY_URL = env("MS1_PUBLIC_KEY_URL", "") or ""
+MS1_KEY_FETCH_TIMEOUT_SECONDS = max(1, env_int("MS1_KEY_FETCH_TIMEOUT_SECONDS", 5))
 
 # ─── Bot Telegram ───────────────────────────────────────────────────────────────
 TELEGRAM_BOT_TOKEN = env("TELEGRAM_BOT_TOKEN", "") or ""
@@ -164,9 +172,10 @@ if not DEBUG and not IS_TEST:
         raise RuntimeError("FATAL: SECRET_KEY est obligatoire en production pour MS5.")
     if EVENT_BUS_DRIVER == "rabbitmq" and not env("RABBITMQ_URL"):
         raise RuntimeError("FATAL: RABBITMQ_URL est obligatoire en production pour MS5.")
-    if not JWT_PUBLIC_KEY and not JWT_PUBLIC_KEY_PATH:
+    if not JWT_PUBLIC_KEY and not JWT_PUBLIC_KEY_PATH and not MS1_PUBLIC_KEY_URL:
         raise RuntimeError(
-            "FATAL: JWT_PUBLIC_KEY ou JWT_PUBLIC_KEY_PATH est obligatoire en production pour MS5."
+            "FATAL: JWT_PUBLIC_KEY, JWT_PUBLIC_KEY_PATH ou MS1_PUBLIC_KEY_URL "
+            "est obligatoire en production pour MS5."
         )
     if not TELEGRAM_BOT_TOKEN:
         raise RuntimeError("[MS5-Env] TELEGRAM_BOT_TOKEN est obligatoire en production.")
