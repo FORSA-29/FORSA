@@ -1,0 +1,80 @@
+# =============================================================================
+# FORSA - Nœud Infrastructure PRODUCTION (1 seul serveur / VPS)
+# Même chose que node-infra.yml (Consul + RabbitMQ + Traefik), mais :
+#   * Traefik expose le HTTPS (443) avec certificats Let's Encrypt automatiques
+#   * Provider Docker activé pour router le frontend (labels) en HTTPS
+#   * Consul et RabbitMQ publiés uniquement sur 127.0.0.1 (réseau Docker interne)
+# Prérequis : DOMAIN + ACME_EMAIL renseignés dans infra/.env, DNS A -> ce serveur.
+# Lancement : voir DEPLOY-VPS.md à la racine du dépôt.
+# =============================================================================
+
+services:
+  consul:
+    image: hashicorp/consul:1.19
+    container_name: forsa-consul
+    restart: unless-stopped
+    command: "agent -server -bootstrap-expect=1 -client=0.0.0.0 -ui -bind=0.0.0.0"
+    ports:
+      - "127.0.0.1:${CONSUL_PORT:-8500}:8500"
+      - "8600:8600/udp"
+    volumes:
+      - consul_data:/consul/data
+    networks:
+      - forsa-network
+
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    container_name: forsa-rabbitmq
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-forsa_user}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?RABBITMQ_PASSWORD est obligatoire}
+    ports:
+      - "127.0.0.1:${RABBITMQ_PORT:-5672}:5672"
+      - "127.0.0.1:${RABBITMQ_MGMT_PORT:-15672}:15672"
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    networks:
+      - forsa-network
+
+  traefik:
+    image: traefik:v3.1
+    container_name: forsa-traefik
+    restart: unless-stopped
+    command:
+      - "--providers.consulcatalog=true"
+      - "--providers.consulcatalog.endpoint.address=consul:${CONSUL_PORT:-8500}"
+      - "--providers.consulcatalog.exposedByDefault=false"
+      # Routage du frontend via ses labels Docker (voir node-frontend-prod.yml)
+      - "--providers.docker=true"
+      - "--providers.docker.exposedByDefault=false"
+      - "--providers.docker.network=forsa-network"
+      - "--entrypoints.web.address=:80"
+      - "--entrypoints.websecure.address=:443"
+      - "--certificatesresolvers.letsencrypt.acme.email=${ACME_EMAIL:?ACME_EMAIL est obligatoire en production}"
+      - "--certificatesresolvers.letsencrypt.acme.storage=/letsencrypt/acme.json"
+      - "--certificatesresolvers.letsencrypt.acme.httpchallenge=true"
+      - "--certificatesresolvers.letsencrypt.acme.httpchallenge.entrypoint=web"
+      - "--api.dashboard=true"
+      - "--accesslog=true"
+      - "--log.level=INFO"
+    ports:
+      - "${TRAEFIK_HTTP_PORT:-80}:80"
+      - "443:443"
+      - "127.0.0.1:${TRAEFIK_DASHBOARD_PORT:-8080}:8080"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - letsencrypt_data:/letsencrypt
+    depends_on:
+      - consul
+    networks:
+      - forsa-network
+
+networks:
+  forsa-network:
+    external: true
+
+volumes:
+  consul_data:
+  rabbitmq_data:
+  letsencrypt_data:

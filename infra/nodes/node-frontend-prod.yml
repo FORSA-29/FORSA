@@ -1,0 +1,32 @@
+# =============================================================================
+# FORSA - Frontend PRODUCTION (1 seul serveur / VPS)
+# nginx sert la SPA et relaie /api vers Traefik interne ( inchangé ).
+# L'accès public se fait par Traefik en HTTPS via les labels ci-dessous :
+#   https://DOMAIN  ->  ce conteneur (port 80, sans port publié sur l'hôte)
+# Prérequis : DOMAIN renseigné dans infra/.env + node-infra-prod.yml lancé.
+# =============================================================================
+
+services:
+  frontend:
+    build:
+      context: ../..
+      dockerfile: frontend/Dockerfile
+    image: forsa-frontend:latest
+    container_name: forsa-frontend
+    restart: unless-stopped
+    environment:
+      TRAEFIK_UPSTREAM: ${TRAEFIK_UPSTREAM:-traefik:80}
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.forsa-frontend.rule=Host(`${DOMAIN:?DOMAIN est obligatoire en production}`)"
+      - "traefik.http.routers.forsa-frontend.entrypoints=websecure"
+      - "traefik.http.routers.forsa-frontend.tls=true"
+      - "traefik.http.routers.forsa-frontend.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.forsa-frontend.priority=1"
+      - "traefik.http.services.forsa-frontend.loadbalancer.server.port=80"
+    networks:
+      - forsa-network
+
+networks:
+  forsa-network:
+    external: true
