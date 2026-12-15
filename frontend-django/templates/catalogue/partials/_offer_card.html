@@ -1,0 +1,65 @@
+<article class="card forsa-card h-100 overflow-hidden">
+  {% if card.offer.photos %}
+    <img src="{{ card.offer.photos.0.url }}"
+         class="card-img-top forsa-offer-thumb"
+         alt="{{ card.offer.name }}"
+         loading="lazy">
+  {% else %}
+    <div class="bg-light border-bottom d-flex flex-column align-items-center justify-content-center text-muted forsa-offer-thumb">
+      <i class="bi bi-image fs-1 opacity-50" aria-hidden="true"></i>
+      <span class="small mt-1">Aucune photo</span>
+    </div>
+  {% endif %}
+
+  <div class="card-body d-flex flex-column p-4">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+      {% if card.offer.category %}
+        <span class="badge forsa-badge-soft">
+          {% if card.offer.category.icon %}{{ card.offer.category.icon }} {% endif %}{{ card.offer.category.name_fr }}
+        </span>
+      {% else %}
+        <span></span>
+      {% endif %}
+
+      <div class="d-flex align-items-center gap-1">
+        <span class="badge bg-success-subtle text-success-emphasis">-{{ card.formatted_discount }}</span>
+        <span class="badge {% if card.is_available %}text-bg-success{% elif card.is_sold_out %}text-bg-secondary{% else %}text-bg-warning{% endif %}">
+          {{ card.status_label }}
+        </span>
+      </div>
+    </div>
+
+    <h2 class="h5 fw-bold mb-1">{{ card.offer.name }}</h2>
+
+    {% if card.offer.shop %}
+      <p class="small text-forsa-emerald fw-medium mb-2">
+        <i class="bi bi-shop me-1" aria-hidden="true"></i>{{ card.offer.shop.name }}
+        {% if card.offer.shop.address %}
+          <span class="text-muted fw-normal">· {{ card.offer.shop.address }}</span>
+        {% endif %}
+      </p>
+    {% endif %}
+
+    {% if card.offer.description %}
+      <p class="small text-muted mb-3">{{ card.offer.description|truncatechars:115 }}</p>
+    {% endif %}
+
+    <div class="mt-auto pt-3 border-top">
+      <div class="d-flex align-items-baseline justify-content-between gap-2 mb-2">
+        <div class="d-flex align-items-baseline gap-2">
+          <span class="fs-5 fw-bold text-forsa-emerald">{{ card.formatted_discounted_price }}</span>
+          <span class="small text-muted text-decoration-line-through">{{ card.formatted_original_price }}</span>
+        </div>
+        <span class="small text-muted">
+          <i class="bi bi-clock me-1" aria-hidden="true"></i>{{ card.formatted_expires_at }}
+        </span>
+      </div>
+
+      <a href="{% url 'catalogue:offer_detail' card.offer.id %}"
+         class="btn btn-forsa w-100 btn-sm">
+        Voir l'offre
+        <i class="bi bi-arrow-right ms-1" aria-hidden="true"></i>
+      </a>
+    </div>
+  </div>
+</article>

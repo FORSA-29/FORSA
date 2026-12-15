@@ -1,0 +1,269 @@
+{% extends 'base.html' %}
+
+{% block title %}Éligibilité &amp; Actions {{ shop_id }} — FORSA MS4{% endblock %}
+
+{% block extra_head %}{% include 'trust/_trust_styles.html' %}{% endblock %}
+
+{% block content %}
+  <div class="container py-4 py-lg-5 trust-page">
+
+    <nav aria-label="Fil d'Ariane" class="mb-3">
+      <ol class="breadcrumb small mb-0">
+        <li class="breadcrumb-item"><a href="{% url 'trust:home' %}">Accueil Confiance</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'trust:shop_reviews' shop_id %}">Boutique {{ shop_id }}</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Éligibilité &amp; actions</li>
+      </ol>
+    </nav>
+
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
+      <div>
+        <span class="badge forsa-eyebrow mb-2">Espace Client · MS4</span>
+        <h1 class="h2 fw-bold mb-1">Éligibilité pour la boutique <code>{{ shop_id }}</code></h1>
+      </div>
+      <div class="d-flex flex-wrap gap-2">
+        <a href="{% url 'trust:my_activity' %}" class="btn btn-forsa-outline btn-sm">
+          <i class="bi bi-clock-history me-1" aria-hidden="true"></i>Mon activité
+        </a>
+        <a href="{% url 'trust:shop_reviews' shop_id %}" class="btn btn-forsa-outline btn-sm">
+          <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Retour aux avis
+        </a>
+      </div>
+    </div>
+
+    {% if eligibility_error %}
+      {% include 'trust/_api_error_card.html' with error_title="Vérification d'éligibilité impossible" error_message=eligibility_error %}
+    {% else %}
+      <div class="card forsa-card mb-4">
+        <div class="card-body p-4">
+          <h2 class="h5 fw-bold mb-3">État de votre éligibilité (MS4)</h2>
+          <div class="row g-3 small">
+            <div class="col-12 col-md-4">
+              <div class="p-3 rounded-3 bg-light border h-100">
+                <div class="text-muted mb-1">Retrait validé</div>
+                {% if eligibility.hasPickedUp %}
+                  <span class="badge text-bg-success">Oui (PICKED_UP)</span>
+                {% else %}
+                  <span class="badge text-bg-secondary">Aucun retrait validé</span>
+                {% endif %}
+              </div>
+            </div>
+            <div class="col-12 col-md-4">
+              <div class="p-3 rounded-3 bg-light border h-100">
+                <div class="text-muted mb-1">Dépôt d'avis</div>
+                {% if can_review %}
+                  <span class="badge text-bg-success">Autorisé</span>
+                {% else %}
+                  <span class="badge text-bg-secondary">Non disponible</span>
+                {% endif %}
+              </div>
+            </div>
+            <div class="col-12 col-md-4">
+              <div class="p-3 rounded-3 bg-light border h-100">
+                <div class="text-muted mb-1">Signalement d'anomalie</div>
+                {% if can_report %}
+                  <span class="badge text-bg-warning">Autorisé</span>
+                {% elif eligibility.alreadyReported %}
+                  <span class="badge text-bg-secondary">Signalement déjà ouvert</span>
+                {% else %}
+                  <span class="badge text-bg-secondary">Non disponible</span>
+                {% endif %}
+              </div>
+            </div>
+          </div>
+
+          {% if eligible_ids %}
+            <div class="small text-muted mt-3 d-flex flex-wrap align-items-center gap-1">
+              <span>Réservation(s) éligible(s) :</span>
+              {% for res_id in eligible_ids %}
+                <code>{{ res_id }}</code>
+              {% endfor %}
+            </div>
+          {% elif not eligibility.hasPickedUp %}
+            <div class="alert alert-info small mt-3 mb-0" role="status">
+              <i class="bi bi-info-circle me-1" aria-hidden="true"></i>
+              Vous devez avoir effectué et validé un retrait chez cette boutique pour publier un avis ou signaler une anomalie.
+              En l'absence du service Réservations (MS3), seuls les retraits déjà enregistrés dans MS4 sont éligibles.
+            </div>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="row g-4">
+        <div class="col-lg-6">
+          <div class="card forsa-card h-100">
+            <div class="card-body p-4">
+              <h2 class="h5 fw-bold mb-3">
+                <i class="bi bi-star me-2 text-forsa-emerald" aria-hidden="true"></i>Publier un avis vérifié
+              </h2>
+
+              {% if review_error %}
+                <div class="alert alert-danger small" role="alert">{{ review_error }}</div>
+              {% endif %}
+              {% if review_form.non_field_errors or review_form.reservationId.errors or review_form.offerId.errors or review_form.shopId.errors %}
+                <div class="alert alert-danger small" role="alert">
+                  {{ review_form.non_field_errors }}
+                  {{ review_form.reservationId.errors }}
+                  {{ review_form.offerId.errors }}
+                  {{ review_form.shopId.errors }}
+                </div>
+              {% endif %}
+
+              {% if can_review %}
+                <form method="post" action="{% url 'trust:shop_eligibility' shop_id %}" novalidate>
+                  {% csrf_token %}
+                  <input type="hidden" name="form_type" value="review">
+                  {{ review_form.shopId }}
+                  {{ review_form.offerId }}
+                  {{ review_form.reservationId }}
+
+                  <div class="mb-3">
+                    <label for="{{ review_form.rating.id_for_label }}" class="form-label small fw-semibold">
+                      {{ review_form.rating.label }}
+                    </label>
+                    <input type="number"
+                           name="{{ review_form.rating.html_name }}"
+                           id="{{ review_form.rating.id_for_label }}"
+                           value="{{ review_form.rating.value|default_if_none:'' }}"
+                           min="1"
+                           max="5"
+                           required
+                           class="form-control {% if review_form.rating.errors %}is-invalid{% endif %}">
+                    {% if review_form.rating.errors %}
+                      <div class="invalid-feedback">{{ review_form.rating.errors|join:' ' }}</div>
+                    {% endif %}
+                  </div>
+
+                  <div class="mb-4">
+                    <label for="{{ review_form.comment.id_for_label }}" class="form-label small fw-semibold">
+                      {{ review_form.comment.label }}
+                    </label>
+                    <textarea name="{{ review_form.comment.html_name }}"
+                              id="{{ review_form.comment.id_for_label }}"
+                              rows="3"
+                              maxlength="1000"
+                              class="form-control {% if review_form.comment.errors %}is-invalid{% endif %}">{{ review_form.comment.value|default_if_none:'' }}</textarea>
+                    {% if review_form.comment.errors %}
+                      <div class="invalid-feedback">{{ review_form.comment.errors|join:' ' }}</div>
+                    {% endif %}
+                  </div>
+
+                  <button type="submit" class="btn btn-forsa w-100">
+                    Publier mon avis
+                  </button>
+                </form>
+              {% else %}
+                <p class="small text-muted mb-0">
+                  {% if eligibility.hasPickedUp %}
+                    Vous avez déjà évalué l'ensemble de vos retraits éligibles pour cette boutique.
+                  {% else %}
+                    Non éligible : aucun retrait validé trouvé pour cette boutique.
+                  {% endif %}
+                </p>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+
+        <div class="col-lg-6">
+          <div class="card forsa-card h-100">
+            <div class="card-body p-4">
+              <h2 class="h5 fw-bold mb-3">
+                <i class="bi bi-flag me-2 text-danger" aria-hidden="true"></i>Signaler une anomalie
+              </h2>
+
+              {% if report_error %}
+                <div class="alert alert-danger small" role="alert">{{ report_error }}</div>
+              {% endif %}
+              {% if report_form.non_field_errors or report_form.reservationId.errors or report_form.offerId.errors or report_form.shopId.errors %}
+                <div class="alert alert-danger small" role="alert">
+                  {{ report_form.non_field_errors }}
+                  {{ report_form.reservationId.errors }}
+                  {{ report_form.offerId.errors }}
+                  {{ report_form.shopId.errors }}
+                </div>
+              {% endif %}
+
+              {% if can_report %}
+                <form method="post"
+                      action="{% url 'trust:shop_eligibility' shop_id %}"
+                      enctype="multipart/form-data"
+                      novalidate>
+                  {% csrf_token %}
+                  <input type="hidden" name="form_type" value="report">
+                  {{ report_form.shopId }}
+                  {{ report_form.offerId }}
+                  {{ report_form.reservationId }}
+
+                  <div class="mb-3">
+                    <label for="{{ report_form.reason.id_for_label }}" class="form-label small fw-semibold">
+                      {{ report_form.reason.label }}
+                    </label>
+                    <select name="{{ report_form.reason.html_name }}"
+                            id="{{ report_form.reason.id_for_label }}"
+                            class="form-select {% if report_form.reason.errors %}is-invalid{% endif %}">
+                      {% for val, label in report_form.reason.field.choices %}
+                        <option value="{{ val }}" {% if report_form.reason.value == val %}selected{% endif %}>
+                          {{ label }}
+                        </option>
+                      {% endfor %}
+                    </select>
+                    {% if report_form.reason.errors %}
+                      <div class="invalid-feedback">{{ report_form.reason.errors|join:' ' }}</div>
+                    {% endif %}
+                  </div>
+
+                  <div class="mb-3">
+                    <label for="{{ report_form.description.id_for_label }}" class="form-label small fw-semibold">
+                      {{ report_form.description.label }}
+                    </label>
+                    <textarea name="{{ report_form.description.html_name }}"
+                              id="{{ report_form.description.id_for_label }}"
+                              rows="4"
+                              minlength="10"
+                              maxlength="2000"
+                              required
+                              class="form-control {% if report_form.description.errors %}is-invalid{% endif %}">{{ report_form.description.value|default_if_none:'' }}</textarea>
+                    {% if report_form.description.errors %}
+                      <div class="invalid-feedback">{{ report_form.description.errors|join:' ' }}</div>
+                    {% endif %}
+                  </div>
+
+                  <div class="mb-4">
+                    <label for="{{ report_form.photo.id_for_label }}" class="form-label small fw-semibold">
+                      {{ report_form.photo.label }}
+                    </label>
+                    <input type="file"
+                           name="{{ report_form.photo.html_name }}"
+                           id="{{ report_form.photo.id_for_label }}"
+                           aria-describedby="report-photo-help"
+                           accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                           class="form-control {% if report_form.photo.errors %}is-invalid{% endif %}">
+                    <div id="report-photo-help" class="form-text small text-muted">
+                      Formats acceptés : JPG, PNG, WEBP (5 Mo maximum).
+                    </div>
+                    {% if report_form.photo.errors %}
+                      <div class="invalid-feedback">{{ report_form.photo.errors|join:' ' }}</div>
+                    {% endif %}
+                  </div>
+
+                  <button type="submit" class="btn btn-outline-danger w-100 fw-semibold">
+                    Envoyer le signalement
+                  </button>
+                </form>
+              {% else %}
+                <p class="small text-muted mb-0">
+                  {% if eligibility.alreadyReported %}
+                    Vous avez déjà un signalement ouvert en cours d'examen pour cette boutique.
+                  {% else %}
+                    Non éligible : un retrait validé est requis pour soumettre un signalement.
+                  {% endif %}
+                </p>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+      </div>
+    {% endif %}
+
+  </div>
+{% endblock %}

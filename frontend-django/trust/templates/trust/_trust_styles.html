@@ -1,0 +1,136 @@
+<style>
+  .trust-page .forsa-card:hover {
+    transform: none;
+    box-shadow: var(--forsa-shadow-sm);
+  }
+
+  .trust-page a.forsa-card.trust-kpi-card {
+    color: inherit;
+    transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+  }
+
+  .trust-page a.forsa-card.trust-kpi-card:hover,
+  .trust-page a.forsa-card.trust-kpi-card:focus-visible {
+    transform: translateY(-3px);
+    box-shadow: var(--forsa-shadow);
+    border-color: rgba(14, 124, 90, .35);
+    outline: none;
+  }
+
+  .trust-page .form-control,
+  .trust-page .form-select {
+    border-color: #d7cec0;
+    border-radius: 12px;
+    color: var(--forsa-ink);
+  }
+
+  .trust-page .form-control-sm,
+  .trust-page .form-select-sm {
+    border-radius: 10px;
+  }
+
+  .trust-page .form-control:focus,
+  .trust-page .form-select:focus {
+    border-color: var(--forsa-emerald);
+    box-shadow: 0 0 0 .22rem rgba(14, 124, 90, .18);
+  }
+
+  .trust-page .form-control.is-invalid:focus,
+  .trust-page .form-select.is-invalid:focus {
+    box-shadow: 0 0 0 .22rem rgba(176, 42, 55, .18);
+  }
+
+  .trust-admin-nav .nav {
+    border-color: var(--forsa-line) !important;
+    box-shadow: var(--forsa-shadow-sm);
+    scrollbar-width: thin;
+  }
+
+  .trust-admin-nav .nav-link {
+    color: var(--forsa-muted);
+    font-weight: 600;
+    font-size: .9rem;
+    border-radius: 999px;
+    padding: .45rem .9rem;
+    white-space: nowrap;
+  }
+
+  .trust-admin-nav .nav-link:hover {
+    color: var(--forsa-emerald);
+    background-color: rgba(14, 124, 90, .08);
+  }
+
+  .trust-admin-nav .nav-link.active {
+    background-color: var(--forsa-emerald) !important;
+    color: #fff !important;
+    box-shadow: 0 6px 14px rgba(14, 124, 90, .2);
+  }
+
+  .trust-page .pagination {
+    gap: .4rem;
+    flex-wrap: wrap;
+  }
+
+  .trust-page .pagination .page-link {
+    border-radius: 999px;
+    border: 1px solid var(--forsa-line);
+    background-color: #fff;
+    color: var(--forsa-ink);
+    font-weight: 600;
+    padding: .42rem .9rem;
+    min-height: 38px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: background-color .15s ease, border-color .15s ease, color .15s ease;
+  }
+
+  .trust-page .pagination .page-link:hover {
+    background-color: rgba(14, 124, 90, .10);
+    border-color: var(--forsa-emerald);
+    color: var(--forsa-emerald-dark);
+  }
+
+  .trust-page .pagination .page-item.active .page-link {
+    background-color: var(--forsa-emerald);
+    border-color: var(--forsa-emerald);
+    color: #fff;
+    box-shadow: 0 6px 14px rgba(14, 124, 90, .22);
+  }
+
+  .trust-page .pagination .page-item.disabled .page-link {
+    background-color: var(--forsa-cream);
+    border-color: var(--forsa-line);
+    color: #6d7b76;
+  }
+
+  .trust-page .trust-ocr-pre {
+    max-height: 150px;
+    overflow-y: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .trust-page .trust-wrap,
+  .trust-page code {
+    overflow-wrap: anywhere;
+  }
+
+  .trust-page .btn:focus-visible,
+  .trust-page .page-link:focus-visible,
+  .trust-admin-nav .nav-link:focus-visible {
+    outline: 3px solid rgba(14, 124, 90, .45);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .trust-page a.forsa-card.trust-kpi-card,
+    .trust-page .pagination .page-link {
+      transition: none !important;
+    }
+
+    .trust-page a.forsa-card.trust-kpi-card:hover {
+      transform: none !important;
+    }
+  }
+</style>

@@ -1,0 +1,215 @@
+{% extends 'base.html' %}
+
+{% block title %}Explorer les offres — FORSA{% endblock %}
+
+{% block content %}
+  <div class="container py-4 py-lg-5">
+
+    <nav aria-label="Fil d'Ariane" class="mb-3">
+      <ol class="breadcrumb small mb-0">
+        <li class="breadcrumb-item"><a href="{% url 'catalogue:home' %}">Accueil</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Offres</li>
+      </ol>
+    </nav>
+
+    <header class="d-flex flex-column flex-md-row align-items-md-end justify-content-between gap-3 mb-4">
+      <div>
+        <span class="badge forsa-eyebrow mb-2">Catalogue public</span>
+        <h1 class="h2 fw-bold mb-1">Explorer les offres anti-gaspillage</h1>
+        <p class="text-muted mb-0">
+          Parcourez les paniers disponibles à prix réduit chez les commerçants partenaires.
+        </p>
+      </div>
+
+      {% if not offers_error and pagination %}
+        <p class="small text-muted mb-0">
+          <strong>{{ pagination.total }}</strong> offre{{ pagination.total|pluralize }} disponible{{ pagination.total|pluralize }}
+        </p>
+      {% endif %}
+    </header>
+
+    {% if categories_error %}
+      <div class="alert alert-warning d-flex align-items-center gap-2" role="alert">
+        <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
+        <span>{{ categories_error }}</span>
+      </div>
+    {% endif %}
+
+    <section aria-label="Filtres de recherche" class="card forsa-card mb-4">
+      <div class="card-body p-4">
+        <form method="get" action="{% url 'catalogue:offer_list' %}" novalidate>
+          {% if form.non_field_errors %}
+            <div class="alert alert-danger py-2 small" role="alert">
+              {{ form.non_field_errors }}
+            </div>
+          {% endif %}
+
+          <div class="row g-3 align-items-end">
+            <div class="col-12 col-md-6 col-lg-4">
+              <label for="{{ form.q.id_for_label }}" class="form-label small fw-semibold">
+                {{ form.q.label }}
+              </label>
+              <input type="search"
+                     name="{{ form.q.html_name }}"
+                     id="{{ form.q.id_for_label }}"
+                     value="{{ form.q.value|default_if_none:'' }}"
+                     maxlength="{{ form.q.field.max_length }}"
+                     placeholder="Ex : croissants, panier..."
+                     class="form-control {% if form.q.errors %}is-invalid{% endif %}">
+              {% if form.q.errors %}
+                <div class="invalid-feedback">{{ form.q.errors|join:' ' }}</div>
+              {% endif %}
+            </div>
+
+            <div class="col-12 col-md-6 col-lg-3">
+              <label for="{{ form.category.id_for_label }}" class="form-label small fw-semibold">
+                {{ form.category.label }}
+              </label>
+              <select name="{{ form.category.html_name }}"
+                      id="{{ form.category.id_for_label }}"
+                      class="form-select {% if form.category.errors %}is-invalid{% endif %}">
+                <option value="">Toutes les catégories</option>
+                {% for cat in categories %}
+                  <option value="{{ cat.slug }}" {% if form.category.value == cat.slug %}selected{% endif %}>
+                    {% if cat.icon %}{{ cat.icon }} {% endif %}{{ cat.name_fr }}
+                  </option>
+                {% endfor %}
+              </select>
+              {% if form.category.errors %}
+                <div class="invalid-feedback">{{ form.category.errors|join:' ' }}</div>
+              {% endif %}
+            </div>
+
+            <div class="col-6 col-md-4 col-lg-2">
+              <label for="{{ form.minPrice.id_for_label }}" class="form-label small fw-semibold">
+                {{ form.minPrice.label }}
+              </label>
+              <input type="number"
+                     step="0.01"
+                     min="0"
+                     name="{{ form.minPrice.html_name }}"
+                     id="{{ form.minPrice.id_for_label }}"
+                     value="{{ form.minPrice.value|default_if_none:'' }}"
+                     placeholder="0"
+                     class="form-control {% if form.minPrice.errors %}is-invalid{% endif %}">
+              {% if form.minPrice.errors %}
+                <div class="invalid-feedback">{{ form.minPrice.errors|join:' ' }}</div>
+              {% endif %}
+            </div>
+
+            <div class="col-6 col-md-4 col-lg-2">
+              <label for="{{ form.maxPrice.id_for_label }}" class="form-label small fw-semibold">
+                {{ form.maxPrice.label }}
+              </label>
+              <input type="number"
+                     step="0.01"
+                     min="0"
+                     name="{{ form.maxPrice.html_name }}"
+                     id="{{ form.maxPrice.id_for_label }}"
+                     value="{{ form.maxPrice.value|default_if_none:'' }}"
+                     placeholder="2 000"
+                     class="form-control {% if form.maxPrice.errors %}is-invalid{% endif %}">
+              {% if form.maxPrice.errors %}
+                <div class="invalid-feedback">{{ form.maxPrice.errors|join:' ' }}</div>
+              {% endif %}
+            </div>
+
+            <div class="col-6 col-md-4 col-lg-3">
+              <label for="{{ form.minDiscount.id_for_label }}" class="form-label small fw-semibold">
+                {{ form.minDiscount.label }}
+              </label>
+              <input type="number"
+                     min="0"
+                     max="100"
+                     step="1"
+                     name="{{ form.minDiscount.html_name }}"
+                     id="{{ form.minDiscount.id_for_label }}"
+                     value="{{ form.minDiscount.value|default_if_none:'' }}"
+                     placeholder="Ex : 30"
+                     class="form-control {% if form.minDiscount.errors %}is-invalid{% endif %}">
+              {% if form.minDiscount.errors %}
+                <div class="invalid-feedback">{{ form.minDiscount.errors|join:' ' }}</div>
+              {% endif %}
+            </div>
+
+            <div class="col-6 col-md-6 col-lg-3">
+              <label for="{{ form.sort.id_for_label }}" class="form-label small fw-semibold">
+                {{ form.sort.label }}
+              </label>
+              <select name="{{ form.sort.html_name }}"
+                      id="{{ form.sort.id_for_label }}"
+                      class="form-select {% if form.sort.errors %}is-invalid{% endif %}">
+                {% for val, label in form.sort.field.choices %}
+                  <option value="{{ val }}" {% if form.sort.value == val %}selected{% endif %}>
+                    {{ label }}
+                  </option>
+                {% endfor %}
+              </select>
+              {% if form.sort.errors %}
+                <div class="invalid-feedback">{{ form.sort.errors|join:' ' }}</div>
+              {% endif %}
+            </div>
+
+            <div class="col-12 col-md-6 col-lg-6 d-flex flex-wrap gap-2 justify-content-lg-end">
+              <button type="submit" class="btn btn-forsa">
+                <i class="bi bi-funnel me-1" aria-hidden="true"></i>Filtrer les offres
+              </button>
+              <a href="{% url 'catalogue:offer_list' %}" class="btn btn-forsa-outline">
+                Réinitialiser
+              </a>
+            </div>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    {% if offers_error %}
+      <div class="card forsa-card border-danger-subtle" role="alert">
+        <div class="card-body p-4 p-lg-5 text-center">
+          <div class="forsa-step-icon mx-auto mb-3 bg-danger-subtle text-danger">
+            <i class="bi bi-cloud-slash" aria-hidden="true"></i>
+          </div>
+          <h2 class="h5 fw-bold mb-2">Impossible d'afficher le catalogue</h2>
+          <p class="text-muted mb-4">{{ offers_error }}</p>
+          <a href="{{ request.get_full_path }}" class="btn btn-forsa">
+            <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>Réessayer
+          </a>
+        </div>
+      </div>
+    {% elif offer_cards %}
+      <section aria-label="Liste des offres">
+        <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4">
+          {% for card in offer_cards %}
+            <div class="col">
+              {% include 'catalogue/partials/_offer_card.html' with card=card %}
+            </div>
+          {% endfor %}
+        </div>
+
+        {% include 'catalogue/partials/_pagination.html' %}
+      </section>
+    {% else %}
+      <div class="card forsa-card">
+        <div class="card-body p-4 p-lg-5 text-center">
+          <div class="forsa-step-icon mx-auto mb-3">
+            <i class="bi bi-bag-x" aria-hidden="true"></i>
+          </div>
+          <h2 class="h5 fw-bold mb-2">Aucune offre disponible</h2>
+          <p class="text-muted mb-4">
+            {% if filter_query_string %}
+              Aucune offre ne correspond aux critères de recherche sélectionnés.
+            {% else %}
+              Aucun panier anti-gaspillage n'est disponible pour le moment.
+            {% endif %}
+          </p>
+          {% if filter_query_string %}
+            <a href="{% url 'catalogue:offer_list' %}" class="btn btn-forsa-outline">
+              Voir toutes les offres
+            </a>
+          {% endif %}
+        </div>
+      </div>
+    {% endif %}
+
+  </div>
+{% endblock %}

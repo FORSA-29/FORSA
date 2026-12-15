@@ -1,0 +1,130 @@
+{% extends 'base.html' %}
+
+{% block title %}Modération des offres — Administration MS4 — FORSA{% endblock %}
+
+{% block extra_head %}{% include 'trust/_trust_styles.html' %}{% endblock %}
+
+{% block content %}
+  <div class="container py-4 py-lg-5 trust-page">
+
+    <nav aria-label="Fil d'Ariane" class="mb-3">
+      <ol class="breadcrumb small mb-0">
+        <li class="breadcrumb-item"><a href="{% url 'trust:admin_dashboard' %}">Administration MS4</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Offres</li>
+      </ol>
+    </nav>
+
+    <header class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+      <div>
+        <span class="badge forsa-eyebrow mb-2">Administration · MS4</span>
+        <h1 class="h2 fw-bold mb-1">Modération des offres (vérifications de dates MS4)</h1>
+        <p class="text-muted mb-0">
+          MS4 modère uniquement les offres soumises au contrôle de date. Les vérifications OCR en attente d'analyse (<code>PENDING</code>) ou expirées ne peuvent pas être approuvées ici.
+        </p>
+      </div>
+      <a href="{% url 'trust:admin_date_checks' %}" class="btn btn-forsa-outline btn-sm text-nowrap">
+        <i class="bi bi-calendar-check me-1" aria-hidden="true"></i>Contrôles OCR détaillés
+      </a>
+    </header>
+
+    {% include 'trust/_admin_nav.html' %}
+
+    {% if api_error %}
+      {% include 'trust/_api_error_card.html' with error_message=api_error %}
+    {% elif offers %}
+      <div class="vstack gap-3">
+        {% for item in offers %}
+          <article class="card forsa-card">
+            <div class="card-body p-4">
+              <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+                <div class="trust-wrap">
+                  <h2 class="h6 fw-bold mb-1">{{ item.title|default:item.offer_id }}</h2>
+                  <p class="small text-muted mb-0">
+                    Offre <code>{{ item.offer_id }}</code> · Boutique <code>{{ item.shop_id }}</code>
+                  </p>
+                </div>
+                <div class="d-flex flex-wrap gap-2">
+                  <span class="badge {% if item.status == 'APPROVED' %}text-bg-success{% elif item.status == 'REJECTED' %}text-bg-danger{% elif item.status == 'MANUAL_REVIEW' %}text-bg-warning{% else %}text-bg-secondary{% endif %}">
+                    {{ item.status_label }}
+                  </span>
+                  <span class="badge text-bg-light border">{{ item.result_label }}</span>
+                </div>
+              </div>
+
+              <div class="small text-muted mb-3 d-flex flex-wrap gap-3">
+                <span>Date déclarée : <strong>{{ item.typed_date }}</strong></span>
+                <span>Date OCR extraite : <strong>{{ item.extracted_date }}</strong></span>
+                <span>Confiance : <strong>{{ item.confidence_label }}</strong></span>
+              </div>
+
+              {% if item.decided_by or item.decision_note or item.formatted_decided_at != '—' %}
+                <div class="p-3 rounded-3 bg-light border small mb-3 trust-wrap">
+                  <div><strong>Décidé par :</strong> {{ item.decided_by|default:'Système / OCR' }} · {{ item.formatted_decided_at }}</div>
+                  {% if item.decision_note %}
+                    <div><strong>Note :</strong> {{ item.decision_note }}</div>
+                  {% endif %}
+                </div>
+              {% endif %}
+
+              {% if item.offer_id and item.can_approve or item.offer_id and item.can_reject %}
+                <div class="d-flex flex-column flex-sm-row flex-wrap gap-2 align-items-stretch align-items-sm-center pt-2 border-top">
+                  {% if item.can_approve %}
+                    <form method="post"
+                          action="{% url 'trust:admin_offer_moderate' item.offer_id %}"
+                          data-confirm="Confirmer l'approbation de l'offre {{ item.offer_id }} ?"
+                          class="d-grid d-sm-inline-block">
+                      {% csrf_token %}
+                      <input type="hidden" name="action" value="APPROVE">
+                      <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                      <button type="submit" class="btn btn-forsa btn-sm">Approuver</button>
+                    </form>
+                  {% elif item.status == 'PENDING' %}
+                    <span class="small text-muted me-2">
+                      Analyse OCR en cours : aucune approbation manuelle disponible.
+                    </span>
+                  {% elif item.is_expired %}
+                    <span class="small text-danger me-2">
+                      Date expirée : approbation bloquée par MS4.
+                    </span>
+                  {% endif %}
+
+                  {% if item.can_reject %}
+                    <form method="post"
+                          action="{% url 'trust:admin_offer_moderate' item.offer_id %}"
+                          data-confirm="Confirmer le rejet de l'offre {{ item.offer_id }} ?"
+                          class="d-flex flex-column flex-sm-row flex-wrap gap-2 flex-grow-1">
+                      {% csrf_token %}
+                      <input type="hidden" name="action" value="REJECT">
+                      <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                      <input type="text"
+                             name="reason"
+                             maxlength="1000"
+                             placeholder="Motif de refus (optionnel)"
+                             aria-label="Motif de refus"
+                             class="form-control form-control-sm flex-grow-1"
+                             style="max-width: 320px;">
+                      <button type="submit" class="btn btn-outline-danger btn-sm">Rejeter</button>
+                    </form>
+                  {% endif %}
+                </div>
+              {% endif %}
+            </div>
+          </article>
+        {% endfor %}
+      </div>
+
+      {% include 'trust/_pagination.html' with aria_label='Pagination offres' item_label='offres' %}
+    {% else %}
+      <div class="card forsa-card">
+        <div class="card-body p-4 p-lg-5 text-center">
+          <div class="forsa-step-icon mx-auto mb-3">
+            <i class="bi bi-bag-check" aria-hidden="true"></i>
+          </div>
+          <h2 class="h5 fw-bold mb-2">Aucune offre en attente</h2>
+          <p class="text-muted mb-0">Aucune offre soumise à la modération pour le moment.</p>
+        </div>
+      </div>
+    {% endif %}
+
+  </div>
+{% endblock %}

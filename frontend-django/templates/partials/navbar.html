@@ -1,0 +1,70 @@
+{% load static %}
+<nav class="navbar navbar-expand-lg sticky-top forsa-navbar" aria-label="Navigation principale">
+  <div class="container">
+
+    <a class="navbar-brand d-flex align-items-center gap-2" href="{% url 'trust:home' %}">
+      <span class="forsa-brand-mark" aria-hidden="true">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M12 21c0-6 3.5-9.5 9-10-1 6-3.5 9.5-9 10Z" fill="currentColor" opacity=".55"/>
+          <path d="M12 21C12 13 8 8 2 7c0 8 4.5 13 10 14Z" fill="currentColor"/>
+        </svg>
+      </span>
+      <span class="forsa-brand-text">FORSA</span>
+    </a>
+
+    <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse"
+            data-bs-target="#forsa-main-nav" aria-controls="forsa-main-nav"
+            aria-expanded="false" aria-label="Ouvrir le menu">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+
+    <div class="collapse navbar-collapse" id="forsa-main-nav">
+      <ul class="navbar-nav me-auto mb-2 mb-lg-0 gap-lg-1">
+        <li class="nav-item">
+          <a class="nav-link {% if request.resolver_match.view_name == 'trust:home' %}active{% endif %}"
+             href="{% url 'trust:home' %}">Accueil Confiance</a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link {% if request.resolver_match.view_name == 'trust:index' %}active{% endif %}"
+             href="{% url 'trust:index' %}">Avis &amp; signalements</a>
+        </li>
+        <li class="nav-item">
+          <span class="nav-link disabled" aria-disabled="true" title="Disponible à l'étape client MS4">
+            Mon activité <span class="forsa-soon">bientôt</span>
+          </span>
+        </li>
+        <li class="nav-item">
+          <span class="nav-link disabled" aria-disabled="true" title="Disponible à l'étape commerçant MS4">
+            Avis commerçant <span class="forsa-soon">bientôt</span>
+          </span>
+        </li>
+        <li class="nav-item">
+          <span class="nav-link disabled" aria-disabled="true" title="Disponible à l'étape console admin MS4">
+            Administration <span class="forsa-soon">bientôt</span>
+          </span>
+        </li>
+      </ul>
+
+      <div class="d-flex align-items-center gap-2">
+        {% if is_authenticated and current_user %}
+          <span class="forsa-user-chip">
+            <i class="bi bi-person-circle" aria-hidden="true"></i>
+            <span class="text-truncate">{{ current_user.fullName|default:current_user.email }}</span>
+            {% if current_role %}<span class="badge forsa-role-badge">{{ current_role }}</span>{% endif %}
+          </span>
+          <form method="post" action="{% url 'accounts:logout' %}" class="d-inline">
+            {% csrf_token %}
+            <button class="btn btn-forsa-outline btn-sm" type="submit">
+              <i class="bi bi-box-arrow-right me-1" aria-hidden="true"></i>Déconnexion
+            </button>
+          </form>
+        {% else %}
+          <a class="btn btn-forsa-outline btn-sm" href="{% url 'accounts:login' %}">
+            <i class="bi bi-box-arrow-in-right me-1" aria-hidden="true"></i>Connexion
+          </a>
+        {% endif %}
+      </div>
+    </div>
+
+  </div>
+</nav>

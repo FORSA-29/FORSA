@@ -1,0 +1,108 @@
+{% extends 'base.html' %}
+
+{% block title %}Comptes &amp; sanctions — Administration MS4 — FORSA{% endblock %}
+
+{% block extra_head %}{% include 'trust/_trust_styles.html' %}{% endblock %}
+
+{% block content %}
+  <div class="container py-4 py-lg-5 trust-page">
+
+    <nav aria-label="Fil d'Ariane" class="mb-3">
+      <ol class="breadcrumb small mb-0">
+        <li class="breadcrumb-item"><a href="{% url 'trust:admin_dashboard' %}">Administration MS4</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Comptes</li>
+      </ol>
+    </nav>
+
+    <header class="mb-4">
+      <span class="badge forsa-eyebrow mb-2">Administration · MS4</span>
+      <h1 class="h2 fw-bold mb-1">Comptes utilisateurs et sanctions</h1>
+      <p class="text-muted mb-0">
+        Les cibles <code>ACCOUNT</code> et <code>SHOP</code> sont gérées explicitement : réactiver un compte utilisateur ne lève jamais la suspension d'une boutique.
+      </p>
+    </header>
+
+    {% include 'trust/_admin_nav.html' %}
+
+    {% if api_error %}
+      {% include 'trust/_api_error_card.html' with error_message=api_error %}
+    {% elif users %}
+      <div class="vstack gap-3">
+        {% for u in users %}
+          <article class="card forsa-card">
+            <div class="card-body p-4 d-flex flex-column flex-lg-row justify-content-between align-items-stretch align-items-lg-center gap-3">
+              <div class="trust-wrap">
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                  <span class="fw-bold">{{ u.name }}</span>
+                  <span class="badge text-bg-light border">{{ u.role }}</span>
+                  <span class="badge {% if u.is_suspended %}text-bg-danger{% elif u.status == 'APPROVED' or u.status == 'ACTIVE' %}text-bg-success{% else %}text-bg-secondary{% endif %}">
+                    {{ u.status_label }}
+                  </span>
+                  {% if u.sanction_type_label %}
+                    <span class="badge text-bg-warning">{{ u.sanction_type_label }} ({{ u.action_target_type }})</span>
+                  {% endif %}
+                </div>
+                <div class="small text-muted">
+                  Utilisateur <code>{{ u.user_id }}</code>
+                  {% if u.shop_id %} · Boutique <code>{{ u.shop_id }}</code>{% endif %}
+                  {% if u.email %} · {{ u.email }}{% endif %}
+                </div>
+              </div>
+
+              <div class="flex-shrink-0">
+                {% if not u.action_target_id %}
+                  <span class="small text-muted">Cible invalide</span>
+                {% elif u.is_suspended %}
+                  <form method="post"
+                        action="{% url 'trust:admin_account_reactivate' u.action_target_id %}"
+                        data-confirm="Confirmer la réactivation ({{ u.action_target_type }}) de {{ u.action_target_id }} ?"
+                        class="d-grid d-lg-inline-block">
+                    {% csrf_token %}
+                    <input type="hidden" name="targetType" value="{{ u.action_target_type }}">
+                    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                    <button type="submit" class="btn btn-forsa btn-sm">
+                      Réactiver ({{ u.action_target_type }})
+                    </button>
+                  </form>
+                {% else %}
+                  <form method="post"
+                        action="{% url 'trust:admin_account_suspend' u.action_target_id %}"
+                        data-confirm="Confirmer la suspension ({{ u.action_target_type }}) de {{ u.action_target_id }} ?"
+                        class="d-flex flex-column flex-sm-row gap-2">
+                    {% csrf_token %}
+                    <input type="hidden" name="targetType" value="{{ u.action_target_type }}">
+                    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                    <input type="text"
+                           name="reason"
+                           minlength="5"
+                           required
+                           value="ADMIN_MANUAL_SUSPENSION"
+                           aria-label="Motif de suspension"
+                           class="form-control form-control-sm flex-grow-1"
+                           style="min-width: 200px;">
+                    <button type="submit" class="btn btn-outline-danger btn-sm text-nowrap">
+                      Suspendre ({{ u.action_target_type }})
+                    </button>
+                  </form>
+                {% endif %}
+              </div>
+            </div>
+          </article>
+        {% endfor %}
+      </div>
+
+      {% include 'trust/_pagination.html' with aria_label='Pagination comptes' item_label='comptes' %}
+    {% else %}
+      <div class="card forsa-card">
+        <div class="card-body p-4 p-lg-5 text-center">
+          <div class="forsa-step-icon mx-auto mb-3">
+            <i class="bi bi-people" aria-hidden="true"></i>
+          </div>
+          <h2 class="h5 fw-bold mb-2">Aucun compte synchronisé</h2>
+          <p class="text-muted mb-0">Aucun compte synchronisé dans MS4 pour le moment.</p>
+        </div>
+      </div>
+    {% endif %}
+
+  </div>
+{% endblock %}

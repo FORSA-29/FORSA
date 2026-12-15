@@ -1,0 +1,100 @@
+{% extends 'base.html' %}
+
+{% block title %}Journal d'audit — Administration MS4 — FORSA{% endblock %}
+
+{% block extra_head %}{% include 'trust/_trust_styles.html' %}{% endblock %}
+
+{% block content %}
+  <div class="container py-4 py-lg-5 trust-page">
+
+    <nav aria-label="Fil d'Ariane" class="mb-3">
+      <ol class="breadcrumb small mb-0">
+        <li class="breadcrumb-item"><a href="{% url 'trust:admin_dashboard' %}">Administration MS4</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Journal d'audit</li>
+      </ol>
+    </nav>
+
+    <header class="mb-4">
+      <span class="badge forsa-eyebrow mb-2">Administration · MS4</span>
+      <h1 class="h2 fw-bold mb-1">Journal d'audit de modération</h1>
+      <p class="text-muted mb-0">Historique immuable des décisions MS4 (horodatage affiché en heure d'Alger).</p>
+    </header>
+
+    {% include 'trust/_admin_nav.html' %}
+
+    <section class="card forsa-card mb-4" aria-label="Filtres du journal d'audit">
+      <div class="card-body p-4">
+        <form method="get" action="{% url 'trust:admin_logs' %}" novalidate>
+          <div class="row g-3">
+            {% for field in filter_form %}
+              <div class="col-12 col-sm-6 col-md-4 col-lg-3">
+                <label for="{{ field.id_for_label }}" class="form-label small fw-semibold">{{ field.label }}</label>
+                {{ field }}
+                {% if field.errors %}
+                  <div class="text-danger small mt-1">{{ field.errors|join:' ' }}</div>
+                {% endif %}
+              </div>
+            {% endfor %}
+          </div>
+          {% if filter_form.non_field_errors %}
+            <div class="alert alert-danger small mt-3 mb-0" role="alert">{{ filter_form.non_field_errors|join:' ' }}</div>
+          {% endif %}
+          <div class="d-flex flex-wrap gap-2 mt-3">
+            <button type="submit" class="btn btn-forsa btn-sm">Appliquer les filtres</button>
+            <a href="{% url 'trust:admin_logs' %}" class="btn btn-forsa-outline btn-sm">Réinitialiser</a>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    {% if not filter_form.is_valid %}
+      <div class="alert alert-warning small" role="alert">
+        <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>
+        Veuillez corriger les filtres invalides avant d'interroger le journal d'audit.
+      </div>
+    {% elif api_error %}
+      {% include 'trust/_api_error_card.html' with error_message=api_error %}
+    {% elif logs %}
+      <div class="card forsa-card">
+        <div class="table-responsive">
+          <table class="table table-sm align-middle mb-0">
+            <thead>
+              <tr class="small text-muted">
+                <th>Date (Alger)</th>
+                <th>Action</th>
+                <th>Acteur</th>
+                <th>Cible</th>
+                <th>Motif</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for log in logs %}
+                <tr class="small">
+                  <td class="text-nowrap text-muted">{{ log.formatted_date }}</td>
+                  <td class="fw-semibold text-nowrap">{{ log.action }}</td>
+                  <td class="trust-wrap">{{ log.actor_id }} <span class="text-muted">({{ log.actor_role }})</span></td>
+                  <td class="trust-wrap"><code>{{ log.target_type }}</code> · {{ log.target_id }}</td>
+                  <td class="trust-wrap">{{ log.reason|default:'—' }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {% include 'trust/_pagination.html' with aria_label='Pagination journal audit' item_label='événements' %}
+    {% else %}
+      <div class="card forsa-card">
+        <div class="card-body p-4 p-lg-5 text-center">
+          <div class="forsa-step-icon mx-auto mb-3">
+            <i class="bi bi-journal-text" aria-hidden="true"></i>
+          </div>
+          <h2 class="h5 fw-bold mb-2">Aucun événement d'audit</h2>
+          <p class="text-muted mb-3">Aucun événement d'audit ne correspond aux filtres sélectionnés.</p>
+          <a href="{% url 'trust:admin_logs' %}" class="btn btn-forsa-outline btn-sm">Réinitialiser les filtres</a>
+        </div>
+      </div>
+    {% endif %}
+
+  </div>
+{% endblock %}

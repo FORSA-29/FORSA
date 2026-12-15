@@ -1,0 +1,137 @@
+{% extends 'base.html' %}
+
+{% block title %}Espace Confiance &amp; Modération — FORSA MS4{% endblock %}
+
+{% block extra_head %}{% include 'trust/_trust_styles.html' %}{% endblock %}
+
+{% block content %}
+  <div class="container py-4 py-lg-5 trust-page">
+
+    <nav aria-label="Fil d'Ariane" class="mb-3">
+      <ol class="breadcrumb small mb-0">
+        <li class="breadcrumb-item"><a href="{% url 'trust:home' %}">Accueil Confiance</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Avis &amp; signalements</li>
+      </ol>
+    </nav>
+
+    <header class="mb-4">
+      <span class="badge forsa-eyebrow mb-2">Module MS4 · Confiance</span>
+      <h1 class="h2 fw-bold mb-1">Avis vérifiés, éligibilité et suivi commerçant</h1>
+      <p class="text-muted mb-0">
+        Consultez les avis d'une boutique, vérifiez votre éligibilité après retrait ou suivez votre réputation commerçant.
+      </p>
+    </header>
+
+    <div class="row g-4">
+
+      <div class="col-lg-6">
+        <div class="card forsa-card h-100">
+          <div class="card-body p-4 d-flex flex-column">
+            <div class="d-flex align-items-center gap-3 mb-3">
+              <div class="forsa-step-icon mb-0 flex-shrink-0">
+                <i class="bi bi-search" aria-hidden="true"></i>
+              </div>
+              <div>
+                <h2 class="h5 fw-bold mb-0">Rechercher une boutique</h2>
+                <p class="small text-muted mb-0">Accès public par identifiant boutique</p>
+              </div>
+            </div>
+
+            <form method="get" action="{% url 'trust:shop_lookup' %}" class="mt-2" novalidate>
+              <label for="{{ lookup_form.shopId.id_for_label }}" class="form-label small fw-semibold">
+                {{ lookup_form.shopId.label }}
+              </label>
+              <div class="d-flex flex-column flex-sm-row gap-2">
+                <input type="text"
+                       name="{{ lookup_form.shopId.html_name }}"
+                       id="{{ lookup_form.shopId.id_for_label }}"
+                       placeholder="Ex : s-1 ou identifiant UUID"
+                       required
+                       class="form-control">
+                <button type="submit" class="btn btn-forsa text-nowrap">
+                  <i class="bi bi-star me-1" aria-hidden="true"></i>Voir les avis
+                </button>
+              </div>
+              <p class="form-text small text-muted mt-2 mb-0">
+                MS4 expose les avis par identifiant boutique (aucun endpoint de recherche globale par nom n'est fourni par MS4).
+              </p>
+            </form>
+
+            <div class="mt-auto pt-4">
+              <a href="{% url 'trust:shop_lookup' %}" class="btn btn-forsa-outline btn-sm">
+                Page de recherche boutique
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-lg-6">
+        <div class="card forsa-card h-100">
+          <div class="card-body p-4 d-flex flex-column">
+            <div class="d-flex align-items-center gap-3 mb-3">
+              <div class="forsa-step-icon mb-0 flex-shrink-0">
+                <i class="bi bi-person-badge" aria-hidden="true"></i>
+              </div>
+              <div>
+                <h2 class="h5 fw-bold mb-0">Votre espace personnel MS4</h2>
+                <p class="small text-muted mb-0">
+                  {% if is_authenticated %}
+                    Connecté en tant que <strong>{{ current_role }}</strong>
+                  {% else %}
+                    Connexion requise pour publier un avis, signaler ou voir vos avis reçus
+                  {% endif %}
+                </p>
+              </div>
+            </div>
+
+            {% if is_authenticated and current_role == 'CUSTOMER' %}
+              <p class="small text-muted">
+                Retrouvez l'historique de vos avis vérifiés et le statut de vos signalements d'anomalies.
+              </p>
+              <div class="mt-auto d-flex flex-wrap gap-2">
+                <a href="{% url 'trust:my_activity' %}" class="btn btn-forsa">
+                  <i class="bi bi-clock-history me-2" aria-hidden="true"></i>Mon activité Confiance
+                </a>
+                <a href="{% url 'trust:shop_lookup' %}" class="btn btn-forsa-outline">
+                  Évaluer une boutique
+                </a>
+              </div>
+            {% elif is_authenticated and current_role == 'MERCHANT' %}
+              <p class="small text-muted">
+                Consultez la note moyenne, la répartition par étoiles et les avis vérifiés reçus par votre boutique approuvée.
+              </p>
+              <div class="mt-auto">
+                <a href="{% url 'trust:merchant_reviews' %}" class="btn btn-forsa">
+                  <i class="bi bi-shop me-2" aria-hidden="true"></i>Mes avis commerçant
+                </a>
+              </div>
+            {% elif is_authenticated and current_role == 'ADMIN' %}
+              <p class="small text-muted">
+                Accédez à la console d'administration MS4 pour valider les commerçants, modérer les signalements, vérifier les dates OCR et consulter le journal d'audit.
+              </p>
+              <div class="mt-auto d-flex flex-wrap gap-2">
+                <a href="{% url 'trust:admin_dashboard' %}" class="btn btn-forsa">
+                  <i class="bi bi-shield-lock me-2" aria-hidden="true"></i>Console d'administration MS4
+                </a>
+                <a href="{% url 'trust:shop_lookup' %}" class="btn btn-forsa-outline">
+                  Consulter les avis d'une boutique
+                </a>
+              </div>
+            {% else %}
+              <p class="small text-muted">
+                Connectez-vous via MS1 pour vérifier votre éligibilité, publier un avis ou consulter vos signalements.
+              </p>
+              <div class="mt-auto">
+                <a href="{% url 'accounts:login' %}" class="btn btn-forsa">
+                  <i class="bi bi-box-arrow-in-right me-2" aria-hidden="true"></i>Se connecter
+                </a>
+              </div>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+{% endblock %}

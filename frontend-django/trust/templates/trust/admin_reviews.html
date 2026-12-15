@@ -1,0 +1,107 @@
+{% extends 'base.html' %}
+
+{% block title %}Modération des avis — Administration MS4 — FORSA{% endblock %}
+
+{% block extra_head %}{% include 'trust/_trust_styles.html' %}{% endblock %}
+
+{% block content %}
+  <div class="container py-4 py-lg-5 trust-page">
+
+    <nav aria-label="Fil d'Ariane" class="mb-3">
+      <ol class="breadcrumb small mb-0">
+        <li class="breadcrumb-item"><a href="{% url 'trust:admin_dashboard' %}">Administration MS4</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Avis</li>
+      </ol>
+    </nav>
+
+    <header class="mb-4">
+      <span class="badge forsa-eyebrow mb-2">Administration · MS4</span>
+      <h1 class="h2 fw-bold mb-1">Modération des avis clients</h1>
+      <p class="text-muted mb-0">Supprimez les avis abusifs ; MS4 recalcule automatiquement la note moyenne de la boutique.</p>
+    </header>
+
+    {% include 'trust/_admin_nav.html' %}
+
+    <form method="get" action="{% url 'trust:admin_reviews' %}" class="d-flex flex-column flex-sm-row flex-wrap gap-2 mb-4" novalidate>
+      <input type="text"
+             name="shopId"
+             value="{{ shop_filter }}"
+             placeholder="Filtrer par shopId"
+             aria-label="Filtrer par identifiant boutique"
+             class="form-control form-control-sm {% if shop_filter_error %}is-invalid{% endif %}"
+             style="max-width: 280px;">
+      <div class="d-flex flex-wrap gap-2">
+        <button type="submit" class="btn btn-forsa-outline btn-sm">Filtrer</button>
+        {% if shop_filter %}
+          <a href="{% url 'trust:admin_reviews' %}" class="btn btn-outline-secondary btn-sm">Réinitialiser</a>
+        {% endif %}
+      </div>
+    </form>
+
+    {% if shop_filter_error %}
+      <div class="alert alert-danger small" role="alert">{{ shop_filter_error }}</div>
+    {% elif api_error %}
+      {% include 'trust/_api_error_card.html' with error_message=api_error %}
+    {% elif reviews %}
+      <div class="vstack gap-3">
+        {% for rev in reviews %}
+          <article class="card forsa-card">
+            <div class="card-body p-4">
+              <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+                <div class="trust-wrap">
+                  <div class="fw-semibold">{{ rev.customer_name }}</div>
+                  <div class="small text-muted">
+                    Avis <code>{{ rev.id }}</code> · Boutique <code>{{ rev.shop_id }}</code> · {{ rev.formatted_date }}
+                  </div>
+                </div>
+                <span class="badge bg-warning-subtle text-warning-emphasis text-nowrap">{{ rev.formatted_rating }}</span>
+              </div>
+
+              {% if rev.comment %}
+                <p class="mb-3 trust-wrap">{{ rev.comment }}</p>
+              {% else %}
+                <p class="small text-muted fst-italic mb-3">Aucun commentaire écrit.</p>
+              {% endif %}
+
+              {% if rev.id %}
+                <form method="post"
+                      action="{% url 'trust:admin_review_delete' rev.id %}"
+                      data-confirm="Confirmer la suppression définitive de cet avis ?"
+                      class="d-flex flex-column flex-sm-row flex-wrap gap-2 pt-3 border-top">
+                  {% csrf_token %}
+                  <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                  <input type="text"
+                         name="reason"
+                         maxlength="500"
+                         placeholder="Motif de suppression (optionnel)"
+                         aria-label="Motif de suppression"
+                         class="form-control form-control-sm flex-grow-1"
+                         style="max-width: 360px;">
+                  <button type="submit" class="btn btn-outline-danger btn-sm">
+                    <i class="bi bi-trash me-1" aria-hidden="true"></i>Supprimer l'avis
+                  </button>
+                </form>
+              {% endif %}
+            </div>
+          </article>
+        {% endfor %}
+      </div>
+
+      {% include 'trust/_pagination.html' with aria_label='Pagination avis' item_label='avis' %}
+    {% else %}
+      <div class="card forsa-card">
+        <div class="card-body p-4 p-lg-5 text-center">
+          <div class="forsa-step-icon mx-auto mb-3">
+            <i class="bi bi-chat-square-quote" aria-hidden="true"></i>
+          </div>
+          <h2 class="h5 fw-bold mb-2">Aucun avis à modérer</h2>
+          <p class="text-muted mb-3">Aucun avis client à modérer pour le moment.</p>
+          {% if shop_filter %}
+            <a href="{% url 'trust:admin_reviews' %}" class="btn btn-forsa-outline btn-sm">Afficher tous les avis</a>
+          {% endif %}
+        </div>
+      </div>
+    {% endif %}
+
+  </div>
+{% endblock %}

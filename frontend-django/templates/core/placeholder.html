@@ -1,0 +1,50 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ page_title }} — FORSA{% endblock %}
+
+{% block content %}
+  <div class="container py-5">
+    <div class="row justify-content-center">
+      <div class="col-lg-8">
+
+        <nav aria-label="Fil d'Ariane" class="mb-3">
+          <ol class="breadcrumb small mb-0">
+            <li class="breadcrumb-item"><a href="{% url 'trust:home' %}">Accueil Confiance</a></li>
+            <li class="breadcrumb-item active" aria-current="page">{{ page_title }}</li>
+          </ol>
+        </nav>
+
+        <div class="card forsa-card">
+          <div class="card-body p-4 p-lg-5">
+            <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
+              <div class="forsa-step-icon mb-0">
+                <i class="bi bi-{{ icon|default:'tools' }}" aria-hidden="true"></i>
+              </div>
+              <div>
+                <h1 class="h3 fw-bold mb-1">{{ page_title }}</h1>
+                <span class="badge bg-{{ phase_variant|default:'warning' }}-subtle text-{{ phase_variant|default:'warning' }}-emphasis">
+                  {{ phase_label }}
+                </span>
+              </div>
+            </div>
+
+            <p class="text-muted mb-4">{{ page_lead }}</p>
+
+            {% if notes %}
+              <ul class="list-unstyled forsa-preview-list mb-4">
+                {% for note in notes %}
+                  <li><i class="bi bi-dot" aria-hidden="true"></i>{{ note }}</li>
+                {% endfor %}
+              </ul>
+            {% endif %}
+
+            <a href="{% url 'trust:home' %}" class="btn btn-forsa">
+              <i class="bi bi-arrow-left me-2" aria-hidden="true"></i>Retour à l'accueil
+            </a>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+{% endblock %}

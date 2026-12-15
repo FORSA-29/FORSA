@@ -1,0 +1,73 @@
+<nav aria-label="Navigation administration MS4" class="trust-admin-nav mb-4">
+  <ul class="nav nav-pills flex-nowrap flex-lg-wrap overflow-x-auto gap-2 p-2 rounded-4 bg-white border">
+    <li class="nav-item">
+      <a class="nav-link {% if request.resolver_match.view_name == 'trust:admin_dashboard' %}active{% endif %}"
+         {% if request.resolver_match.view_name == 'trust:admin_dashboard' %}aria-current="page"{% endif %}
+         href="{% url 'trust:admin_dashboard' %}">
+        <i class="bi bi-speedometer2 me-1" aria-hidden="true"></i>Tableau de bord
+      </a>
+    </li>
+    <li class="nav-item">
+      <a class="nav-link {% if request.resolver_match.view_name == 'trust:admin_merchants' or request.resolver_match.view_name == 'trust:admin_merchant_detail' %}active{% endif %}"
+         {% if request.resolver_match.view_name == 'trust:admin_merchants' or request.resolver_match.view_name == 'trust:admin_merchant_detail' %}aria-current="page"{% endif %}
+         href="{% url 'trust:admin_merchants' %}">
+        <i class="bi bi-shop me-1" aria-hidden="true"></i>Commerçants
+      </a>
+    </li>
+    <li class="nav-item">
+      <a class="nav-link {% if request.resolver_match.view_name == 'trust:admin_offers' %}active{% endif %}"
+         {% if request.resolver_match.view_name == 'trust:admin_offers' %}aria-current="page"{% endif %}
+         href="{% url 'trust:admin_offers' %}">
+        <i class="bi bi-bag-check me-1" aria-hidden="true"></i>Offres
+      </a>
+    </li>
+    <li class="nav-item">
+      <a class="nav-link {% if request.resolver_match.view_name == 'trust:admin_date_checks' %}active{% endif %}"
+         {% if request.resolver_match.view_name == 'trust:admin_date_checks' %}aria-current="page"{% endif %}
+         href="{% url 'trust:admin_date_checks' %}">
+        <i class="bi bi-calendar-check me-1" aria-hidden="true"></i>Dates OCR
+      </a>
+    </li>
+    <li class="nav-item">
+      <a class="nav-link {% if request.resolver_match.view_name == 'trust:admin_reports' %}active{% endif %}"
+         {% if request.resolver_match.view_name == 'trust:admin_reports' %}aria-current="page"{% endif %}
+         href="{% url 'trust:admin_reports' %}">
+        <i class="bi bi-flag me-1" aria-hidden="true"></i>Signalements
+      </a>
+    </li>
+    <li class="nav-item">
+      <a class="nav-link {% if request.resolver_match.view_name == 'trust:admin_reviews' %}active{% endif %}"
+         {% if request.resolver_match.view_name == 'trust:admin_reviews' %}aria-current="page"{% endif %}
+         href="{% url 'trust:admin_reviews' %}">
+        <i class="bi bi-chat-square-quote me-1" aria-hidden="true"></i>Avis
+      </a>
+    </li>
+    <li class="nav-item">
+      <a class="nav-link {% if request.resolver_match.view_name == 'trust:admin_users' %}active{% endif %}"
+         {% if request.resolver_match.view_name == 'trust:admin_users' %}aria-current="page"{% endif %}
+         href="{% url 'trust:admin_users' %}">
+        <i class="bi bi-people me-1" aria-hidden="true"></i>Comptes
+      </a>
+    </li>
+    <li class="nav-item">
+      <a class="nav-link {% if request.resolver_match.view_name == 'trust:admin_logs' %}active{% endif %}"
+         {% if request.resolver_match.view_name == 'trust:admin_logs' %}aria-current="page"{% endif %}
+         href="{% url 'trust:admin_logs' %}">
+        <i class="bi bi-journal-text me-1" aria-hidden="true"></i>Journal d'audit
+      </a>
+    </li>
+  </ul>
+</nav>
+<script>
+  if (!window.__forsaTrustConfirmBound) {
+    window.__forsaTrustConfirmBound = true;
+    document.addEventListener('submit', function (event) {
+      var form = event.target;
+      if (form && form.dataset && form.dataset.confirm) {
+        if (!window.confirm(form.dataset.confirm)) {
+          event.preventDefault();
+        }
+      }
+    });
+  }
+</script>
