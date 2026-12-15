@@ -29,6 +29,8 @@ export interface ReviewItem {
 
 export interface ReviewSummary {
   shopId: string;
+  /** Présent quand le résumé est limité à un article précis. */
+  offerId?: string;
   averageRating: number;
   totalReviews: number;
 }
@@ -37,6 +39,8 @@ export interface EligibilityState {
   shopId: string;
   /** Présent quand l’éligibilité a été demandée pour un article précis. */
   reservationId?: string;
+  /** Présent quand l’éligibilité a été demandée pour un produit précis. */
+  offerId?: string;
   hasPickedUp: boolean;
   canReview: boolean;
   canReport: boolean;

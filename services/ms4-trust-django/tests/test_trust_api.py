@@ -163,7 +163,87 @@ class ReviewTests(TrustApiTestCase):
             format="json",
         )
         self.assertEqual(second.status_code, 201, second.content)
-        self.assertEqual(second.json()["summary"]["totalReviews"], 2)
+        # Le résumé renvoyé est celui de l'article commenté (offerId fourni) ;
+        # le total boutique reste visible via le listing sans offerId.
+        self.assertEqual(second.json()["summary"]["offerId"], "off-2")
+        self.assertEqual(second.json()["summary"]["totalReviews"], 1)
+        self.assertEqual(second.json()["summary"]["averageRating"], 4)
+        shop_listing = APIClient().get(f"/api/reviews?shopId={SHOP_ID}")
+        self.assertEqual(shop_listing.json()["summary"]["totalReviews"], 2)
+
+    def test_offer_scoped_listing_eligibility_and_mismatch(self):
+        # Page article : seuls les avis de CET article s'affichent, et avoir
+        # commenté un autre article du même commerçant ne bloque pas celui-ci.
+        make_verification_request()
+        make_picked_up_reservation(reservation_id="resa-off-a", offer_id="off-a")
+        make_picked_up_reservation(reservation_id="resa-off-b", offer_id="off-b")
+        self.client.force_authenticate(user=customer_claims())
+
+        # Mauvaise correspondance : réservation de l'article B, offerId A.
+        mismatch = self.client.post(
+            "/api/reviews",
+            {
+                "shopId": SHOP_ID,
+                "offerId": "off-a",
+                "reservationId": "resa-off-b",
+                "rating": 5,
+                "comment": "Mauvais article",
+            },
+            format="json",
+        )
+        self.assertEqual(mismatch.status_code, 403, mismatch.content)
+
+        # Avis sur l'article A uniquement.
+        first = self.client.post(
+            "/api/reviews",
+            {
+                "shopId": SHOP_ID,
+                "offerId": "off-a",
+                "reservationId": "resa-off-a",
+                "rating": 2,
+                "comment": "Produit frais",
+            },
+            format="json",
+        )
+        self.assertEqual(first.status_code, 201, first.content)
+        payload = first.json()
+        self.assertEqual(payload["review"]["offerId"], "off-a")
+        self.assertEqual(payload["summary"]["offerId"], "off-a")
+        self.assertEqual(payload["summary"]["totalReviews"], 1)
+        self.assertEqual(payload["summary"]["averageRating"], 2)
+
+        # Éligibilité scopée par article (offerId).
+        elig_a = self.client.get(
+            f"/api/reviews/eligibility?shopId={SHOP_ID}&offerId=off-a"
+        )
+        self.assertEqual(elig_a.status_code, 200, elig_a.content)
+        self.assertTrue(elig_a.json()["hasPickedUp"])
+        self.assertFalse(elig_a.json()["canReview"])
+        self.assertEqual(elig_a.json()["eligibleReservationIds"], [])
+
+        elig_b = self.client.get(
+            f"/api/reviews/eligibility?shopId={SHOP_ID}&offerId=off-b"
+        )
+        self.assertEqual(elig_b.status_code, 200, elig_b.content)
+        self.assertTrue(elig_b.json()["hasPickedUp"])
+        self.assertTrue(elig_b.json()["canReview"])
+        self.assertEqual(elig_b.json()["eligibleReservationIds"], ["resa-off-b"])
+
+        # Listing filtré par article vs listing boutique (inchangé).
+        public_a = APIClient().get(f"/api/reviews?shopId={SHOP_ID}&offerId=off-a")
+        self.assertEqual(public_a.json()["pagination"]["total"], 1)
+        self.assertEqual(public_a.json()["reviews"][0]["comment"], "Produit frais")
+        self.assertEqual(public_a.json()["summary"]["offerId"], "off-a")
+        self.assertEqual(public_a.json()["summary"]["totalReviews"], 1)
+        self.assertEqual(public_a.json()["summary"]["averageRating"], 2)
+
+        public_b = APIClient().get(f"/api/reviews?shopId={SHOP_ID}&offerId=off-b")
+        self.assertEqual(public_b.json()["pagination"]["total"], 0)
+        self.assertEqual(public_b.json()["reviews"], [])
+
+        public_shop = APIClient().get(f"/api/reviews?shopId={SHOP_ID}")
+        self.assertEqual(public_shop.json()["pagination"]["total"], 1)
+        self.assertNotIn("offerId", public_shop.json()["summary"])
 
     def test_create_review_validation(self):
         make_verification_request()

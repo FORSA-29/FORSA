@@ -127,6 +127,8 @@ def review_public_to_dict(r, display_name: str) -> dict:
     """Public review shape used by shop/merchant review listings."""
     return {
         "id": r.id,
+        "shopId": r.shop_id,
+        "offerId": r.offer_id,
         "rating": r.rating,
         "comment": r.comment,
         "createdAt": iso_z(r.created_at),

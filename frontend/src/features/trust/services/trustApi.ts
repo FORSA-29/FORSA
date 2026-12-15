@@ -62,11 +62,18 @@ async function requestJson<T>(
 }
 
 export const TrustApi = {
-  async getShopReviews(shopId: string): Promise<{
+  async getShopReviews(
+    shopId: string,
+    offerId?: string
+  ): Promise<{
     reviews: ReviewItem[];
     summary: ReviewSummary;
   }> {
-    return requestJson(`/api/reviews?shopId=${encodeURIComponent(shopId)}`);
+    // Page article : offerId restreint aux avis de ce produit uniquement
+    // (pas les avis des autres articles du même commerçant).
+    const params = new URLSearchParams({ shopId });
+    if (offerId) params.set('offerId', offerId);
+    return requestJson(`/api/reviews?${params.toString()}`);
   },
 
   async getMyReviews(): Promise<{ reviews: ReviewItem[] }> {
@@ -83,12 +90,14 @@ export const TrustApi = {
 
   async checkEligibility(
     shopId: string,
-    reservationId?: string
+    reservationId?: string,
+    offerId?: string
   ): Promise<EligibilityState> {
     if (!hasAuthSession()) {
       return {
         shopId,
         reservationId,
+        offerId,
         hasPickedUp: false,
         canReview: false,
         canReport: false,
@@ -97,10 +106,11 @@ export const TrustApi = {
         reviewedReservationIds: [],
       };
     }
-    // reservationId scope l’éligibilité à l’article ouvert : un avis par
-    // article pris, pas un avis global pour toute la boutique.
+    // reservationId/offerId scope l’éligibilité à l’article ouvert : un avis
+    // par article pris, pas un avis global pour toute la boutique.
     const params = new URLSearchParams({ shopId });
     if (reservationId) params.set('reservationId', reservationId);
+    if (offerId) params.set('offerId', offerId);
     return requestJson(`/api/reviews/eligibility?${params.toString()}`);
   },
 

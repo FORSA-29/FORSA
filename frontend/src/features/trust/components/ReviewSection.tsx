@@ -44,31 +44,34 @@ export const ReviewSection: React.FC<ReviewSectionProps> = ({
   const [selectedLikes, setSelectedLikes] = useState<string[]>([]);
 
   const isAuthenticated = hasAuthSession();
+  // Sur une page article, les avis concernent CE produit uniquement — pas
+  // les autres articles du même commerçant.
+  const isPerOffer = Boolean(offerId);
 
   const loadReviews = useCallback(async () => {
     setLoading(true);
     setLoadError(null);
     setSuccessMsg(null);
     try {
-      const reviewsRes = await TrustApi.getShopReviews(shopId);
+      const reviewsRes = await TrustApi.getShopReviews(shopId, offerId);
       setReviews(reviewsRes.reviews);
       setSummary(reviewsRes.summary);
     } catch (err: any) {
       setReviews([]);
-      setSummary({ shopId, averageRating: 0, totalReviews: 0 });
+      setSummary({ shopId, offerId, averageRating: 0, totalReviews: 0 });
       setLoadError(
         err?.message || 'Impossible de charger les avis pour le moment.'
       );
     } finally {
       setLoading(false);
     }
-  }, [shopId]);
+  }, [shopId, offerId]);
 
   const loadEligibility = useCallback(async () => {
     setEligibilityLoading(true);
     setEligibilityError(null);
     try {
-      setEligibility(await TrustApi.checkEligibility(shopId));
+      setEligibility(await TrustApi.checkEligibility(shopId, undefined, offerId));
     } catch (err: any) {
       setEligibility(null);
       setEligibilityError(
@@ -77,7 +80,7 @@ export const ReviewSection: React.FC<ReviewSectionProps> = ({
     } finally {
       setEligibilityLoading(false);
     }
-  }, [shopId]);
+  }, [shopId, offerId]);
 
   const loadData = useCallback(async () => {
     await Promise.all([loadReviews(), loadEligibility()]);
@@ -333,15 +336,21 @@ export const ReviewSection: React.FC<ReviewSectionProps> = ({
       ) : (
         <div className="rounded-2xl bg-[#FFFAF0] border border-[#0B2C25]/10 p-4 text-xs text-[#78847F]">
           {eligibility?.hasPickedUp
-            ? 'Vous avez déjà évalué vos retraits effectués dans cette boutique.'
-            : 'Le dépôt d’avis est débloqué automatiquement dès que votre retrait est validé en boutique.'}
+            ? isPerOffer
+              ? 'Vous avez déjà évalué ce produit. Merci !'
+              : 'Vous avez déjà évalué vos retraits effectués dans cette boutique.'
+            : isPerOffer
+              ? 'Le dépôt d’avis sur ce produit est débloqué dès que votre retrait est validé en boutique.'
+              : 'Le dépôt d’avis est débloqué automatiquement dès que votre retrait est validé en boutique.'}
         </div>
       )}
 
       {/* Reviews List */}
       {loading || loadError ? null : reviews.length === 0 ? (
         <p className="text-sm text-[#78847F] text-center py-6">
-          Aucun avis publié pour cette boutique pour le moment.
+          {isPerOffer
+            ? 'Aucun avis publié pour ce produit pour le moment.'
+            : 'Aucun avis publié pour cette boutique pour le moment.'}
         </p>
       ) : (
         <div className="space-y-4">

@@ -11,8 +11,8 @@ interface OfferTrustPanelProps {
 
 /**
  * Panneau MS4 monté sur la page article (slot `TrustPanel` MS2) :
- * avis vérifiés de la boutique + bouton « Signaler » ouvrant la
- * modale de signalement.
+ * avis vérifiés sur ce produit (pas ceux des autres articles du
+ * commerçant) + bouton « Signaler » ouvrant la modale de signalement.
  */
 export const OfferTrustPanel: React.FC<OfferTrustPanelProps> = ({ offerId, shopId }) => {
   const [reportOpen, setReportOpen] = useState(false);

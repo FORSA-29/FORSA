@@ -181,11 +181,17 @@ def _create_review_impl(request):
     )
     if reservation_id:
         eligible_qs = eligible_qs.filter(reservation_id=reservation_id)
+    if offer_id:
+        # Avis par article : la réservation utilisée doit être celle de
+        # l'article commenté, pas un autre produit du même commerçant.
+        eligible_qs = eligible_qs.filter(offer_id=offer_id)
     eligible_list = list(eligible_qs.order_by("-completed_at", "-created_at"))
 
     if not eligible_list:
         raise forbidden(
-            "Vous devez avoir retiré une commande dans cette boutique pour publier un avis."
+            "Vous devez avoir retiré ce produit dans cette boutique pour publier un avis."
+            if offer_id
+            else "Vous devez avoir retiré une commande dans cette boutique pour publier un avis."
         )
 
     reviewed_ids = set(
@@ -197,7 +203,11 @@ def _create_review_impl(request):
     target = next((e for e in eligible_list if e.reservation_id not in reviewed_ids), None)
 
     if target is None:
-        raise conflict("Un avis a déjà été publié pour votre retrait dans cette boutique.")
+        raise conflict(
+            "Un avis a déjà été publié pour ce produit."
+            if offer_id
+            else "Un avis a déjà été publié pour votre retrait dans cette boutique."
+        )
 
     customer_name = (
         target.customer_name
@@ -209,6 +219,11 @@ def _create_review_impl(request):
     created_review: Review | None = None
     average_rating = float(rating)
     total_reviews = 1
+    # Résumé renvoyé au client : boutique entière, ou article seul quand
+    # l'avis est publié depuis la page d'un produit (offerId fourni).
+    response_average_rating = float(rating)
+    response_total_reviews = 1
+    response_offer_id = offer_id or target.offer_id
     try:
         with transaction.atomic():
             created_review = Review.objects.create(
@@ -229,6 +244,16 @@ def _create_review_impl(request):
                 shop_id=shop_id,
                 defaults={"average_rating": average_rating, "total_reviews": total_reviews},
             )
+            response_average_rating = average_rating
+            response_total_reviews = total_reviews
+            if offer_id:
+                offer_agg = Review.objects.filter(
+                    shop_id=shop_id, offer_id=offer_id
+                ).aggregate(avg=Avg("rating"), count=Count("id"))
+                response_average_rating = round(
+                    float(offer_agg["avg"] if offer_agg["avg"] is not None else rating), 2
+                )
+                response_total_reviews = int(offer_agg["count"] or 0)
             review_id = created_review.id
             review_offer_id = created_review.offer_id
             review_created_at = created_review.created_at
@@ -259,20 +284,25 @@ def _create_review_impl(request):
         raise conflict("Un avis a déjà été publié pour cette réservation.")
 
     assert created_review is not None
+    summary_payload: dict = {
+        "shopId": shop_id,
+        "averageRating": js_number(response_average_rating),
+        "totalReviews": response_total_reviews,
+    }
+    if offer_id:
+        summary_payload["offerId"] = response_offer_id
     return Response(
         {
             "review": {
                 "id": created_review.id,
+                "shopId": created_review.shop_id,
+                "offerId": created_review.offer_id,
                 "rating": created_review.rating,
                 "comment": created_review.comment,
                 "createdAt": iso_z(created_review.created_at),
                 "displayName": mask_display_name(created_review.customer_name),
             },
-            "summary": {
-                "shopId": shop_id,
-                "averageRating": js_number(average_rating),
-                "totalReviews": total_reviews,
-            },
+            "summary": summary_payload,
         },
         status=201,
     )
@@ -282,6 +312,9 @@ def _get_shop_reviews_impl(request):
     shop_id = query_param(request, "shopId").strip()
     if not shop_id:
         raise bad_request("Le paramètre query shopId est requis.")
+    # Page article : ne montrer que les avis de CE produit, pas ceux des
+    # autres articles du même commerçant. Sans offerId : avis de la boutique.
+    offer_id = query_param(request, "offerId").strip()
 
     try:
         page = max(1, int(query_param(request, "page") or "1"))
@@ -292,21 +325,35 @@ def _get_shop_reviews_impl(request):
     except ValueError:
         limit = 10
 
-    qs = Review.objects.filter(shop_id=shop_id).order_by("-created_at", "-id")
+    qs = Review.objects.filter(shop_id=shop_id)
+    if offer_id:
+        qs = qs.filter(offer_id=offer_id)
+    qs = qs.order_by("-created_at", "-id")
     total = qs.count()
     reviews = list(qs[(page - 1) * limit:(page - 1) * limit + limit])
-    rating_summary = ShopRating.objects.filter(shop_id=shop_id).first()
+
+    if offer_id:
+        agg = qs.aggregate(avg=Avg("rating"), count=Count("id"))
+        summary_payload: dict = {
+            "shopId": shop_id,
+            "offerId": offer_id,
+            "averageRating": round(float(agg["avg"] or 0), 2),
+            "totalReviews": int(agg["count"] or 0),
+        }
+    else:
+        rating_summary = ShopRating.objects.filter(shop_id=shop_id).first()
+        summary_payload = {
+            "shopId": shop_id,
+            "averageRating": js_number(rating_summary.average_rating) if rating_summary else 0,
+            "totalReviews": rating_summary.total_reviews if rating_summary else total,
+        }
 
     return Response(
         {
             "reviews": [
                 review_public_to_dict(r, mask_display_name(r.customer_name)) for r in reviews
             ],
-            "summary": {
-                "shopId": shop_id,
-                "averageRating": js_number(rating_summary.average_rating) if rating_summary else 0,
-                "totalReviews": rating_summary.total_reviews if rating_summary else total,
-            },
+            "summary": summary_payload,
             "pagination": {
                 "page": page,
                 "limit": limit,
@@ -405,10 +452,13 @@ def check_eligibility(request):
         raise bad_request("Le paramètre query shopId est requis.")
 
     # Optional per-article scope: one review per picked-up reservation
-    # (article), not one per shop. When reservationId is given, eligibility
-    # reflects that article only; reviewedReservationIds still lists every
-    # reviewed article of the shop so the UI can mark each card.
+    # (article), not one per shop. When reservationId and/or offerId is
+    # given, eligibility reflects that article only — avoir commenté un
+    # autre produit du même commerçant ne bloque pas celui-ci.
+    # reviewedReservationIds still lists every reviewed article of the shop
+    # so the UI can mark each card.
     reservation_id = query_param(request, "reservationId").strip()
+    offer_id = query_param(request, "offerId").strip()
 
     picked_up = list(
         EligibleReservation.objects.filter(
@@ -430,21 +480,27 @@ def check_eligibility(request):
     available = [r for r in picked_up if r.reservation_id not in reviewed_set]
     reviewed_ids = [r.reservation_id for r in picked_up if r.reservation_id in reviewed_set]
 
-    if reservation_id:
-        scoped_picked_up = [r for r in picked_up if r.reservation_id == reservation_id]
-        scoped_available = [r for r in available if r.reservation_id == reservation_id]
-        return Response(
-            {
-                "shopId": shop_id,
-                "reservationId": reservation_id,
-                "hasPickedUp": len(scoped_picked_up) > 0,
-                "canReview": len(scoped_available) > 0,
-                "canReport": len(scoped_picked_up) > 0 and existing_report is None,
-                "alreadyReported": existing_report is not None,
-                "eligibleReservationIds": [r.reservation_id for r in scoped_available],
-                "reviewedReservationIds": reviewed_ids,
-            }
-        )
+    if reservation_id or offer_id:
+        scoped_picked_up = picked_up
+        if offer_id:
+            scoped_picked_up = [r for r in scoped_picked_up if r.offer_id == offer_id]
+        if reservation_id:
+            scoped_picked_up = [r for r in scoped_picked_up if r.reservation_id == reservation_id]
+        scoped_available = [r for r in scoped_picked_up if r.reservation_id not in reviewed_set]
+        payload: dict = {
+            "shopId": shop_id,
+            "hasPickedUp": len(scoped_picked_up) > 0,
+            "canReview": len(scoped_available) > 0,
+            "canReport": len(scoped_picked_up) > 0 and existing_report is None,
+            "alreadyReported": existing_report is not None,
+            "eligibleReservationIds": [r.reservation_id for r in scoped_available],
+            "reviewedReservationIds": reviewed_ids,
+        }
+        if reservation_id:
+            payload["reservationId"] = reservation_id
+        if offer_id:
+            payload["offerId"] = offer_id
+        return Response(payload)
 
     return Response(
         {
