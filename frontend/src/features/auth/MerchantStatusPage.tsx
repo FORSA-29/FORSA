@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ForsaLogo } from '../../components/ui/ForsaLogo';
 import {
@@ -26,43 +26,39 @@ export const MerchantStatusPage: React.FC = () => {
   const [shop, setShop] = useState<ShopInfo | null>(null);
   const [verification, setVerification] = useState<ShopVerificationStatus | null>(null);
 
-  useEffect(() => {
-    let mounted = true;
-    const fetchStatus = async () => {
-      try {
-        const user = await getCurrentUser();
-        if (user.status === 'SUSPENDED') {
-          navigate('/account/suspended', { replace: true });
-          return;
-        }
-
-        if (user.shop) {
-          if (mounted) setShop(user.shop);
-        } else {
-          const stored = getStoredUser();
-          if (stored?.shop && mounted) setShop(stored.shop);
-        }
-
-        // Récupérer le statut détaillé de vérification
-        try {
-          const verifData = await getShopVerification();
-          if (mounted) setVerification(verifData);
-        } catch {
-          // Si l'endpoint n'est pas encore disponible, se baser sur user.shop
-        }
-      } catch {
-        const stored = getStoredUser();
-        if (stored?.shop && mounted) setShop(stored.shop);
-      } finally {
-        if (mounted) setLoading(false);
+  const fetchStatus = useCallback(async () => {
+    try {
+      const user = await getCurrentUser();
+      if (user.status === 'SUSPENDED') {
+        navigate('/account/suspended', { replace: true });
+        return;
       }
-    };
 
-    fetchStatus();
-    return () => {
-      mounted = false;
-    };
+      if (user.shop) {
+        setShop(user.shop);
+      } else {
+        const stored = getStoredUser();
+        if (stored?.shop) setShop(stored.shop);
+      }
+
+      // Récupérer le statut détaillé de vérification
+      try {
+        const verifData = await getShopVerification();
+        setVerification(verifData);
+      } catch {
+        // Si l'endpoint n'est pas encore disponible, se baser sur user.shop
+      }
+    } catch {
+      const stored = getStoredUser();
+      if (stored?.shop) setShop(stored.shop);
+    } finally {
+      setLoading(false);
+    }
   }, [navigate]);
+
+  useEffect(() => {
+    void fetchStatus();
+  }, [fetchStatus]);
 
   const handleLogout = async () => {
     await logout();
@@ -79,6 +75,17 @@ export const MerchantStatusPage: React.FC = () => {
     verification?.rejectReason ||
     (shop as any)?.rejectReason ||
     null;
+
+  // Tant que le dossier est en attente, on interroge MS1 régulièrement :
+  // l'admin peut valider à tout moment et le commerçant doit voir la page
+  // passer en « Boutique validée » sans devoir recharger manuellement.
+  useEffect(() => {
+    if (status !== 'PENDING') return;
+    const timer = window.setInterval(() => {
+      void fetchStatus();
+    }, 20_000);
+    return () => window.clearInterval(timer);
+  }, [status, fetchStatus]);
 
   const stepperSteps = [
     { title: 'Dossier soumis' },
