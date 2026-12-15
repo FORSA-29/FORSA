@@ -68,6 +68,15 @@ export const EditOfferPage: React.FC = () => {
     if (!id) return;
     setError(null);
 
+    // Mêmes minima que MS2 (UpdateOfferSerializer).
+    if (name.trim().length < 3) {
+      setError('Le nom du produit doit comporter au moins 3 caractères.');
+      return;
+    }
+    if (description.trim().length < 10) {
+      setError('La description doit comporter au moins 10 caractères.');
+      return;
+    }
     if (!originalPrice || !discountedPrice) {
       setError('Veuillez renseigner les deux prix.');
       return;
@@ -80,8 +89,8 @@ export const EditOfferPage: React.FC = () => {
     setSaving(true);
     try {
       await CatalogueApi.updateOffer(id, {
-        name,
-        description,
+        name: name.trim(),
+        description: description.trim(),
         categoryId,
         originalPrice: Number(originalPrice),
         discountedPrice: Number(discountedPrice),

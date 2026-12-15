@@ -24,9 +24,65 @@ import {
 const USE_MOCKS =
   import.meta.env.DEV && import.meta.env.VITE_CATALOGUE_MOCKS === 'true';
 
+const FIELD_LABELS_FR: Record<string, string> = {
+  name: 'Nom du produit',
+  description: 'Description',
+  quantityAvailable: 'Quantité disponible',
+  originalPrice: "Prix d'origine",
+  discountedPrice: 'Prix réduit',
+  expiresAt: 'Échéance de retrait',
+  productExpiryDate: 'Date de péremption',
+  shopId: 'Boutique',
+  categoryId: 'Catégorie',
+  productType: 'Type de produit',
+  sameDayExpiry: 'Expiration du jour',
+};
+
+function translateFieldError(field: string, message: string): string {
+  const label = FIELD_LABELS_FR[field] ?? field;
+  const atLeast = message.match(/at least (\d+) character/);
+  if (atLeast) return `${label} : au moins ${atLeast[1]} caractères`;
+  const atMost = message.match(/at most (\d+) character/);
+  if (atMost) return `${label} : au plus ${atMost[1]} caractères`;
+  if (/positive|greater than 0/i.test(message)) return `${label} : doit être supérieur à 0`;
+  if (/integer/i.test(message)) return `${label} : nombre entier requis`;
+  if (/required/i.test(message)) return `${label} : requis`;
+  return `${label} : ${message}`;
+}
+
 async function errorMessage(res: Response, fallback: string): Promise<string> {
   const body = await res.json().catch(() => null);
-  return body?.error?.message || body?.message || fallback;
+  // MS2 renvoie les erreurs de champs dans details.issues.fieldErrors :
+  // les traduire en messages lisibles plutôt que d'afficher le
+  // « Validation failed » générique côté utilisateur.
+  const issues = body?.error?.details?.issues;
+  const fieldErrors: Record<string, string[]> | undefined = issues?.fieldErrors;
+  const formErrors: string[] = Array.isArray(issues?.formErrors) ? issues.formErrors : [];
+  const parts: string[] = [];
+  if (fieldErrors) {
+    for (const [field, messages] of Object.entries(fieldErrors)) {
+      for (const message of messages ?? []) {
+        parts.push(translateFieldError(field, String(message)));
+      }
+    }
+  }
+  parts.push(...formErrors.map(String));
+  if (parts.length > 0) {
+    return parts.join(' • ');
+  }
+  const rawMessage = body?.error?.message || body?.message || fallback;
+  // Messages métier MS2 (services.py) : les afficher en français.
+  const KNOWN_MESSAGES_FR: Record<string, string> = {
+    'Pickup deadline cannot be after the product expiry date.':
+      'L’échéance de retrait ne peut pas dépasser la date de péremption du produit.',
+    'Pickup deadline cannot be in the past.':
+      'L’échéance de retrait ne peut pas être dans le passé.',
+    'Product expiry date cannot be in the past.':
+      'La date de péremption ne peut pas être dans le passé.',
+    'Discounted price must be strictly lower than the original price.':
+      'Le prix réduit doit être inférieur au prix d’origine.',
+  };
+  return KNOWN_MESSAGES_FR[rawMessage] ?? rawMessage;
 }
 
 async function getJson<T>(url: string, fallback: string): Promise<T> {

@@ -191,8 +191,15 @@ export const CreateOfferPage: React.FC = () => {
     setError(null);
 
     if (step === 1) {
-      if (!name.trim()) {
-        setError('Veuillez saisir le nom du produit.');
+      // Mêmes minima que MS2 (CreateOfferSerializer) pour ne pas découvrir
+      // le rejet seulement à la publication.
+      if (name.trim().length < 3) {
+        setError('Le nom du produit doit comporter au moins 3 caractères.');
+        return false;
+      }
+
+      if (name.trim().length > 120) {
+        setError('Le nom du produit doit comporter au plus 120 caractères.');
         return false;
       }
 
@@ -201,8 +208,15 @@ export const CreateOfferPage: React.FC = () => {
         return false;
       }
 
-      if (!description.trim()) {
-        setError('Veuillez ajouter une description.');
+      if (description.trim().length < 10) {
+        setError(
+          'La description doit comporter au moins 10 caractères (décrivez le produit : contenu, poids, état…).',
+        );
+        return false;
+      }
+
+      if (description.trim().length > 2000) {
+        setError('La description doit comporter au plus 2000 caractères.');
         return false;
       }
 
@@ -227,6 +241,11 @@ export const CreateOfferPage: React.FC = () => {
         setError(
           "Le prix réduit doit être inférieur au prix d'origine."
         );
+        return false;
+      }
+
+      if (!Number.isInteger(quantity) || quantity < 1) {
+        setError('La quantité disponible doit être un nombre entier d\'au moins 1.');
         return false;
       }
 
@@ -289,8 +308,10 @@ export const CreateOfferPage: React.FC = () => {
         expiresAt: new Date(
           `${expiryDate}T${pickupEnd}:00`
         ).toISOString(),
+        // Fin de journée de péremption : MS2 refuse un retrait après la
+        // péremption ; avec midi, tout créneau du soir était rejeté.
         productExpiryDate: new Date(
-          `${expiryDate}T12:00:00`
+          `${expiryDate}T23:59:59`
         ).toISOString(),
       });
 
@@ -523,6 +544,9 @@ export const CreateOfferPage: React.FC = () => {
                 value={description}
                 onChange={(event) => setDescription(event.target.value)}
               />
+              <p className="mt-1 text-[12px] leading-snug text-[#0B2C25]/60">
+                10 caractères minimum : contenu, poids, état du produit…
+              </p>
             </div>
           </div>
         </section>
