@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from unittest.mock import patch
 
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
 from trust.models import (
@@ -296,6 +296,73 @@ class AdminTests(TrustApiTestCase):
         self.assertTrue(payload["deleted"])
         self.assertEqual(payload["summary"]["totalReviews"], 0)
         self.assertFalse(Review.objects.filter(id=review.id).exists())
+
+
+@override_settings(MS4_SYNC_PENDING_MERCHANTS=True)
+class AdminMerchantSyncTests(TrustApiTestCase):
+    """File admin : rattrapage des dossiers si le consumer RabbitMQ a manqué
+    l'événement `shop.created` / `merchant.submitted` (il était arrêté)."""
+
+    def test_admin_list_backfills_pending_shop_from_ms1(self):
+        shop_id = "shop-ms1-pending"
+        ms1_payload = {
+            "shops": [
+                {
+                    "id": shop_id,
+                    "userId": "merchant-ms1-pending",
+                    "name": "Hiba Hambli",
+                    "address": "Boumerdès",
+                    "phone": "0623161172",
+                    "documents": [
+                        {
+                            "id": "doc-1",
+                            "type": "COMMERCIAL_REGISTER",
+                            "fileUrl": f"/api/shops/{shop_id}/documents/doc-1",
+                            "originalName": "rc.pdf",
+                            "size": 1024,
+                        }
+                    ],
+                }
+            ]
+        }
+        self.client.force_authenticate(user=admin_claims())
+        with patch("trust.admin_views._ms1_get_json", return_value=ms1_payload):
+            response = self.client.get("/api/admin/merchants?status=pending")
+
+        self.assertEqual(response.status_code, 200, response.content)
+        dossier = VerificationRequest.objects.get(shop_id=shop_id)
+        self.assertEqual(dossier.status, VerificationStatus.PENDING)
+        self.assertEqual(dossier.user_id, "merchant-ms1-pending")
+        self.assertEqual(dossier.documents_count, 1)
+        names = [m["shopName"] for m in response.json()["merchants"]]
+        self.assertIn("Hiba Hambli", names)
+
+    def test_sync_is_idempotent_and_keeps_existing_dossier(self):
+        make_verification_request(status=VerificationStatus.APPROVED)
+        ms1_payload = {
+            "shops": [
+                {
+                    "id": SHOP_ID,
+                    "userId": "dev-merchant-1",
+                    "name": "Ne doit pas écraser",
+                    "documents": [],
+                }
+            ]
+        }
+        self.client.force_authenticate(user=admin_claims())
+        with patch("trust.admin_views._ms1_get_json", return_value=ms1_payload):
+            response = self.client.get("/api/admin/merchants?status=all")
+
+        self.assertEqual(response.status_code, 200, response.content)
+        dossier = VerificationRequest.objects.get(shop_id=SHOP_ID)
+        self.assertEqual(dossier.status, VerificationStatus.APPROVED)
+        self.assertNotEqual(dossier.shop_name, "Ne doit pas écraser")
+
+    def test_sync_failure_does_not_break_dashboard(self):
+        self.client.force_authenticate(user=admin_claims())
+        with patch("trust.admin_views._ms1_get_json", side_effect=OSError("MS1 down")):
+            response = self.client.get("/api/admin/dashboard")
+        self.assertEqual(response.status_code, 200, response.content)
 
 
 class DateCheckAdminTests(TrustApiTestCase):

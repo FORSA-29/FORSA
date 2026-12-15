@@ -120,6 +120,36 @@ class ShopEndpointsTest(TestCase):
         self.assertEqual(res.status_code, 201)
         self.assertEqual(res.json()["shop"]["name"], "Boutique Via Me")
 
+    def test_admin_pending_shops_listing_for_ms4(self) -> None:
+        """Repli de la file admin MS4 quand le consumer a manqué l'événement."""
+        pending = Shop.objects.create(
+            user=self.merchant,
+            name="Boutique En Attente",
+            address="3 Rue des Tests, Alger",
+            phone="+213551112277",
+        )
+        approved = Shop.objects.create(
+            user=self.admin,
+            name="Boutique Validee",
+            address="4 Rue des Tests, Alger",
+            phone="+213551112288",
+            verification_status=ShopStatus.APPROVED,
+        )
+
+        res = self.admin_client.get("/api/shops/pending")
+        self.assertEqual(res.status_code, 200)
+        shops = res.json()["shops"]
+        ids = {shop["id"] for shop in shops}
+        self.assertIn(str(pending.id), ids)
+        self.assertNotIn(str(approved.id), ids)
+        item = next(shop for shop in shops if shop["id"] == str(pending.id))
+        self.assertEqual(item["verificationStatus"], "PENDING")
+        self.assertEqual(item["userId"], str(self.merchant.id))
+        self.assertEqual(item["documents"], [])
+
+        forbidden = self.client.get("/api/shops/pending")
+        self.assertEqual(forbidden.status_code, 403)
+
     def test_admin_moderation_publishes_state_events_only(self) -> None:
         shop = Shop.objects.create(
             user=self.merchant,

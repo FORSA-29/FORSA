@@ -122,6 +122,7 @@ def open_report_counts(shop_ids: list[str]) -> dict[str, int]:
 @api_view(["GET"])
 def get_dashboard(request):
     admin_claims(request)
+    sync_pending_merchants(request)
 
     pending = VerificationRequest.objects.filter(
         status=VerificationStatus.PENDING, suspended_at__isnull=True
@@ -296,6 +297,7 @@ def list_logs(request):
 @api_view(["GET"])
 def list_merchants(request):
     admin_claims(request)
+    sync_pending_merchants(request)
     page, limit, skip = parse_pagination(request)
     raw_status = str(request.query_params.get("status") or "all").upper()
 
@@ -382,6 +384,68 @@ def _ms1_get_json(url: str, auth_header: str, timeout: float):
     )
     with urllib.request.urlopen(req, timeout=timeout) as response:
         return json.loads(response.read().decode("utf-8", errors="replace"))
+
+
+def sync_pending_merchants(request) -> int:
+    """Replie dans la file admin les boutiques PENDING de MS1 manquantes.
+
+    Le consumer RabbitMQ (`shop.created` / `merchant.submitted`) crée
+    normalement les `VerificationRequest`. S'il est arrêté au moment où le
+    commerçant soumet son dossier, l'événement reste en file et l'admin ne
+    voit rien (« le dossier ne part pas à l'admin »). Cet appel idempotent,
+    exécuté à l'ouverture de la file admin, garantit que MS1 et MS4 restent
+    alignés dès que le dossier existe côté MS1.
+    """
+    if not getattr(settings, "MS4_SYNC_PENDING_MERCHANTS", True):
+        return 0
+
+    ms1_base = str(getattr(settings, "MS1_BASE_URL", "http://localhost:3001")).rstrip("/")
+    timeout = float(getattr(settings, "MS1_TIMEOUT_SECONDS", 4))
+    try:
+        data = _ms1_get_json(
+            f"{ms1_base}/api/shops/pending",
+            _forwarded_auth(request),
+            timeout=timeout,
+        )
+    except Exception as exc:  # noqa: BLE001 - MS1 indisponible : file locale inchangée
+        logger.warning("[MS4-Admin] Synchronisation des dossiers MS1 impossible: %s", exc)
+        return 0
+
+    shops = data.get("shops") if isinstance(data, dict) else None
+    if not isinstance(shops, list):
+        return 0
+
+    created = 0
+    for shop in shops:
+        if not isinstance(shop, dict):
+            continue
+        shop_id = shop.get("id")
+        user_id = shop.get("userId")
+        if not shop_id or not user_id:
+            continue
+        if VerificationRequest.objects.filter(shop_id=shop_id).exists():
+            continue
+        documents = shop.get("documents") if isinstance(shop.get("documents"), list) else []
+        VerificationRequest.objects.create(
+            shop_id=shop_id,
+            user_id=user_id,
+            shop_name=shop.get("name") or "Boutique sans nom",
+            address=shop.get("address"),
+            latitude=shop.get("latitude"),
+            longitude=shop.get("longitude"),
+            phone=shop.get("phone"),
+            documents=documents,
+            documents_count=len(documents),
+            status=VerificationStatus.PENDING,
+        )
+        created += 1
+
+    if created:
+        logger.info(
+            "[MS4-Admin] %s dossier(s) commerçant(s) récupéré(s) depuis MS1 (consumer indisponible ?).",
+            created,
+        )
+    return created
 
 
 @api_view(["GET"])

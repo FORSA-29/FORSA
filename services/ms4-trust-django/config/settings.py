@@ -285,6 +285,15 @@ MS1_KEY_FETCH_TIMEOUT_SECONDS = float(os.environ.get("MS1_KEY_FETCH_TIMEOUT_SECO
 
 # MS1 (accounts/shops) — merchant documents proxy.
 MS1_BASE_URL = os.environ.get("MS1_BASE_URL", "http://localhost:3001").strip().rstrip("/") or "http://localhost:3001"
+MS1_TIMEOUT_SECONDS = float(os.environ.get("MS1_TIMEOUT_SECONDS", "4"))
+# Repli de la file admin : si le consumer RabbitMQ était arrêté au moment où un
+# commerçant a soumis son dossier, MS4 relit les boutiques PENDING de MS1 à
+# l'ouverture de la file pour ne jamais perdre une demande (idempotent).
+MS4_SYNC_PENDING_MERCHANTS = (
+    "test" not in sys.argv
+    and os.environ.get("MS4_SYNC_PENDING_MERCHANTS", "1").strip().lower()
+    not in {"0", "false", "no", "off"}
+)
 # MS2 (catalogue) — offer date photo fetch (SSRF-allowlisted origin, like Node).
 MS2_BASE_URL = os.environ.get("MS2_BASE_URL", "http://localhost:3002").strip().rstrip("/") or "http://localhost:3002"
 MS2_TIMEOUT_SECONDS = float(os.environ.get("MS2_TIMEOUT_SECONDS", "8"))

@@ -416,6 +416,44 @@ class AdminShopDocumentsView(APIView):
         return Response({"documents": [document_full(doc) for doc in documents]})
 
 
+class AdminPendingShopsView(APIView):
+    """Boutiques en attente de validation, pour la file admin de MS4.
+
+    Le consumer RabbitMQ de MS4 (`shop.created` / `merchant.submitted`) est la
+    voie normale. S'il était arrêté au moment de la soumission, l'admin ne
+    voyait jamais le dossier : MS4 interroge cet endpoint idempotent pour
+    reconstruire sa file (`VerificationRequest`). Réservé aux ADMIN.
+    """
+
+    permission_classes = [IsAuthenticated, IsAdmin]
+
+    def get(self, request):
+        shops = Shop.objects.filter(
+            verification_status=ShopStatus.PENDING
+        ).order_by("created_at")
+        payload = []
+        for shop in shops:
+            documents = list(
+                ShopDocument.objects.filter(shop_id=shop.id).order_by("created_at")
+            )
+            payload.append(
+                shop_dict(
+                    shop,
+                    documents=[
+                        {
+                            "id": str(doc.id),
+                            "type": doc.type,
+                            "fileUrl": f"/api/shops/{shop.id}/documents/{doc.id}",
+                            "originalName": doc.original_name,
+                            "size": doc.size,
+                        }
+                        for doc in documents
+                    ],
+                )
+            )
+        return Response({"shops": payload})
+
+
 class AdminDocumentDownloadView(APIView):
     permission_classes = [IsAuthenticated, IsAdmin]
 
