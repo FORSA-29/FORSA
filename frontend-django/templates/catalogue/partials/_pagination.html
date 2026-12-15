@@ -1,0 +1,40 @@
+{% if pagination and pagination.total_pages > 1 %}
+  <nav aria-label="Pagination des offres" class="mt-5">
+    <div class="d-flex flex-column flex-sm-row align-items-center justify-content-between gap-3">
+      <p class="small text-muted mb-0">
+        Page <strong>{{ current_page }}</strong> sur <strong>{{ pagination.total_pages }}</strong>
+        · {{ pagination.total }} offre{{ pagination.total|pluralize }}
+      </p>
+
+      <ul class="pagination mb-0">
+        <li class="page-item {% if not prev_page_url %}disabled{% endif %}">
+          {% if prev_page_url %}
+            <a class="page-link" href="{{ prev_page_url }}">
+              <i class="bi bi-chevron-left me-1" aria-hidden="true"></i>Précédent
+            </a>
+          {% else %}
+            <span class="page-link" aria-disabled="true">
+              <i class="bi bi-chevron-left me-1" aria-hidden="true"></i>Précédent
+            </span>
+          {% endif %}
+        </li>
+
+        <li class="page-item active" aria-current="page">
+          <span class="page-link">{{ current_page }}</span>
+        </li>
+
+        <li class="page-item {% if not next_page_url %}disabled{% endif %}">
+          {% if next_page_url %}
+            <a class="page-link" href="{{ next_page_url }}">
+              Suivant<i class="bi bi-chevron-right ms-1" aria-hidden="true"></i>
+            </a>
+          {% else %}
+            <span class="page-link" aria-disabled="true">
+              Suivant<i class="bi bi-chevron-right ms-1" aria-hidden="true"></i>
+            </span>
+          {% endif %}
+        </li>
+      </ul>
+    </div>
+  </nav>
+{% endif %}

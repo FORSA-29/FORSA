@@ -1,0 +1,110 @@
+{% extends 'base.html' %}
+
+{% block title %}Avis clients reçus — FORSA MS4{% endblock %}
+
+{% block extra_head %}{% include 'trust/_trust_styles.html' %}{% endblock %}
+
+{% block content %}
+  <div class="container py-4 py-lg-5 trust-page">
+
+    <nav aria-label="Fil d'Ariane" class="mb-3">
+      <ol class="breadcrumb small mb-0">
+        <li class="breadcrumb-item"><a href="{% url 'trust:home' %}">Accueil Confiance</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'trust:index' %}">Avis &amp; signalements</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Avis commerçant</li>
+      </ol>
+    </nav>
+
+    <header class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
+      <div>
+        <span class="badge forsa-eyebrow mb-2">Espace Commerçant · MS4</span>
+        <h1 class="h2 fw-bold mb-1">Avis clients reçus</h1>
+        {% if shop_id %}
+          <p class="text-muted mb-0">Boutique : <code>{{ shop_id }}</code></p>
+        {% endif %}
+      </div>
+      <a href="{% url 'trust:index' %}" class="btn btn-forsa-outline btn-sm">
+        <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Espace Confiance
+      </a>
+    </header>
+
+    {% if api_error %}
+      {% include 'trust/_api_error_card.html' with error_title='Impossible de charger vos avis reçus' error_message=api_error %}
+    {% else %}
+      <div class="row g-4 mb-4">
+        <div class="col-md-4">
+          <div class="card forsa-card h-100 text-center">
+            <div class="card-body p-4 d-flex flex-column justify-content-center">
+              <div class="display-6 fw-bold text-forsa-emerald mb-1">{{ formatted_average }}</div>
+              <p class="small text-muted mb-0">
+                Basé sur <strong>{{ total_reviews }}</strong> avis vérifié{{ total_reviews|pluralize }}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-md-8">
+          <div class="card forsa-card h-100">
+            <div class="card-body p-4">
+              <h2 class="h6 fw-bold mb-3">Répartition par note</h2>
+              {% if breakdown %}
+                <div class="vstack gap-2">
+                  {% for row in breakdown %}
+                    <div class="d-flex align-items-center gap-3 small">
+                      <span class="text-nowrap fw-semibold" style="min-width: 64px;">
+                        {{ row.stars }} étoile{{ row.stars|pluralize }}
+                      </span>
+                      <div class="progress flex-grow-1" style="height: 10px;" role="progressbar"
+                           aria-valuenow="{{ row.percent }}" aria-valuemin="0" aria-valuemax="100">
+                        <div class="progress-bar" style="width: {{ row.percent }}%; background-color: var(--forsa-emerald);"></div>
+                      </div>
+                      <span class="text-muted text-end" style="min-width: 32px;">{{ row.count }}</span>
+                    </div>
+                  {% endfor %}
+                </div>
+              {% else %}
+                <p class="small text-muted mb-0">Aucune répartition disponible.</p>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {% if reviews %}
+        <div class="vstack gap-3">
+          {% for review in reviews %}
+            <article class="card forsa-card">
+              <div class="card-body p-4">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                  <div class="fw-semibold trust-wrap">{{ review.display_name }}</div>
+                  <div class="d-flex flex-wrap align-items-center gap-2">
+                    <span class="badge bg-warning-subtle text-warning-emphasis">{{ review.formatted_rating }}</span>
+                    <span class="small text-muted text-nowrap">{{ review.formatted_date }}</span>
+                  </div>
+                </div>
+                {% if review.comment %}
+                  <p class="mb-0 text-muted trust-wrap">{{ review.comment }}</p>
+                {% else %}
+                  <p class="mb-0 small text-muted fst-italic">Aucun commentaire écrit.</p>
+                {% endif %}
+              </div>
+            </article>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="card forsa-card">
+          <div class="card-body p-4 p-lg-5 text-center">
+            <div class="forsa-step-icon mx-auto mb-3">
+              <i class="bi bi-chat-square-text" aria-hidden="true"></i>
+            </div>
+            <h2 class="h5 fw-bold mb-2">Aucun avis reçu pour le moment</h2>
+            <p class="text-muted mb-0">
+              Les avis déposés par les clients après retrait apparaîtront ici.
+            </p>
+          </div>
+        </div>
+      {% endif %}
+    {% endif %}
+
+  </div>
+{% endblock %}

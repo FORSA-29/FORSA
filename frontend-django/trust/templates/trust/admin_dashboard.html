@@ -1,0 +1,194 @@
+{% extends 'base.html' %}
+
+{% block title %}Console d'administration MS4 — FORSA{% endblock %}
+
+{% block extra_head %}{% include 'trust/_trust_styles.html' %}{% endblock %}
+
+{% block content %}
+  <div class="container py-4 py-lg-5 trust-page">
+
+    <nav aria-label="Fil d'Ariane" class="mb-3">
+      <ol class="breadcrumb small mb-0">
+        <li class="breadcrumb-item"><a href="{% url 'trust:home' %}">Accueil Confiance</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'trust:index' %}">Avis &amp; signalements</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Administration MS4</li>
+      </ol>
+    </nav>
+
+    <header class="mb-4">
+      <span class="badge forsa-eyebrow mb-2">Administration · MS4</span>
+      <h1 class="h2 fw-bold mb-1">Console de modération FORSA</h1>
+      <p class="text-muted mb-0">
+        Pilotage des validations commerçants, contrôles OCR, signalements, sanctions et audit MS4.
+      </p>
+    </header>
+
+    {% include 'trust/_admin_nav.html' %}
+
+    {% if api_error %}
+      {% include 'trust/_api_error_card.html' with error_title='Tableau de bord indisponible' error_message=api_error %}
+    {% else %}
+      <div class="row g-3 mb-4">
+        <div class="col-12 col-sm-6 col-lg-3">
+          <a href="{% url 'trust:admin_merchants' %}?status=PENDING" class="card forsa-card trust-kpi-card text-decoration-none h-100">
+            <div class="card-body p-4 d-flex justify-content-between align-items-start gap-2">
+              <div>
+                <div class="small text-muted mb-1">Commerçants en attente</div>
+                <div class="fs-2 fw-bold text-forsa-emerald">{{ kpis.pending_merchants|default:0 }}</div>
+              </div>
+              <div class="forsa-step-icon mb-0 flex-shrink-0">
+                <i class="bi bi-hourglass-split" aria-hidden="true"></i>
+              </div>
+            </div>
+          </a>
+        </div>
+        <div class="col-12 col-sm-6 col-lg-3">
+          <a href="{% url 'trust:admin_merchants' %}?status=APPROVED" class="card forsa-card trust-kpi-card text-decoration-none h-100">
+            <div class="card-body p-4 d-flex justify-content-between align-items-start gap-2">
+              <div>
+                <div class="small text-muted mb-1">Boutiques approuvées</div>
+                <div class="fs-2 fw-bold text-success">{{ kpis.approved_merchants|default:0 }}</div>
+              </div>
+              <div class="forsa-step-icon mb-0 flex-shrink-0">
+                <i class="bi bi-shop-window" aria-hidden="true"></i>
+              </div>
+            </div>
+          </a>
+        </div>
+        <div class="col-12 col-sm-6 col-lg-3">
+          <a href="{% url 'trust:admin_merchants' %}?status=SUSPENDED" class="card forsa-card trust-kpi-card text-decoration-none h-100">
+            <div class="card-body p-4 d-flex justify-content-between align-items-start gap-2">
+              <div>
+                <div class="small text-muted mb-1">Boutiques suspendues</div>
+                <div class="fs-2 fw-bold text-danger">{{ kpis.suspended_merchants|default:0 }}</div>
+              </div>
+              <div class="forsa-step-icon mb-0 flex-shrink-0 bg-danger-subtle text-danger">
+                <i class="bi bi-slash-circle" aria-hidden="true"></i>
+              </div>
+            </div>
+          </a>
+        </div>
+        <div class="col-12 col-sm-6 col-lg-3">
+          <a href="{% url 'trust:admin_reports' %}?status=OPEN" class="card forsa-card trust-kpi-card text-decoration-none h-100">
+            <div class="card-body p-4 d-flex justify-content-between align-items-start gap-2">
+              <div>
+                <div class="small text-muted mb-1">Signalements ouverts</div>
+                <div class="fs-2 fw-bold text-warning-emphasis">{{ kpis.open_reports|default:0 }}</div>
+              </div>
+              <div class="forsa-step-icon mb-0 flex-shrink-0 bg-warning-subtle text-warning-emphasis">
+                <i class="bi bi-flag" aria-hidden="true"></i>
+              </div>
+            </div>
+          </a>
+        </div>
+        <div class="col-12 col-sm-6 col-lg-4">
+          <a href="{% url 'trust:admin_date_checks' %}?status=manual" class="card forsa-card trust-kpi-card text-decoration-none h-100">
+            <div class="card-body p-4 d-flex justify-content-between align-items-start gap-2">
+              <div>
+                <div class="small text-muted mb-1">Contrôles OCR manuels</div>
+                <div class="fs-2 fw-bold text-forsa-emerald">{{ kpis.manual_date_checks|default:0 }}</div>
+              </div>
+              <div class="forsa-step-icon mb-0 flex-shrink-0">
+                <i class="bi bi-calendar-check" aria-hidden="true"></i>
+              </div>
+            </div>
+          </a>
+        </div>
+        <div class="col-12 col-sm-6 col-lg-4">
+          <a href="{% url 'trust:admin_reviews' %}" class="card forsa-card trust-kpi-card text-decoration-none h-100">
+            <div class="card-body p-4 d-flex justify-content-between align-items-start gap-2">
+              <div>
+                <div class="small text-muted mb-1">Total avis clients</div>
+                <div class="fs-2 fw-bold text-forsa-emerald">{{ kpis.total_reviews|default:0 }}</div>
+              </div>
+              <div class="forsa-step-icon mb-0 flex-shrink-0">
+                <i class="bi bi-star" aria-hidden="true"></i>
+              </div>
+            </div>
+          </a>
+        </div>
+        <div class="col-12 col-lg-4">
+          <div class="card forsa-card h-100">
+            <div class="card-body p-4 d-flex justify-content-between align-items-start gap-2">
+              <div>
+                <div class="small text-muted mb-1">Seuil de suspension auto</div>
+                <div class="fs-2 fw-bold text-dark">{{ kpis.suspension_threshold|default:5 }}</div>
+                <div class="small text-muted">signalements clients distincts</div>
+              </div>
+              <div class="forsa-step-icon mb-0 flex-shrink-0">
+                <i class="bi bi-shield-exclamation" aria-hidden="true"></i>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="row g-4">
+        <div class="col-lg-5">
+          <section class="card forsa-card h-100" aria-label="Boutiques sous surveillance">
+            <div class="card-body p-4">
+              <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <h2 class="h5 fw-bold mb-0">Boutiques signalées (OPEN)</h2>
+                <a href="{% url 'trust:admin_reports' %}?status=OPEN" class="btn btn-forsa-outline btn-sm">Voir tout</a>
+              </div>
+              {% if shop_report_counts %}
+                <ul class="list-group list-group-flush">
+                  {% for item in shop_report_counts %}
+                    <li class="list-group-item px-0 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                      <a href="{% url 'trust:admin_merchant_detail' item.shop_id %}" class="fw-semibold text-decoration-none trust-wrap">
+                        <code>{{ item.shop_id }}</code>
+                      </a>
+                      <span class="badge text-bg-warning">
+                        {{ item.count }} / {{ kpis.suspension_threshold|default:5 }}
+                      </span>
+                    </li>
+                  {% endfor %}
+                </ul>
+              {% else %}
+                <p class="small text-muted mb-0">Aucune boutique avec signalement ouvert actuellement.</p>
+              {% endif %}
+            </div>
+          </section>
+        </div>
+
+        <div class="col-lg-7">
+          <section class="card forsa-card h-100" aria-label="Derniers événements d'audit">
+            <div class="card-body p-4">
+              <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <h2 class="h5 fw-bold mb-0">Journal d'audit récent</h2>
+                <a href="{% url 'trust:admin_logs' %}" class="btn btn-forsa-outline btn-sm">Journal complet</a>
+              </div>
+              {% if recent_logs %}
+                <div class="table-responsive">
+                  <table class="table table-sm align-middle mb-0">
+                    <thead>
+                      <tr class="small text-muted">
+                        <th>Action</th>
+                        <th>Cible</th>
+                        <th>Acteur</th>
+                        <th>Date (Alger)</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {% for log in recent_logs %}
+                        <tr class="small">
+                          <td class="fw-semibold text-nowrap">{{ log.action }}</td>
+                          <td class="trust-wrap"><code>{{ log.target_type }}</code> · {{ log.target_id }}</td>
+                          <td class="trust-wrap">{{ log.actor_id }}</td>
+                          <td class="text-muted text-nowrap">{{ log.formatted_date }}</td>
+                        </tr>
+                      {% endfor %}
+                    </tbody>
+                  </table>
+                </div>
+              {% else %}
+                <p class="small text-muted mb-0">Aucun événement d'audit récent enregistré.</p>
+              {% endif %}
+            </div>
+          </section>
+        </div>
+      </div>
+    {% endif %}
+
+  </div>
+{% endblock %}

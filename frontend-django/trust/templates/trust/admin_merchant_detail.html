@@ -1,0 +1,270 @@
+{% extends 'base.html' %}
+
+{% block title %}Dossier {{ shop_id }} — Administration MS4 — FORSA{% endblock %}
+
+{% block extra_head %}{% include 'trust/_trust_styles.html' %}{% endblock %}
+
+{% block content %}
+  <div class="container py-4 py-lg-5 trust-page">
+
+    <nav aria-label="Fil d'Ariane" class="mb-3">
+      <ol class="breadcrumb small mb-0">
+        <li class="breadcrumb-item"><a href="{% url 'trust:admin_dashboard' %}">Administration MS4</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'trust:admin_merchants' %}">Commerçants</a></li>
+        <li class="breadcrumb-item active" aria-current="page">{{ shop_id }}</li>
+      </ol>
+    </nav>
+
+    {% include 'trust/_admin_nav.html' %}
+
+    {% if api_error %}
+      {% url 'trust:admin_merchants' as merchants_url %}
+      {% include 'trust/_api_error_card.html' with error_title='Impossible de charger le dossier commerçant' error_message=api_error back_url=merchants_url back_label='Retour à la liste' %}
+    {% elif merchant %}
+      <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+        <div>
+          <span class="badge {% if effective_status == 'APPROVED' %}text-bg-success{% elif effective_status == 'PENDING' %}text-bg-warning{% elif effective_status == 'SUSPENDED' %}text-bg-danger{% else %}text-bg-secondary{% endif %} mb-2">
+            {{ effective_status_label }}
+          </span>
+          <h1 class="h2 fw-bold mb-1 trust-wrap">{{ merchant.shopName|default:shop_id }}</h1>
+          <p class="small text-muted mb-0 trust-wrap">
+            Boutique <code>{{ shop_id }}</code> · Utilisateur <code>{{ merchant.userId }}</code>
+            {% if merchant.address %} · {{ merchant.address }}{% endif %}
+            {% if merchant.phone %} · {{ merchant.phone }}{% endif %}
+          </p>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+          <a href="{% url 'trust:admin_reports' %}?shopId={{ shop_id }}" class="btn btn-forsa-outline btn-sm">
+            <i class="bi bi-flag me-1" aria-hidden="true"></i>Signalements
+          </a>
+          <a href="{% url 'trust:admin_merchants' %}" class="btn btn-forsa-outline btn-sm">
+            <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Retour aux commerçants
+          </a>
+        </div>
+      </div>
+
+      <div class="row g-4 mb-4">
+        <div class="col-lg-6">
+          <section class="card forsa-card h-100" aria-label="Résumé et pièces justificatives">
+            <div class="card-body p-4">
+              <h2 class="h5 fw-bold mb-3">Informations &amp; justificatifs légaux</h2>
+              <dl class="row small mb-3">
+                <dt class="col-sm-5 text-muted">Note vérifiée</dt>
+                <dd class="col-sm-7">{{ formatted_average }} ({{ total_reviews }} avis)</dd>
+                <dt class="col-sm-5 text-muted">Signalements actifs</dt>
+                <dd class="col-sm-7">{{ distinct_reports_count }} / {{ suspension_threshold }}</dd>
+                <dt class="col-sm-5 text-muted">Soumis le</dt>
+                <dd class="col-sm-7">{{ formatted_created_at }}</dd>
+                {% if merchant.rejectionReason %}
+                  <dt class="col-sm-5 text-muted">Motif de rejet</dt>
+                  <dd class="col-sm-7 text-danger trust-wrap">{{ merchant.rejectionReason }}</dd>
+                {% endif %}
+                {% if is_suspended %}
+                  <dt class="col-sm-5 text-muted">Suspendue le</dt>
+                  <dd class="col-sm-7 text-danger trust-wrap">{{ formatted_suspended_at }} ({{ merchant.suspensionReason|default:'—' }})</dd>
+                {% endif %}
+              </dl>
+
+              <h3 class="h6 fw-bold mb-2">Documents ({{ documents|length }})</h3>
+              {% if docs_error %}
+                <div class="alert alert-warning small" role="alert">{{ docs_error }}</div>
+              {% elif documents %}
+                <ul class="list-group list-group-flush">
+                  {% for doc in documents %}
+                    <li class="list-group-item px-0 d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2 small">
+                      <div class="trust-wrap">
+                        <span class="fw-semibold">{{ doc.type }}</span>
+                        <div class="text-muted">{{ doc.original_name }}</div>
+                      </div>
+                      {% if doc.filename %}
+                        <div class="d-flex flex-wrap gap-2 flex-shrink-0">
+                          <a href="{% url 'trust:admin_merchant_document' shop_id doc.filename %}"
+                             target="_blank" rel="noopener noreferrer"
+                             class="btn btn-forsa-outline btn-sm">Consulter</a>
+                          <a href="{% url 'trust:admin_merchant_document' shop_id doc.filename %}?download=1"
+                             class="btn btn-outline-secondary btn-sm">Télécharger</a>
+                        </div>
+                      {% else %}
+                        <span class="text-muted">Fichier indisponible</span>
+                      {% endif %}
+                    </li>
+                  {% endfor %}
+                </ul>
+              {% else %}
+                <p class="small text-muted mb-0">Aucun justificatif enregistré.</p>
+              {% endif %}
+            </div>
+          </section>
+        </div>
+
+        <div class="col-lg-6">
+          <section class="card forsa-card h-100" aria-label="Décisions de modération">
+            <div class="card-body p-4">
+              <h2 class="h5 fw-bold mb-3">Actions de modération</h2>
+
+              {% if can_decide %}
+                <form method="post"
+                      action="{% url 'trust:admin_merchant_approve' shop_id %}"
+                      data-confirm="Confirmer l'approbation du dossier commerçant {{ shop_id }} ?"
+                      class="mb-4">
+                  {% csrf_token %}
+                  <button type="submit" class="btn btn-forsa w-100">
+                    <i class="bi bi-check-circle me-2" aria-hidden="true"></i>Approuver le dossier commerçant
+                  </button>
+                </form>
+
+                <hr>
+                <form method="post"
+                      action="{% url 'trust:admin_merchant_reject' shop_id %}"
+                      data-confirm="Confirmer le rejet de ce dossier commerçant ?"
+                      novalidate>
+                  {% csrf_token %}
+                  <div class="mb-3">
+                    <label for="{{ reject_form.reason.id_for_label }}" class="form-label small fw-semibold">
+                      {{ reject_form.reason.label }}
+                    </label>
+                    <textarea name="{{ reject_form.reason.html_name }}"
+                              id="{{ reject_form.reason.id_for_label }}"
+                              rows="3"
+                              minlength="5"
+                              required
+                              aria-describedby="reject-reason-help"
+                              class="form-control {% if reject_form.reason.errors %}is-invalid{% endif %}">{{ reject_form.reason.value|default_if_none:'' }}</textarea>
+                    <div id="reject-reason-help" class="form-text small text-muted">Minimum 5 caractères requis.</div>
+                    {% if reject_form.reason.errors %}
+                      <div class="invalid-feedback">{{ reject_form.reason.errors|join:' ' }}</div>
+                    {% endif %}
+                  </div>
+                  <button type="submit" class="btn btn-outline-danger w-100">
+                    <i class="bi bi-x-circle me-2" aria-hidden="true"></i>Rejeter le dossier
+                  </button>
+                </form>
+              {% elif is_suspended %}
+                <form method="post"
+                      action="{% url 'trust:admin_account_reactivate' shop_id %}"
+                      data-confirm="Confirmer la réactivation de la boutique {{ shop_id }} ?">
+                  {% csrf_token %}
+                  <input type="hidden" name="targetType" value="SHOP">
+                  <input type="hidden" name="next" value="{% url 'trust:admin_merchant_detail' shop_id %}">
+                  <button type="submit" class="btn btn-forsa w-100">
+                    <i class="bi bi-arrow-clockwise me-2" aria-hidden="true"></i>Réactiver la boutique
+                  </button>
+                </form>
+              {% else %}
+                <p class="small text-muted mb-3">
+                  Le dossier est en statut <strong>{{ effective_status_label }}</strong>.
+                </p>
+                <form method="post"
+                      action="{% url 'trust:admin_account_suspend' shop_id %}"
+                      data-confirm="Confirmer la suspension de la boutique {{ shop_id }} ?"
+                      novalidate>
+                  {% csrf_token %}
+                  <input type="hidden" name="targetType" value="SHOP">
+                  <input type="hidden" name="next" value="{% url 'trust:admin_merchant_detail' shop_id %}">
+                  <div class="mb-3">
+                    <label for="{{ suspend_form.reason.id_for_label }}" class="form-label small fw-semibold">
+                      {{ suspend_form.reason.label }}
+                    </label>
+                    <textarea name="{{ suspend_form.reason.html_name }}"
+                              id="{{ suspend_form.reason.id_for_label }}"
+                              rows="2"
+                              minlength="5"
+                              required
+                              aria-describedby="suspend-reason-help"
+                              class="form-control">{{ suspend_form.reason.value|default_if_none:'' }}</textarea>
+                    <div id="suspend-reason-help" class="form-text small text-muted">Minimum 5 caractères requis.</div>
+                  </div>
+                  <button type="submit" class="btn btn-outline-danger w-100">
+                    Suspendre la boutique
+                  </button>
+                </form>
+              {% endif %}
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <div class="row g-4">
+        <div class="col-lg-6">
+          <section class="card forsa-card h-100" aria-label="Sanctions de la boutique">
+            <div class="card-body p-4">
+              <h2 class="h6 fw-bold mb-3">Sanctions ({{ sanctions|length }})</h2>
+              {% if sanctions %}
+                <ul class="list-group list-group-flush small">
+                  {% for s in sanctions %}
+                    <li class="list-group-item px-0">
+                      <div class="d-flex flex-wrap justify-content-between gap-2">
+                        <strong>{{ s.type_label }}</strong>
+                        <span class="badge {% if s.active %}text-bg-danger{% else %}text-bg-secondary{% endif %}">
+                          {% if s.active %}Active{% else %}Levée{% endif %}
+                        </span>
+                      </div>
+                      <div class="text-muted trust-wrap">{{ s.reason }} · {{ s.formatted_created_at }}</div>
+                    </li>
+                  {% endfor %}
+                </ul>
+              {% else %}
+                <p class="small text-muted mb-0">Aucune sanction enregistrée.</p>
+              {% endif %}
+            </div>
+          </section>
+        </div>
+
+        <div class="col-lg-6">
+          <section class="card forsa-card h-100" aria-label="Signalements sur la boutique">
+            <div class="card-body p-4">
+              <h2 class="h6 fw-bold mb-3">Signalements ({{ reports|length }})</h2>
+              {% if reports %}
+                <ul class="list-group list-group-flush small">
+                  {% for r in reports %}
+                    <li class="list-group-item px-0">
+                      <div class="d-flex flex-wrap justify-content-between gap-2">
+                        <strong>{{ r.reason_label }}</strong>
+                        <span class="badge text-bg-secondary">{{ r.status_label }}</span>
+                      </div>
+                      <div class="trust-wrap">{{ r.description }}</div>
+                      <div class="text-muted">{{ r.formatted_date }}</div>
+                    </li>
+                  {% endfor %}
+                </ul>
+              {% else %}
+                <p class="small text-muted mb-0">Aucun signalement associé.</p>
+              {% endif %}
+            </div>
+          </section>
+        </div>
+      </div>
+
+      {% if logs %}
+        <section class="card forsa-card mt-4" aria-label="Historique d'audit du dossier">
+          <div class="card-body p-4">
+            <h2 class="h6 fw-bold mb-3">Historique d'audit récent ({{ logs|length }})</h2>
+            <div class="table-responsive">
+              <table class="table table-sm align-middle mb-0">
+                <thead>
+                  <tr class="small text-muted">
+                    <th>Date (Alger)</th>
+                    <th>Action</th>
+                    <th>Acteur</th>
+                    <th>Motif</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for log in logs %}
+                    <tr class="small">
+                      <td class="text-nowrap text-muted">{{ log.formatted_date }}</td>
+                      <td class="fw-semibold text-nowrap">{{ log.action }}</td>
+                      <td class="trust-wrap">{{ log.actor_id }}</td>
+                      <td class="trust-wrap">{{ log.reason|default:'—' }}</td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      {% endif %}
+    {% endif %}
+
+  </div>
+{% endblock %}

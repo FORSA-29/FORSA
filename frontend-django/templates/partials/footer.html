@@ -1,0 +1,54 @@
+<footer class="forsa-footer mt-5">
+  <div class="container py-4">
+    <div class="row gy-4 align-items-start">
+
+      <div class="col-lg-5">
+        <div class="d-flex align-items-center gap-2 mb-2">
+          <span class="forsa-brand-mark forsa-brand-mark-light" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M12 21c0-6 3.5-9.5 9-10-1 6-3.5 9.5-9 10Z" fill="currentColor" opacity=".55"/>
+              <path d="M12 21C12 13 8 8 2 7c0 8 4.5 13 10 14Z" fill="currentColor"/>
+            </svg>
+          </span>
+          <span class="forsa-brand-text text-white">FORSA</span>
+        </div>
+        <p class="small text-white-50 mb-0">
+          Marketplace anti-gaspillage : moins de gaspillage pour les commerces,
+          des paniers à prix réduit pour les clients.
+        </p>
+      </div>
+
+      <div class="col-6 col-lg-2">
+        <h2 class="h6 text-white text-uppercase forsa-footer-heading">Plateforme</h2>
+        <ul class="list-unstyled small mb-0">
+          <li><a href="{% url 'trust:home' %}">Accueil Confiance</a></li>
+          <li><a href="{% url 'accounts:login' %}">Connexion</a></li>
+        </ul>
+      </div>
+
+      <div class="col-6 col-lg-2">
+        <h2 class="h6 text-white text-uppercase forsa-footer-heading">Module MS4</h2>
+        <ul class="list-unstyled small mb-0">
+          <li><a href="{% url 'trust:index' %}">Avis &amp; signalements</a></li>
+          <li><a href="{% url 'core:health' %}">État du serveur</a></li>
+        </ul>
+      </div>
+
+      <div class="col-lg-3">
+        <h2 class="h6 text-white text-uppercase forsa-footer-heading">Architecture</h2>
+        <p class="small text-white-50 mb-0">
+          Interface Django dédiée à MS4 (Confiance &amp; Modération), avec
+          authentification via MS1. Aucune donnée métier n'est stockée localement.
+        </p>
+      </div>
+
+    </div>
+
+    <hr class="border-white border-opacity-10 my-4">
+
+    <div class="d-flex flex-column flex-sm-row justify-content-between gap-2 small text-white-50">
+      <span>&copy; {% now "Y" %} FORSA — Projet académique UMBB ING4 GL.</span>
+      <span>Frontend Django · Bootstrap 5</span>
+    </div>
+  </div>
+</footer>

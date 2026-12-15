@@ -1,0 +1,125 @@
+{% extends 'base.html' %}
+
+{% block title %}Mon activité Confiance — FORSA MS4{% endblock %}
+
+{% block extra_head %}{% include 'trust/_trust_styles.html' %}{% endblock %}
+
+{% block content %}
+  <div class="container py-4 py-lg-5 trust-page">
+
+    <nav aria-label="Fil d'Ariane" class="mb-3">
+      <ol class="breadcrumb small mb-0">
+        <li class="breadcrumb-item"><a href="{% url 'trust:home' %}">Accueil Confiance</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'trust:index' %}">Avis &amp; signalements</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Mon activité</li>
+      </ol>
+    </nav>
+
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
+      <div>
+        <span class="badge forsa-eyebrow mb-2">Espace Client · MS4</span>
+        <h1 class="h2 fw-bold mb-1">Mes avis et signalements</h1>
+      </div>
+      <div class="d-flex flex-wrap gap-2">
+        <a href="{% url 'trust:shop_lookup' %}" class="btn btn-forsa-outline btn-sm">
+          <i class="bi bi-search me-1" aria-hidden="true"></i>Rechercher une boutique
+        </a>
+        <a href="{% url 'trust:index' %}" class="btn btn-forsa-outline btn-sm">Espace Confiance</a>
+      </div>
+    </div>
+
+    <div class="row g-4">
+
+      <div class="col-lg-6">
+        <section class="card forsa-card h-100" aria-label="Mes avis publiés">
+          <div class="card-body p-4 d-flex flex-column">
+            <h2 class="h5 fw-bold mb-3">
+              <i class="bi bi-star-fill text-warning me-2" aria-hidden="true"></i>
+              Mes avis publiés ({{ reviews|length }})
+            </h2>
+
+            {% if reviews_error %}
+              <div class="alert alert-danger small" role="alert">{{ reviews_error }}</div>
+            {% elif reviews %}
+              <div class="vstack gap-3">
+                {% for review in reviews %}
+                  <div class="p-3 rounded-3 border bg-light">
+                    <div class="d-flex flex-wrap justify-content-between gap-2 mb-1">
+                      {% if review.shop_id %}
+                        <a href="{% url 'trust:shop_reviews' review.shop_id %}" class="fw-semibold text-forsa-emerald text-decoration-none trust-wrap">
+                          Boutique {{ review.shop_id }}
+                        </a>
+                      {% else %}
+                        <span class="fw-semibold text-muted">Boutique inconnue</span>
+                      {% endif %}
+                      <span class="badge bg-warning-subtle text-warning-emphasis">{{ review.formatted_rating }}</span>
+                    </div>
+                    {% if review.comment %}
+                      <p class="small mb-1 trust-wrap">{{ review.comment }}</p>
+                    {% endif %}
+                    <div class="small text-muted">{{ review.formatted_date }}</div>
+                  </div>
+                {% endfor %}
+              </div>
+            {% else %}
+              <div class="text-center py-4 my-auto">
+                <div class="forsa-step-icon mx-auto mb-2">
+                  <i class="bi bi-chat-square-text" aria-hidden="true"></i>
+                </div>
+                <p class="small text-muted mb-3">Vous n'avez encore publié aucun avis.</p>
+                <a href="{% url 'trust:shop_lookup' %}" class="btn btn-forsa-outline btn-sm">Consulter une boutique</a>
+              </div>
+            {% endif %}
+          </div>
+        </section>
+      </div>
+
+      <div class="col-lg-6">
+        <section class="card forsa-card h-100" aria-label="Mes signalements">
+          <div class="card-body p-4 d-flex flex-column">
+            <h2 class="h5 fw-bold mb-3">
+              <i class="bi bi-flag text-danger me-2" aria-hidden="true"></i>
+              Mes signalements ({{ reports|length }})
+            </h2>
+
+            {% if reports_error %}
+              <div class="alert alert-danger small" role="alert">{{ reports_error }}</div>
+            {% elif reports %}
+              <div class="vstack gap-3">
+                {% for report in reports %}
+                  <div class="p-3 rounded-3 border bg-light">
+                    <div class="d-flex flex-wrap justify-content-between gap-2 mb-1">
+                      <span class="fw-semibold">{{ report.reason_label }}</span>
+                      <span class="badge {% if report.status == 'OPEN' %}text-bg-warning{% elif report.status == 'RESOLVED' %}text-bg-success{% else %}text-bg-secondary{% endif %}">
+                        {{ report.status_label }}
+                      </span>
+                    </div>
+                    <div class="small text-muted mb-1">Boutique : <code>{{ report.shop_id }}</code></div>
+                    <p class="small mb-1 trust-wrap">{{ report.description }}</p>
+                    {% if report.resolution_note %}
+                      <p class="small text-forsa-emerald mb-1 trust-wrap">
+                        <strong>Note :</strong> {{ report.resolution_note }}
+                      </p>
+                    {% endif %}
+                    <div class="small text-muted">
+                      {{ report.formatted_date }}
+                      {% if report.has_photo %} · Preuve jointe{% endif %}
+                    </div>
+                  </div>
+                {% endfor %}
+              </div>
+            {% else %}
+              <div class="text-center py-4 my-auto">
+                <div class="forsa-step-icon mx-auto mb-2">
+                  <i class="bi bi-flag" aria-hidden="true"></i>
+                </div>
+                <p class="small text-muted mb-0">Vous n'avez envoyé aucun signalement.</p>
+              </div>
+            {% endif %}
+          </div>
+        </section>
+      </div>
+
+    </div>
+  </div>
+{% endblock %}

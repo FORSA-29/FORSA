@@ -1,0 +1,170 @@
+{% extends 'base.html' %}
+
+{% block title %}Signalements — Administration MS4 — FORSA{% endblock %}
+
+{% block extra_head %}{% include 'trust/_trust_styles.html' %}{% endblock %}
+
+{% block content %}
+  <div class="container py-4 py-lg-5 trust-page">
+
+    <nav aria-label="Fil d'Ariane" class="mb-3">
+      <ol class="breadcrumb small mb-0">
+        <li class="breadcrumb-item"><a href="{% url 'trust:admin_dashboard' %}">Administration MS4</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Signalements</li>
+      </ol>
+    </nav>
+
+    <header class="mb-4">
+      <span class="badge forsa-eyebrow mb-2">Administration · MS4</span>
+      <h1 class="h2 fw-bold mb-1">Gestion des signalements d'anomalies</h1>
+      <p class="text-muted mb-0">Consultez les preuves transmises et statuez sur les signalements ouverts.</p>
+    </header>
+
+    {% include 'trust/_admin_nav.html' %}
+
+    <div class="d-flex flex-column flex-lg-row justify-content-between align-items-stretch align-items-lg-center gap-3 mb-4">
+      <div class="d-flex flex-wrap gap-2" role="navigation" aria-label="Filtrer par statut">
+        {% for code, label in status_choices %}
+          <a href="{% url 'trust:admin_reports' %}?status={{ code }}{% if shop_filter and not shop_filter_error %}&shopId={{ shop_filter }}{% endif %}"
+             class="btn btn-sm {% if current_status == code %}btn-forsa{% else %}btn-forsa-outline{% endif %}">
+            {{ label }}
+          </a>
+        {% endfor %}
+      </div>
+
+      <form method="get" action="{% url 'trust:admin_reports' %}" class="d-flex flex-wrap gap-2" novalidate>
+        <input type="hidden" name="status" value="{{ current_status }}">
+        <input type="text"
+               name="shopId"
+               value="{{ shop_filter }}"
+               placeholder="Filtrer par shopId"
+               aria-label="Filtrer par identifiant boutique"
+               class="form-control form-control-sm flex-grow-1 {% if shop_filter_error %}is-invalid{% endif %}"
+               style="min-width: 190px;">
+        <button type="submit" class="btn btn-forsa-outline btn-sm">Filtrer</button>
+        {% if shop_filter %}
+          <a href="{% url 'trust:admin_reports' %}?status={{ current_status }}" class="btn btn-outline-secondary btn-sm">Réinitialiser</a>
+        {% endif %}
+      </form>
+    </div>
+
+    {% if shop_filter_error %}
+      <div class="alert alert-danger small" role="alert">{{ shop_filter_error }}</div>
+    {% elif api_error %}
+      {% include 'trust/_api_error_card.html' with error_message=api_error %}
+    {% elif reports %}
+      <div class="vstack gap-3">
+        {% for rep in reports %}
+          <article class="card forsa-card">
+            <div class="card-body p-4">
+              <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+                <div class="trust-wrap">
+                  <h2 class="h6 fw-bold mb-1">{{ rep.reason_label }}</h2>
+                  <p class="small text-muted mb-0">
+                    Signalement <code>{{ rep.id|default:'—' }}</code> · Boutique
+                    {% if rep.shop_id %}
+                      <a href="{% url 'trust:admin_merchant_detail' rep.shop_id %}"><code>{{ rep.shop_name }}</code></a>
+                    {% else %}
+                      <code>{{ rep.shop_name|default:'—' }}</code>
+                    {% endif %}
+                    ({{ rep.shop_status_label }}) · {{ rep.formatted_date }}
+                  </p>
+                </div>
+                <span class="badge {% if rep.status == 'OPEN' %}text-bg-warning{% elif rep.status == 'RESOLVED' %}text-bg-success{% else %}text-bg-secondary{% endif %}">
+                  {{ rep.status_label }}
+                </span>
+              </div>
+
+              <p class="mb-3 trust-wrap">{{ rep.description }}</p>
+
+              {% if rep.evidence_filename %}
+                <div class="mb-3">
+                  <a href="{% url 'trust:admin_report_evidence' rep.evidence_filename %}"
+                     target="_blank" rel="noopener noreferrer"
+                     class="btn btn-forsa-outline btn-sm mb-2">
+                    <i class="bi bi-image me-1" aria-hidden="true"></i>Ouvrir la preuve
+                  </a>
+                  <div class="p-2 rounded-3 border bg-light d-inline-block">
+                    <img src="{% url 'trust:admin_report_evidence' rep.evidence_filename %}"
+                         alt="Preuve signalement {{ rep.id }}"
+                         class="img-fluid rounded"
+                         style="max-height: 200px; object-fit: contain;"
+                         onerror="this.classList.add('d-none'); this.nextElementSibling.classList.remove('d-none');">
+                    <div class="d-none small text-muted mb-0" role="status">
+                      Aperçu indisponible : utilisez « Ouvrir la preuve ».
+                    </div>
+                  </div>
+                </div>
+              {% endif %}
+
+              <div class="mb-3 small">
+                <div class="d-flex justify-content-between mb-1">
+                  <span>Seuil de suspension auto</span>
+                  <strong>{{ rep.distinct_reports_count }} / {{ rep.suspension_threshold }}</strong>
+                </div>
+                <div class="progress" style="height: 8px;" role="progressbar"
+                     aria-valuenow="{{ rep.threshold_percent }}" aria-valuemin="0" aria-valuemax="100">
+                  <div class="progress-bar {% if rep.distinct_reports_count >= rep.suspension_threshold %}bg-danger{% else %}bg-success{% endif %}"
+                       style="width: {{ rep.threshold_percent }}%;"></div>
+                </div>
+              </div>
+
+              {% if not rep.is_open and rep.resolution_note %}
+                <div class="p-3 rounded-3 bg-light border small mb-2 trust-wrap">
+                  <strong>Note de résolution :</strong> {{ rep.resolution_note }}
+                  {% if rep.formatted_resolved_at != '—' %} · {{ rep.formatted_resolved_at }}{% endif %}
+                </div>
+              {% endif %}
+
+              {% if rep.is_open and rep.id %}
+                <form method="post"
+                      action="{% url 'trust:admin_report_resolve' rep.id %}"
+                      data-confirm="Confirmer le traitement de ce signalement ?"
+                      class="row g-2 align-items-end pt-3 border-top">
+                  {% csrf_token %}
+                  <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                  <div class="col-12 col-md-4 col-lg-3">
+                    <label class="form-label small fw-semibold" for="status-{{ rep.id }}">Décision</label>
+                    <select name="status" id="status-{{ rep.id }}" class="form-select form-select-sm">
+                      {% for val, label in resolve_form.status.field.choices %}
+                        <option value="{{ val }}">{{ label }}</option>
+                      {% endfor %}
+                    </select>
+                  </div>
+                  <div class="col-12 col-md-5 col-lg-6">
+                    <label class="form-label small fw-semibold" for="note-{{ rep.id }}">Note (optionnelle)</label>
+                    <input type="text"
+                           name="resolutionNote"
+                           id="note-{{ rep.id }}"
+                           maxlength="1000"
+                           class="form-control form-control-sm"
+                           placeholder="Commentaire de modération">
+                  </div>
+                  <div class="col-12 col-md-3">
+                    <button type="submit" class="btn btn-forsa btn-sm w-100">Enregistrer</button>
+                  </div>
+                </form>
+              {% endif %}
+            </div>
+          </article>
+        {% endfor %}
+      </div>
+
+      {% include 'trust/_pagination.html' with aria_label='Pagination signalements' item_label='signalements' %}
+    {% else %}
+      <div class="card forsa-card">
+        <div class="card-body p-4 p-lg-5 text-center">
+          <div class="forsa-step-icon mx-auto mb-3">
+            <i class="bi bi-flag" aria-hidden="true"></i>
+          </div>
+          <h2 class="h5 fw-bold mb-2">Aucun signalement</h2>
+          <p class="text-muted mb-3">Aucun signalement trouvé pour ces critères.</p>
+          {% if current_status != 'all' or shop_filter %}
+            <a href="{% url 'trust:admin_reports' %}" class="btn btn-forsa-outline btn-sm">Réinitialiser les filtres</a>
+          {% endif %}
+        </div>
+      </div>
+    {% endif %}
+
+  </div>
+{% endblock %}

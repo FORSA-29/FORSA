@@ -1,0 +1,17 @@
+<div class="card forsa-card border-danger-subtle" role="alert">
+  <div class="card-body p-4 p-lg-5 text-center">
+    <div class="forsa-step-icon mx-auto mb-3 bg-danger-subtle text-danger">
+      <i class="bi bi-cloud-slash" aria-hidden="true"></i>
+    </div>
+    <h2 class="h5 fw-bold mb-2">{{ error_title|default:'Chargement impossible' }}</h2>
+    <p class="text-muted mb-4">{{ error_message }}</p>
+    <div class="d-flex flex-wrap justify-content-center gap-2">
+      <a href="{{ retry_url|default:request.get_full_path }}" class="btn btn-forsa btn-sm">
+        <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>{{ retry_label|default:'Réessayer' }}
+      </a>
+      {% if back_url %}
+        <a href="{{ back_url }}" class="btn btn-forsa-outline btn-sm">{{ back_label|default:'Retour' }}</a>
+      {% endif %}
+    </div>
+  </div>
+</div>

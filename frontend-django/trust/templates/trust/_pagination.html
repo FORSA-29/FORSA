@@ -1,0 +1,29 @@
+{% if total_pages > 1 %}
+  <nav aria-label="{{ aria_label|default:'Pagination' }}" class="mt-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <p class="small text-muted mb-0">
+      Page <strong>{{ current_page }}</strong> sur <strong>{{ total_pages }}</strong>
+      {% if total_items and item_label %}
+        <span class="ms-1">({{ total_items }} {{ item_label }})</span>
+      {% endif %}
+    </p>
+    <ul class="pagination mb-0">
+      <li class="page-item {% if not has_prev %}disabled{% endif %}">
+        {% if has_prev %}
+          <a class="page-link" href="?{{ prev_query }}">Précédent</a>
+        {% else %}
+          <span class="page-link" aria-disabled="true">Précédent</span>
+        {% endif %}
+      </li>
+      <li class="page-item active" aria-current="page">
+        <span class="page-link">{{ current_page }}</span>
+      </li>
+      <li class="page-item {% if not has_next %}disabled{% endif %}">
+        {% if has_next %}
+          <a class="page-link" href="?{{ next_query }}">Suivant</a>
+        {% else %}
+          <span class="page-link" aria-disabled="true">Suivant</span>
+        {% endif %}
+      </li>
+    </ul>
+  </nav>
+{% endif %}

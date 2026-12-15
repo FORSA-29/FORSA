@@ -1,0 +1,233 @@
+{% extends 'base.html' %}
+
+{% block title %}FORSA — Confiance, avis et modération (MS4){% endblock %}
+
+{% block content %}
+
+  <div class="container mt-3">
+    <div class="alert alert-info d-flex align-items-start gap-2 shadow-sm border-0 forsa-dev-banner" role="status">
+      <i class="bi bi-shield-check fs-5" aria-hidden="true"></i>
+      <div class="small">
+        <strong>Étape 1 — Socle MS4 (Confiance &amp; Modération).</strong>
+        La navigation et la configuration Django sont recentrées sur le module MS4.
+        Les écrans d'authentification et de modération MS4 seront branchés aux étapes suivantes.
+      </div>
+      <button type="button" class="btn-close ms-auto" data-bs-dismiss="alert" aria-label="Fermer"></button>
+    </div>
+  </div>
+
+  <section class="forsa-hero">
+    <div class="container py-4 py-lg-5">
+      <div class="row align-items-center gy-5">
+
+        <div class="col-lg-6">
+          <span class="badge forsa-eyebrow">Module MS4 · Confiance &amp; Modération</span>
+          <h1 class="display-5 fw-bold mt-3 mb-3">
+            Avis vérifiés,<br>
+            <span class="text-forsa-emerald">contrôle qualité</span> et modération FORSA.
+          </h1>
+          <p class="lead text-muted mb-4">
+            Cet espace Django regroupe l'ensemble des fonctionnalités MS4 : avis clients
+            après retrait, signalements d'anomalies avec preuve photo, vérification OCR des
+            dates et console de modération administrateur.
+          </p>
+
+          <div class="d-flex flex-wrap gap-2">
+            <a class="btn btn-forsa btn-lg" href="{% url 'trust:index' %}">
+              <i class="bi bi-shield-check me-2" aria-hidden="true"></i>Explorer l'espace MS4
+            </a>
+            <a class="btn btn-forsa-outline btn-lg" href="{% url 'accounts:login' %}">
+              <i class="bi bi-box-arrow-in-right me-2" aria-hidden="true"></i>Connexion
+            </a>
+          </div>
+
+          <p class="small text-muted mt-3 mb-0">
+            <i class="bi bi-info-circle me-1" aria-hidden="true"></i>
+            Authentification fournie par MS1 ; modération et confiance assurées par MS4.
+          </p>
+        </div>
+
+        <div class="col-lg-6">
+          <div class="forsa-hero-card">
+            <div class="d-flex align-items-center justify-content-between mb-3">
+              <span class="forsa-hero-card-label">Périmètre MS4</span>
+              <span class="badge text-bg-light border">Trust &amp; Moderation</span>
+            </div>
+
+            <div class="forsa-hero-thumb d-flex align-items-center justify-content-center">
+              <i class="bi bi-shield-lock text-white-50 fs-1" aria-hidden="true"></i>
+            </div>
+
+            <h2 class="h5 fw-semibold mt-3 mb-1">Supervision &amp; confiance plateforme</h2>
+            <p class="small text-muted mb-3">Clients · Commerçants · Administrateurs</p>
+
+            <ul class="list-unstyled small mb-0 forsa-preview-list">
+              <li><i class="bi bi-check2-circle" aria-hidden="true"></i> Avis vérifiés et éligibilité par boutique</li>
+              <li><i class="bi bi-check2-circle" aria-hidden="true"></i> Signalements d'anomalies avec preuve protégée</li>
+              <li><i class="bi bi-check2-circle" aria-hidden="true"></i> Validation commerçants, offres, OCR et journal d'audit</li>
+            </ul>
+
+            <p class="small text-muted mb-0 mt-3">
+              Aucune donnée métier n'est stockée côté interface Django.
+            </p>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <section class="container py-5">
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-4">
+      <h2 class="h3 fw-bold mb-0">Piliers MS4</h2>
+      <span class="badge forsa-badge-soft">Architecture</span>
+    </div>
+
+    <div class="row g-4">
+      <div class="col-md-4">
+        <div class="card forsa-card h-100">
+          <div class="card-body">
+            <div class="forsa-step-icon mb-3"><i class="bi bi-star-half" aria-hidden="true"></i></div>
+            <h3 class="h5 fw-semibold">1. Avis &amp; éligibilité</h3>
+            <p class="text-muted mb-0">
+              Consultation des avis boutique, vérification d'éligibilité et dépôt d'avis clients.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-md-4">
+        <div class="card forsa-card h-100">
+          <div class="card-body">
+            <div class="forsa-step-icon mb-3"><i class="bi bi-flag" aria-hidden="true"></i></div>
+            <h3 class="h5 fw-semibold">2. Signalements &amp; preuves</h3>
+            <p class="text-muted mb-0">
+              Déclaration d'anomalies avec photo justificative et suivi de résolution.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-md-4">
+        <div class="card forsa-card h-100">
+          <div class="card-body">
+            <div class="forsa-step-icon mb-3"><i class="bi bi-clipboard2-check" aria-hidden="true"></i></div>
+            <h3 class="h5 fw-semibold">3. Console admin &amp; OCR</h3>
+            <p class="text-muted mb-0">
+              Modération commerçants, offres, contrôles OCR de dates, sanctions et logs d'audit.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="container pb-5">
+    <h2 class="h3 fw-bold mb-4">Espaces MS4</h2>
+
+    <div class="row g-4">
+
+      <div class="col-lg-4">
+        <div class="card forsa-card h-100">
+          <div class="card-body d-flex flex-column">
+            <div class="d-flex align-items-center gap-2 mb-3">
+              <i class="bi bi-person-heart fs-4 text-forsa-emerald" aria-hidden="true"></i>
+              <h3 class="h5 fw-semibold mb-0">Client</h3>
+            </div>
+            <ul class="list-unstyled small mb-4 forsa-link-list">
+              <li>
+                <a href="{% url 'trust:index' %}">
+                  <span>Avis &amp; signalements</span>
+                  <span class="badge forsa-badge-soft">Aperçu</span>
+                </a>
+              </li>
+              <li>
+                <span class="forsa-list-row">
+                  <span>Mon activité (avis &amp; signalements)</span>
+                  <span class="badge forsa-badge-soft">Bientôt</span>
+                </span>
+              </li>
+              <li>
+                <span class="forsa-list-row">
+                  <span>Éligibilité après retrait</span>
+                  <span class="badge bg-warning-subtle text-warning-emphasis">Dépend de MS3</span>
+                </span>
+              </li>
+            </ul>
+            <div class="mt-auto">
+              <a class="btn btn-forsa-outline w-100" href="{% url 'accounts:login' %}">
+                <i class="bi bi-box-arrow-in-right me-2" aria-hidden="true"></i>Connexion MS1
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-lg-4">
+        <div class="card forsa-card h-100">
+          <div class="card-body d-flex flex-column">
+            <div class="d-flex align-items-center gap-2 mb-3">
+              <i class="bi bi-shop fs-4 text-forsa-emerald" aria-hidden="true"></i>
+              <h3 class="h5 fw-semibold mb-0">Commerçant</h3>
+            </div>
+            <ul class="list-unstyled small mb-4 forsa-link-list">
+              <li>
+                <span class="forsa-list-row">
+                  <span>Avis clients reçus</span>
+                  <span class="badge forsa-badge-soft">Bientôt</span>
+                </span>
+              </li>
+              <li>
+                <span class="forsa-list-row">
+                  <span>Note moyenne &amp; répartition</span>
+                  <span class="badge forsa-badge-soft">Bientôt</span>
+                </span>
+              </li>
+            </ul>
+            <p class="small text-muted mt-auto mb-0">
+              Accessible aux boutiques approuvées via les API MS4.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-lg-4">
+        <div class="card forsa-card h-100">
+          <div class="card-body d-flex flex-column">
+            <div class="d-flex align-items-center gap-2 mb-3">
+              <i class="bi bi-shield-lock fs-4 text-forsa-emerald" aria-hidden="true"></i>
+              <h3 class="h5 fw-semibold mb-0">Administrateur MS4</h3>
+            </div>
+            <ul class="list-unstyled small mb-4 forsa-link-list">
+              <li>
+                <span class="forsa-list-row">
+                  <span>Tableau de bord &amp; dossiers commerçants</span>
+                  <span class="badge forsa-badge-soft">Bientôt</span>
+                </span>
+              </li>
+              <li>
+                <span class="forsa-list-row">
+                  <span>Modération offres, avis &amp; contrôle OCR</span>
+                  <span class="badge forsa-badge-soft">Bientôt</span>
+                </span>
+              </li>
+              <li>
+                <span class="forsa-list-row">
+                  <span>Signalements, sanctions &amp; journal d'audit</span>
+                  <span class="badge forsa-badge-soft">Bientôt</span>
+                </span>
+              </li>
+            </ul>
+            <div class="mt-auto pt-2">
+              <a class="btn btn-forsa-outline w-100" href="{% url 'accounts:admin_login' %}">
+                <i class="bi bi-shield-lock me-2" aria-hidden="true"></i>Connexion administrateur
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+{% endblock %}

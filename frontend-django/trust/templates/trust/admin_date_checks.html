@@ -1,0 +1,164 @@
+{% extends 'base.html' %}
+
+{% block title %}Contrôles de dates OCR — Administration MS4 — FORSA{% endblock %}
+
+{% block extra_head %}{% include 'trust/_trust_styles.html' %}{% endblock %}
+
+{% block content %}
+  <div class="container py-4 py-lg-5 trust-page">
+
+    <nav aria-label="Fil d'Ariane" class="mb-3">
+      <ol class="breadcrumb small mb-0">
+        <li class="breadcrumb-item"><a href="{% url 'trust:admin_dashboard' %}">Administration MS4</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Dates OCR</li>
+      </ol>
+    </nav>
+
+    <header class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+      <div>
+        <span class="badge forsa-eyebrow mb-2">Administration · MS4</span>
+        <h1 class="h2 fw-bold mb-1">Vérifications OCR des dates de péremption</h1>
+        <p class="text-muted mb-0">Examinez les résultats OCR, les justificatifs visuels MS2 et rendez une décision motivée.</p>
+      </div>
+      <a href="{% url 'trust:admin_offers' %}" class="btn btn-forsa-outline btn-sm text-nowrap">
+        <i class="bi bi-bag-check me-1" aria-hidden="true"></i>File modération offres
+      </a>
+    </header>
+
+    {% include 'trust/_admin_nav.html' %}
+
+    <div class="d-flex flex-wrap gap-2 mb-4" role="navigation" aria-label="Filtrer par statut OCR">
+      {% for code, label in status_choices %}
+        <a href="{% url 'trust:admin_date_checks' %}?status={{ code }}"
+           class="btn btn-sm {% if current_status == code %}btn-forsa{% else %}btn-forsa-outline{% endif %}">
+          {{ label }}
+        </a>
+      {% endfor %}
+    </div>
+
+    {% if api_error %}
+      {% include 'trust/_api_error_card.html' with error_message=api_error %}
+    {% elif date_checks %}
+      <div class="row g-4">
+        {% for dc in date_checks %}
+          <div class="col-12 col-lg-6">
+            <article class="card forsa-card h-100">
+              <div class="card-body p-4 d-flex flex-column">
+                <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+                  <div class="trust-wrap">
+                    <h2 class="h6 fw-bold mb-1">{{ dc.title|default:dc.offer_id }}</h2>
+                    <p class="small text-muted mb-0">
+                      Contrôle <code>{{ dc.id }}</code> · Offre <code>{{ dc.offer_id }}</code> · Boutique <code>{{ dc.shop_id }}</code>
+                    </p>
+                  </div>
+                  <span class="badge bg-warning-subtle text-warning-emphasis text-nowrap">Confiance : {{ dc.confidence_label }}</span>
+                </div>
+
+                <div class="d-flex flex-wrap gap-2 mb-3">
+                  <span class="badge {% if dc.status == 'APPROVED' %}text-bg-success{% elif dc.status == 'REJECTED' %}text-bg-danger{% elif dc.status == 'MANUAL_REVIEW' %}text-bg-warning{% else %}text-bg-secondary{% endif %}">
+                    {{ dc.status_label }}
+                  </span>
+                  <span class="badge text-bg-light border">{{ dc.result_label }}</span>
+                </div>
+
+                {% if dc.resolved_photo_url %}
+                  <div class="mb-3 p-2 rounded-3 border bg-light text-center">
+                    <img src="{{ dc.resolved_photo_url }}"
+                         alt="Preuve date de péremption offre {{ dc.offer_id }}"
+                         class="img-fluid rounded"
+                         style="max-height: 210px; object-fit: contain;"
+                         onerror="this.classList.add('d-none'); this.nextElementSibling.classList.remove('d-none');">
+                    <div class="d-none alert alert-secondary small mb-0 text-start" role="status">
+                      Image MS2 temporairement inaccessible.
+                    </div>
+                  </div>
+                {% else %}
+                  <p class="small text-muted fst-italic mb-3">
+                    {% if dc.has_raw_photo %}
+                      Image MS2 non fiable ou indisponible.
+                    {% else %}
+                      Aucune photo fournie pour ce contrôle.
+                    {% endif %}
+                  </p>
+                {% endif %}
+
+                <div class="row g-2 p-3 rounded-3 bg-light border small mb-3">
+                  <div class="col-6">
+                    <div class="text-muted">Date déclarée</div>
+                    <strong>{{ dc.typed_date }}</strong>
+                  </div>
+                  <div class="col-6">
+                    <div class="text-muted">Date extraite OCR</div>
+                    <strong>{{ dc.extracted_date }}</strong>
+                  </div>
+                </div>
+
+                {% if dc.raw_ocr_text %}
+                  <pre class="small bg-light p-2 rounded border mb-3 trust-ocr-pre">{{ dc.raw_ocr_text }}</pre>
+                {% endif %}
+
+                {% if dc.decided_by or dc.decision_note or dc.formatted_decided_at != '—' %}
+                  <div class="small text-muted mb-3 trust-wrap">
+                    Décidé par {{ dc.decided_by|default:'Système' }} le {{ dc.formatted_decided_at }}
+                    {% if dc.decision_note %} · Note : {{ dc.decision_note }}{% endif %}
+                  </div>
+                {% endif %}
+
+                {% if dc.id and dc.can_approve or dc.id and dc.can_reject %}
+                  <div class="mt-auto pt-3 border-top">
+                    {% if dc.is_expired %}
+                      <p class="small text-danger mb-2">Date expirée : validation manuelle impossible (refus uniquement).</p>
+                    {% elif dc.status == 'PENDING' %}
+                      <p class="small text-muted mb-2">Analyse OCR en cours : aucune approbation manuelle disponible.</p>
+                    {% endif %}
+                    <form method="post"
+                          action="{% url 'trust:admin_date_check_decide' dc.id %}"
+                          data-confirm="Confirmer cette décision OCR pour {{ dc.offer_id }} ?"
+                          class="vstack gap-2">
+                      {% csrf_token %}
+                      <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                      <input type="text"
+                             name="note"
+                             maxlength="1000"
+                             placeholder="Note de modération (optionnelle)"
+                             aria-label="Note de modération"
+                             class="form-control form-control-sm">
+                      <div class="d-flex flex-wrap gap-2">
+                        {% if dc.can_approve %}
+                          <button type="submit" name="decision" value="APPROVE" class="btn btn-forsa btn-sm flex-grow-1">
+                            Valider la date
+                          </button>
+                        {% endif %}
+                        {% if dc.can_reject %}
+                          <button type="submit" name="decision" value="REJECT" class="btn btn-outline-danger btn-sm flex-grow-1">
+                            Refuser
+                          </button>
+                        {% endif %}
+                      </div>
+                    </form>
+                  </div>
+                {% endif %}
+              </div>
+            </article>
+          </div>
+        {% endfor %}
+      </div>
+
+      {% include 'trust/_pagination.html' with aria_label='Pagination contrôles OCR' item_label='contrôles' %}
+    {% else %}
+      <div class="card forsa-card">
+        <div class="card-body p-4 p-lg-5 text-center">
+          <div class="forsa-step-icon mx-auto mb-3">
+            <i class="bi bi-calendar-check" aria-hidden="true"></i>
+          </div>
+          <h2 class="h5 fw-bold mb-2">Aucune vérification OCR</h2>
+          <p class="text-muted mb-3">Aucune vérification OCR trouvée pour ce statut.</p>
+          {% if current_status != 'all' %}
+            <a href="{% url 'trust:admin_date_checks' %}?status=all" class="btn btn-forsa-outline btn-sm">Voir toutes les vérifications</a>
+          {% endif %}
+        </div>
+      </div>
+    {% endif %}
+
+  </div>
+{% endblock %}

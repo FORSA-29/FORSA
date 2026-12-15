@@ -1,0 +1,98 @@
+{% extends 'base.html' %}
+
+{% block title %}Commerçants — Administration MS4 — FORSA{% endblock %}
+
+{% block extra_head %}{% include 'trust/_trust_styles.html' %}{% endblock %}
+
+{% block content %}
+  <div class="container py-4 py-lg-5 trust-page">
+
+    <nav aria-label="Fil d'Ariane" class="mb-3">
+      <ol class="breadcrumb small mb-0">
+        <li class="breadcrumb-item"><a href="{% url 'trust:admin_dashboard' %}">Administration MS4</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Commerçants</li>
+      </ol>
+    </nav>
+
+    <header class="mb-4">
+      <span class="badge forsa-eyebrow mb-2">Administration · MS4</span>
+      <h1 class="h2 fw-bold mb-1">Dossiers commerçants</h1>
+      <p class="text-muted mb-0">Examinez les pièces légales, approuvez, rejetez ou gérez les suspensions.</p>
+    </header>
+
+    {% include 'trust/_admin_nav.html' %}
+
+    <div class="d-flex flex-wrap gap-2 mb-4" role="navigation" aria-label="Filtrer par statut">
+      {% for code, label in status_choices %}
+        <a href="{% url 'trust:admin_merchants' %}?status={{ code }}"
+           class="btn btn-sm {% if current_status == code %}btn-forsa{% else %}btn-forsa-outline{% endif %}">
+          {{ label }}
+        </a>
+      {% endfor %}
+    </div>
+
+    {% if api_error %}
+      {% include 'trust/_api_error_card.html' with error_message=api_error %}
+    {% elif merchants %}
+      <div class="card forsa-card">
+        <div class="table-responsive">
+          <table class="table align-middle mb-0">
+            <thead>
+              <tr class="small text-muted">
+                <th>Boutique</th>
+                <th>Statut</th>
+                <th>Signalements</th>
+                <th>Documents</th>
+                <th>Créé le</th>
+                <th class="text-end">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for m in merchants %}
+                <tr>
+                  <td class="trust-wrap">
+                    <div class="fw-semibold">{{ m.shop_name }}</div>
+                    <div class="small text-muted"><code>{{ m.shop_id }}</code> · Propriétaire : {{ m.user_id }}</div>
+                  </td>
+                  <td class="text-nowrap">
+                    <span class="badge {% if m.status == 'APPROVED' %}text-bg-success{% elif m.status == 'PENDING' %}text-bg-warning{% elif m.status == 'SUSPENDED' %}text-bg-danger{% else %}text-bg-secondary{% endif %}">
+                      {{ m.status_label }}
+                    </span>
+                  </td>
+                  <td class="small text-nowrap">{{ m.distinct_reports_count }} / {{ m.suspension_threshold }}</td>
+                  <td class="small text-nowrap">{{ m.documents_count }}</td>
+                  <td class="small text-muted text-nowrap">{{ m.formatted_created_at }}</td>
+                  <td class="text-end text-nowrap">
+                    {% if m.shop_id %}
+                      <a href="{% url 'trust:admin_merchant_detail' m.shop_id %}" class="btn btn-forsa-outline btn-sm">
+                        Ouvrir le dossier
+                      </a>
+                    {% else %}
+                      <span class="small text-muted">Identifiant invalide</span>
+                    {% endif %}
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {% include 'trust/_pagination.html' with aria_label='Pagination commerçants' item_label='dossiers' %}
+    {% else %}
+      <div class="card forsa-card">
+        <div class="card-body p-4 p-lg-5 text-center">
+          <div class="forsa-step-icon mx-auto mb-3">
+            <i class="bi bi-shop" aria-hidden="true"></i>
+          </div>
+          <h2 class="h5 fw-bold mb-2">Aucun dossier commerçant</h2>
+          <p class="text-muted mb-3">Aucun dossier commerçant trouvé pour ce filtre.</p>
+          {% if current_status != 'all' %}
+            <a href="{% url 'trust:admin_merchants' %}" class="btn btn-forsa-outline btn-sm">Afficher tous les dossiers</a>
+          {% endif %}
+        </div>
+      </div>
+    {% endif %}
+
+  </div>
+{% endblock %}
