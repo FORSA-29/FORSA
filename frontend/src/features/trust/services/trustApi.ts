@@ -81,20 +81,27 @@ export const TrustApi = {
     return requestJson('/api/reviews/merchant/mine');
   },
 
-  async checkEligibility(shopId: string): Promise<EligibilityState> {
+  async checkEligibility(
+    shopId: string,
+    reservationId?: string
+  ): Promise<EligibilityState> {
     if (!hasAuthSession()) {
       return {
         shopId,
+        reservationId,
         hasPickedUp: false,
         canReview: false,
         canReport: false,
         alreadyReported: false,
         eligibleReservationIds: [],
+        reviewedReservationIds: [],
       };
     }
-    return requestJson(
-      `/api/reviews/eligibility?shopId=${encodeURIComponent(shopId)}`
-    );
+    // reservationId scope l’éligibilité à l’article ouvert : un avis par
+    // article pris, pas un avis global pour toute la boutique.
+    const params = new URLSearchParams({ shopId });
+    if (reservationId) params.set('reservationId', reservationId);
+    return requestJson(`/api/reviews/eligibility?${params.toString()}`);
   },
 
   async createReview(payload: {

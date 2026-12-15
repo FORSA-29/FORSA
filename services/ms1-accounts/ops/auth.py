@@ -1,6 +1,7 @@
 """Authentification JWT RS256 et permissions DRF (BasePermission)."""
 from __future__ import annotations
 
+from django.conf import settings
 from rest_framework.authentication import BaseAuthentication, get_authorization_header
 from rest_framework.permissions import SAFE_METHODS, BasePermission
 
@@ -8,17 +9,33 @@ from ops.errors import ForbiddenError, UnauthorizedError
 from ops.jwt_keys import decode_token
 
 
+def _access_cookie_name() -> str:
+    return getattr(settings, "AUTH_ACCESS_COOKIE", "forsa_access")
+
+
 class JwtAuthentication(BaseAuthentication):
-    """Valide le Bearer token RS256 et attache l'utilisateur + le payload JWT."""
+    """Valide le Bearer token RS256 et attache l'utilisateur + le payload JWT.
+
+    Le jeton peut venir de l'en-tête ``Authorization`` (clients API) ou du
+    cookie ``HttpOnly`` posé par MS1 (SPA) : le navigateur ne peut plus lire
+    le token via JavaScript, donc un XSS ne peut plus voler la session.
+    """
 
     def authenticate(self, request):
         parts = get_authorization_header(request).split()
-        if not parts:
+        token_bytes: bytes | None = None
+        if parts:
+            if parts[0].lower() != b"bearer" or len(parts) != 2:
+                raise UnauthorizedError("En-tête Authorization invalide.")
+            token_bytes = parts[1]
+        else:
+            cookie_token = request.COOKIES.get(_access_cookie_name())
+            if isinstance(cookie_token, str) and cookie_token:
+                token_bytes = cookie_token.encode("utf-8")
+        if not token_bytes:
             return None
-        if parts[0].lower() != b"bearer" or len(parts) != 2:
-            raise UnauthorizedError("En-tête Authorization invalide.")
         try:
-            payload = decode_token(parts[1].decode("utf-8"))
+            payload = decode_token(token_bytes.decode("utf-8"))
         except Exception as exc:  # noqa: BLE001
             raise UnauthorizedError("Token invalide ou expiré.") from exc
 

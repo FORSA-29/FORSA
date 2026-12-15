@@ -20,6 +20,11 @@ from rest_framework.views import APIView
 
 from accounts.models import Role, SocialAccount, User, UserPreferences, log_audit
 from accounts.serializers import auth_user_dict
+from authentication.cookies import (
+    attach_auth_cookies,
+    clear_auth_cookies,
+    read_refresh_cookie,
+)
 from authentication.models import AuthChallenge, ChallengePurpose
 from authentication.services_challenge import (
     create_auth_challenge,
@@ -181,13 +186,17 @@ class LoginView(APIView):
                 "method": "admin_password" if self.admin_only else "password",
             },
         )
-        return Response(
-            {
-                "user": auth_user_dict(user),
-                "accessToken": session["accessToken"],
-                "refreshToken": session["refreshToken"],
-                "expiresIn": session["expiresIn"],
-            }
+        return attach_auth_cookies(
+            Response(
+                {
+                    "user": auth_user_dict(user),
+                    "accessToken": session["accessToken"],
+                    "refreshToken": session["refreshToken"],
+                    "expiresIn": session["expiresIn"],
+                }
+            ),
+            session,
+            request,
         )
 
 
@@ -309,14 +318,18 @@ class RegisterView(APIView):
             role=requested_role,
             full_name=user.full_name,
         )
-        return Response(
-            {
-                "user": auth_user_dict(user),
-                "accessToken": session["accessToken"],
-                "refreshToken": session["refreshToken"],
-                "expiresIn": session["expiresIn"],
-            },
-            status=201,
+        return attach_auth_cookies(
+            Response(
+                {
+                    "user": auth_user_dict(user),
+                    "accessToken": session["accessToken"],
+                    "refreshToken": session["refreshToken"],
+                    "expiresIn": session["expiresIn"],
+                },
+                status=201,
+            ),
+            session,
+            request,
         )
 
 
@@ -648,13 +661,17 @@ class TelegramVerifyView(APIView):
             metadata={"phone": phone, "method": "telegram_otp"},
         )
 
-        return Response(
-            {
-                "user": auth_user_dict(user),
-                "accessToken": session["accessToken"],
-                "refreshToken": session["refreshToken"],
-                "expiresIn": session["expiresIn"],
-            }
+        return attach_auth_cookies(
+            Response(
+                {
+                    "user": auth_user_dict(user),
+                    "accessToken": session["accessToken"],
+                    "refreshToken": session["refreshToken"],
+                    "expiresIn": session["expiresIn"],
+                }
+            ),
+            session,
+            request,
         )
 
 
@@ -663,10 +680,15 @@ class RefreshView(APIView):
     permission_classes = [AllowAny]
 
     def post(self, request):
-        raw = request.data.get("refreshToken")
+        # Le refresh token vient du cookie HttpOnly (navigation) ou du corps
+        # JSON (clients non navigateur / tests).
+        raw = request.data.get("refreshToken") if hasattr(request, "data") else None
+        if not isinstance(raw, str) or not raw:
+            raw = read_refresh_cookie(request)
         if not isinstance(raw, str) or not raw:
             raise BadRequestError("Refresh token manquant ou invalide.")
-        return Response(rotate_refresh_token(raw, request))
+        session = rotate_refresh_token(raw, request)
+        return attach_auth_cookies(Response(session), session, request)
 
 
 class LogoutView(APIView):
@@ -674,6 +696,8 @@ class LogoutView(APIView):
 
     def post(self, request):
         raw = request.data.get("refreshToken")
+        if not isinstance(raw, str) or not raw:
+            raw = read_refresh_cookie(request)
         if isinstance(raw, str) and raw:
             revoke_refresh_token(raw)
         if request.user and getattr(request.user, "is_authenticated", False):
@@ -683,7 +707,9 @@ class LogoutView(APIView):
                 ip_address=client_ip(request),
                 user_agent=request.META.get("HTTP_USER_AGENT"),
             )
-        return Response({"success": True, "message": "Déconnexion réussie."})
+        return clear_auth_cookies(
+            Response({"success": True, "message": "Déconnexion réussie."})
+        )
 
 
 class SessionsView(APIView):
@@ -743,13 +769,17 @@ class SwitchModeView(APIView):
             user_agent=request.META.get("HTTP_USER_AGENT"),
             metadata={"newMode": target_mode},
         )
-        return Response(
-            {
-                "success": True,
-                "activeMode": target_mode,
-                "accessToken": access_token,
-                "user": auth_user_dict(user),
-            }
+        return attach_auth_cookies(
+            Response(
+                {
+                    "success": True,
+                    "activeMode": target_mode,
+                    "accessToken": access_token,
+                    "user": auth_user_dict(user),
+                }
+            ),
+            {"accessToken": access_token, "expiresIn": 15 * 60},
+            request,
         )
 
 
@@ -1047,7 +1077,9 @@ class GoogleAuthView(APIView):
                     "needsPhone": not user.phone_e164,
                 }
             )
-            return Response({**session, "user": user_payload})
+            return attach_auth_cookies(
+                Response({**session, "user": user_payload}), session, request
+            )
 
         # Google est réservé aux comptes FORSA existants (décision équipe,
         # cf. docs/rapports/lot-f1.md §4.1) : on ne crée JAMAIS de compte ici.

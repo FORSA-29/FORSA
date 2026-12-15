@@ -4,7 +4,6 @@ import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import {
   getAccessToken,
   getEffectiveRole,
-  getStoredRefreshToken,
   getStoredUser,
   setStoredUser,
   switchUserMode,
@@ -104,14 +103,8 @@ export const RequireRole: React.FC<RequireRoleProps> = ({
     };
   }, [needsMerchantMode, merchantSwitchFailed]);
 
-  if (!token && getStoredRefreshToken()) {
-    return (
-      <div className="flex min-h-screen items-center justify-center text-sm text-[#0b2c25]">
-        Chargement de votre session…
-      </div>
-    );
-  }
-
+  // Le refresh token est dans un cookie `HttpOnly` : la session a déjà été
+  // restaurée par `SessionBootstrap` (App.tsx) avant le rendu des routes.
   if (!token || !user) {
     return <Navigate to="/login" replace state={{ from: location.pathname }} />;
   }

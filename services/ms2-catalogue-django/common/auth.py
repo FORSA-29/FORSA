@@ -427,18 +427,30 @@ def verify_ms1_jwt(token: str) -> MS1Claims:
 
 
 class MS1JWTAuthentication(BaseAuthentication):
-    """DRF authentication class extracting ``Bearer <jwt>`` into ``MS1Claims``."""
+    """DRF authentication class extracting ``Bearer <jwt>`` into ``MS1Claims``.
+
+    Accepte aussi le cookie ``HttpOnly`` ``forsa_access`` déposé par MS1 : le
+    SPA n'a plus besoin de stocker le JWT dans ``localStorage``.
+    """
 
     def authenticate(self, request) -> tuple[MS1Claims, str] | None:
         auth_header = request.META.get("HTTP_AUTHORIZATION")
         if auth_header is None:
             auth_header = request.headers.get("Authorization")
-        if not auth_header or not isinstance(auth_header, str):
-            return None
-        if not auth_header.startswith("Bearer "):
+        token: str | None = None
+        if auth_header and isinstance(auth_header, str):
+            if not auth_header.startswith("Bearer "):
+                return None
+            token = auth_header[7:]
+        else:
+            cookie_token = request.COOKIES.get(
+                getattr(settings, "AUTH_ACCESS_COOKIE", "forsa_access")
+            )
+            if isinstance(cookie_token, str) and cookie_token:
+                token = cookie_token
+        if not token:
             return None
 
-        token = auth_header[7:]
         claims = verify_ms1_jwt(token)
         return (claims, token)
 

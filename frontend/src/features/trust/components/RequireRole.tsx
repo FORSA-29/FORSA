@@ -3,7 +3,6 @@ import { Navigate, useLocation } from 'react-router-dom';
 import {
   fetchCurrentUser,
   getSession,
-  getStoredRefreshToken,
   getStoredUser,
   getUserShopStatus,
   restoreSession,
@@ -43,7 +42,7 @@ export const RequireRole: React.FC<RequireRoleProps> = ({
   );
   const [checking, setChecking] = useState<boolean>(() => {
     const current = getSession();
-    if (!current) return Boolean(getStoredRefreshToken());
+    if (!current) return true;
     return Boolean(requiredShopStatus) && hasAllowedRole(current.payload, allowedRoles);
   });
 
@@ -54,7 +53,9 @@ export const RequireRole: React.FC<RequireRoleProps> = ({
 
     void (async () => {
       let activeSession = getSession();
-      if (!activeSession && getStoredRefreshToken()) {
+      if (!activeSession) {
+        // Le refresh token est dans un cookie `HttpOnly` : illisible ici, on
+        // tente systématiquement la restauration (un anonyme reçoit un 401).
         await restoreSession();
         activeSession = getSession();
       }
@@ -99,7 +100,7 @@ export const RequireRole: React.FC<RequireRoleProps> = ({
       const current = getSession();
       setSession(current);
       setStoredUser(getStoredUser());
-      if (current || !getStoredRefreshToken()) {
+      if (current) {
         setChecking(false);
       }
     };

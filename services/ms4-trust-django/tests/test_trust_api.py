@@ -114,6 +114,57 @@ class ReviewTests(TrustApiTestCase):
         self.assertEqual(eligibility.status_code, 200)
         self.assertFalse(eligibility.json()["canReview"])
 
+    def test_one_review_per_article_not_per_shop(self):
+        # Deux articles achetés dans la même boutique = deux réservations
+        # retirées : chacune peut recevoir son propre avis.
+        make_verification_request()
+        make_picked_up_reservation(reservation_id="resa-article-1", offer_id="off-1")
+        make_picked_up_reservation(reservation_id="resa-article-2", offer_id="off-2")
+        self.client.force_authenticate(user=customer_claims())
+
+        first = self.client.post(
+            "/api/reviews",
+            {
+                "shopId": SHOP_ID,
+                "reservationId": "resa-article-1",
+                "offerId": "off-1",
+                "rating": 5,
+                "comment": "Lait frais",
+            },
+            format="json",
+        )
+        self.assertEqual(first.status_code, 201, first.content)
+
+        # L’article 1 est commenté, l’article 2 reste commentable.
+        scoped_done = self.client.get(
+            f"/api/reviews/eligibility?shopId={SHOP_ID}&reservationId=resa-article-1"
+        )
+        self.assertEqual(scoped_done.status_code, 200, scoped_done.content)
+        self.assertTrue(scoped_done.json()["hasPickedUp"])
+        self.assertFalse(scoped_done.json()["canReview"])
+        self.assertEqual(scoped_done.json()["reviewedReservationIds"], ["resa-article-1"])
+
+        scoped_todo = self.client.get(
+            f"/api/reviews/eligibility?shopId={SHOP_ID}&reservationId=resa-article-2"
+        )
+        self.assertEqual(scoped_todo.status_code, 200, scoped_todo.content)
+        self.assertTrue(scoped_todo.json()["canReview"])
+        self.assertEqual(scoped_todo.json()["eligibleReservationIds"], ["resa-article-2"])
+
+        second = self.client.post(
+            "/api/reviews",
+            {
+                "shopId": SHOP_ID,
+                "reservationId": "resa-article-2",
+                "offerId": "off-2",
+                "rating": 4,
+                "comment": "Bon produit",
+            },
+            format="json",
+        )
+        self.assertEqual(second.status_code, 201, second.content)
+        self.assertEqual(second.json()["summary"]["totalReviews"], 2)
+
     def test_create_review_validation(self):
         make_verification_request()
         make_picked_up_reservation()
@@ -424,3 +475,51 @@ class DateCheckAdminTests(TrustApiTestCase):
         )
         self.assertEqual(response.status_code, 200, response.content)
         self.assertEqual(response.json()["dateCheck"]["status"], "REJECTED")
+
+
+class CookieAuthenticationTests(TestCase):
+    """Le SPA n'envoie plus de Bearer : le cookie HttpOnly doit authentifier."""
+
+    def test_cookie_token_is_accepted_without_authorization_header(self):
+        from django.test import RequestFactory
+
+        from common.auth import MS1JWTAuthentication
+
+        request = RequestFactory().get(
+            "/api/reviews", HTTP_COOKIE="forsa_access=cookie.jwt.token"
+        )
+        with patch(
+            "common.auth.verify_ms1_jwt", return_value=customer_claims()
+        ) as verify:
+            claims, token = MS1JWTAuthentication().authenticate(request)
+
+        verify.assert_called_once_with("cookie.jwt.token")
+        self.assertEqual(token, "cookie.jwt.token")
+        self.assertEqual(claims.sub, "dev-customer-1")
+
+    def test_authorization_header_takes_priority_over_cookie(self):
+        from django.test import RequestFactory
+
+        from common.auth import MS1JWTAuthentication
+
+        request = RequestFactory().get(
+            "/api/reviews",
+            HTTP_AUTHORIZATION="Bearer header.jwt.token",
+            HTTP_COOKIE="forsa_access=cookie.jwt.token",
+        )
+        with patch(
+            "common.auth.verify_ms1_jwt", return_value=admin_claims()
+        ) as verify:
+            claims, token = MS1JWTAuthentication().authenticate(request)
+
+        verify.assert_called_once_with("header.jwt.token")
+        self.assertEqual(token, "header.jwt.token")
+        self.assertEqual(claims.role, "ADMIN")
+
+    def test_no_credentials_returns_none(self):
+        from django.test import RequestFactory
+
+        from common.auth import MS1JWTAuthentication
+
+        request = RequestFactory().get("/api/reviews")
+        self.assertIsNone(MS1JWTAuthentication().authenticate(request))

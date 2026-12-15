@@ -164,24 +164,17 @@ def require_auth(view_func):
         auth_header = request.headers.get("Authorization") or request.META.get(
             "HTTP_AUTHORIZATION", ""
         )
-        if not auth_header.startswith("Bearer "):
-            return JsonResponse(
-                {
-                    "error": {
-                        "code": "UNAUTHORIZED",
-                        "message": "Jeton d'authentification manquant ou invalide.",
-                    }
-                },
-                status=401,
-            )
-
-        token = auth_header[7:].strip()
+        token = auth_header[7:].strip() if auth_header.startswith("Bearer ") else ""
+        if not token:
+            # SPA : le jeton vient du cookie HttpOnly posé par MS1 (illisible
+            # par un script injecté, contrairement à l'ancien localStorage).
+            token = (request.COOKIES.get("forsa_access") or "").strip()
         if not token:
             return JsonResponse(
                 {
                     "error": {
                         "code": "UNAUTHORIZED",
-                        "message": "Jeton d'authentification manquant.",
+                        "message": "Jeton d'authentification manquant ou invalide.",
                     }
                 },
                 status=401,

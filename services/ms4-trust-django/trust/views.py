@@ -404,6 +404,12 @@ def check_eligibility(request):
     if not shop_id:
         raise bad_request("Le paramètre query shopId est requis.")
 
+    # Optional per-article scope: one review per picked-up reservation
+    # (article), not one per shop. When reservationId is given, eligibility
+    # reflects that article only; reviewedReservationIds still lists every
+    # reviewed article of the shop so the UI can mark each card.
+    reservation_id = query_param(request, "reservationId").strip()
+
     picked_up = list(
         EligibleReservation.objects.filter(
             customer_id=customer_id,
@@ -422,6 +428,23 @@ def check_eligibility(request):
     ).first()
 
     available = [r for r in picked_up if r.reservation_id not in reviewed_set]
+    reviewed_ids = [r.reservation_id for r in picked_up if r.reservation_id in reviewed_set]
+
+    if reservation_id:
+        scoped_picked_up = [r for r in picked_up if r.reservation_id == reservation_id]
+        scoped_available = [r for r in available if r.reservation_id == reservation_id]
+        return Response(
+            {
+                "shopId": shop_id,
+                "reservationId": reservation_id,
+                "hasPickedUp": len(scoped_picked_up) > 0,
+                "canReview": len(scoped_available) > 0,
+                "canReport": len(scoped_picked_up) > 0 and existing_report is None,
+                "alreadyReported": existing_report is not None,
+                "eligibleReservationIds": [r.reservation_id for r in scoped_available],
+                "reviewedReservationIds": reviewed_ids,
+            }
+        )
 
     return Response(
         {
@@ -431,6 +454,7 @@ def check_eligibility(request):
             "canReport": len(picked_up) > 0 and existing_report is None,
             "alreadyReported": existing_report is not None,
             "eligibleReservationIds": [r.reservation_id for r in available],
+            "reviewedReservationIds": reviewed_ids,
         }
     )
 

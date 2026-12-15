@@ -167,15 +167,30 @@ def _pattern_myy(m) -> str | None:
     return format_iso_date(y, mo, calendar.monthrange(y, mo)[1])
 
 
+def _pattern_compact_dmy(m) -> str | None:
+    # Stamp read with the first separator lost by OCR: "1703/2026" = JJMM/AAAA.
+    d = ocr_digits_to_number(m.group(1))
+    mo = ocr_digits_to_number(m.group(2))
+    y = int(m.group(3))
+    return format_iso_date(y, mo, d) if is_valid_calendar_date(y, mo, d) else None
+
+
+# Separators tolerate stray spaces ("04/09- 26"): dot-matrix stamps often
+# break the date token apart, and the full DMY match must win over the
+# partial MM/AA match ("04/09" alone would wrongly yield 2009-04-30). The
+# degree sign is accepted as a separator: OCR frequently reads a broken
+# slash/dot-matrix separator as "°" (e.g. "09°26").
+SEP = r"[/.\-°]"
 _DATE_PATTERNS = [
-    (re.compile(rf"\b(20\d{{2}})[/\-.]({DIGITS}{{1,2}})[/.\-]({DIGITS}{{1,2}})\b"), _pattern_ymd),
-    (re.compile(rf"\b({DIGITS}{{1,2}})[/\-.]({DIGITS}{{1,2}})[/.\-]({DIGITS}{{2,4}})\b"), _pattern_dmy),
+    (re.compile(rf"\b(20\d{{2}})\s*{SEP}\s*({DIGITS}{{1,2}})\s*{SEP}\s*({DIGITS}{{1,2}})\b"), _pattern_ymd),
+    (re.compile(rf"\b({DIGITS}{{1,2}})\s*{SEP}\s*({DIGITS}{{1,2}})\s*{SEP}\s*({DIGITS}{{2,4}})\b"), _pattern_dmy),
+    (re.compile(rf"\b({DIGITS}{{2}})({DIGITS}{{2}}){SEP}(20\d{{2}})\b"), _pattern_compact_dmy),
     (
         re.compile(r"\b(\d{1,2})\s+([a-zàâäéèêëïîôöùûüç\u0600-\u06FF]+)\s+(20\d{2}|\d{2})\b", re.IGNORECASE),
         _pattern_month_name,
     ),
-    (re.compile(rf"\b({DIGITS}{{1,2}})[/\-.](20\d{{2}})\b"), _pattern_my),
-    (re.compile(rf"\b({DIGITS}{{1,2}})[/.\-]({DIGITS}{{2}})\b"), _pattern_myy),
+    (re.compile(rf"\b({DIGITS}{{1,2}}){SEP}(20\d{{2}})\b"), _pattern_my),
+    (re.compile(rf"\b({DIGITS}{{1,2}}){SEP}({DIGITS}{{2}})\b"), _pattern_myy),
 ]
 
 
@@ -279,10 +294,15 @@ def date_word_confidence(words: list[dict[str, Any]] | None, extracted_date: str
             if i + size > len(words):
                 continue
             window = words[i:i + size]
-            if not all(re.fullmatch(r"[0-9OoIl|]+", w["text"].strip()) for w in window):
-                continue
-            if extract_date_from_text("-".join(w["text"].strip() for w in window)) == extracted_date:
-                confidences.append(sum(w["confidence"] for w in window) / len(window))
+            texts = [w["text"].strip() for w in window]
+            # Fragments may themselves carry separators ("04/09-" + "26"):
+            # try both plain concatenation and hyphen-joining, and only keep
+            # windows made solely of date characters.
+            for joined in {"".join(texts), "-".join(texts)}:
+                if not re.fullmatch(r"[0-9OoIl|/\-.°]+", joined):
+                    continue
+                if extract_date_from_text(joined) == extracted_date:
+                    confidences.append(sum(w["confidence"] for w in window) / len(window))
 
     if not confidences:
         return None
@@ -432,54 +452,121 @@ _ocr_lock = threading.Lock()
 
 
 def _run_tesseract(image, *, lang: str, psm: str) -> dict[str, Any]:
+    """Run Tesseract once per attempt.
+
+    ``image_to_data`` alone carries words, confidences and line structure, so
+    the text is rebuilt from it (one line per block/paragraph/line group)
+    instead of paying for a second ``image_to_string`` Tesseract process.
+    """
     import pytesseract
 
     config = f"--psm {psm}"
-    text = pytesseract.image_to_string(image, lang=lang, config=config)
     data = pytesseract.image_to_data(image, lang=lang, config=config, output_type=pytesseract.Output.DICT)
+    texts = data.get("text", [])
+    confs = data.get("conf", [])
+    blocks = data.get("block_num", [])
+    pars = data.get("par_num", [])
+    lines = data.get("line_num", [])
+
     words = []
     confidences = []
-    for word_text, conf in zip(data.get("text", []), data.get("conf", [])):
+    text_lines: dict[tuple[Any, Any, Any], list[str]] = {}
+    for idx, word_text in enumerate(texts):
         if not str(word_text).strip():
             continue
         try:
-            value = float(conf)
+            value = float(confs[idx]) if idx < len(confs) else -1.0
         except (TypeError, ValueError):
             continue
         if value < 0:
             continue
         words.append({"text": str(word_text), "confidence": max(0.0, min(1.0, value / 100.0))})
         confidences.append(value / 100.0)
+        key = (
+            blocks[idx] if idx < len(blocks) else 0,
+            pars[idx] if idx < len(pars) else 0,
+            lines[idx] if idx < len(lines) else 0,
+        )
+        text_lines.setdefault(key, []).append(str(word_text))
+    text = "\n".join(" ".join(parts) for parts in text_lines.values())
     global_confidence = sum(confidences) / len(confidences) if confidences else 0.0
-    return {"text": text or "", "confidence": max(0.0, min(1.0, global_confidence)), "words": words}
+    return {"text": text, "confidence": max(0.0, min(1.0, global_confidence)), "words": words}
 
 
 def _preprocess_variants(image_buffer: bytes):
-    """Yield (label, PIL image, psm) variants like the Node sharp pipeline."""
+    """Yield (label, PIL image, psm) variants like the Node sharp pipeline.
+
+    Two porting traps measured on real packaging photos (can + bottle):
+    PIL ``rotate()`` turns counter-clockwise while sharp/libvips rotates
+    clockwise, so the angle must be negated to reproduce the Node attempts
+    (the bottle stamp needs sharp +20 degrees, read at 89% by Node and
+    never by the un-negated PIL version); and PIL's default NEAREST resize
+    destroys dot-matrix text — rotated variants use BICUBIC, straight ones
+    LANCZOS (sharp's default kernel). A stronger blur (3.0) variant is
+    measured on the bottle: it reconnects the stamp dots into "1703/2026".
+    """
     from PIL import Image, ImageFilter, ImageOps
 
-    base_image = Image.open(io.BytesIO(image_buffer))
+    opened = Image.open(io.BytesIO(image_buffer))
+    opened.load()
+    # Phone photos often arrive EXIF-rotated; sharp's rotate() auto-applies
+    # EXIF orientation, PIL does not — transpose once, up front.
+    base_image = ImageOps.exif_transpose(opened)
     yield ("original", base_image.copy(), "6")
 
-    def prepared(img):
+    def on_white(img):
+        if img.mode == "RGB":
+            return img.copy()
+        if img.mode in ("RGBA", "LA") or (img.mode == "P" and "transparency" in img.info):
+            rgba = img.convert("RGBA")
+            background = Image.new("RGB", rgba.size, "white")
+            background.paste(rgba, mask=rgba.split()[3])
+            return background
+        return img.convert("RGB")
+
+    def prepared(img, resample):
         img = ImageOps.grayscale(img)
         img = ImageOps.autocontrast(img)
         if img.width != 1600:
             height = max(1, round(img.height * 1600 / img.width)) if img.width else img.height
-            img = img.resize((1600, height))
+            img = img.resize((1600, height), resample=resample)
         return img
 
     def threshold(img, value: int):
         return img.point(lambda p: 255 if p > value else 0)
 
     try:
-        gray = prepared(base_image.copy())
+        rgb = on_white(base_image)
+        gray = prepared(rgb.copy(), Image.LANCZOS)
         yield ("gray-upscale-psm11", gray.filter(ImageFilter.SHARPEN), "11")
-        for angle in (20, 10, -10, 0):
-            rotated = prepared(base_image.copy().rotate(angle, expand=False, fillcolor="white"))
-            yield (f"th160-rot{angle}-psm11", threshold(rotated.filter(ImageFilter.GaussianBlur(1.2)), 160), "11")
+
+        def rotated_variant(angle: int, blur: float, label: str):
+            # PIL angle is counter-clockwise; negate for sharp equivalence.
+            rotated = prepared(
+                rgb.copy().rotate(-angle, expand=False, fillcolor="white"), Image.BICUBIC
+            )
+            return (label, threshold(rotated.filter(ImageFilter.GaussianBlur(blur)), 160), "11")
+
+        yield rotated_variant(20, 1.2, "th160-rot20-psm11")
+        yield rotated_variant(20, 3.0, "th160-rot20-blur3-psm11")
+        yield rotated_variant(10, 1.2, "th160-rot10-psm11")
+        yield rotated_variant(-10, 1.2, "th160-rot-10-psm11")
+        yield ("th160-rot0-psm11", threshold(gray.filter(ImageFilter.GaussianBlur(1.2)), 160), "11")
         yield ("th100-psm11", threshold(gray.filter(ImageFilter.GaussianBlur(1.2)), 100), "11")
         yield ("th100-psm6", threshold(gray.filter(ImageFilter.GaussianBlur(1.2)), 100), "6")
+        # Dark-surface variants measured on the metal can lid: BICUBIC with a
+        # light blur reads the clean "BB:04/09/26" line, and a white padding
+        # border lifts Tesseract's word confidence for the same stamp.
+        gray_bicubic = prepared(rgb.copy(), Image.BICUBIC)
+        yield (
+            "th100-bicubic-blur08-psm6",
+            threshold(gray_bicubic.filter(ImageFilter.GaussianBlur(0.8)), 100),
+            "6",
+        )
+        padded = ImageOps.expand(
+            threshold(gray.filter(ImageFilter.GaussianBlur(1.2)), 100), border=60, fill=255
+        )
+        yield ("th100-psm6-pad60", padded, "6")
     except Exception as exc:  # noqa: BLE001 - preprocessing is best-effort (Node parity)
         logger.warning("[MS4-OCR] Prétraitement d'image indisponible, OCR brut conservé : %s", exc)
 

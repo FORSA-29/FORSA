@@ -12,7 +12,7 @@ import {
   verifyTelegramAuth,
 } from './authService';
 
-describe('access token persistence', () => {
+describe('access token storage (security)', () => {
   beforeEach(() => {
     localStorage.clear();
     setAccessToken(null);
@@ -22,21 +22,25 @@ describe('access token persistence', () => {
     vi.restoreAllMocks();
   });
 
-  it('persists the access token in localStorage for cross-feature guards', () => {
+  it('keeps the access token in memory only, never in localStorage', () => {
     setAccessToken('jwt-access-token');
 
     expect(getAccessToken()).toBe('jwt-access-token');
     expect(getStoredAccessToken()).toBe('jwt-access-token');
-    expect(localStorage.getItem(ACCESS_TOKEN_STORAGE_KEY)).toBe('jwt-access-token');
+    // Faille XSS historique : le token ne doit plus être lisible par un script.
+    expect(localStorage.getItem(ACCESS_TOKEN_STORAGE_KEY)).toBeNull();
   });
 
-  it('removes the stored access token on logout', () => {
+  it('purges legacy persisted tokens on logout', () => {
+    localStorage.setItem(ACCESS_TOKEN_STORAGE_KEY, 'legacy-access');
+    localStorage.setItem('forsa_refresh_token', 'legacy-refresh');
     setAccessToken('jwt-access-token');
     logoutLocally();
 
     expect(getAccessToken()).toBeNull();
     expect(getStoredAccessToken()).toBeNull();
     expect(localStorage.getItem(ACCESS_TOKEN_STORAGE_KEY)).toBeNull();
+    expect(localStorage.getItem('forsa_refresh_token')).toBeNull();
   });
 });
 

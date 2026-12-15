@@ -62,14 +62,16 @@ export const ReviewModal: React.FC<ReviewModalProps> = ({
     setEligibilityLoading(true);
     setEligibilityError(null);
     try {
-      setEligibility(await TrustApi.checkEligibility(shopId));
+      // Éligibilité de CET article (réservation), pas de toute la boutique :
+      // un commentaire par article pris.
+      setEligibility(await TrustApi.checkEligibility(shopId, reservationId));
     } catch (err: any) {
       setEligibility(null);
       setEligibilityError(err?.message || 'Impossible de vérifier votre éligibilité.');
     } finally {
       setEligibilityLoading(false);
     }
-  }, [isAuthenticated, shopId]);
+  }, [isAuthenticated, shopId, reservationId]);
 
   // Remise à zéro à chaque ouverture (une modale fermée ne garde ni note ni
   // message de succès d'un retrait précédent).
@@ -244,7 +246,7 @@ export const ReviewModal: React.FC<ReviewModalProps> = ({
               <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#17664E]" />
               <p className="text-sm leading-relaxed text-[#0B2C25]/80">
                 {alreadyReviewed
-                  ? 'Vous avez déjà publié un avis pour ce retrait. Merci !'
+                  ? 'Vous avez déjà publié un avis pour cet article. Merci !'
                   : 'Les avis sont réservés aux clients ayant retiré leur panier : le formulaire se débloque dès que le retrait est confirmé en boutique.'}
               </p>
             </div>

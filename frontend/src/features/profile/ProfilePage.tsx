@@ -24,7 +24,7 @@ import {
   logout,
   resendEmailCode,
   updateUserProfile,
-  refreshAuthSession,
+  authFetch,
 } from '../auth/services/authService';
 import {
   defaultAvatar,
@@ -254,25 +254,11 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
 
   // Fetch Current User Profile
   const fetchProfile = async () => {
-    const token =
-      localStorage.getItem('forsa_access_token') ||
-      localStorage.getItem('token') ||
-      localStorage.getItem('forsa_auth_token');
-
-    if (!token) {
-      const refreshToken = localStorage.getItem('forsa_refresh_token');
-      const cachedUserStr = localStorage.getItem('forsa_user');
-      if (!refreshToken && !cachedUserStr) {
-        navigate('/login');
-        return;
-      }
-    }
-
     try {
       setLoading(true);
-      const res = await fetch('/api/users/me', {
-        headers: { Authorization: `Bearer ${token}` },
-      });
+      // `authFetch` ajoute le jeton mémoire et renouvelle via le cookie
+      // HttpOnly en cas de 401 : aucun token à lire dans `localStorage`.
+      const res = await authFetch('/api/users/me');
 
       const applyCachedFallback = () => {
         const cachedUserStr = localStorage.getItem('forsa_user');
@@ -305,47 +291,8 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
       };
 
       if (!res.ok) {
-        if (res.status === 401) {
-          // Tentative de renouvellement silencieux avec le refresh token
-          const refreshToken = localStorage.getItem('forsa_refresh_token');
-          if (refreshToken) {
-            try {
-              // Refresh PARTAGÉ (dédoublonné dans authService) : ne jamais
-              // appeler /auth/refresh en direct ici — deux refresh parallèles
-              // se rejettent mutuellement (rotation à usage unique côté MS1).
-              const newToken = await refreshAuthSession();
-              if (newToken) {
-                const retryRes = await fetch('/api/users/me', {
-                  headers: { Authorization: `Bearer ${newToken}` },
-                });
-                if (retryRes.ok) {
-                  const retryData = await retryRes.json();
-                  const u = retryData.user;
-                  setProfile(u);
-                  setInitialProfile(u);
-                  setFullName(u.fullName || 'Mon Compte');
-                  setEmail(u.email || '');
-                  const clean = extractAlgerianMobile9(u.phone);
-                  setPhone(clean);
-                  setModalPhoneInput(clean);
-                  setAvatarPreview(u.avatarUrl || null);
-                  const locSaved = localStorage.getItem('forsa_user_location');
-                  let localSavedLabel = '';
-                  if (locSaved) {
-                    try {
-                      const parsed = JSON.parse(locSaved);
-                      if (parsed.label) localSavedLabel = parsed.label;
-                    } catch {}
-                  }
-                  const loc = localSavedLabel || u.preferences?.preferredLocation || u.preferredLocation;
-                  if (loc) setPreferredLocation(loc);
-                  return;
-                }
-              }
-            } catch {}
-          }
-        }
-        // Fallback gracieux sur les données locales persistantes : JAMAIS de déconnexion ni d'effacement
+        // `authFetch` a déjà tenté un refresh silencieux ; si la session est
+        // réellement absente/expirée, on garde les données locales en cache.
         applyCachedFallback();
         return;
       }
@@ -521,12 +468,6 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
     setGeneralError(null);
     setEmailError(null);
 
-    const token =
-      localStorage.getItem('forsa_access_token') ||
-      localStorage.getItem('token') ||
-      localStorage.getItem('forsa_auth_token');
-    if (!token) return;
-
     if (!fullName.trim() || fullName.trim().length < 2) {
       setGeneralError('Le nom complet doit comporter au moins 2 caractères.');
       return;
@@ -538,11 +479,10 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
 
     setIsSaving(true);
     try {
-      const res = await fetch('/api/users/me', {
+      const res = await authFetch('/api/users/me', {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
           fullName: fullName.trim(),
@@ -625,16 +565,6 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
     setAvatarPreview(croppedImage);
     updateSharedUser({ avatarUrl: croppedImage });
 
-    const token =
-      localStorage.getItem('forsa_access_token') ||
-      localStorage.getItem('token') ||
-      localStorage.getItem('forsa_auth_token');
-    if (!token) {
-      setSaveSuccess('Photo de profil mise à jour avec succès.');
-      setTimeout(() => setSaveSuccess(null), 3000);
-      return;
-    }
-
     setIsUploadingAvatar(true);
     try {
       const formData = new FormData();
@@ -642,9 +572,8 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
         formData.append('avatar', pendingAvatarFile);
       }
 
-      const res = await fetch('/api/users/me/avatar', {
+      const res = await authFetch('/api/users/me/avatar', {
         method: 'POST',
-        headers: { Authorization: `Bearer ${token}` },
         body: formData,
       });
 
@@ -670,17 +599,10 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
     setAvatarPreview(null);
     updateSharedUser({ avatarUrl: null });
 
-    const token =
-      localStorage.getItem('forsa_access_token') ||
-      localStorage.getItem('token') ||
-      localStorage.getItem('forsa_auth_token');
-    if (!token) return;
-
     setIsUploadingAvatar(true);
     try {
-      await fetch('/api/users/me/avatar', {
+      await authFetch('/api/users/me/avatar', {
         method: 'DELETE',
-        headers: { Authorization: `Bearer ${token}` },
       });
       setSaveSuccess('Photo de profil supprimée.');
       setTimeout(() => setSaveSuccess(null), 3000);
@@ -867,19 +789,12 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ initialMode }) => {
       return;
     }
 
-    const token =
-      localStorage.getItem('forsa_access_token') ||
-      localStorage.getItem('token') ||
-      localStorage.getItem('forsa_auth_token');
-    if (!token) return;
-
     setIsUpdatingEmail(true);
     try {
-      const res = await fetch('/api/users/me', {
+      const res = await authFetch('/api/users/me', {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({ email: candidateEmail }),
       });

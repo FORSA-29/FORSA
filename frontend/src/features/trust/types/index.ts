@@ -35,11 +35,15 @@ export interface ReviewSummary {
 
 export interface EligibilityState {
   shopId: string;
+  /** Présent quand l’éligibilité a été demandée pour un article précis. */
+  reservationId?: string;
   hasPickedUp: boolean;
   canReview: boolean;
   canReport: boolean;
   alreadyReported: boolean;
   eligibleReservationIds: string[];
+  /** Articles (réservations) de cette boutique déjà commentés. */
+  reviewedReservationIds?: string[];
 }
 
 export interface ShopDocumentItem {

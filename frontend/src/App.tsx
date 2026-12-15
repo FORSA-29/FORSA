@@ -6,7 +6,6 @@ import { MerchantLayout, ClientLayout } from './components/layout';
 import { ScrollManager } from './components/layout/ScrollManager';
 import {
   getAccessToken,
-  getStoredRefreshToken,
   getStoredUser,
   restoreAuthSession,
 } from './features/auth/services/authService';
@@ -46,9 +45,10 @@ const SessionBootstrap: React.FC<{ children: React.ReactNode }> = ({ children })
     let active = true;
 
     const bootstrap = async () => {
-      if (getStoredRefreshToken()) {
-        await restoreAuthSession();
-      }
+      // Le refresh token vit dans un cookie `HttpOnly` : impossible de savoir
+      // depuis JavaScript s'il existe. On tente donc toujours la restauration ;
+      // un visiteur anonyme reçoit simplement un 401 (aucun jeton en mémoire).
+      await restoreAuthSession();
       if (active) setReady(true);
     };
 

@@ -4,6 +4,13 @@ const AUTH_API_BASE = (
   import.meta.env.VITE_MS1_API_URL || ''
 ).replace(/\/$/, '');
 
+import {
+  getAuthToken,
+  purgeLegacyStoredTokens,
+  setAuthToken,
+  subscribeAuthToken,
+} from '../../../services/authTokenStore';
+
 const REFRESH_TOKEN_KEY = 'forsa_refresh_token';
 const USER_KEY = 'forsa_user';
 const LEGACY_ACCESS_TOKEN_KEYS = ['accessToken'] as const;
@@ -13,6 +20,7 @@ const LEGACY_ACCESS_TOKEN_KEYS = ['accessToken'] as const;
 const ACCESS_TOKEN_STORAGE_KEY = 'forsa_access_token';
 
 let inMemoryAccessToken: string | null = null;
+purgeLegacyStoredTokens();
 // Refreshes started before a login/logout belong to an obsolete session.
 let authEpoch = 0;
 let refreshAttempt: {
@@ -119,30 +127,14 @@ function clearLegacyAccessTokens(): void {
 }
 
 function readStoredAccessToken(): string | null {
-  try {
-    return localStorage.getItem(ACCESS_TOKEN_STORAGE_KEY);
-  } catch {
-    return null;
-  }
+  return getAuthToken();
 }
 
 export function getAccessToken(): string | null {
-  // `localStorage` est la source de vérité partagée entre les modules : après
-  // un F5 la mémoire de ce module est vide, et surtout `switchUserMode`
-  // (authService MS1) ou le refresh admin peuvent remplacer le token sans
-  // passer par `setAccessToken` d'ici. Avant, le cache mémoire gardait
-  // l'ancien token client : la bascule en mode commerçant réussissait côté
-  // MS1 mais les appels MS4 partaient avec `role=CUSTOMER` (403 « Role
-  // 'CUSTOMER' cannot access this resource. ») jusqu'au rechargement.
-  try {
-    const stored = localStorage.getItem(ACCESS_TOKEN_STORAGE_KEY);
-    inMemoryAccessToken = stored;
-    return stored;
-  } catch {
-    // Stockage indisponible (navigation privée stricte) : la mémoire reste la
-    // seule source de ce module.
-    return inMemoryAccessToken;
-  }
+  // Le jeton vit uniquement en mémoire (`authTokenStore`), partagé avec MS1.
+  // Après un F5, `restoreAdminSession()` le renouvelle via le cookie HttpOnly.
+  inMemoryAccessToken = getAuthToken();
+  return inMemoryAccessToken;
 }
 
 export function getStoredToken(): string | null {
@@ -151,23 +143,19 @@ export function getStoredToken(): string | null {
 
 export function setAccessToken(token: string | null): void {
   inMemoryAccessToken = token;
+  setAuthToken(token);
+  // Ne jamais réécrire dans `localStorage` (faille XSS).
   try {
-    if (token) {
-      localStorage.setItem(ACCESS_TOKEN_STORAGE_KEY, token);
-    } else {
-      localStorage.removeItem(ACCESS_TOKEN_STORAGE_KEY);
-    }
+    localStorage.removeItem(ACCESS_TOKEN_STORAGE_KEY);
   } catch {
-    // stockage indisponible : la mémoire reste la source de cet onglet
+    // stockage indisponible : sans objet
   }
 }
 
-// Synchronisation inter-onglets via l'événement `storage` (autres onglets).
+// Synchronisation inter-onglets via le canal mémoire (pas de localStorage).
 if (typeof window !== 'undefined') {
-  window.addEventListener('storage', (event) => {
-    if (event.key === ACCESS_TOKEN_STORAGE_KEY) {
-      inMemoryAccessToken = event.newValue;
-    }
+  subscribeAuthToken((token) => {
+    inMemoryAccessToken = token;
   });
 }
 
@@ -178,22 +166,22 @@ function isTokenFresh(token: string | null, skewMs = 15_000): boolean {
 }
 
 export function getStoredRefreshToken(): string | null {
+  // Le refresh token vit dans le cookie HttpOnly `forsa_refresh` : illisible
+  // en JavaScript, donc inviolable par un XSS. Purge des anciens restes.
   try {
-    return localStorage.getItem(REFRESH_TOKEN_KEY);
+    localStorage.removeItem(REFRESH_TOKEN_KEY);
   } catch {
-    return null;
+    // ignore
   }
+  return null;
 }
 
-export function setStoredRefreshToken(token: string | null): void {
+export function setStoredRefreshToken(_token: string | null): void {
+  // No-op : MS1 pose/renouvelle le cookie `HttpOnly` lui-même.
   try {
-    if (token) {
-      localStorage.setItem(REFRESH_TOKEN_KEY, token);
-    } else {
-      localStorage.removeItem(REFRESH_TOKEN_KEY);
-    }
-  } catch (error) {
-    console.error('Erreur stockage refresh token:', error);
+    localStorage.removeItem(REFRESH_TOKEN_KEY);
+  } catch {
+    // ignore
   }
 }
 
@@ -222,7 +210,9 @@ export function setStoredUser(user: AuthUser | null): void {
 }
 
 export function hasAuthSession(): boolean {
-  return Boolean(getAccessToken() || getStoredRefreshToken());
+  // Le refresh token est dans un cookie `HttpOnly` : seule la session en
+  // mémoire (restaurée au démarrage via `/api/auth/refresh`) est connaissable.
+  return Boolean(getAccessToken());
 }
 
 export function getSession(): AuthSession | null {
@@ -291,18 +281,14 @@ export async function refreshAuthSession(): Promise<string | null> {
           return stored;
         }
 
-        // Relire le refresh token après l'attente du verrou (rotation possible).
-        const refreshToken = getStoredRefreshToken();
-        if (!refreshToken) {
-          logoutLocally();
-          return null;
-        }
-
+        // Le refresh token est porté par le cookie `HttpOnly` `forsa_refresh`
+        // (envoyé automatiquement, même origine / proxy Vite).
         try {
           const res = await fetch(`${AUTH_API_BASE}/api/auth/refresh`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ refreshToken }),
+            credentials: 'include',
+            body: JSON.stringify({}),
           });
 
           if (epoch !== authEpoch) {
@@ -414,7 +400,7 @@ export async function authFetch(
     if (token) {
       headers.set('Authorization', `Bearer ${token}`);
     }
-    return fetch(url, { ...options, headers });
+    return fetch(url, { ...options, headers, credentials: 'include' });
   };
 
   let token = getAccessToken();
@@ -506,13 +492,13 @@ export function logoutLocally(): void {
 }
 
 export async function logoutAdmin(): Promise<void> {
-  const refreshToken = getStoredRefreshToken();
-
   try {
+    // Révoque le cookie HttpOnly côté MS1 ; aucun jeton en clair côté client.
     await fetch(`${AUTH_API_BASE}/api/auth/logout`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ refreshToken }),
+      credentials: 'include',
+      body: JSON.stringify({}),
     });
   } catch {
     // Local logout must still succeed when MS1 is unreachable.

@@ -2,15 +2,22 @@
  * Service d'authentification Telegram et gestion des tokens (MS1)
  *
  * Sécurité des tokens :
- * - Access Token conservé en mémoire et copié dans `localStorage`
- *   (`forsa_access_token`) pour que les guards inter-features (MS4) puissent
- *   restaurer la session après un rechargement.
- * - Refresh Token stocké dans le localStorage (avec fallback / persistance de session).
- *   NOTE PROD : Pour un niveau de sécurité optimal contre XSS, il est recommandé
- *   de configurer le backend pour stocker le Refresh Token dans un cookie httpOnly + SameSite=Strict.
- * - `authFetch` intercepte automatiquement les requêtes et renouvelle l'access token
- *   sur erreur 401 via `POST /api/auth/refresh`.
+ * - **Aucun jeton n'est écrit dans `localStorage`** : un script injecté (XSS)
+ *   ne peut donc plus lire ni rejouer la session.
+ * - L'access token vit uniquement en mémoire (`authTokenStore`), partagé avec
+ *   MS4 (`adminAuth`) pour les guards inter-features.
+ * - La session durable est un cookie `HttpOnly` + `SameSite` posé par MS1 :
+ *   `forsa_access` (15 min) et `forsa_refresh` (rotatif, `Path=/api/auth`).
+ * - `authFetch` intercepte automatiquement les requêtes et renouvelle l'access
+ *   token sur erreur 401 via `POST /api/auth/refresh` (le cookie fait foi).
  */
+
+import {
+  getAuthToken,
+  purgeLegacyStoredTokens,
+  setAuthToken,
+  subscribeAuthToken,
+} from '../../../services/authTokenStore';
 
 export interface UserRole {
   name: string;
@@ -73,13 +80,15 @@ export interface TelegramVerifyResponse {
   expiresIn: number;
 }
 
-// Access token en mémoire
+// Access token en mémoire (jamais persisté — cf. `authTokenStore`).
 let inMemoryAccessToken: string | null = null;
 let refreshPromise: Promise<string | null> | null = null;
 
-// Clé lue par les guards inter-features (MS4 `RequireRole`, `adminAuth`).
-// L'access token reste aussi en mémoire pour les appels API de la session courante.
+// Ancienne clé `localStorage` : conservée uniquement pour purger les sessions
+// créées avant le passage aux cookies `HttpOnly`.
 export const ACCESS_TOKEN_STORAGE_KEY = 'forsa_access_token';
+
+purgeLegacyStoredTokens();
 
 /**
  * Payload du JWT (décodage local uniquement — la vérification de signature
@@ -135,72 +144,51 @@ export function isTokenExpiringSoon(token: string | null, skewMs = 15_000): bool
 }
 
 export const getAccessToken = (): string | null => {
-  // Repli sur le token stocké : après un F5 (ou dans un nouvel onglet) la
-  // mémoire est vide alors que `localStorage` garde un access token encore
-  // valide — avant, les appels partaient sans Authorization (« Authentication
-  // token required ») tant que la restauration n'avait pas fini.
-  // Le token stocké est relu en priorité : un autre module (e.g. `adminAuth`
-  // de MS4) peut l'avoir renouvelé sans mettre à jour ce cache mémoire, et
-  // l'inverse (bascule de mode) doit aussi être pris en compte ici. Le
-  // stockage fait foi afin qu'une déconnexion depuis un autre module soit
-  // immédiatement visible (les deux modules partagent la clé).
-  try {
-    const stored = localStorage.getItem(ACCESS_TOKEN_STORAGE_KEY);
-    inMemoryAccessToken = stored;
-    return stored;
-  } catch {
-    return inMemoryAccessToken;
-  }
+  // Source unique : la mémoire de l'onglet (`authTokenStore`), partagée avec
+  // MS4. Après un F5 la mémoire est vide : `restoreAuthSession()` renouvelle le
+  // jeton depuis le cookie `HttpOnly` avant que les écrans protégés s'affichent.
+  inMemoryAccessToken = getAuthToken();
+  return inMemoryAccessToken;
 };
 
-export const getStoredAccessToken = (): string | null => {
-  try {
-    return localStorage.getItem(ACCESS_TOKEN_STORAGE_KEY);
-  } catch {
-    return null;
-  }
-};
+export const getStoredAccessToken = (): string | null => getAccessToken();
 
 export const setAccessToken = (token: string | null): void => {
   inMemoryAccessToken = token;
+  setAuthToken(token);
+  // Nettoyage des anciennes sessions persistées (XSS) — jamais réécrites.
   try {
-    if (token) {
-      localStorage.setItem(ACCESS_TOKEN_STORAGE_KEY, token);
-    } else {
-      localStorage.removeItem(ACCESS_TOKEN_STORAGE_KEY);
-    }
-  } catch (e) {
-    console.error('Erreur stockage access token:', e);
+    localStorage.removeItem(ACCESS_TOKEN_STORAGE_KEY);
+  } catch {
+    // stockage indisponible : sans objet, le token n'y est plus écrit
   }
 };
 
-// Synchronisation inter-onglets : si un autre onglet rafraîchit la session
-// (nouveau token stocké) ou se déconnecte, cet onglet adopte l'état partagé.
+// Synchronisation inter-onglets (logout, bascule de mode) via le canal mémoire.
 if (typeof window !== 'undefined') {
-  window.addEventListener('storage', (event) => {
-    if (event.key === ACCESS_TOKEN_STORAGE_KEY) {
-      inMemoryAccessToken = event.newValue;
-    }
+  subscribeAuthToken((token) => {
+    inMemoryAccessToken = token;
   });
 }
 
 export const getStoredRefreshToken = (): string | null => {
+  // Le refresh token n'est plus lisible par JavaScript : il vit dans le cookie
+  // `HttpOnly` `forsa_refresh`. On purge les restes éventuels.
   try {
-    return localStorage.getItem('forsa_refresh_token');
+    localStorage.removeItem('forsa_refresh_token');
   } catch {
-    return null;
+    // ignore
   }
+  return null;
 };
 
-export const setStoredRefreshToken = (token: string | null): void => {
+export const setStoredRefreshToken = (_token: string | null): void => {
+  // No-op volontaire : le backend pose/renouvelle le cookie lui-même.
+  // On supprime l'ancienne valeur persistée pour fermer la faille XSS.
   try {
-    if (token) {
-      localStorage.setItem('forsa_refresh_token', token);
-    } else {
-      localStorage.removeItem('forsa_refresh_token');
-    }
-  } catch (e) {
-    console.error('Erreur stockage refresh token:', e);
+    localStorage.removeItem('forsa_refresh_token');
+  } catch {
+    // ignore
   }
 };
 
@@ -294,14 +282,14 @@ export async function authFetch(url: string, options: RequestInit = {}): Promise
     headers.set('Authorization', `Bearer ${token}`);
   }
 
-  let response = await fetch(url, { ...options, headers });
+  let response = await fetch(url, { ...options, headers, credentials: 'include' });
 
   if (response.status === 401) {
     // Tenter de renouveler le token
     const newToken = await refreshAuthSession();
     if (newToken && newToken !== token) {
       headers.set('Authorization', `Bearer ${newToken}`);
-      response = await fetch(url, { ...options, headers });
+      response = await fetch(url, { ...options, headers, credentials: 'include' });
     }
   }
 
@@ -352,22 +340,14 @@ export async function refreshAuthSession(): Promise<string | null> {
           return stored;
         }
 
-        // Relire le refresh token APRÈS l'attente du verrou : il a pu être
-        // remplacé (rotation) par l'onglet précédent.
-        const refreshToken = getStoredRefreshToken();
-        if (!refreshToken) {
-          // Ni token frais ni moyen de renouveler : session définitivement
-          // absente — purger les restes pour ne pas présenter un token
-          // expiré comme valide aux gardes de routes.
-          logoutLocally();
-          return null;
-        }
-
+        // Le refresh token n'est plus lisible en JS : le cookie `HttpOnly`
+        // `forsa_refresh` est envoyé automatiquement (même origine / proxy).
         try {
           const res = await fetch('/api/auth/refresh', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ refreshToken }),
+            credentials: 'include',
+            body: JSON.stringify({}),
           });
 
           if (!res.ok) {
@@ -418,11 +398,8 @@ export async function restoreAuthSession(): Promise<AuthUser | null> {
     return getStoredUser();
   }
 
-  const refreshToken = getStoredRefreshToken();
-  if (!refreshToken) {
-    return null;
-  }
-
+  // Après un F5 la mémoire est vide : on restaure via le cookie `HttpOnly`.
+  // Un visiteur non connecté reçoit simplement un refus (pas de session).
   const accessToken = await refreshAuthSession();
   if (!accessToken) {
     return null;
@@ -445,6 +422,7 @@ export function logoutLocally(): void {
   setAccessToken(null);
   setStoredRefreshToken(null);
   setStoredUser(null);
+  purgeLegacyStoredTokens();
   try {
     localStorage.removeItem('forsa_active_mode');
   } catch {}
@@ -690,12 +668,13 @@ export async function updateUserPassword(payload: { currentPassword?: string; ne
  * POST /api/auth/logout
  */
 export async function logout(): Promise<void> {
-  const refreshToken = getStoredRefreshToken();
   try {
-    await authFetch('/api/auth/logout', {
+    // Le cookie `HttpOnly` est révoqué côté MS1 ; aucun jeton en clair à lire.
+    await fetch('/api/auth/logout', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ refreshToken }),
+      credentials: 'include',
+      body: JSON.stringify({}),
     });
   } catch (e) {
     console.warn('Erreur lors de l’appel logout backend:', e);

@@ -114,6 +114,8 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "common.security.SecurityHeadersMiddleware",
+    "common.security.OriginGuardMiddleware",
     "common.middleware.RequestIdMiddleware",
     "corsheaders.middleware.CorsMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -213,11 +215,22 @@ REST_FRAMEWORK = {
 # ---------------------------------------------------------------------------
 # CORS
 # ---------------------------------------------------------------------------
-CORS_ORIGIN = os.environ.get("CORS_ORIGINS") or os.environ.get("CORS_ORIGIN", "*")
-if CORS_ORIGIN.strip() == "*":
+CORS_ORIGIN = (
+    os.environ.get("CORS_ORIGINS") or os.environ.get("CORS_ORIGIN", "")
+).strip()
+if CORS_ORIGIN == "*":
     CORS_ALLOW_ALL_ORIGINS = True
-else:
+elif CORS_ORIGIN:
     CORS_ALLOWED_ORIGINS = env_list("CORS_ORIGINS", CORS_ORIGIN)
+elif DEBUG:
+    CORS_ALLOWED_ORIGINS = [
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+    ]
+else:
+    CORS_ALLOWED_ORIGINS = []
+
+CORS_ALLOW_CREDENTIALS = env_bool("CORS_ALLOW_CREDENTIALS", False)
 
 CORS_ALLOW_METHODS = ["GET", "POST", "PATCH", "DELETE", "OPTIONS"]
 CORS_ALLOW_HEADERS = [

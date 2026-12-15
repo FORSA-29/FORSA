@@ -75,6 +75,14 @@ class NotificationsApiTests(TestCase):
         self.assertEqual(res.status_code, 401)
         self.assertEqual(res.json()["error"]["code"], "UNAUTHORIZED")
 
+    def test_accepts_httponly_cookie_session(self) -> None:
+        """Le SPA n'envoie plus de Bearer : le cookie HttpOnly de MS1 suffit."""
+        client = Client()
+        client.cookies["forsa_access"] = self.token
+        with patch.dict("os.environ", {"JWT_PUBLIC_KEY": self.pub_pem}):
+            res = client.get("/api/notifications")
+        self.assertEqual(res.status_code, 200)
+
     def test_public_key_fetched_from_ms1_url(self) -> None:
         """MS1_PUBLIC_KEY_URL : la clé du signataire est récupérée auprès de
         MS1 (prioritaire sur un fichier local potentiellement périmé)."""

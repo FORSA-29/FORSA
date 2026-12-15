@@ -1,0 +1,135 @@
+# ==============================================================================
+# FORSA (WAMS) — Nœud MS4 (Trust & modération — Django, instances API + consumers)
+# ==============================================================================
+# MS4 Django (services/ms4-trust-django) :
+#   - ms4-trust      : Gunicorn WSGI (config.wsgi), s'enregistre dans Consul
+#                      (l'OCR de vérification de date des offres tourne ici,
+#                      binaire Tesseract fra/eng/ara embarqué dans l'image)
+#   - ms4-consumers  : RabbitMQ consumers (reservation.picked_up, merchant.*),
+#                      réplica unique
+# Base PostgreSQL 16 locale exclusive de MS4 (1 base isolée par microservice).
+# Infra partagée (Consul, RabbitMQ, Traefik, MS1, MS2) sur S0 — variables obligatoires.
+#
+# Lancement (depuis la racine du dépôt, .env infra chargé) :
+#   docker compose -f infra/nodes/node-ms4.yml up -d --build
+# ==============================================================================
+
+x-ms4-env: &ms4-env
+  DEBUG: "false"
+  DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?DJANGO_SECRET_KEY must be set}
+  ALLOWED_HOSTS: ${ALLOWED_HOSTS:-*}
+  SERVICE_NAME: ms4-trust
+  LOG_LEVEL: ${LOG_LEVEL:-INFO}
+  DATABASE_URL: postgresql://${MS4_POSTGRES_USER:-forsa_user}:${MS4_POSTGRES_PASSWORD:?MS4_POSTGRES_PASSWORD must be set}@ms4-postgres:5432/${MS4_POSTGRES_DB:-forsa_trust}
+  INTERNAL_API_KEY: ${INTERNAL_API_KEY:?INTERNAL_API_KEY must be set}
+  # Vérification JWT RS256 (MS1) — URL publique OU PEM statique, jamais les deux vides en prod
+  MS1_PUBLIC_KEY_URL: ${MS1_PUBLIC_KEY_URL:-http://ms1-accounts-1:3001/api/auth/public-key}
+  MS1_JWT_PUBLIC_KEY: ${MS1_JWT_PUBLIC_KEY:-}
+  JWT_ISSUER: ${JWT_ISSUER:-forsa-ms1-accounts}
+  # MS1 (comptes/JWT) et MS2 (catalogue + photos de dates via /media, appels internes)
+  MS1_BASE_URL: ${MS1_BASE_URL:-http://ms1-accounts-1:3001}
+  MS2_BASE_URL: ${MS2_BASE_URL:-http://ms2-catalogue:3002}
+  RABBITMQ_URL: ${RABBITMQ_URL:?RABBITMQ_URL must be set}
+  RABBITMQ_EXCHANGE: ${RABBITMQ_EXCHANGE:-forsa.events}
+  RABBITMQ_DLX: ${RABBITMQ_DLX:-forsa.events.dlx}
+  CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://localhost}
+  REPORT_SUSPENSION_THRESHOLD: ${REPORT_SUSPENSION_THRESHOLD:-5}
+  # Seuil de confiance OCR : en dessous, la vérification part en revue manuelle admin
+  OCR_CONFIDENCE_THRESHOLD: ${OCR_CONFIDENCE_THRESHOLD:-0.7}
+  UPLOAD_DIR: /app/uploads/reports
+
+services:
+  # ============================================================================
+  # Base de données PostgreSQL 16 locale — propriété exclusive de MS4
+  # ============================================================================
+  ms4-postgres:
+    image: postgres:16-alpine
+    container_name: forsa-ms4-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${MS4_POSTGRES_DB:-forsa_trust}
+      POSTGRES_USER: ${MS4_POSTGRES_USER:-forsa_user}
+      POSTGRES_PASSWORD: ${MS4_POSTGRES_PASSWORD:?MS4_POSTGRES_PASSWORD must be set}
+    ports:
+      # Exposé uniquement sur la machine hôte (psql / inspection), pas sur le LAN
+      - "127.0.0.1:${MS4_POSTGRES_PORT:-5437}:5432"
+    volumes:
+      - ms4_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${MS4_POSTGRES_USER:-forsa_user} -d ${MS4_POSTGRES_DB:-forsa_trust}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    networks:
+      - forsa-network
+
+  # ============================================================================
+  # API HTTP (Gunicorn) — seule instance enregistrée dans Consul/Traefik
+  # ============================================================================
+  ms4-trust:
+    build:
+      context: ../../services/ms4-trust-django
+      dockerfile: Dockerfile
+    image: forsa-ms4-trust-django:latest
+    container_name: forsa-ms4-trust
+    restart: unless-stopped
+    ports:
+      - "${MS4_PORT:-3004}:3004"
+    depends_on:
+      ms4-postgres:
+        condition: service_healthy
+    environment:
+      <<: *ms4-env
+      HOST: 0.0.0.0
+      PORT: 3004
+      # SERVICE_ADDRESS doit être l'IP de S4 accessible depuis S0 (jamais localhost)
+      SERVICE_ADDRESS: ${SERVICE_ADDRESS:?SERVICE_ADDRESS (IP de S4) must be set}
+      CONSUL_ENABLED: ${CONSUL_ENABLED:-true}
+      CONSUL_HOST: ${CONSUL_HOST:?CONSUL_HOST must be set}
+      CONSUL_PORT: ${CONSUL_PORT:-8500}
+      GUNICORN_WORKERS: ${GUNICORN_WORKERS:-2}
+      GUNICORN_THREADS: ${GUNICORN_THREADS:-4}
+    volumes:
+      - ms4_uploads:/app/uploads
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os, urllib.request; urllib.request.urlopen(f'http://127.0.0.1:{os.environ.get(\"PORT\", \"3004\")}/health/live', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      start_period: 20s
+      retries: 5
+    networks:
+      - forsa-network
+
+  # ============================================================================
+  # Consumers RabbitMQ (reservation.picked_up, merchant.suspended/reactivated)
+  # Réplica unique : les traitements sont idempotents first-writer-wins.
+  # ============================================================================
+  ms4-consumers:
+    build:
+      context: ../../services/ms4-trust-django
+      dockerfile: Dockerfile
+    image: forsa-ms4-trust-django:latest
+    container_name: forsa-ms4-consumers
+    restart: unless-stopped
+    command: ["consumers"]
+    depends_on:
+      ms4-trust:
+        condition: service_healthy
+    # Rôle non-HTTP : le HEALTHCHECK HTTP de l'image ne doit pas s'appliquer.
+    healthcheck:
+      test: ["NONE"]
+    environment:
+      <<: *ms4-env
+      CONSUL_ENABLED: "false"
+    volumes:
+      - ms4_uploads:/app/uploads
+    networks:
+      - forsa-network
+
+networks:
+  forsa-network:
+    external: true
+
+volumes:
+  ms4_postgres_data:
+  ms4_uploads:

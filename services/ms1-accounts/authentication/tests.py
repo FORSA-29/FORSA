@@ -672,3 +672,64 @@ class AuthEndpointsTest(TestCase):
                 provider="GOOGLE", provider_user_id="google-unlinked-1", user=user
             ).exists()
         )
+
+class AuthCookieSessionTest(TestCase):
+    """La session durable est un cookie HttpOnly, jamais lisible par un XSS."""
+
+    def setUp(self) -> None:
+        self.client = APIClient()
+        consumers.register_memory_handlers()
+        User.objects.create_user(
+            email="cookie@forsa.dz",
+            password="Secret123!",
+            full_name="Cookie Test",
+        )
+
+    def _login(self):
+        res = self.client.post(
+            "/api/auth/login",
+            {"email": "cookie@forsa.dz", "password": "Secret123!"},
+            format="json",
+        )
+        self.assertEqual(res.status_code, 200)
+        return res
+
+    def test_login_sets_httponly_cookies(self) -> None:
+        res = self._login()
+        access = res.cookies.get("forsa_access")
+        refresh = res.cookies.get("forsa_refresh")
+
+        self.assertIsNotNone(access)
+        self.assertIsNotNone(refresh)
+        self.assertTrue(access["httponly"])
+        self.assertEqual(access["samesite"], "Lax")
+        self.assertEqual(access["path"], "/")
+        self.assertTrue(refresh["httponly"])
+        self.assertEqual(refresh["samesite"], "Strict")
+        self.assertEqual(refresh["path"], "/api/auth")
+
+    def test_cookie_alone_authenticates_api_calls(self) -> None:
+        self._login()
+        # Aucun en-tête Authorization : seul le cookie doit suffire.
+        me = self.client.get("/api/users/me")
+        self.assertEqual(me.status_code, 200)
+        self.assertEqual(me.json()["user"]["email"], "cookie@forsa.dz")
+
+    def test_refresh_rotates_from_cookie_only(self) -> None:
+        login = self._login()
+        old_refresh = login.cookies["forsa_refresh"].value
+
+        rotated = self.client.post("/api/auth/refresh", {}, format="json")
+        self.assertEqual(rotated.status_code, 200)
+        self.assertNotEqual(rotated.cookies["forsa_refresh"].value, old_refresh)
+
+    def test_logout_clears_cookies(self) -> None:
+        self._login()
+        res = self.client.post("/api/auth/logout", {}, format="json")
+
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.cookies["forsa_access"]["max-age"], 0)
+        self.assertEqual(res.cookies["forsa_refresh"]["max-age"], 0)
+        # Le cookie d'accès effacé ne doit plus authentifier.
+        self.client.cookies.clear()
+        self.assertEqual(self.client.get("/api/users/me").status_code, 401)

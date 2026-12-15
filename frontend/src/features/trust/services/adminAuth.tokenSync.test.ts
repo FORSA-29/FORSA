@@ -1,31 +1,38 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { getAccessToken } from './adminAuth';
+import { getAccessToken, logoutLocally, setAccessToken } from './adminAuth';
 
 /**
- * Régression : la bascule en mode commerçant (`switchUserMode`, module
- * authService MS1) remplace le token dans `localStorage` mais ne connaît pas
- * le cache mémoire du module `adminAuth` de MS4. Les appels MS4 partaient
- * alors avec l'ancien token `role=CUSTOMER` (403 « Role 'CUSTOMER' cannot
- * access this resource. » sur /merchant/reviews) jusqu'au rechargement.
+ * Régression historique : la bascule en mode commerçant (`switchUserMode`,
+ * authService MS1) remplaçait le token dans `localStorage`, que `adminAuth`
+ * relisait pour éviter d'envoyer l'ancien rôle `CUSTOMER` à MS4.
+ *
+ * Désormais le jeton vit dans un store mémoire partagé (`authTokenStore`) :
+ * il est toujours à jour entre MS1 et MS4, sans jamais être persisté.
  */
 describe('adminAuth.getAccessToken', () => {
   beforeEach(() => {
     localStorage.clear();
+    logoutLocally();
   });
 
-  it('adopte un token remplacé par un autre module sans rechargement', () => {
-    localStorage.setItem('forsa_access_token', 'token-client');
-    expect(getAccessToken()).toBe('token-client');
+  it('adopte le token partagé par un autre module, sans localStorage', () => {
+    setAccessToken('token-commercant');
 
-    localStorage.setItem('forsa_access_token', 'token-commercant');
     expect(getAccessToken()).toBe('token-commercant');
+    expect(localStorage.getItem('forsa_access_token')).toBeNull();
+  });
+
+  it('ignore (et purge) un ancien token laissé dans localStorage', () => {
+    localStorage.setItem('forsa_access_token', 'token-client');
+
+    expect(getAccessToken()).toBeNull();
   });
 
   it('renvoie null après une déconnexion locale', () => {
-    localStorage.setItem('forsa_access_token', 'token-client');
+    setAccessToken('token-client');
     expect(getAccessToken()).toBe('token-client');
 
-    localStorage.removeItem('forsa_access_token');
+    logoutLocally();
     expect(getAccessToken()).toBeNull();
   });
 });

@@ -8,6 +8,7 @@ from unittest.mock import patch
 from django.test import TestCase, SimpleTestCase
 
 from trust.ocr import (
+    date_word_confidence,
     evaluate_expiry_date,
     extract_date_from_text,
     normalize_typed_date,
@@ -42,6 +43,35 @@ class ExtractDateTests(SimpleTestCase):
         self.assertEqual(
             extract_date_from_text("تاريخ انتهاء الصلاحية: 04/09/2026"), "2026-09-04"
         )
+
+    def test_compact_dmy_with_lost_first_separator(self):
+        # Bottle stamp read by OCR as "1703/2026" (JJMM/AAAA, dot-matrix): the
+        # first separator between day and month was lost.
+        self.assertEqual(extract_date_from_text("1703/2026"), "2026-03-17")
+        self.assertEqual(extract_date_from_text("BBF 1703-2026"), "2026-03-17")
+
+    def test_spaced_separator_in_full_date(self):
+        # Can stamp read as "BB: 04/09- 26": the spaced DMY must win over the
+        # partial MM/AA match that would wrongly yield 2009-04-30.
+        self.assertEqual(extract_date_from_text("BB: 04/09- 26"), "2026-09-04")
+        self.assertEqual(
+            extract_date_from_text("P:05/06/25 BB: 04/09- 26"), "2026-09-04"
+        )
+
+    def test_degree_sign_as_separator(self):
+        # Dot-matrix slash misread as "°": "09°26" is the MM/AA expiry stamp.
+        self.assertEqual(extract_date_from_text("BB 09°26"), "2026-09-30")
+        self.assertEqual(extract_date_from_text("4 /09°26"), "2026-09-04")
+
+    def test_fragmented_date_word_confidence(self):
+        # Date split across OCR words with the separator kept on the fragment:
+        # "04/09-" + "26" must still yield the words' average confidence.
+        words = [
+            {"text": "BB:", "confidence": 0.9},
+            {"text": "04/09-", "confidence": 0.5},
+            {"text": "26", "confidence": 0.7},
+        ]
+        self.assertAlmostEqual(date_word_confidence(words, "2026-09-04"), 0.6)
 
     def test_invalid_calendar_date_ignored(self):
         # Node parity: an impossible day/monthish DMY is rejected by every
