@@ -73,6 +73,10 @@ async function errorMessage(res: Response, fallback: string): Promise<string> {
   const rawMessage = body?.error?.message || body?.message || fallback;
   // Messages métier MS2 (services.py) : les afficher en français.
   const KNOWN_MESSAGES_FR: Record<string, string> = {
+    // Token absent/invalide/expiré côté MS2 : message explicite plutôt que
+    // l'anglais technique qui ne dit pas quoi faire à l'utilisateur.
+    'Authentication token required.':
+      'Votre session a expiré. Reconnectez-vous puis réessayez.',
     'Pickup deadline cannot be after the product expiry date.':
       'L’échéance de retrait ne peut pas dépasser la date de péremption du produit.',
     'Pickup deadline cannot be in the past.':
@@ -85,10 +89,21 @@ async function errorMessage(res: Response, fallback: string): Promise<string> {
   return KNOWN_MESSAGES_FR[rawMessage] ?? rawMessage;
 }
 
+/**
+ * Lève une erreur portant le statut HTTP : les pages (ex. publication
+ * d'offre) distinguent un 401 « session expirée » des erreurs de validation
+ * au lieu d'afficher un message générique.
+ */
+async function throwHttpError(res: Response, fallback: string): Promise<never> {
+  const err: any = new Error(await errorMessage(res, fallback));
+  err.status = res.status;
+  throw err;
+}
+
 async function getJson<T>(url: string, fallback: string): Promise<T> {
   const res = await fetch(url);
   if (!res.ok) {
-    throw new Error(await errorMessage(res, fallback));
+    await throwHttpError(res, fallback);
   }
   return (await res.json()) as T;
 }
@@ -312,7 +327,7 @@ export const CatalogueApi = {
       const res = await fetch(`/api/offers/${encodeURIComponent(id)}`);
       if (res.status === 404) return null;
       if (!res.ok) {
-        throw new Error(await errorMessage(res, 'Impossible de charger cette offre.'));
+        await throwHttpError(res, 'Impossible de charger cette offre.');
       }
       const json = await res.json();
       return json.data as Offer;
@@ -326,7 +341,7 @@ export const CatalogueApi = {
   async getMyOffers(): Promise<PaginatedResponse<Offer>> {
     const res = await authFetch('/api/offers/mine');
     if (!res.ok) {
-      throw new Error(await errorMessage(res, 'Impossible de charger vos offres.'));
+      await throwHttpError(res, 'Impossible de charger vos offres.');
     }
     return (await res.json()) as PaginatedResponse<Offer>;
   },
@@ -344,7 +359,7 @@ export const CatalogueApi = {
     while (hasNext && page <= 100) {
       const res = await authFetch(`/api/offers/mine?limit=${limit}&page=${page}`);
       if (!res.ok) {
-        throw new Error(await errorMessage(res, 'Impossible de charger vos offres.'));
+        await throwHttpError(res, 'Impossible de charger vos offres.');
       }
       const json = (await res.json()) as PaginatedResponse<Offer>;
       const found = json.data.find((offer) => offer.id === id);
@@ -365,7 +380,7 @@ export const CatalogueApi = {
       body: JSON.stringify(data),
     });
     if (!res.ok) {
-      throw new Error(await errorMessage(res, 'Impossible de créer l’offre.'));
+      await throwHttpError(res, 'Impossible de créer l’offre.');
     }
     const json = await res.json();
     return json.data;
@@ -379,7 +394,7 @@ export const CatalogueApi = {
       body: JSON.stringify(data),
     });
     if (!res.ok) {
-      throw new Error(await errorMessage(res, 'Impossible de mettre à jour l’offre.'));
+      await throwHttpError(res, 'Impossible de mettre à jour l’offre.');
     }
     const json = await res.json();
     return json.data;
@@ -391,7 +406,7 @@ export const CatalogueApi = {
       method: 'DELETE',
     });
     if (!res.ok) {
-      throw new Error(await errorMessage(res, 'Impossible de supprimer l’offre.'));
+      await throwHttpError(res, 'Impossible de supprimer l’offre.');
     }
   },
 
@@ -404,7 +419,7 @@ export const CatalogueApi = {
       body: formData,
     });
     if (!res.ok) {
-      throw new Error(await errorMessage(res, 'Impossible d’envoyer les photos.'));
+      await throwHttpError(res, 'Impossible d’envoyer les photos.');
     }
     return await res.json();
   },
@@ -413,7 +428,7 @@ export const CatalogueApi = {
   async getMerchantDashboard(): Promise<MerchantDashboardData> {
     const res = await authFetch('/api/merchant/dashboard');
     if (!res.ok) {
-      throw new Error(await errorMessage(res, 'Impossible de charger le tableau de bord.'));
+      await throwHttpError(res, 'Impossible de charger le tableau de bord.');
     }
     const json = await res.json();
     return json.data;
@@ -428,7 +443,7 @@ export const CatalogueApi = {
       body: formData,
     });
     if (!res.ok) {
-      throw new Error(await errorMessage(res, 'Impossible d’envoyer la photo de date.'));
+      await throwHttpError(res, 'Impossible d’envoyer la photo de date.');
     }
     const json = await res.json();
     return json.data;
@@ -441,7 +456,7 @@ export const CatalogueApi = {
       headers: { 'Content-Type': 'application/json' },
     });
     if (!res.ok) {
-      throw new Error(await errorMessage(res, 'Impossible de soumettre l’offre.'));
+      await throwHttpError(res, 'Impossible de soumettre l’offre.');
     }
     const json = await res.json();
     return json.data;
@@ -454,7 +469,7 @@ export const CatalogueApi = {
       headers: { 'Content-Type': 'application/json' },
     });
     if (!res.ok) {
-      throw new Error(await errorMessage(res, 'Impossible de retirer l’offre.'));
+      await throwHttpError(res, 'Impossible de retirer l’offre.');
     }
     const json = await res.json();
     return json.data;
@@ -471,7 +486,7 @@ export const CatalogueApi = {
       body: JSON.stringify(payload),
     });
     if (!res.ok) {
-      throw new Error(await errorMessage(res, 'Impossible d’ajuster le stock.'));
+      await throwHttpError(res, 'Impossible d’ajuster le stock.');
     }
     const json = await res.json();
     return json.data;

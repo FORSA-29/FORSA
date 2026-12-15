@@ -5,6 +5,10 @@ const AUTH_API_BASE = (
 const REFRESH_TOKEN_KEY = 'forsa_refresh_token';
 const USER_KEY = 'forsa_user';
 const LEGACY_ACCESS_TOKEN_KEYS = ['accessToken'] as const;
+// Même clé partagée que le service d'auth MS1 (`authService.ts`) : le token
+// stocké par le bootstrap au démarrage doit être visible ici après un F5,
+// sinon la session admin partait sans Authorization.
+const ACCESS_TOKEN_STORAGE_KEY = 'forsa_access_token';
 
 let inMemoryAccessToken: string | null = null;
 // Refreshes started before a login/logout belong to an obsolete session.
@@ -112,8 +116,21 @@ function clearLegacyAccessTokens(): void {
   }
 }
 
+function readStoredAccessToken(): string | null {
+  try {
+    return localStorage.getItem(ACCESS_TOKEN_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
 export function getAccessToken(): string | null {
-  return inMemoryAccessToken;
+  // Repli sur le token partagé stocké (écrit par authService MS1 au bootstrap
+  // et par loginAdmin) : après un F5, la mémoire de ce module est vide.
+  if (inMemoryAccessToken) return inMemoryAccessToken;
+  const stored = readStoredAccessToken();
+  if (stored) inMemoryAccessToken = stored;
+  return stored;
 }
 
 export function getStoredToken(): string | null {
@@ -122,6 +139,30 @@ export function getStoredToken(): string | null {
 
 export function setAccessToken(token: string | null): void {
   inMemoryAccessToken = token;
+  try {
+    if (token) {
+      localStorage.setItem(ACCESS_TOKEN_STORAGE_KEY, token);
+    } else {
+      localStorage.removeItem(ACCESS_TOKEN_STORAGE_KEY);
+    }
+  } catch {
+    // stockage indisponible : la mémoire reste la source de cet onglet
+  }
+}
+
+// Synchronisation inter-onglets via l'événement `storage` (autres onglets).
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (event) => {
+    if (event.key === ACCESS_TOKEN_STORAGE_KEY) {
+      inMemoryAccessToken = event.newValue;
+    }
+  });
+}
+
+function isTokenFresh(token: string | null, skewMs = 15_000): boolean {
+  if (!token) return false;
+  const payload = decodeJwtPayload(token);
+  return typeof payload?.exp === 'number' && payload.exp * 1000 > Date.now() + skewMs;
 }
 
 export function getStoredRefreshToken(): string | null {
@@ -199,13 +240,26 @@ function startNewAuthGeneration(): void {
   refreshAttempt = null;
 }
 
-export async function refreshAuthSession(): Promise<string | null> {
-  const refreshToken = getStoredRefreshToken();
-  if (!refreshToken) {
-    logoutLocally();
-    return null;
-  }
+/**
+ * Verrou inter-onglets du refresh — MÊME nom que dans `authService.ts` (MS1).
+ * Avant ce verrou, le bootstrap MS1 et la restauration admin faisaient tourner
+ * le refresh token rotatif en parallèle (y compris entre onglets) : MS1
+ * détectait un rejeu et révoquait la session, d'où la page admin inutilisable
+ * après quelques minutes. À l'entrée du verrou, on adopte le token frais déjà
+ * stocké par l'autre onglet/module au lieu de re-rotater.
+ */
+const REFRESH_LOCK_NAME = 'forsa-auth-refresh';
 
+async function withRefreshLock<T>(fn: () => Promise<T>): Promise<T> {
+  const locks: any =
+    typeof navigator !== 'undefined' ? (navigator as any).locks : undefined;
+  if (locks?.request) {
+    return locks.request(REFRESH_LOCK_NAME, fn);
+  }
+  return fn();
+}
+
+export async function refreshAuthSession(): Promise<string | null> {
   const epoch = authEpoch;
   if (refreshAttempt?.epoch === epoch) {
     return refreshAttempt.promise;
@@ -213,45 +267,69 @@ export async function refreshAuthSession(): Promise<string | null> {
 
   const promise = (async () => {
     try {
-      const res = await fetch(`${AUTH_API_BASE}/api/auth/refresh`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ refreshToken }),
+      return await withRefreshLock(async () => {
+        if (epoch !== authEpoch) {
+          return null;
+        }
+
+        // Token frais déjà partagé (bootstrap MS1 ou autre onglet) : adopter.
+        const stored = readStoredAccessToken();
+        if (stored && isTokenFresh(stored)) {
+          inMemoryAccessToken = stored;
+          return stored;
+        }
+
+        // Relire le refresh token après l'attente du verrou (rotation possible).
+        const refreshToken = getStoredRefreshToken();
+        if (!refreshToken) {
+          logoutLocally();
+          return null;
+        }
+
+        try {
+          const res = await fetch(`${AUTH_API_BASE}/api/auth/refresh`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ refreshToken }),
+          });
+
+          if (epoch !== authEpoch) {
+            return null;
+          }
+
+          if (!res.ok) {
+            // 401/403 définitif → purger. 5xx/429/contexte transitoire : garder
+            // la session locale, le prochain appel retentera.
+            if (res.status === 401 || res.status === 403) {
+              logoutLocally();
+            }
+            return readStoredAccessToken();
+          }
+
+          const data = (await res.json().catch(() => null)) as
+            | RefreshResponse
+            | null;
+
+          if (epoch !== authEpoch) {
+            return null;
+          }
+
+          if (!data?.accessToken) {
+            return readStoredAccessToken();
+          }
+
+          setAccessToken(data.accessToken);
+          if (data.refreshToken) {
+            setStoredRefreshToken(data.refreshToken);
+          }
+
+          return data.accessToken;
+        } catch {
+          // Erreur réseau : NE PAS déconnecter (avant, un MS1 brièvement
+          // arrêté vidait la session admin et merchant).
+          return readStoredAccessToken();
+        }
       });
-
-      if (epoch !== authEpoch) {
-        return null;
-      }
-
-      if (!res.ok) {
-        logoutLocally();
-        return null;
-      }
-
-      const data = (await res.json().catch(() => null)) as
-        | RefreshResponse
-        | null;
-
-      if (epoch !== authEpoch) {
-        return null;
-      }
-
-      if (!data?.accessToken) {
-        logoutLocally();
-        return null;
-      }
-
-      setAccessToken(data.accessToken);
-      if (data.refreshToken) {
-        setStoredRefreshToken(data.refreshToken);
-      }
-
-      return data.accessToken;
-    } catch {
-      if (epoch === authEpoch) {
-        logoutLocally();
-      }
-      return null;
     } finally {
       if (refreshAttempt?.epoch === epoch) {
         refreshAttempt = null;
@@ -327,11 +405,19 @@ export async function authFetch(
     return fetch(url, { ...options, headers });
   };
 
-  let response = await send(getAccessToken());
+  let token = getAccessToken();
+  const exp = token ? decodeJwtPayload(token)?.exp : undefined;
+  if (!token || (typeof exp === 'number' && exp * 1000 <= Date.now() + 15_000)) {
+    // Refresh proactif avant le premier envoi (token absent/expirant).
+    const refreshed = await refreshAuthSession();
+    if (refreshed) token = refreshed;
+  }
+
+  let response = await send(token);
 
   if (response.status === 401) {
     const newToken = await refreshAuthSession();
-    if (newToken) {
+    if (newToken && newToken !== token) {
       response = await send(newToken);
     }
   }

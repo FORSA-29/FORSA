@@ -81,7 +81,48 @@ let refreshPromise: Promise<string | null> | null = null;
 // L'access token reste aussi en mémoire pour les appels API de la session courante.
 export const ACCESS_TOKEN_STORAGE_KEY = 'forsa_access_token';
 
-export const getAccessToken = (): string | null => inMemoryAccessToken;
+/**
+ * Expiration (ms) du JWT, ou null si indécodable. Sert au refresh proactif
+ * et à l'adoption inter-onglets d'un token frais déjà stocké.
+ */
+export function getTokenExpiryMs(token: string | null): number | null {
+  if (!token) return null;
+  try {
+    const segment = token.split('.')[1];
+    if (!segment) return null;
+    const normalized = segment.replace(/-/g, '+').replace(/_/g, '/');
+    const padded = normalized.padEnd(Math.ceil(normalized.length / 4) * 4, '=');
+    const binary = atob(padded);
+    const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+    const payload = JSON.parse(new TextDecoder().decode(bytes));
+    return typeof payload?.exp === 'number' ? payload.exp * 1000 : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Token prouvé frais : décodable et valide encore au-delà de la marge. */
+export function isTokenFresh(token: string | null, skewMs = 15_000): boolean {
+  const expMs = getTokenExpiryMs(token);
+  return expMs !== null && expMs > Date.now() + skewMs;
+}
+
+/** Token présent mais expirant dans la marge (ou déjà expiré). */
+export function isTokenExpiringSoon(token: string | null, skewMs = 15_000): boolean {
+  const expMs = getTokenExpiryMs(token);
+  return expMs !== null && expMs <= Date.now() + skewMs;
+}
+
+export const getAccessToken = (): string | null => {
+  // Repli sur le token stocké : après un F5 (ou dans un nouvel onglet) la
+  // mémoire est vide alors que `localStorage` garde un access token encore
+  // valide — avant, les appels partaient sans Authorization (« Authentication
+  // token required ») tant que la restauration n'avait pas fini.
+  if (inMemoryAccessToken) return inMemoryAccessToken;
+  const stored = getStoredAccessToken();
+  if (stored) inMemoryAccessToken = stored;
+  return stored;
+};
 
 export const getStoredAccessToken = (): string | null => {
   try {
@@ -103,6 +144,16 @@ export const setAccessToken = (token: string | null): void => {
     console.error('Erreur stockage access token:', e);
   }
 };
+
+// Synchronisation inter-onglets : si un autre onglet rafraîchit la session
+// (nouveau token stocké) ou se déconnecte, cet onglet adopte l'état partagé.
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (event) => {
+    if (event.key === ACCESS_TOKEN_STORAGE_KEY) {
+      inMemoryAccessToken = event.newValue;
+    }
+  });
+}
 
 export const getStoredRefreshToken = (): string | null => {
   try {
@@ -200,6 +251,14 @@ function buildApiError(
  */
 export async function authFetch(url: string, options: RequestInit = {}): Promise<Response> {
   let token = getAccessToken();
+
+  // Refresh proactif : token absent ou sur le point d'expirer → on renouvelle
+  // AVANT le premier envoi, au lieu d'échouer puis réessayer.
+  if (!token || isTokenExpiringSoon(token)) {
+    const refreshed = await refreshAuthSession();
+    if (refreshed) token = refreshed;
+  }
+
   const headers = new Headers(options.headers || {});
 
   if (token) {
@@ -211,7 +270,7 @@ export async function authFetch(url: string, options: RequestInit = {}): Promise
   if (response.status === 401) {
     // Tenter de renouveler le token
     const newToken = await refreshAuthSession();
-    if (newToken) {
+    if (newToken && newToken !== token) {
       headers.set('Authorization', `Bearer ${newToken}`);
       response = await fetch(url, { ...options, headers });
     }
@@ -221,42 +280,92 @@ export async function authFetch(url: string, options: RequestInit = {}): Promise
 }
 
 /**
+ * Verrou inter-onglets du refresh (Web Locks API).
+ *
+ * Cause racine du bug « Authentication token required » : chaque onglet
+ * rafraîchissait le MÊME refresh token rotatif (polling notifications 60 s).
+ * Le second onglet présentait alors un token déjà révoqué → MS1 détectait un
+ * « rejeu », révoquait toute la famille de session, et plus aucun appel ne
+ * pouvait être authentifié. Le verrou sérialise les rotations entre onglets ;
+ * à l'entrée du verrou, l'onglet adopte le token frais déjà stocké par celui
+ * qui vient de passer, et ne fait tourner le refresh token que si besoin.
+ *
+ * Le nom du verrou est PARTAGÉ avec `adminAuth` (MS4) : bootstrap MS1 et
+ * restauration admin ne doivent jamais tourner en parallèle.
+ */
+const REFRESH_LOCK_NAME = 'forsa-auth-refresh';
+
+async function withRefreshLock<T>(fn: () => Promise<T>): Promise<T> {
+  const locks: any =
+    typeof navigator !== 'undefined' ? (navigator as any).locks : undefined;
+  if (locks?.request) {
+    return locks.request(REFRESH_LOCK_NAME, fn);
+  }
+  return fn();
+}
+
+/**
  * Renouvelle la session via POST /api/auth/refresh
  */
 export async function refreshAuthSession(): Promise<string | null> {
-  const refreshToken = getStoredRefreshToken();
-  if (!refreshToken) {
-    logoutLocally();
-    return null;
-  }
-
-  // Éviter les appels multiples concurrents de refresh
+  // Éviter les appels multiples concurrents de refresh dans cet onglet
   if (refreshPromise) {
     return refreshPromise;
   }
 
   refreshPromise = (async () => {
     try {
-      const res = await fetch('/api/auth/refresh', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ refreshToken }),
+      return await withRefreshLock(async () => {
+        // Un autre onglet vient peut-être de rafraîchir la session partagée.
+        const stored = getStoredAccessToken();
+        if (stored && isTokenFresh(stored)) {
+          inMemoryAccessToken = stored;
+          return stored;
+        }
+
+        // Relire le refresh token APRÈS l'attente du verrou : il a pu être
+        // remplacé (rotation) par l'onglet précédent.
+        const refreshToken = getStoredRefreshToken();
+        if (!refreshToken) {
+          // Ni token frais ni moyen de renouveler : session définitivement
+          // absente — purger les restes pour ne pas présenter un token
+          // expiré comme valide aux gardes de routes.
+          logoutLocally();
+          return null;
+        }
+
+        try {
+          const res = await fetch('/api/auth/refresh', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ refreshToken }),
+          });
+
+          if (!res.ok) {
+            // 401/403 = rejet définitif (révoqué / rejeu détecté) : purger.
+            // 5xx/429 = panne transitoire : NE PAS purger la session, un
+            // MS1 brièvement arrêté ne doit pas déconnecter l'utilisateur.
+            if (res.status === 401 || res.status === 403) {
+              logoutLocally();
+            }
+            return getStoredAccessToken();
+          }
+
+          const data = await res.json().catch(() => null);
+          if (!data?.accessToken) {
+            return getStoredAccessToken();
+          }
+          setAccessToken(data.accessToken);
+          if (data.refreshToken) {
+            setStoredRefreshToken(data.refreshToken);
+          }
+          return data.accessToken as string;
+        } catch {
+          // Erreur réseau (MS1 arrêté, coupure…) : on garde la session
+          // locale intacte, le prochain appel retentera le refresh.
+          return getStoredAccessToken();
+        }
       });
-
-      if (!res.ok) {
-        logoutLocally();
-        return null;
-      }
-
-      const data = await res.json();
-      setAccessToken(data.accessToken);
-      if (data.refreshToken) {
-        setStoredRefreshToken(data.refreshToken);
-      }
-      return data.accessToken as string;
-    } catch {
-      logoutLocally();
-      return null;
     } finally {
       refreshPromise = null;
     }
@@ -275,7 +384,8 @@ export async function refreshAuthSession(): Promise<string | null> {
  * réel depuis MS1.
  */
 export async function restoreAuthSession(): Promise<AuthUser | null> {
-  if (getAccessToken() && getStoredUser()) {
+  const currentToken = getAccessToken();
+  if (currentToken && isTokenFresh(currentToken) && getStoredUser()) {
     return getStoredUser();
   }
 

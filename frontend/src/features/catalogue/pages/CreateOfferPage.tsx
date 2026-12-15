@@ -350,11 +350,19 @@ export const CreateOfferPage: React.FC = () => {
 
       navigate('/merchant/my-offers');
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Une erreur est survenue lors de la création de l'offre."
-      );
+      // Session expirée/révoquée (401) : message actionnable clair — le
+      // formulaire n'est pas perdu, l'utilisateur se reconnecte et réessaie.
+      if ((err as any)?.status === 401) {
+        setError(
+          'Votre session a expiré. Reconnectez-vous puis réessayez — vos informations saisies sont conservées dans ce formulaire.'
+        );
+      } else {
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Une erreur est survenue lors de la création de l'offre."
+        );
+      }
     } finally {
       setSubmitting(false);
     }
