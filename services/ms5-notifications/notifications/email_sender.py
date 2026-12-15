@@ -49,10 +49,6 @@ class LogMaskedEmailSender:
 
 
 class SmtpEmailSender:
-    def __init__(self) -> None:
-        if not settings.SMTP_HOST:
-            raise RuntimeError("FATAL: SMTP_HOST est requis pour SmtpEmailSender.")
-
     def send(
         self,
         *,
@@ -63,6 +59,14 @@ class SmtpEmailSender:
         data: dict | None = None,
         locale: str = "fr",
     ) -> bool:
+        if not settings.SMTP_HOST:
+            logger.warning(
+                "[EmailSender:SMTP] SMTP_HOST non configuré — envoi ignoré sans échec pour %s (template=%s).",
+                mask_email(to),
+                template,
+            )
+            return False
+
         merged = dict(data or {})
         if code is not None:
             merged.setdefault("code", code)

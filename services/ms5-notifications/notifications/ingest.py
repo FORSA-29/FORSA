@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 
 from django.conf import settings
 
+from notifications.email_sender import create_email_sender
 from notifications.event_key import resolve_event_key
 from notifications.idempotency import run_once
 from notifications.messages import render_notification_text
@@ -48,6 +49,46 @@ def _compact_data(input_dict: dict) -> dict:
     return {k: v for k, v in input_dict.items() if v is not None}
 
 
+def _send_admin_signup_alert(
+    *,
+    user_id: str,
+    role: str,
+    email: str | None,
+    full_name: str | None,
+    locale: str,
+) -> None:
+    raw = (getattr(settings, "ADMIN_ALERT_EMAIL", "") or "").strip()
+    if not raw:
+        return
+    recipients = [addr.strip() for addr in raw.split(",") if "@" in addr.strip()]
+    if not recipients:
+        return
+
+    sender = create_email_sender()
+    alert_data = _compact_data(
+        {
+            "userId": user_id,
+            "role": role,
+            "email": email,
+            "fullName": full_name,
+        }
+    )
+    for recipient in recipients:
+        try:
+            sender.send(
+                to=recipient,
+                template="admin-user-registered",
+                data=alert_data,
+                locale=locale,
+            )
+        except Exception as exc:  # noqa: BLE001
+            logger.warning(
+                "[Ingest] Alerte admin inscription non envoyée (userId=%s): %s",
+                user_id,
+                exc,
+            )
+
+
 def handle_user_registered(event: dict) -> None:
     payload = event.get("payload")
     if payload is None:
@@ -67,7 +108,7 @@ def handle_user_registered(event: dict) -> None:
     locale = _resolve_locale(event)
     event_key = resolve_event_key(event)
 
-    def _work() -> None:
+    def _work() -> bool:
         defaults: dict = {"email": email, "role": role}
         if "fullName" in payload:
             defaults["full_name"] = full_name
@@ -88,8 +129,16 @@ def handle_user_registered(event: dict) -> None:
                 attempts=0,
                 next_attempt_at=datetime.now(timezone.utc),
             )
+        return True
 
-    run_once(event_key, _work)
+    if run_once(event_key, _work):
+        _send_admin_signup_alert(
+            user_id=user_id,
+            role=role,
+            email=email,
+            full_name=full_name,
+            locale=locale,
+        )
 
 
 def handle_shop_created(event: dict) -> None:

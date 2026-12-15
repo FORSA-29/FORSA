@@ -12,7 +12,12 @@ from django.test import Client, TestCase, override_settings
 
 from notifications import business_events, email_worker, ingest, telegram
 from notifications.email_consumer import handle_email_send
-from notifications.email_sender import SmtpEmailSender, sanitize_smtp_error
+from notifications.email_sender import (
+    LogMaskedEmailSender,
+    SmtpEmailSender,
+    create_email_sender,
+    sanitize_smtp_error,
+)
 from notifications.email_templates import render_email
 from notifications.event_key import resolve_business_event_key, resolve_event_key
 from notifications.models import (
@@ -602,3 +607,83 @@ class TelegramBotTests(TestCase):
             )
             self.assertEqual(len(received_events), 1)
             self.assertEqual(received_events[0]["payload"]["challengeId"], "ch-1")
+
+    @override_settings(DEBUG=False, TELEGRAM_BOT_TOKEN="")
+    def test_empty_telegram_token_disables_poller_in_production(self) -> None:
+        """Un token Telegram vide désactive le poller sans faire échouer le démarrage."""
+        telegram.stop_telegram_bot()
+        with patch("notifications.telegram.threading.Thread") as mock_thread:
+            telegram.start_telegram_bot()
+            self.assertFalse(mock_thread.called)
+
+
+class MultiNodeDemoSafetyTests(TestCase):
+    @override_settings(EMAIL_DRIVER="log")
+    def test_log_driver_creates_log_masked_sender(self) -> None:
+        sender = create_email_sender()
+        self.assertIsInstance(sender, LogMaskedEmailSender)
+        self.assertTrue(sender.send(to="demo@forsa.dz", template="verify", code="654321"))
+
+    @override_settings(EMAIL_DRIVER="smtp", SMTP_HOST="")
+    def test_smtp_sender_without_host_is_non_fatal(self) -> None:
+        sender = SmtpEmailSender()
+        self.assertFalse(sender.send(to="demo@forsa.dz", template="verify", code="123456"))
+
+    def test_email_consumer_queues_retry_and_never_crashes_on_smtp_failure(self) -> None:
+        uid = str(uuid.uuid4())
+        Contact.objects.create(user_id=uid, email="campus@forsa.dz", role="CUSTOMER")
+        evt = {
+            "eventId": "evt-smtp-blocked-1",
+            "occurredAt": datetime.now(timezone.utc).isoformat(),
+            "payload": {"to": "campus@forsa.dz", "template": "verify", "code": "987654"},
+        }
+        with patch(
+            "notifications.email_consumer._sender.send",
+            side_effect=TimeoutError("Port 587 blocked on campus WiFi"),
+        ):
+            handle_email_send(evt)
+
+        self.assertTrue(ProcessedEvent.objects.filter(event_id="evt-smtp-blocked-1").exists())
+        queued = Notification.objects.filter(
+            user_id=uid, channel=NotificationChannel.EMAIL, status=NotificationStatus.QUEUED
+        ).first()
+        self.assertIsNotNone(queued)
+        self.assertEqual(queued.attempts, 1)
+        self.assertEqual(queued.template, "verify")
+
+    @override_settings(EMAIL_DRIVER="log", ADMIN_ALERT_EMAIL="forsatest35@gmail.com")
+    def test_admin_signup_alert_sent_once_and_non_fatal_on_smtp_error(self) -> None:
+        rendered = render_email(
+            "admin-user-registered",
+            {
+                "fullName": "<script>Ali</script>",
+                "email": "ali@forsa.dz",
+                "role": "CUSTOMER",
+                "userId": "u-1",
+            },
+            "fr",
+        )
+        self.assertNotIn("<script>", rendered.html)
+        self.assertIn("&lt;script&gt;Ali&lt;/script&gt;", rendered.html)
+
+        uid = str(uuid.uuid4())
+        evt = {
+            "eventId": "evt-admin-alert-1",
+            "payload": {
+                "userId": uid,
+                "email": "ali@forsa.dz",
+                "fullName": "Ali",
+                "role": "CUSTOMER",
+            },
+        }
+        mock_sender = MagicMock()
+        mock_sender.send.side_effect = RuntimeError("SMTP down")
+        with patch("notifications.ingest.create_email_sender", return_value=mock_sender):
+            ingest.handle_user_registered(evt)
+            ingest.handle_user_registered(evt)
+
+        self.assertEqual(mock_sender.send.call_count, 1)
+        call_kwargs = mock_sender.send.call_args.kwargs
+        self.assertEqual(call_kwargs["to"], "forsatest35@gmail.com")
+        self.assertEqual(call_kwargs["template"], "admin-user-registered")
+        self.assertEqual(call_kwargs["data"]["email"], "ali@forsa.dz")

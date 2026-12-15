@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ==============================================================================
 # FORSA (WAMS) — Collecte de preuves pour UN nœud du cluster multi-serveurs.
-# À exécuter sur chaque machine (S0, S1, S2, S3, S4).
+# À exécuter sur chaque machine (S0, S1, S2, S3, S4, S5).
 #
 #   ./infra/scripts/collect-node-proof.sh [dossier-de-sortie]
 #
@@ -52,7 +52,7 @@ json_or_raw() {
     (ss -ltn 2>/dev/null || netstat -ltn 2>/dev/null || echo "ss/netstat indisponible")
 
     section "SONDES HTTP LOCALES"
-    for port in 3001 3002 3003 8081; do
+    for port in 3001 3002 3003 3005 8081; do
         if command -v curl >/dev/null 2>&1; then
             code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 4 "http://127.0.0.1:${port}/health" 2>/dev/null || true)"
             [ -z "$code" ] && code="000"

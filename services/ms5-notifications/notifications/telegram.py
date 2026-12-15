@@ -438,11 +438,9 @@ def start_telegram_bot() -> None:
     global _is_polling, _purge_started
     token = settings.TELEGRAM_BOT_TOKEN
     if not token:
-        if not settings.DEBUG:
-            raise RuntimeError(
-                "FATAL: TELEGRAM_BOT_TOKEN manquant pour démarrer le bot Telegram en production."
-            )
-        logger.warning("[TelegramBot] TELEGRAM_BOT_TOKEN non configuré. Bot inactif en dev.")
+        logger.info(
+            "[TelegramBot] TELEGRAM_BOT_TOKEN vide — poller Telegram désactivé sur cette instance."
+        )
         return
     if _is_polling:
         return
