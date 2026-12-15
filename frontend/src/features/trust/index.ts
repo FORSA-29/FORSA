@@ -15,3 +15,5 @@ export { ReviewSection } from './components/ReviewSection';
 export { ReportModal } from './components/ReportModal';
 export { TrustApi } from './services/trustApi';
 export * from './types';
+export { ForsaMark } from './components/ForsaMark';
+export { OfferTrustPanel } from './components/OfferTrustPanel';

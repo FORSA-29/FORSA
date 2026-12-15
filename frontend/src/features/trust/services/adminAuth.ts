@@ -345,11 +345,20 @@ export async function loginAdmin(
 ): Promise<AdminSession> {
   let res: Response;
   try {
-    res = await fetch(`${AUTH_API_BASE}/api/auth/login`, {
+    res = await fetch(`${AUTH_API_BASE}/api/auth/admin/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email, password }),
     });
+    if (res.status === 404) {
+      // MS1 sans endpoint admin dédié : repli sur le login classique,
+      // le rôle ADMIN est alors vérifié ci-dessous.
+      res = await fetch(`${AUTH_API_BASE}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password }),
+      });
+    }
   } catch {
     throw new Error(
       'Impossible de contacter le service d’authentification (MS1).'
