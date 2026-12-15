@@ -1,0 +1,78 @@
+# =============================================================================
+# FORSA - MS5 Notifications PRODUCTION : service seul + SA PROPRE base PostgreSQL
+# (contrairement à node-ms5.yml qui utilise un fichier SQLite dans le conteneur).
+# Réplica unique (singleton Telegram) : ne jamais lancer 2 exemplaires.
+# =============================================================================
+
+services:
+  ms5-postgres:
+    image: postgres:16-alpine
+    container_name: forsa-ms5-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${MS5_POSTGRES_DB:-ms5_notifications}
+      POSTGRES_USER: ${MS5_POSTGRES_USER:-ms5_user}
+      POSTGRES_PASSWORD: ${MS5_POSTGRES_PASSWORD:?MS5_POSTGRES_PASSWORD est obligatoire}
+    ports:
+      - "127.0.0.1:${MS5_POSTGRES_PORT:-5438}:5432"
+    volumes:
+      - ms5_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${MS5_POSTGRES_USER:-ms5_user} -d ${MS5_POSTGRES_DB:-ms5_notifications}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      - forsa-network
+
+  ms5-notifications:
+    build:
+      context: ../..
+      dockerfile: services/ms5-notifications/Dockerfile
+    image: forsa-ms5-notifications:latest
+    container_name: forsa-ms5-notifications
+    restart: unless-stopped
+    deploy:
+      replicas: 1
+    # Migrations puis démarrage (même patron que MS1)
+    command: ["sh", "-c", "python manage.py migrate --noinput && exec gunicorn config.wsgi:application --bind 0.0.0.0:${PORT:-3005} --workers 1 --threads 4 --timeout 120 --access-logfile - --error-logfile -"]
+    depends_on:
+      ms5-postgres:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${MS5_PORT:-3005}:3005"
+    environment:
+      DJANGO_ENV: production
+      PORT: 3005
+      INSTANCE_ID: ${MS5_INSTANCE_ID:-ms5-notifications-1}
+      SECRET_KEY: ${MS5_SECRET_KEY:?MS5_SECRET_KEY est obligatoire}
+      DATABASE_URL: postgresql://${MS5_POSTGRES_USER:-ms5_user}:${MS5_POSTGRES_PASSWORD:?MS5_POSTGRES_PASSWORD est obligatoire}@ms5-postgres:5432/${MS5_POSTGRES_DB:-ms5_notifications}
+      JWT_PUBLIC_KEY: ${JWT_PUBLIC_KEY:?JWT_PUBLIC_KEY (PEM RS256 MS1) est obligatoire}
+      MS1_PUBLIC_KEY_URL: ${MS1_PUBLIC_KEY_URL:-}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:?TELEGRAM_BOT_TOKEN requis pour MS5}
+      TELEGRAM_BOT_USERNAME: ${TELEGRAM_BOT_USERNAME:-forsa_auth_bot}
+      EVENT_BUS_DRIVER: rabbitmq
+      RABBITMQ_URL: ${RABBITMQ_URL:?RABBITMQ_URL requis}
+      RABBITMQ_EXCHANGE: ${RABBITMQ_EXCHANGE:-forsa.events}
+      OTP_TTL_SECONDS: ${OTP_TTL_SECONDS:-300}
+      EMAIL_DRIVER: ${EMAIL_DRIVER:-smtp}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      MAIL_FROM: "${MAIL_FROM:-FORSA <no-reply@forsa.dz>}"
+      EMAIL_TIMEOUT: ${EMAIL_TIMEOUT:-10}
+      CONSUL_ENABLED: ${CONSUL_ENABLED:-true}
+      CONSUL_HOST: ${CONSUL_HOST:?CONSUL_HOST requis}
+      CONSUL_PORT: ${CONSUL_PORT:-8500}
+      SERVICE_HOST: ${SERVICE_ADDRESS:?SERVICE_ADDRESS requis}
+      SERVICE_PORT: ${MS5_PORT:-3005}
+    networks:
+      - forsa-network
+
+networks:
+  forsa-network:
+    external: true
+
+volumes:
+  ms5_postgres_data:

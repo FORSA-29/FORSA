@@ -1,0 +1,7 @@
+{
+  "rewrites": [
+    { "source": "/api/:path*", "destination": "https://api.forsa.example.com/:path*" },
+    { "source": "/media/:path*", "destination": "https://api.forsa.example.com/:path*" },
+    { "source": "/(.*)", "destination": "/index.html" }
+  ]
+}
