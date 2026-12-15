@@ -349,9 +349,33 @@ async function runSectionRequest<T>(
   }
 }
 
+const ADMIN_TABS: AdminTab[] = [
+  'merchants',
+  'offers',
+  'users',
+  'reports',
+  'reviews',
+  'ocr',
+  'logs',
+];
+
+function initialAdminTab(): AdminTab {
+  // Lien direct « file OCR » : /admin?tab=ocr ouvre sur la confirmation
+  // manuelle des dates (utile quand l'OCR est indisponible).
+  try {
+    if (window.location.pathname === '/admin/ocr') return 'ocr';
+    const requested = new URLSearchParams(window.location.search).get('tab');
+    return ADMIN_TABS.includes(requested as AdminTab)
+      ? (requested as AdminTab)
+      : 'merchants';
+  } catch {
+    return 'merchants';
+  }
+}
+
 export const AdminDashboardPage: React.FC = () => {
   const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState<AdminTab>('merchants');
+  const [activeTab, setActiveTab] = useState<AdminTab>(initialAdminTab);
 
   const handleLogout = async () => {
     await logoutAdmin();
@@ -2355,7 +2379,9 @@ export const AdminDashboardPage: React.FC = () => {
             <div>
               <h2 className="text-[22px] font-extrabold tracking-tight">File OCR manuelle</h2>
               <p className="mt-0.5 text-sm text-[#78847F]">
-                Dates illisibles ou confiance inférieure à 70 % — validation humaine requise.
+                Dates illisibles, confiance inférieure à 70 %, ou OCR indisponible
+                (vérification restée en attente) — validation humaine requise.
+                Accès direct : <span className="font-mono">/admin?tab=ocr</span>
               </p>
             </div>
             {renderSectionFeedback(
@@ -2404,6 +2430,11 @@ export const AdminDashboardPage: React.FC = () => {
                                   <p className="mt-0.5 break-all font-mono text-[11px] text-[#78847F]">
                                     {dc.offerId}
                                   </p>
+                                  {dc.status === 'PENDING' && (
+                                    <p className="mt-1 inline-flex rounded-full bg-[#FBF3DE] px-2 py-0.5 text-[10px] font-bold text-[#9A6B14]">
+                                      OCR non effectué — à confirmer manuellement
+                                    </p>
+                                  )}
                                 </div>
                               </div>
                             </td>

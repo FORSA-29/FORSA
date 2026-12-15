@@ -320,6 +320,33 @@ class DateCheckAdminTests(TrustApiTestCase):
         )
         self.assertEqual(response.status_code, 409, response.content)
 
+    def test_manual_queue_includes_pending_checks(self):
+        """OCR tombé avant décision : le contrôle reste PENDING et doit
+        apparaître dans la file manuelle admin (status=manual), sinon
+        l'offre du commerçant est bloquée « en vérification » à jamais."""
+        pending = DateCheck.objects.create(
+            offer_id="off-pending-ocr-down",
+            shop_id=SHOP_ID,
+            typed_date="2999-01-01",
+            photo_url="/media/pending.jpg",
+            status=DateCheckStatus.PENDING,
+        )
+        DateCheck.objects.create(
+            offer_id="off-already-decided",
+            shop_id=SHOP_ID,
+            typed_date="2999-01-01",
+            photo_url="/media/decided.jpg",
+            status=DateCheckStatus.APPROVED,
+        )
+        manual = self._expired_check()
+        self.client.force_authenticate(user=admin_claims())
+        response = self.client.get("/api/admin/date-checks?status=manual")
+        self.assertEqual(response.status_code, 200, response.content)
+        ids = {item["id"] for item in response.json()["dateChecks"]}
+        self.assertIn(str(pending.id), ids)
+        self.assertIn(str(manual.id), ids)
+        self.assertEqual(len(ids), 2)
+
     def test_manual_rejection_of_expired_date_ok(self):
         check = self._expired_check()
         self.client.force_authenticate(user=admin_claims())

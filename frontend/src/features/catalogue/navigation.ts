@@ -1,4 +1,4 @@
-import { Home, LayoutDashboard, ListChecks, Map, Plus } from '../../components/ui/DsIcons';
+import { Clock, Home, LayoutDashboard, ListChecks, Map, Plus } from '../../components/ui/DsIcons';
 
 import type { SidebarNavItem } from '../../navigation/types';
 
@@ -43,6 +43,13 @@ export const catalogueMerchantNav: SidebarNavItem[] = [
     isActive: (pathname) =>
       pathname.startsWith('/merchant/my-offers') ||
       pathname.startsWith('/merchant/edit-offer'),
+  },
+  {
+    id: 'catalogue-merchant-pending',
+    label: 'Non confirmées',
+    icon: Clock,
+    to: '/merchant/pending-offers',
+    isActive: (pathname) => pathname.startsWith('/merchant/pending-offers'),
   },
   {
     id: 'catalogue-merchant-create',

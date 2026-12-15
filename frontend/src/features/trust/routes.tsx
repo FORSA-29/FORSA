@@ -36,5 +36,14 @@ export const trustAdminRoutes = (
         </RequireAdmin>
       }
     />
+    {/* Alias direct vers la file de confirmation manuelle des dates (OCR) */}
+    <Route
+      path="/admin/ocr"
+      element={
+        <RequireAdmin>
+          <AdminDashboardPage />
+        </RequireAdmin>
+      }
+    />
   </>
 );

@@ -1,4 +1,4 @@
-import { LayoutGrid, CalendarCheck, Plus, Star, User, QrCode, ListChecks, Bell } from '../components/ui/DsIcons';
+import { LayoutGrid, CalendarCheck, Plus, Star, User, QrCode, ListChecks, Bell, Clock } from '../components/ui/DsIcons';
 import figmaHomeIcon from '../assets/figma/9e225c0b-6f87-4cb1-876e-9ea6af6f371e.svg';
 import figmaTicketIcon from '../assets/figma/f0618755-608f-4874-a5c7-e017f510e768.svg';
 import figmaUserIcon from '../assets/figma/f9c4915d-f279-49a6-8045-cf83c226b9bc.svg';
@@ -62,6 +62,16 @@ export const MERCHANT_NAV_ITEMS: SidebarNavItem[] = [
     isActive: (pathname) =>
       pathname.startsWith('/merchant/my-offers') ||
       pathname.startsWith('/merchant/edit-offer'),
+  },
+  {
+    // Articles en attente de confirmation de la date (OCR ou validation
+    // manuelle admin). Hors barre mobile (filtré dans MobileBottomNav) :
+    // sur mobile, l'accès passe par « Mes offres » (bandeau dédié).
+    id: 'merchant-pending-offers',
+    label: 'Non confirmées',
+    icon: Clock,
+    to: '/merchant/pending-offers',
+    isActive: (pathname) => pathname.startsWith('/merchant/pending-offers'),
   },
   {
     id: 'merchant-create-offer',

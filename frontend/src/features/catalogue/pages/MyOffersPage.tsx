@@ -222,6 +222,29 @@ export const MyOffersPage: React.FC = () => {
         </Link>
       </div>
 
+      {/* ── Articles non confirmés (OCR / validation manuelle admin) ─────── */}
+      {(offers.some((o) => o.status === 'PENDING_VERIFICATION') ||
+        offers.some((o) => o.status === 'REJECTED')) && (
+        <Link
+          to="/merchant/pending-offers"
+          className="mt-4 flex flex-wrap items-center gap-2 rounded-[16px] border border-[#D9A441]/40 bg-[#FBF3DE] px-4 py-3 text-[13px] font-semibold text-[#9A6B14] transition hover:bg-[#FBF3DE]/70 sm:mt-5"
+        >
+          <Clock size={16} className="shrink-0" />
+          <span className="min-w-0 flex-1">
+            {offers.filter((o) => o.status === 'PENDING_VERIFICATION').length > 0 &&
+              `${offers.filter((o) => o.status === 'PENDING_VERIFICATION').length} article(s) en attente de confirmation de la date`}
+            {offers.filter((o) => o.status === 'PENDING_VERIFICATION').length > 0 &&
+            offers.filter((o) => o.status === 'REJECTED').length > 0
+              ? ' · '
+              : ''}
+            {offers.filter((o) => o.status === 'REJECTED').length > 0 &&
+              `${offers.filter((o) => o.status === 'REJECTED').length} refusée(s)`}
+            {' '}— voir les articles non confirmés
+          </span>
+          <span aria-hidden="true">→</span>
+        </Link>
+      )}
+
       {/* ── Onglets soulignés (avec compteurs réels MS2) ────────────────── */}
       <div
         role="tablist"

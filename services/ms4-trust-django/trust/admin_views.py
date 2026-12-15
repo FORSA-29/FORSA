@@ -133,7 +133,10 @@ def get_dashboard(request):
         Q(suspended_at__isnull=False) | Q(status=VerificationStatus.SUSPENDED)
     ).count()
     open_reports = Report.objects.filter(status=ReportStatus.OPEN).count()
-    manual_date_checks = DateCheck.objects.filter(status=DateCheckStatus.MANUAL_REVIEW).count()
+    # Même périmètre que la file manuelle (MANUAL_REVIEW + PENDING bloqués).
+    manual_date_checks = DateCheck.objects.filter(
+        status__in=[DateCheckStatus.MANUAL_REVIEW, DateCheckStatus.PENDING]
+    ).count()
     total_reviews = Review.objects.count()
     recent_logs = ModerationLog.objects.order_by("-created_at", "-id")[:20]
 
@@ -1105,7 +1108,16 @@ def list_date_checks(request):
         "auto": DateCheckStatus.AUTO_DECIDED,
     }
     qs = DateCheck.objects.all()
-    if raw_status in status_map:
+    if raw_status == "manual":
+        # File de confirmation manuelle : MANUAL_REVIEW (OCR incertain) ET
+        # PENDING (OCR tombé/interrompu avant décision). Sans PENDING, une
+        # offre dont l'OCR est tombé restait invisible de l'admin alors que
+        # le commerçant la voyait « en vérification » indéfiniment.
+        # `apply_date_check_decision` accepte déjà ces deux statuts.
+        qs = qs.filter(
+            status__in=[DateCheckStatus.MANUAL_REVIEW, DateCheckStatus.PENDING]
+        )
+    elif raw_status in status_map:
         qs = qs.filter(status=status_map[raw_status])
 
     total = qs.count()

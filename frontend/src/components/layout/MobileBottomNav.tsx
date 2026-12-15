@@ -59,7 +59,12 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({ variant = 'cli
   // « Notifications » marchand reste dans la sidebar PC : sur mobile la cloche
   // de l'en-tête fixe suffit, et la barre garde ses 6 entrées lisibles.
   const items = source.filter(
-    (item) => Boolean(item.to) && item.id !== 'merchant-notifications',
+    (item) =>
+      Boolean(item.to) &&
+      item.id !== 'merchant-notifications' &&
+      // « Non confirmées » : sidebar PC + bandeau « Mes offres » sur mobile,
+      // pour garder une barre mobile lisible.
+      item.id !== 'merchant-pending-offers',
   );
 
   return (

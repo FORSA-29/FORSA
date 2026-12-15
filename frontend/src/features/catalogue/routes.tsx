@@ -8,6 +8,7 @@ import type { OfferTrustPanelComponent } from './pages/OfferDetailsPage';
 import { ShopsMapViewPage } from './pages/ShopsMapViewPage';
 import { MerchantDashboardPage } from './pages/MerchantDashboardPage';
 import { MyOffersPage } from './pages/MyOffersPage';
+import { PendingOffersPage } from './pages/PendingOffersPage';
 import { CreateOfferPage } from './pages/CreateOfferPage';
 import { EditOfferPage } from './pages/EditOfferPage';
 
@@ -68,6 +69,7 @@ export const catalogueMerchantRoutes = (
   >
     <Route path="/merchant/dashboard" element={<MerchantDashboardPage />} />
     <Route path="/merchant/my-offers" element={<MyOffersPage />} />
+    <Route path="/merchant/pending-offers" element={<PendingOffersPage />} />
     <Route path="/merchant/create-offer" element={<CreateOfferPage />} />
     <Route path="/merchant/edit-offer/:id" element={<EditOfferPage />} />
   </Route>
