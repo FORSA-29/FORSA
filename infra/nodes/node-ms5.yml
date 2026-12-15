@@ -3,11 +3,41 @@ version: '3.8'
 # ==============================================================================
 # FORSA (WAMS) — Nœud MS5 (Notifications & Passerelle Telegram Officielle)
 # ==============================================================================
-# MS5 Notifications héberge l'unique poller Telegram du cluster FORSA (Singleton).
-# Replicas fixé à 1 pour garantir l'absence de conflit HTTP 409 Telegram.
+# Base PostgreSQL 16 locale exclusive de MS5 (1 base isolée par microservice).
+#
+# ⚠️ IMPORTANT — TELEGRAM SINGLETON (RUN ON ONE PC ONLY) :
+# - Le bot Telegram utilise le long polling : UNE SEULE machine du cluster doit
+#   définir TELEGRAM_BOT_TOKEN (sur toutes les autres instances/PC, laisser
+#   TELEGRAM_BOT_TOKEN= vide pour désactiver le poller et éviter HTTP 409).
+# - Email sûr par défaut pour la démo : EMAIL_DRIVER=log (aucun port 587 requis).
+#   Passer à EMAIL_DRIVER=mailpit ou EMAIL_DRIVER=smtp si le réseau l'autorise.
 # ==============================================================================
 
 services:
+  # ============================================================================
+  # Base de données PostgreSQL 16 locale — propriété exclusive de MS5
+  # ============================================================================
+  ms5-postgres:
+    image: postgres:16-alpine
+    container_name: forsa-ms5-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${MS5_POSTGRES_DB:-forsa_notifications}
+      POSTGRES_USER: ${MS5_POSTGRES_USER:-ms5_user}
+      POSTGRES_PASSWORD: ${MS5_POSTGRES_PASSWORD:-forsa_db_password}
+    ports:
+      # Exposé uniquement sur la machine hôte (psql / inspection), pas sur le LAN
+      - "127.0.0.1:${MS5_POSTGRES_PORT:-5437}:5432"
+    volumes:
+      - ms5_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${MS5_POSTGRES_USER:-ms5_user} -d ${MS5_POSTGRES_DB:-forsa_notifications}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    networks:
+      - forsa-network
+
   ms5-notifications:
     build:
       context: ../..
@@ -19,34 +49,37 @@ services:
       replicas: 1
     ports:
       - "${MS5_PORT:-3005}:3005"
+    depends_on:
+      ms5-postgres:
+        condition: service_healthy
     environment:
       DJANGO_ENV: production
       PORT: 3005
       INSTANCE_ID: ${MS5_INSTANCE_ID:-ms5-notifications-1}
-      # Cle Django obligatoire en production (garde-fou settings.py)
+      # Clé Django obligatoire en production (garde-fou settings.py)
       SECRET_KEY: ${MS5_SECRET_KEY:?MS5_SECRET_KEY est obligatoire}
-      # Base de données PostgreSQL dédiée (S5)
-      DATABASE_URL: ${MS5_DATABASE_URL:?MS5_DATABASE_URL est obligatoire}
-      # Clé publique RS256 émise par MS1 pour valider les JWT localement
-      JWT_PUBLIC_KEY: ${JWT_PUBLIC_KEY:?JWT_PUBLIC_KEY (PEM RS256 MS1) est obligatoire}
-      # Alternative/repli documenté : clé récupérée auprès de MS1 (voir settings.py MS5)
+      # Base de données PostgreSQL dédiée (S5) construite par défaut depuis ms5-postgres
+      DATABASE_URL: ${MS5_DATABASE_URL:-postgresql://${MS5_POSTGRES_USER:-ms5_user}:${MS5_POSTGRES_PASSWORD:-forsa_db_password}@ms5-postgres:5432/${MS5_POSTGRES_DB:-forsa_notifications}}
+      # Clé publique RS256 émise par MS1 : PEM inline OU URL HTTP vers MS1 (IP réelle de S1)
+      JWT_PUBLIC_KEY: ${JWT_PUBLIC_KEY:-}
       MS1_PUBLIC_KEY_URL: ${MS1_PUBLIC_KEY_URL:-}
-      # Bot Telegram Officiel (Singleton poller)
-      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:?TELEGRAM_BOT_TOKEN requis pour MS5}
+      MS1_KEY_FETCH_TIMEOUT_SECONDS: ${MS1_KEY_FETCH_TIMEOUT_SECONDS:-5}
+      # Bot Telegram Officiel (Singleton poller : RUN ON ONE PC ONLY — vide => poller désactivé)
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
       TELEGRAM_BOT_USERNAME: ${TELEGRAM_BOT_USERNAME:-forsa_auth_bot}
       # Bus d'événements RabbitMQ
       EVENT_BUS_DRIVER: rabbitmq
       RABBITMQ_URL: ${RABBITMQ_URL:?RABBITMQ_URL requis}
       RABBITMQ_EXCHANGE: ${RABBITMQ_EXCHANGE:-forsa.events}
       OTP_TTL_SECONDS: ${OTP_TTL_SECONDS:-300}
-      # Expéditeur e-mail : smtp (Gmail) en production, mailpit en local, log-masked en dev
-      # Aucune valeur réelle ici : SMTP_PASS (mot de passe d'application) vient de infra/.env
-      EMAIL_DRIVER: ${EMAIL_DRIVER:-smtp}
+      # Expéditeur e-mail : log (sûr si port 587 bloqué en démo) | mailpit | smtp
+      EMAIL_DRIVER: ${EMAIL_DRIVER:-log}
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASS: ${SMTP_PASS:-}
       MAIL_FROM: "${MAIL_FROM:-FORSA <no-reply@forsa.dz>}"
+      ADMIN_ALERT_EMAIL: ${ADMIN_ALERT_EMAIL:-}
       EMAIL_TIMEOUT: ${EMAIL_TIMEOUT:-10}
       # Connexions d'infrastructure & Découverte Consul (interne, pas de tags Traefik publics)
       CONSUL_ENABLED: ${CONSUL_ENABLED:-true}
@@ -60,3 +93,6 @@ services:
 networks:
   forsa-network:
     external: true
+
+volumes:
+  ms5_postgres_data:

@@ -629,4 +629,37 @@ def render_email(
             f"<p>Bonjour,</p><p>Votre boutique{shop_html} a reçu un nouvel avis{rating_html}.</p>",
         )
 
+    if template == "admin-user-registered":
+        raw_name = str(vars_dict.get("fullName") or "Nouvel utilisateur")
+        raw_email = str(vars_dict.get("email") or "non renseigné")
+        raw_role = str(vars_dict.get("role") or "CUSTOMER")
+        raw_uid = str(vars_dict.get("userId") or "")
+        name_html = _esc(raw_name)
+        email_html = _esc(raw_email)
+        role_html = _esc(raw_role)
+        uid_html = _esc(raw_uid)
+        if is_ar:
+            return _build_email(
+                f"فرصة (FORSA) — مستخدم جديد: {raw_name}",
+                f"مرحبا،\n\nسجّل مستخدم جديد في منصة FORSA:\n- الاسم: {raw_name}\n- البريد الإلكتروني: {raw_email}\n- الدور: {raw_role}\n- المعرف: {raw_uid}",
+                True,
+                "FORSA — إشعار تسجيل جديد",
+                "<p>مرحباً،</p><p>سجّل مستخدم جديد في منصة <strong>FORSA</strong>:</p>"
+                f"<ul><li><strong>الاسم:</strong> {name_html}</li>"
+                f"<li><strong>البريد الإلكتروني:</strong> {email_html}</li>"
+                f"<li><strong>الدور:</strong> {role_html}</li>"
+                f"<li><strong>المعرف:</strong> <code>{uid_html}</code></li></ul>",
+            )
+        return _build_email(
+            f"FORSA — Nouvelle inscription : {raw_name}",
+            f"Bonjour,\n\nUn nouvel utilisateur vient de s'inscrire sur FORSA :\n- Nom : {raw_name}\n- E-mail : {raw_email}\n- Rôle : {raw_role}\n- ID : {raw_uid}",
+            False,
+            "FORSA — Nouvelle inscription",
+            "<p>Bonjour,</p><p>Un nouvel utilisateur vient de s'inscrire sur <strong>FORSA</strong> :</p>"
+            f"<ul><li><strong>Nom :</strong> {name_html}</li>"
+            f"<li><strong>E-mail :</strong> {email_html}</li>"
+            f"<li><strong>Rôle :</strong> {role_html}</li>"
+            f"<li><strong>ID :</strong> <code>{uid_html}</code></li></ul>",
+        )
+
     raise ValueError(f"Unknown email template: {template}")

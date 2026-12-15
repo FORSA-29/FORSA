@@ -118,8 +118,8 @@ OTP_TTL_SECONDS = env_int("OTP_TTL_SECONDS", 300)
 MAX_PENDING_CHALLENGES = env_int("MAX_PENDING_CHALLENGES", 10000)
 
 # ─── E-mail & Worker de réessai ─────────────────────────────────────────────────
-_VALID_EMAIL_DRIVERS = {"smtp", "log-masked", "mailpit"}
-EMAIL_DRIVER = env("EMAIL_DRIVER", "smtp" if not DEBUG else "log-masked") or "log-masked"
+_VALID_EMAIL_DRIVERS = {"smtp", "log", "log-masked", "mailpit"}
+EMAIL_DRIVER = "log" if IS_TEST else (env("EMAIL_DRIVER", "log") or "log").strip().lower()
 if EMAIL_DRIVER not in _VALID_EMAIL_DRIVERS:
     raise RuntimeError(
         f'FATAL: EMAIL_DRIVER invalide ("{EMAIL_DRIVER}"). Valeurs acceptées: {", ".join(sorted(_VALID_EMAIL_DRIVERS))}.'
@@ -131,6 +131,7 @@ SMTP_PORT = env_int("SMTP_PORT", 1025 if _is_mailpit else 587)
 SMTP_USER = env("SMTP_USER", "") or ""
 SMTP_PASS = env("SMTP_PASS", "") or ""
 MAIL_FROM = env("MAIL_FROM", "FORSA <no-reply@forsa.dz>") or "FORSA <no-reply@forsa.dz>"
+ADMIN_ALERT_EMAIL = "" if IS_TEST else (env("ADMIN_ALERT_EMAIL", "") or "").strip()
 EMAIL_TIMEOUT = max(1, env_int("EMAIL_TIMEOUT", 10))
 EMAIL_VERIFY_TTL_SECONDS = env_int("EMAIL_VERIFY_TTL_SECONDS", 600)
 EMAIL_RECOVERY_TTL_SECONDS = env_int("EMAIL_RECOVERY_TTL_SECONDS", 900)
@@ -177,17 +178,9 @@ if not DEBUG and not IS_TEST:
             "FATAL: JWT_PUBLIC_KEY, JWT_PUBLIC_KEY_PATH ou MS1_PUBLIC_KEY_URL "
             "est obligatoire en production pour MS5."
         )
-    if not TELEGRAM_BOT_TOKEN:
-        raise RuntimeError("[MS5-Env] TELEGRAM_BOT_TOKEN est obligatoire en production.")
-    # TELEGRAM_BOT_USERNAME a une valeur par défaut (forsa_auth_bot) : pas de garde redondante.
-    if EMAIL_DRIVER == "mailpit":
-        raise RuntimeError(
-            "FATAL: EMAIL_DRIVER=mailpit est interdit en production (SMTP local non authentifié)."
-        )
-    if EMAIL_DRIVER == "smtp" and not (SMTP_HOST and SMTP_USER and SMTP_PASS):
-        raise RuntimeError(
-            "[MS5-Env] SMTP_HOST, SMTP_USER et SMTP_PASS sont obligatoires en production."
-        )
+    # TELEGRAM_BOT_TOKEN peut être vide sur les nœuds secondaires (poller Telegram désactivé)
+    # afin d'éviter HTTP 409 Conflict (un seul PC/conteneur doit poller le bot).
+    # EMAIL_DRIVER=log|mailpit|smtp sont tous autorisés (smtp échoue de façon non fatale si port 587 bloqué).
 
 LOGGING = {
     "version": 1,

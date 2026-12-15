@@ -12,7 +12,7 @@ services:
     environment:
       POSTGRES_DB: ${MS5_POSTGRES_DB:-ms5_notifications}
       POSTGRES_USER: ${MS5_POSTGRES_USER:-ms5_user}
-      POSTGRES_PASSWORD: ${MS5_POSTGRES_PASSWORD:?MS5_POSTGRES_PASSWORD est obligatoire}
+      POSTGRES_PASSWORD: ${MS5_POSTGRES_PASSWORD:-forsa_db_password}
     ports:
       - "127.0.0.1:${MS5_POSTGRES_PORT:-5438}:5432"
     volumes:
@@ -46,21 +46,25 @@ services:
       PORT: 3005
       INSTANCE_ID: ${MS5_INSTANCE_ID:-ms5-notifications-1}
       SECRET_KEY: ${MS5_SECRET_KEY:?MS5_SECRET_KEY est obligatoire}
-      DATABASE_URL: postgresql://${MS5_POSTGRES_USER:-ms5_user}:${MS5_POSTGRES_PASSWORD:?MS5_POSTGRES_PASSWORD est obligatoire}@ms5-postgres:5432/${MS5_POSTGRES_DB:-ms5_notifications}
-      JWT_PUBLIC_KEY: ${JWT_PUBLIC_KEY:?JWT_PUBLIC_KEY (PEM RS256 MS1) est obligatoire}
+      # MS5_DATABASE_URL prioritaire (Supabase) ; repli local ms5-postgres sinon.
+      DATABASE_URL: ${MS5_DATABASE_URL:-postgresql://${MS5_POSTGRES_USER:-ms5_user}:${MS5_POSTGRES_PASSWORD:-}@ms5-postgres:5432/${MS5_POSTGRES_DB:-ms5_notifications}}
+      JWT_PUBLIC_KEY: ${JWT_PUBLIC_KEY:-}
       MS1_PUBLIC_KEY_URL: ${MS1_PUBLIC_KEY_URL:-}
-      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:?TELEGRAM_BOT_TOKEN requis pour MS5}
+      MS1_KEY_FETCH_TIMEOUT_SECONDS: ${MS1_KEY_FETCH_TIMEOUT_SECONDS:-5}
+      # Singleton Telegram : ONE PC ONLY (vide => poller désactivé)
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
       TELEGRAM_BOT_USERNAME: ${TELEGRAM_BOT_USERNAME:-forsa_auth_bot}
       EVENT_BUS_DRIVER: rabbitmq
       RABBITMQ_URL: ${RABBITMQ_URL:?RABBITMQ_URL requis}
       RABBITMQ_EXCHANGE: ${RABBITMQ_EXCHANGE:-forsa.events}
       OTP_TTL_SECONDS: ${OTP_TTL_SECONDS:-300}
-      EMAIL_DRIVER: ${EMAIL_DRIVER:-smtp}
+      EMAIL_DRIVER: ${EMAIL_DRIVER:-log}
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASS: ${SMTP_PASS:-}
       MAIL_FROM: "${MAIL_FROM:-FORSA <no-reply@forsa.dz>}"
+      ADMIN_ALERT_EMAIL: ${ADMIN_ALERT_EMAIL:-}
       EMAIL_TIMEOUT: ${EMAIL_TIMEOUT:-10}
       CONSUL_ENABLED: ${CONSUL_ENABLED:-true}
       CONSUL_HOST: ${CONSUL_HOST:?CONSUL_HOST requis}
