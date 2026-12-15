@@ -27,6 +27,7 @@ import { useNavigate } from 'react-router-dom';
 import { ForsaMark } from '../components/ForsaMark';
 import { logoutAdmin } from '../services/adminAuth';
 import { TrustApi } from '../services/trustApi';
+import { resolveMediaUrl } from '../../../utils/urls';
 import {
   AdminDashboardData,
   DateCheckItem,
@@ -89,7 +90,10 @@ const reportReasonLabel = (reason: string): string => {
 
 const OcrThumb: React.FC<{ src?: string | null; alt: string }> = ({ src, alt }) => {
   const [failed, setFailed] = useState(false);
-  if (!src || failed) {
+  // MS4 proxifie les photos de date MS2 : URL absolue `localhost` à ramener
+  // sur l'origine courante pour rester lisible depuis un téléphone.
+  const resolvedSrc = resolveMediaUrl(src);
+  if (!resolvedSrc || failed) {
     return (
       <div className="flex h-20 w-28 shrink-0 flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-[#0B2C25]/20 bg-[#F8F4EC] text-[#78847F]">
         <ImageOff className="h-5 w-5" />
@@ -101,7 +105,7 @@ const OcrThumb: React.FC<{ src?: string | null; alt: string }> = ({ src, alt }) 
   }
   return (
     <img
-      src={src}
+      src={resolvedSrc}
       alt={alt}
       onError={() => setFailed(true)}
       className="h-20 w-28 shrink-0 rounded-xl border border-[#0B2C25]/10 object-cover"

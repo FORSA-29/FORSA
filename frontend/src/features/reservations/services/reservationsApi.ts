@@ -2,6 +2,7 @@
 // API layer for MS3 reservations — native fetch, strictly aligned with backend MS3
 import type { Reservation, ReservationsApiResponse } from '../types';
 import { authFetch } from '../../auth/services/authService';
+import { resolveMediaUrl } from '../../../utils/urls';
 
 // Chemins relatifs par défaut : routés par le proxy Vite (dev) et Traefik (prod).
 // VITE_MS3_API_BASE_URL ne sert qu'au développement isolé de cette branche.
@@ -91,7 +92,7 @@ async function enrichReservations(list: Reservation[]): Promise<Reservation[]> {
         shopAddress: item.shopAddress || found?.shopAddress || enrich.shopAddress,
         shopDistance:
           item.shopDistance || found?.shopDistance || enrich.shopDistance || enrich.shopAddress || '',
-        photoUrl: item.photoUrl || enrich.photoUrl,
+        photoUrl: resolveMediaUrl(item.photoUrl) || resolveMediaUrl(enrich.photoUrl),
       };
     })
   );
@@ -508,7 +509,7 @@ export const ReservationsApi = {
         shopName: created.shopName || params.shopName,
         shopAddress: created.shopAddress || params.shopAddress,
         shopDistance: created.shopDistance || params.shopDistance,
-        photoUrl: created.photoUrl || params.photoUrl,
+        photoUrl: resolveMediaUrl(created.photoUrl || params.photoUrl),
         pickupStart: created.pickupStart,
         pickupEnd: created.pickupEnd,
       };

@@ -1,5 +1,6 @@
 ﻿// frontend/src/features/catalogue/services/api.ts
 import { authFetch } from '../../auth/services/authService';
+import { resolveMediaUrl } from '../../../utils/urls';
 import {
   Category,
   MerchantDashboardData,
@@ -7,6 +8,33 @@ import {
   OfferFilterParams,
   PaginatedResponse,
 } from '../types';
+
+/**
+ * Réécrit les URL de photos `/media/...` en chemins relatifs à l'origine
+ * courante : MS2 renvoie `http://localhost:3002/media/...`, injoignable
+ * depuis un téléphone ouvert sur l'IP du réseau local (cf. utils/urls.ts).
+ */
+function withResolvedPhotos(offer: Offer): Offer {
+  return {
+    ...offer,
+    datePhotoUrl: resolveMediaUrl(offer.datePhotoUrl),
+    photos: Array.isArray(offer.photos)
+      ? offer.photos.map((photo) => ({
+          ...photo,
+          url: resolveMediaUrl(photo.url) ?? photo.url,
+        }))
+      : offer.photos,
+  };
+}
+
+function withResolvedPhotoPage(
+  page: PaginatedResponse<Offer>,
+): PaginatedResponse<Offer> {
+  return {
+    ...page,
+    data: Array.isArray(page.data) ? page.data.map(withResolvedPhotos) : page.data,
+  };
+}
 
 /**
  * Toutes les URL sont relatives : `vite.config.ts` (dev) et Traefik (prod)
@@ -282,9 +310,11 @@ export const CatalogueApi = {
       if (params.page) query.append('page', params.page.toString());
       if (params.limit) query.append('limit', params.limit.toString());
 
-      return await getJson<PaginatedResponse<Offer>>(
-        `/api/offers?${query.toString()}`,
-        'Impossible de charger les offres.',
+      return withResolvedPhotoPage(
+        await getJson<PaginatedResponse<Offer>>(
+          `/api/offers?${query.toString()}`,
+          'Impossible de charger les offres.',
+        ),
       );
     } catch (error) {
       if (!USE_MOCKS) throw error;
@@ -330,7 +360,7 @@ export const CatalogueApi = {
         await throwHttpError(res, 'Impossible de charger cette offre.');
       }
       const json = await res.json();
-      return json.data as Offer;
+      return withResolvedPhotos(json.data as Offer);
     } catch (error) {
       if (!USE_MOCKS) throw error;
       return MOCK_OFFERS.find(o => o.id === id) ?? null;
@@ -343,7 +373,9 @@ export const CatalogueApi = {
     if (!res.ok) {
       await throwHttpError(res, 'Impossible de charger vos offres.');
     }
-    return (await res.json()) as PaginatedResponse<Offer>;
+    return withResolvedPhotoPage(
+      (await res.json()) as PaginatedResponse<Offer>,
+    );
   },
 
   /**
@@ -363,7 +395,7 @@ export const CatalogueApi = {
       }
       const json = (await res.json()) as PaginatedResponse<Offer>;
       const found = json.data.find((offer) => offer.id === id);
-      if (found) return found;
+      if (found) return withResolvedPhotos(found);
 
       hasNext = Boolean(json.pagination?.hasNext);
       page += 1;
@@ -383,7 +415,7 @@ export const CatalogueApi = {
       await throwHttpError(res, 'Impossible de créer l’offre.');
     }
     const json = await res.json();
-    return json.data;
+    return withResolvedPhotos(json.data);
   },
 
   // PATCH /api/offers/:id
@@ -397,7 +429,7 @@ export const CatalogueApi = {
       await throwHttpError(res, 'Impossible de mettre à jour l’offre.');
     }
     const json = await res.json();
-    return json.data;
+    return withResolvedPhotos(json.data);
   },
 
   // DELETE /api/offers/:id
@@ -431,7 +463,14 @@ export const CatalogueApi = {
       await throwHttpError(res, 'Impossible de charger le tableau de bord.');
     }
     const json = await res.json();
-    return json.data;
+    const dashboard = json.data as MerchantDashboardData;
+    return {
+      ...dashboard,
+      recentOffers: (dashboard?.recentOffers ?? []).map((offer) => ({
+        ...offer,
+        thumbnailUrl: resolveMediaUrl(offer.thumbnailUrl) ?? null,
+      })),
+    };
   },
 
   // POST /api/offers/:id/date-photo
@@ -446,7 +485,10 @@ export const CatalogueApi = {
       await throwHttpError(res, 'Impossible d’envoyer la photo de date.');
     }
     const json = await res.json();
-    return json.data;
+    return {
+      ...json.data,
+      datePhotoUrl: resolveMediaUrl(json.data?.datePhotoUrl) ?? json.data?.datePhotoUrl,
+    };
   },
 
   // POST /api/offers/:id/submit
@@ -459,7 +501,7 @@ export const CatalogueApi = {
       await throwHttpError(res, 'Impossible de soumettre l’offre.');
     }
     const json = await res.json();
-    return json.data;
+    return withResolvedPhotos(json.data);
   },
 
   // POST /api/offers/:id/withdraw
@@ -472,7 +514,7 @@ export const CatalogueApi = {
       await throwHttpError(res, 'Impossible de retirer l’offre.');
     }
     const json = await res.json();
-    return json.data;
+    return withResolvedPhotos(json.data);
   },
 
   // POST /api/offers/:id/stock-adjustment
@@ -489,6 +531,6 @@ export const CatalogueApi = {
       await throwHttpError(res, 'Impossible d’ajuster le stock.');
     }
     const json = await res.json();
-    return json.data;
+    return withResolvedPhotos(json.data);
   }
 };
