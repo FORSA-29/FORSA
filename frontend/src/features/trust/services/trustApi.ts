@@ -17,8 +17,13 @@ import {
 } from '../types';
 import { authFetch, getAccessToken, hasAuthSession } from './adminAuth';
 
-const TRUST_API_BASE =
-  import.meta.env.VITE_TRUST_API_URL || 'http://localhost:3004';
+// Base relative par défaut : les appels passent par le proxy Vite
+// (/api/reviews, /api/admin… -> MS4). Un `localhost:3004` codé en dur
+// cassait l'usage sur téléphone (localhost = le téléphone lui-même, MS4
+// injoignable) alors que le site est ouvert via l'IP du PC sur le Wi-Fi.
+const TRUST_API_BASE = (
+  import.meta.env.VITE_TRUST_API_URL || ''
+).replace(/\/$/, '');
 
 export { hasAuthSession } from './adminAuth';
 

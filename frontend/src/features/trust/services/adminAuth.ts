@@ -1,5 +1,7 @@
+// Base relative par défaut (proxy Vite -> MS1) : sur téléphone,
+// `localhost:3001` désignerait le téléphone, pas le PC qui héberge MS1.
 const AUTH_API_BASE = (
-  import.meta.env.VITE_MS1_API_URL || 'http://localhost:3001'
+  import.meta.env.VITE_MS1_API_URL || ''
 ).replace(/\/$/, '');
 
 const REFRESH_TOKEN_KEY = 'forsa_refresh_token';

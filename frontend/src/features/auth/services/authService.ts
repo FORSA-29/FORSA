@@ -82,10 +82,12 @@ let refreshPromise: Promise<string | null> | null = null;
 export const ACCESS_TOKEN_STORAGE_KEY = 'forsa_access_token';
 
 /**
- * Expiration (ms) du JWT, ou null si indécodable. Sert au refresh proactif
- * et à l'adoption inter-onglets d'un token frais déjà stocké.
+ * Payload du JWT (décodage local uniquement — la vérification de signature
+ * reste côté MS1/MS2/MS3/MS4), ou null si indécodable.
  */
-export function getTokenExpiryMs(token: string | null): number | null {
+export function getTokenPayload(
+  token: string | null = getAccessToken()
+): Record<string, unknown> | null {
   if (!token) return null;
   try {
     const segment = token.split('.')[1];
@@ -94,11 +96,30 @@ export function getTokenExpiryMs(token: string | null): number | null {
     const padded = normalized.padEnd(Math.ceil(normalized.length / 4) * 4, '=');
     const binary = atob(padded);
     const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
-    const payload = JSON.parse(new TextDecoder().decode(bytes));
-    return typeof payload?.exp === 'number' ? payload.exp * 1000 : null;
+    return JSON.parse(new TextDecoder().decode(bytes));
   } catch {
     return null;
   }
+}
+
+/**
+ * Rôle effectif du token courant (claim `role` MS1, aligné sur le mode
+ * actif). Un commerçant en session « client » a `CUSTOMER` ici alors que
+ * `roles[]` contient MERCHANT : les gardes MS2/MS4 strictes exigent le
+ * basculement (`switch-mode`) avant les appels marchands.
+ */
+export function getEffectiveRole(): string | null {
+  const role = getTokenPayload()?.role;
+  return typeof role === 'string' && role.length > 0 ? role.toUpperCase() : null;
+}
+
+/**
+ * Expiration (ms) du JWT, ou null si indécodable. Sert au refresh proactif
+ * et à l'adoption inter-onglets d'un token frais déjà stocké.
+ */
+export function getTokenExpiryMs(token: string | null): number | null {
+  const payload = getTokenPayload(token);
+  return typeof payload?.exp === 'number' ? (payload.exp as number) * 1000 : null;
 }
 
 /** Token prouvé frais : décodable et valide encore au-delà de la marge. */

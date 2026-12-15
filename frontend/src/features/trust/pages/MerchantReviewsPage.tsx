@@ -15,8 +15,16 @@ export const MerchantReviewsPage: React.FC = () => {
       setError(null);
     } catch (err: any) {
       setData(null);
+      const rawMessage: string = err?.message || '';
+      // MS4 répond en anglais quand le token n'a pas le rôle effectif
+      // commerçant (« Role 'CUSTOMER' cannot access this resource. ») :
+      // le garde de route bascule normalement la session en mode
+      // commerçant avant cette page ; ce repli évite d'exposer le message
+      // technique brut si la bascule a échoué.
       setError(
-        err?.message || 'Impossible de charger les avis reçus pour le moment.'
+        /cannot access this resource/i.test(rawMessage)
+          ? 'Votre session n’est pas en mode commerçant. Reconnectez-vous en mode commerçant puis réessayez.'
+          : rawMessage || 'Impossible de charger les avis reçus pour le moment.'
       );
     } finally {
       setLoading(false);
