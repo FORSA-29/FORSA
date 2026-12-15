@@ -34,14 +34,13 @@ export const MyTrustActivityPage: React.FC = () => {
   }, [load]);
 
   return (
-    <div className="min-h-screen bg-[#FFFAF0] text-[#0B2C25] py-8 px-4 sm:px-6">
-      <div className="max-w-5xl mx-auto space-y-8">
+    <div className="mx-auto w-full max-w-5xl space-y-8 text-[#0B2C25]">
         <div>
           <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#17664E] bg-[#17664E]/10 px-3 py-1 rounded-full">
             <ShieldCheck className="w-3.5 h-3.5" />
             Espace Client · Confiance & Suivi
           </span>
-          <h1 className="text-2xl font-bold mt-2">Mes Avis & Signalements</h1>
+          <h1 className="mt-2 text-[22px] font-extrabold tracking-tight sm:text-[28px]">Mes avis &amp; signalements</h1>
         </div>
 
         {loading ? (
@@ -73,7 +72,7 @@ export const MyTrustActivityPage: React.FC = () => {
             {/* My Reviews */}
             <section className="rounded-3xl bg-white border border-[#0B2C25]/10 p-6 space-y-4">
               <h2 className="text-lg font-bold flex items-center gap-2">
-                <Star className="w-5 h-5 text-amber-500 fill-amber-400" />
+                <Star className="w-5 h-5 text-[#EDBD4D] fill-[#EDBD4D]" />
                 Mes avis publiés ({reviews.length})
               </h2>
               {reviews.length === 0 ? (
@@ -91,7 +90,7 @@ export const MyTrustActivityPage: React.FC = () => {
                         <span className="text-xs font-semibold text-[#17664E]">
                           Boutique : {rev.shopId}
                         </span>
-                        <span className="text-xs font-bold text-amber-600">
+                        <span className="text-xs font-bold text-[#0B2C25]">
                           {rev.rating} / 5 ★
                         </span>
                       </div>
@@ -128,7 +127,7 @@ export const MyTrustActivityPage: React.FC = () => {
                         <span className="text-xs font-bold text-red-700 bg-red-50 px-2.5 py-0.5 rounded-full">
                           {rep.reason}
                         </span>
-                        <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-gray-100">
+                        <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[#0B2C25]/10">
                           {rep.status}
                         </span>
                       </div>
@@ -144,7 +143,6 @@ export const MyTrustActivityPage: React.FC = () => {
             </section>
           </div>
         )}
-      </div>
     </div>
   );
 };

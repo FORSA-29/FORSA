@@ -28,13 +28,12 @@ export const MerchantReviewsPage: React.FC = () => {
   }, [load]);
 
   return (
-    <div className="min-h-screen bg-[#FFFAF0] text-[#0B2C25] py-8 px-4 sm:px-6">
-      <div className="max-w-5xl mx-auto space-y-6">
+    <div className="mx-auto w-full max-w-5xl space-y-6 text-[#0B2C25]">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wider text-[#17664E]">
             Espace Commerçant · Réputation
           </p>
-          <h1 className="text-2xl font-bold mt-1">Avis clients reçus</h1>
+          <h1 className="mt-1 text-[22px] font-extrabold tracking-tight sm:text-[28px]">Avis clients reçus</h1>
         </div>
 
         {loading ? (
@@ -64,19 +63,20 @@ export const MerchantReviewsPage: React.FC = () => {
         ) : data ? (
           <>
             <section className="grid sm:grid-cols-3 gap-4">
-              <div className="rounded-2xl bg-white border border-[#0B2C25]/10 p-5 flex flex-col justify-center items-center text-center">
-                <div className="flex items-center gap-1.5 text-amber-500">
-                  <Star className="w-7 h-7 fill-amber-400 text-amber-400" />
-                  <span className="text-4xl font-extrabold text-[#0B2C25]">
+              <div className="flex flex-col items-center justify-center rounded-3xl bg-[#0B2C25] p-5 text-center">
+                <div className="flex items-center gap-1.5">
+                  <Star className="h-7 w-7 fill-[#EDBD4D] text-[#EDBD4D]" />
+                  <span className="text-4xl font-extrabold text-white">
                     {data.summary.averageRating.toFixed(1)}
                   </span>
+                  <span className="text-sm font-bold text-white/60">/ 5</span>
                 </div>
-                <p className="text-xs text-[#78847F] mt-1">
+                <p className="mt-1 text-xs text-white/70">
                   Basé sur {data.summary.totalReviews} avis vérifié(s)
                 </p>
               </div>
 
-              <div className="sm:col-span-2 rounded-2xl bg-white border border-[#0B2C25]/10 p-5 space-y-2">
+              <div className="sm:col-span-2 rounded-3xl bg-white border border-[#0B2C25]/10 p-5 space-y-2">
                 {data.breakdown.map((row) => {
                   const pct =
                     data.summary.totalReviews > 0
@@ -85,9 +85,9 @@ export const MerchantReviewsPage: React.FC = () => {
                   return (
                     <div key={row.stars} className="flex items-center gap-3 text-xs">
                       <span className="w-10 font-semibold">{row.stars} ★</span>
-                      <div className="flex-1 h-2 rounded-full bg-gray-100 overflow-hidden">
+                      <div className="flex-1 h-2 rounded-full bg-[#0B2C25]/10 overflow-hidden">
                         <div
-                          className="h-full bg-amber-400 rounded-full"
+                          className="h-full bg-[#EDBD4D] rounded-full"
                           style={{ width: `${pct}%` }}
                         />
                       </div>
@@ -115,10 +115,20 @@ export const MerchantReviewsPage: React.FC = () => {
                       className="rounded-2xl bg-[#FFFAF0] border border-[#0B2C25]/10 p-4 space-y-1.5"
                     >
                       <div className="flex items-center justify-between">
-                        <span className="font-semibold text-sm">
-                          {rev.displayName || rev.customerName || 'Client FORSA'}
+                        <span className="flex items-center gap-2.5">
+                          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#0B2C25] text-xs font-bold text-white">
+                            {(rev.displayName || rev.customerName || 'C').charAt(0).toUpperCase()}
+                          </span>
+                          <span>
+                            <span className="block text-sm font-semibold">
+                              {rev.displayName || rev.customerName || 'Client FORSA'}
+                            </span>
+                            <span className="block text-[11px] text-[#78847F]">
+                              Achat vérifié
+                            </span>
+                          </span>
                         </span>
-                        <span className="text-xs font-bold text-amber-600">
+                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#EDBD4D]/20 px-2.5 py-1 text-xs font-bold text-[#0B2C25]">
                           {rev.rating} / 5 ★
                         </span>
                       </div>
@@ -135,7 +145,6 @@ export const MerchantReviewsPage: React.FC = () => {
             </section>
           </>
         ) : null}
-      </div>
     </div>
   );
 };

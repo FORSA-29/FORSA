@@ -17,7 +17,15 @@ import {
   Trash2,
   Star,
   Info,
+  ImageOff,
+  LogOut,
+  MapPin,
+  Phone,
 } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+
+import { ForsaMark } from '../components/ForsaMark';
+import { logoutAdmin } from '../services/adminAuth';
 import { TrustApi } from '../services/trustApi';
 import {
   AdminDashboardData,
@@ -40,11 +48,66 @@ const REPORT_PAGE_SIZE = 20;
 
 const REPORT_STATUS_FILTERS: Array<{ id: ReportStatusFilter; label: string }> = [
   { id: 'all', label: 'Tous' },
-  { id: 'OPEN', label: 'OPEN' },
-  { id: 'RESOLVED', label: 'RESOLVED' },
-  { id: 'DISMISSED', label: 'DISMISSED' },
-  { id: 'ARCHIVED', label: 'ARCHIVED' },
+  { id: 'OPEN', label: 'Ouverts' },
+  { id: 'RESOLVED', label: 'Résolus' },
+  { id: 'DISMISSED', label: 'Classés' },
+  { id: 'ARCHIVED', label: 'Archivés' },
 ];
+
+const BTN_PRIMARY =
+  'inline-flex h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-[#0B2C25] px-3.5 text-[13px] font-semibold text-white transition hover:bg-[#1E332C] disabled:cursor-not-allowed disabled:opacity-60';
+const BTN_SOFT =
+  'inline-flex h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-[#0B2C25]/15 bg-white px-3.5 text-[13px] font-semibold text-[#0B2C25] transition hover:bg-[#F6F1E7] disabled:cursor-not-allowed disabled:opacity-60';
+const BTN_DANGER_SOFT =
+  'inline-flex h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-[#EFC9BE] bg-[#FDF1ED] px-3.5 text-[13px] font-semibold text-[#94483A] transition hover:bg-[#FAE3DB] disabled:cursor-not-allowed disabled:opacity-60';
+const TH_CLASS =
+  'px-4 py-3 text-left text-[11px] font-bold uppercase tracking-[0.08em] text-[#78847F]';
+const TD_CLASS = 'px-4 py-4 align-top text-sm text-[#0B2C25]';
+const TABLE_PANEL_CLASS =
+  'mt-4 overflow-hidden rounded-[20px] border border-[#0B2C25]/10 bg-white';
+
+const reportReasonLabel = (reason: string): string => {
+  switch (reason) {
+    case 'EXPIRED_PRODUCT':
+      return 'Produit périmé';
+    case 'SPOILED_FOOD':
+      return 'Produit avarié';
+    case 'WRONG_QUANTITY':
+      return 'Quantité incorrecte';
+    case 'HYGIENE_ISSUE':
+      return 'Problème d’hygiène';
+    case 'MISLEADING_OFFER':
+      return 'Offre trompeuse';
+    case 'SHOP_CLOSED':
+      return 'Boutique fermée';
+    case 'OTHER':
+      return 'Autre motif';
+    default:
+      return reason;
+  }
+};
+
+const OcrThumb: React.FC<{ src?: string | null; alt: string }> = ({ src, alt }) => {
+  const [failed, setFailed] = useState(false);
+  if (!src || failed) {
+    return (
+      <div className="flex h-20 w-28 shrink-0 flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-[#0B2C25]/20 bg-[#F8F4EC] text-[#78847F]">
+        <ImageOff className="h-5 w-5" />
+        <span className="px-2 text-center text-[10px] font-semibold leading-tight">
+          Photo illisible
+        </span>
+      </div>
+    );
+  }
+  return (
+    <img
+      src={src}
+      alt={alt}
+      onError={() => setFailed(true)}
+      className="h-20 w-28 shrink-0 rounded-xl border border-[#0B2C25]/10 object-cover"
+    />
+  );
+};
 
 type ReportEvidenceState =
   | { status: 'loading' }
@@ -221,7 +284,7 @@ function AuditFilterInput({
   listId,
 }: AuditFilterInputProps) {
   return (
-    <label className="text-xs font-semibold text-[#0B2C25]">
+    <label className="block text-[11px] font-bold uppercase tracking-wide text-[#0B2C25]/70">
       {label}
       <input
         type={type}
@@ -230,7 +293,7 @@ function AuditFilterInput({
         placeholder={placeholder}
         maxLength={maxLength}
         list={listId}
-        className="mt-1 w-full rounded-xl border border-[#0B2C25]/15 bg-white px-3 py-2 text-sm font-normal text-[#0B2C25] placeholder:text-[#78847F]/70 focus:outline-none focus:ring-2 focus:ring-[#17664E]/30"
+        className="mt-1.5 h-11 w-full rounded-xl border border-[#0B2C25]/15 bg-[#FFFAF0]/60 px-3.5 text-sm font-normal text-[#0B2C25] placeholder:text-[#78847F]/60 focus:border-[#0B2C25]/50 focus:outline-none"
       />
     </label>
   );
@@ -287,7 +350,13 @@ async function runSectionRequest<T>(
 }
 
 export const AdminDashboardPage: React.FC = () => {
+  const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<AdminTab>('merchants');
+
+  const handleLogout = async () => {
+    await logoutAdmin();
+    navigate('/admin/login', { replace: true });
+  };
   const [dashboard, setDashboard] = useState<AdminDashboardData | null>(null);
   const [merchants, setMerchants] = useState<MerchantDossier[]>([]);
   const [merchantFilter, setMerchantFilter] = useState<string>('all');
@@ -1175,90 +1244,200 @@ export const AdminDashboardPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#FFFAF0] text-[#0B2C25]">
-      <header className="bg-[#0B2C25] text-white px-6 py-5 shadow-md">
-        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div className="min-h-screen bg-[#FFFAF0] text-[#0B2C25] lg:flex">
+      <aside className="relative z-20 flex flex-col bg-[#0B2C25] px-4 pb-4 pt-5 text-white shadow-[10px_11px_72px_rgba(0,0,0,0.18)] lg:sticky lg:top-0 lg:h-screen lg:w-[248px] lg:shrink-0 lg:rounded-r-[32px] lg:px-0 lg:pb-7 lg:pt-8">
+        <div className="flex items-center justify-between px-1 lg:px-7">
           <div>
-            <p className="text-xs uppercase tracking-widest text-[#84B140] font-semibold">
-              FORSA · MS4 Trust & Moderation
+            <ForsaMark className="text-[20px]" />
+            <p className="mt-1 hidden text-[10px] font-semibold uppercase tracking-[0.24em] text-white/50 lg:block">
+              Administration
             </p>
-            <h1 className="text-2xl font-bold mt-0.5">
-              Panneau d’Administration & Modération
-            </h1>
           </div>
-          <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/10 text-xs font-medium">
-            Seuil de suspension auto :{' '}
-            <strong>{dashboard?.kpis.suspensionThreshold ?? 5} signalements distincts</strong>
-          </span>
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-white/20 lg:hidden"
+          >
+            <LogOut className="h-3.5 w-3.5" />
+            Déconnexion
+          </button>
         </div>
-      </header>
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-8">
-        <section className="space-y-3">
-          {!dashboard && sectionState.logs.loading && (
-            <SectionLoading label="Chargement des indicateurs…" />
-          )}
-          {!dashboard && sectionState.logs.error && (
-            <SectionError
-              message={sectionState.logs.error}
-              action={
-                <RetryButton onClick={() => void loadDashboard()} />
-              }
-            />
-          )}
-          {dashboard && sectionState.logs.loading && (
-            <p role="status" className="text-sm text-[#78847F]">
-              Actualisation des indicateurs…
+        <nav
+          className="mt-4 flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:mt-9 lg:flex-col lg:gap-[3px] lg:overflow-visible lg:pb-0 lg:pl-[18px]"
+          aria-label="Sections administration"
+        >
+          {[
+            { id: 'merchants', label: 'Commerçants', icon: <Store className="h-[18px] w-[18px] shrink-0" />, badge: dashboard?.kpis.pendingMerchants },
+            { id: 'offers', label: 'Offres & dates', icon: <PackageCheck className="h-[18px] w-[18px] shrink-0" /> },
+            { id: 'users', label: 'Utilisateurs', icon: <Users className="h-[18px] w-[18px] shrink-0" /> },
+            { id: 'reports', label: 'Signalements', icon: <ShieldAlert className="h-[18px] w-[18px] shrink-0" />, badge: dashboard?.kpis.openReports },
+            { id: 'reviews', label: 'Avis clients', icon: <MessageSquareWarning className="h-[18px] w-[18px] shrink-0" /> },
+            { id: 'ocr', label: 'File OCR', icon: <ScanText className="h-[18px] w-[18px] shrink-0" />, badge: dashboard?.kpis.manualDateChecks },
+            { id: 'logs', label: "Journal d'audit", icon: <History className="h-[18px] w-[18px] shrink-0" /> },
+          ].map((tab) => {
+            const isActive = activeTab === tab.id;
+            return (
+              <div key={tab.id} className="shrink-0 lg:shrink">
+                {tab.id === 'merchants' && (
+                  <p className="hidden px-2 pb-2 text-[10px] font-bold uppercase tracking-[0.22em] text-white/40 lg:block">
+                    Gestion
+                  </p>
+                )}
+                {tab.id === 'reports' && (
+                  <p className="hidden px-2 pb-2 pt-5 text-[10px] font-bold uppercase tracking-[0.22em] text-white/40 lg:block">
+                    Confiance & audit
+                  </p>
+                )}
+                <div className="relative">
+                {isActive && (
+                  <div className="pointer-events-none absolute -top-[23px] right-0 z-20 hidden h-[24px] w-[24px] lg:block">
+                    <svg width="24" height="25" viewBox="0 0 24 25" fill="none" className="block size-full">
+                      <path d="M24 0V25H0V24C13.2548 24 24 13.2548 24 0Z" fill="#FFFAF0" />
+                    </svg>
+                  </div>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setActiveTab(tab.id as AdminTab)}
+                  className={`relative flex h-[44px] items-center gap-2.5 whitespace-nowrap rounded-full px-4 text-[13px] font-semibold transition lg:h-[52px] lg:w-full lg:rounded-l-[26px] lg:rounded-r-none lg:pl-5 lg:pr-4 lg:text-[14px] ${
+                    isActive
+                      ? 'bg-[#FFFAF0] text-[#0B2C25]'
+                      : 'text-white/85 hover:bg-white/10 hover:text-white'
+                  }`}
+                >
+                  {tab.icon}
+                  <span>{tab.label}</span>
+                  {tab.badge ? (
+                    <span
+                      className={`ml-auto flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-extrabold ${
+                        isActive ? 'bg-[#0B2C25] text-white' : 'bg-white/15 text-white'
+                      }`}
+                    >
+                      {tab.badge}
+                    </span>
+                  ) : null}
+                </button>
+                {isActive && (
+                  <div className="pointer-events-none absolute -bottom-[23px] right-0 z-20 hidden h-[24px] w-[24px] lg:block">
+                    <svg width="24" height="25" viewBox="0 0 24 25" fill="none" className="block size-full">
+                      <path d="M0 0H24V25C24 11.7452 13.2548 0 0 0Z" fill="#FFFAF0" />
+                    </svg>
+                  </div>
+                )}
+                </div>
+              </div>
+            );
+          })}
+        </nav>
+
+        <div className="mt-auto hidden px-6 lg:flex lg:flex-col lg:gap-4">
+          <div className="rounded-2xl border border-white/10 bg-white/[0.06] p-4">
+            <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-white/50">
+              Seuil de suspension auto
             </p>
-          )}
-          {dashboard && sectionState.logs.error && (
-            <div
-              role="alert"
-              className="flex flex-col gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800 sm:flex-row sm:items-center sm:justify-between"
-            >
-              <span>
-                Indicateurs non actualisés. Dernières valeurs connues affichées.
+            <p className="mt-1.5 flex items-baseline gap-1.5">
+              <span className="text-[26px] font-extrabold leading-none text-white">
+                {dashboard?.kpis.suspensionThreshold ?? 5}
               </span>
-              <button
-                type="button"
-                onClick={() => void loadDashboard()}
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-amber-300 bg-white px-3 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-100"
-              >
-                <RotateCcw className="h-3.5 w-3.5" />
-                Réessayer
-              </button>
-            </div>
-          )}
+              <span className="text-xs text-white/70">signalements distincts</span>
+            </p>
+            <p className="mt-2 text-[11px] leading-relaxed text-white/50">
+              Une boutique est suspendue automatiquement au seuil atteint.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="flex h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-white text-sm font-semibold text-[#0B2C25] shadow-xs transition hover:bg-[#FFFAF0]"
+          >
+            <LogOut className="h-4 w-4" />
+            Déconnexion
+          </button>
+        </div>
+      </aside>
 
-          <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+      <div className="min-w-0 flex-1">
+      <main className="mx-auto w-full max-w-7xl space-y-6 px-4 py-6 sm:px-6 lg:px-10 lg:py-9">
+        <section className="rounded-[28px] border border-[#0B2C25]/10 bg-white p-5 shadow-[0_2px_16px_rgba(11,44,37,0.05)] lg:p-6">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h1 className="text-[24px] font-extrabold tracking-tight sm:text-[30px]">
+                Panneau d’administration
+              </h1>
+              <p className="mt-1 text-sm text-[#78847F]">
+                Modération FORSA — marchands, offres, avis, signalements et journal d’audit.
+              </p>
+            </div>
+            <span className="rounded-full bg-[#F3EFE5] px-3 py-1.5 text-[11px] font-bold text-[#0B2C25]/70">
+              Administration
+            </span>
+          </div>
+
+          <div className="mt-4 space-y-3">
+            {!dashboard && sectionState.logs.loading && (
+              <SectionLoading label="Chargement des indicateurs…" />
+            )}
+            {!dashboard && sectionState.logs.error && (
+              <SectionError
+                message={sectionState.logs.error}
+                action={<RetryButton onClick={() => void loadDashboard()} />}
+              />
+            )}
+            {dashboard && sectionState.logs.loading && (
+              <p role="status" className="text-sm text-[#78847F]">
+                Actualisation des indicateurs…
+              </p>
+            )}
+            {dashboard && sectionState.logs.error && (
+              <div
+                role="alert"
+                className="flex flex-col gap-3 rounded-2xl border border-[#F0CFC2] bg-[#FDF1ED] px-4 py-3 text-sm font-medium text-[#94483A] sm:flex-row sm:items-center sm:justify-between"
+              >
+                <span>
+                  Indicateurs non actualisés. Dernières valeurs connues affichées.
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void loadDashboard()}
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-[#EFC9BE] bg-white px-3 py-1.5 text-xs font-semibold text-[#94483A] transition hover:bg-[#FDF1ED]"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  Réessayer
+                </button>
+              </div>
+            )}
+          </div>
+
+          <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-5">
             <KpiCard
               label="Commerçants en attente"
               value={dashboard ? dashboard.kpis.pendingMerchants : '—'}
-              accent="bg-amber-50 text-amber-700"
+              accent="bg-[#EFE9DC] text-[#6B6353]"
               icon={<Store className="w-5 h-5" />}
             />
             <KpiCard
               label="Signalements ouverts"
               value={dashboard ? dashboard.kpis.openReports : '—'}
-              accent="bg-red-50 text-red-700"
+              accent="bg-[#FAE9E5] text-[#94483A]"
               icon={<ShieldAlert className="w-5 h-5" />}
             />
             <KpiCard
               label="File OCR manuelle"
               value={dashboard ? dashboard.kpis.manualDateChecks : '—'}
-              accent="bg-blue-50 text-blue-700"
+              accent="bg-[#ECEAE4] text-[#0B2C25]"
               icon={<ScanText className="w-5 h-5" />}
             />
             <KpiCard
               label="Boutiques suspendues"
               value={dashboard ? dashboard.kpis.suspendedMerchants : '—'}
-              accent="bg-rose-50 text-rose-700"
+              accent="bg-[#FAE9E5] text-[#94483A]"
               icon={<Ban className="w-5 h-5" />}
             />
             <KpiCard
               label="Avis vérifiés"
               value={dashboard ? dashboard.kpis.totalReviews : '—'}
-              accent="bg-emerald-50 text-[#17664E]"
+              accent="bg-[#E4F0E8] text-[#2F5D46]"
               icon={<CheckCircle2 className="w-5 h-5" />}
             />
           </div>
@@ -1268,7 +1447,7 @@ export const AdminDashboardPage: React.FC = () => {
           <div
             role="status"
             aria-live="polite"
-            className="rounded-2xl bg-emerald-50 border border-[#17664E]/30 px-4 py-3 text-sm font-medium text-[#17664E]"
+            className="rounded-2xl border border-[#BCD2C4] bg-[#E9F2EC] px-4 py-3 text-sm font-medium text-[#2F5D46]"
           >
             {actionMsg}
           </div>
@@ -1277,66 +1456,52 @@ export const AdminDashboardPage: React.FC = () => {
           <div
             role="alert"
             aria-live="assertive"
-            className="rounded-2xl bg-red-50 border border-red-200 px-4 py-3 text-sm font-medium text-red-700"
+            className="rounded-2xl border border-[#F0CFC2] bg-[#FDF1ED] px-4 py-3 text-sm font-medium text-[#94483A]"
           >
             {actionErr}
           </div>
         )}
-        <div className="flex flex-wrap items-center gap-2 border-b border-[#0B2C25]/10 pb-3">
-          {[
-            { id: 'merchants', label: 'Commerçants', icon: <Store className="w-4 h-4" /> },
-            { id: 'offers', label: 'Modération Offres', icon: <PackageCheck className="w-4 h-4" /> },
-            { id: 'users', label: 'Utilisateurs', icon: <Users className="w-4 h-4" /> },
-            { id: 'reports', label: 'Signalements', icon: <ShieldAlert className="w-4 h-4" /> },
-            { id: 'reviews', label: 'Modération Avis', icon: <MessageSquareWarning className="w-4 h-4" /> },
-            { id: 'ocr', label: 'File OCR', icon: <ScanText className="w-4 h-4" /> },
-            { id: 'logs', label: 'Journal d’Audit', icon: <History className="w-4 h-4" /> },
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setActiveTab(tab.id as AdminTab)}
-              className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition ${
-                activeTab === tab.id
-                  ? 'bg-[#0B2C25] text-white shadow-sm'
-                  : 'bg-white text-[#0B2C25]/75 hover:bg-white/90 border border-[#0B2C25]/10'
-              }`}
-            >
-              {tab.icon}
-              {tab.label}
-            </button>
-          ))}
-        </div>
 
         {/* TAB 1: MERCHANTS LIST + DETAILS + DOCUMENT VIEWER */}
         {activeTab === 'merchants' && (
-          <section className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-lg font-bold">Dossiers Commerçants & Pièces Légales</h2>
-              <div className="flex items-center gap-2">
-                {['all', 'pending', 'approved', 'suspended', 'rejected'].map((st) => (
+          <section className="rounded-[24px] border border-[#0B2C25]/10 bg-white p-5 shadow-[0_2px_16px_rgba(11,44,37,0.05)] lg:p-6">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 className="text-[22px] font-extrabold tracking-tight">Commerçants & pièces légales</h2>
+                <p className="mt-0.5 text-sm text-[#78847F]">
+                  Validez les dossiers d’inscription et consultez les justificatifs.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {[
+                  { id: 'all', label: 'Tous' },
+                  { id: 'pending', label: 'En attente' },
+                  { id: 'approved', label: 'Approuvées' },
+                  { id: 'suspended', label: 'Suspendues' },
+                  { id: 'rejected', label: 'Refusées' },
+                ].map((st) => (
                   <button
-                    key={st}
+                    key={st.id}
                     type="button"
                     onClick={() => {
-                      merchantFilterRef.current = st;
-                      setMerchantFilter(st);
-                      void loadMerchants(st);
+                      merchantFilterRef.current = st.id;
+                      setMerchantFilter(st.id);
+                      void loadMerchants(st.id);
                     }}
-                    className={`px-3 py-1.5 rounded-full text-xs font-semibold capitalize ${
-                      merchantFilter === st
-                        ? 'bg-[#17664E] text-white'
-                        : 'bg-white border border-[#0B2C25]/15 text-[#0B2C25]/70'
+                    className={`inline-flex h-9 items-center justify-center rounded-full px-3.5 text-[13px] font-semibold transition ${
+                      merchantFilter === st.id
+                        ? 'bg-[#0B2C25] text-white'
+                        : 'border border-[#0B2C25]/15 bg-white text-[#0B2C25]/70 hover:bg-[#F6F1E7]'
                     }`}
                   >
-                    {st === 'all' ? 'Tous' : st}
+                    {st.label}
                   </button>
                 ))}
               </div>
             </div>
 
             {detailLoading && (
-              <p role="status" className="text-sm text-[#78847F]">
+              <p role="status" className="mt-4 text-sm text-[#78847F]">
                 Chargement des détails du commerçant…
               </p>
             )}
@@ -1345,157 +1510,215 @@ export const AdminDashboardPage: React.FC = () => {
               'merchants',
               merchants.length > 0,
               'Chargement des dossiers commerçants…',
-              <p className="text-sm text-[#78847F] bg-white rounded-2xl p-6 text-center">
+              <p className="mt-4 rounded-[20px] border border-dashed border-[#0B2C25]/15 bg-[#FAF6EE] p-8 text-center text-[15px] font-medium text-[#78847F]">
                 Aucun dossier commerçant pour ce filtre.
               </p>,
               <RetryButton onClick={() => void loadMerchants(merchantFilter)} />
             )}
             {merchants.length > 0 && (
-              <div className="grid gap-4">
-                {merchants.map((m) => (
-                  <div
-                    key={m.shopId}
-                    className="rounded-2xl bg-white border border-[#0B2C25]/10 p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-xs"
-                  >
-                    <div className="space-y-1">
-                      <div className="flex flex-wrap items-center gap-2.5">
-                        <h3 className="text-base font-bold text-[#0B2C25]">
-                          {m.shopName}
-                        </h3>
-                        <StatusBadge
-                          status={
-                            m.isSuspended || m.suspendedAt ? 'SUSPENDED' : m.status
-                          }
-                        />
-                        <span className="text-xs px-2.5 py-0.5 rounded-full bg-gray-100 text-[#0B2C25]/75">
-                          Signalements : {m.distinctReportsCount}/{m.suspensionThreshold}
-                        </span>
-                      </div>
-                      <p className="text-xs text-[#78847F]">
-                        {m.address || 'Adresse non renseignée'} · {m.phone || 'Téléphone N/A'} ·{' '}
-                        {m.documentsCount} justificatif(s)
-                      </p>
-                    </div>
+              <div className={TABLE_PANEL_CLASS}>
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[920px] border-collapse text-left">
+                    <thead>
+                      <tr className="border-b border-[#0B2C25]/10 bg-[#FAF6EE]">
+                        <th scope="col" className={TH_CLASS}>Commerçant</th>
+                        <th scope="col" className={TH_CLASS}>Statut & signalements</th>
+                        <th scope="col" className={TH_CLASS}>Coordonnées</th>
+                        <th scope="col" className={TH_CLASS}>Justificatifs</th>
+                        <th scope="col" className={`${TH_CLASS} text-right`}>Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#0B2C25]/10">
+                      {merchants.map((m) => {
+                        const reportsNearThreshold =
+                          m.distinctReportsCount >= m.suspensionThreshold - 1 &&
+                          m.distinctReportsCount > 0;
+                        const reportsReached =
+                          m.distinctReportsCount >= m.suspensionThreshold;
+                        return (
+                          <tr key={m.shopId} className="transition hover:bg-[#FFFAF0]/70">
+                            <td className={TD_CLASS}>
+                              <div className="flex items-center gap-3">
+                                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#F1EDE3] text-[#0B2C25]">
+                                  <Store className="h-5 w-5" />
+                                </span>
+                                <div className="min-w-0">
+                                  <p className="font-bold leading-snug">{m.shopName}</p>
+                                  <p className="mt-0.5 break-all font-mono text-[11px] text-[#78847F]">
+                                    {m.shopId}
+                                  </p>
+                                </div>
+                              </div>
+                            </td>
+                            <td className={TD_CLASS}>
+                              <div className="flex flex-col items-start gap-2">
+                                <StatusBadge
+                                  status={
+                                    m.isSuspended || m.suspendedAt ? 'SUSPENDED' : m.status
+                                  }
+                                />
+                                <span
+                                  className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                                    reportsNearThreshold
+                                      ? 'bg-[#FAE9E5] text-[#94483A]'
+                                      : 'bg-[#F1EDE3] text-[#0B2C25]/70'
+                                  }`}
+                                >
+                                  Signalements : {m.distinctReportsCount}/{m.suspensionThreshold}
+                                </span>
+                                <span className="block h-1.5 w-28 overflow-hidden rounded-full bg-[#0B2C25]/10">
+                                  <span
+                                    className={`block h-full rounded-full ${
+                                      reportsReached ? 'bg-[#B0634F]' : 'bg-[#0B2C25]'
+                                    }`}
+                                    style={{
+                                      width: `${Math.min(
+                                        100,
+                                        (m.distinctReportsCount /
+                                          Math.max(1, m.suspensionThreshold)) * 100
+                                      )}%`,
+                                    }}
+                                  />
+                                </span>
+                              </div>
+                            </td>
+                            <td className={TD_CLASS}>
+                              <div className="space-y-1 text-[13px] text-[#5F6B66]">
+                                <p className="flex items-start gap-1.5">
+                                  <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                                  <span>{m.address || 'Adresse non renseignée'}</span>
+                                </p>
+                                <p className="flex items-center gap-1.5">
+                                  <Phone className="h-3.5 w-3.5 shrink-0" />
+                                  <span>{m.phone || 'Téléphone N/A'}</span>
+                                </p>
+                              </div>
+                            </td>
+                            <td className={TD_CLASS}>
+                              <span className="font-extrabold">{m.documentsCount}</span>{' '}
+                              <span className="text-[13px] text-[#78847F]">document(s)</span>
+                            </td>
+                            <td className={TD_CLASS}>
+                              <div className="flex min-w-[270px] flex-wrap items-center justify-end gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => void handleOpenDetails(m.shopId)}
+                                  disabled={detailLoading}
+                                  className={BTN_SOFT}
+                                >
+                                  <Info className="w-3.5 h-3.5" />
+                                  Détails
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => void handleOpenDocs(m)}
+                                  disabled={docsLoading}
+                                  className={BTN_SOFT}
+                                >
+                                  <Eye className="w-3.5 h-3.5" />
+                                  Justificatifs ({m.documentsCount})
+                                </button>
 
-                    <div className="flex flex-wrap items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => void handleOpenDetails(m.shopId)}
-                        disabled={detailLoading}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#0B2C25]/20 text-xs font-semibold hover:bg-gray-50 disabled:opacity-60 disabled:cursor-wait"
-                      >
-                        <Info className="w-3.5 h-3.5" />
-                        Détails
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void handleOpenDocs(m)}
-                        disabled={docsLoading}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#0B2C25]/20 text-xs font-semibold hover:bg-gray-50 disabled:opacity-60 disabled:cursor-wait"
-                      >
-                        <Eye className="w-3.5 h-3.5" />
-                        Justificatifs ({m.documentsCount})
-                      </button>
-
-                      {m.status === 'PENDING' && !m.suspendedAt && (
-                        <>
-                          <button
-                            type="button"
-                            onClick={(event) =>
-                              requestConfirmation(
-                                {
-                                  key: actionKeys.merchantApprove(m.shopId),
-                                  title: 'Approuver ce commerçant ?',
-                                  description: (
-                                    <>
-                                      Le dossier de <strong>{m.shopName}</strong> sera approuvé.
-                                    </>
-                                  ),
-                                  confirmLabel: 'Approuver',
-                                  tone: 'primary',
-                                  onConfirm: () => void handleApproveMerchant(m.shopId),
-                                },
-                                event.currentTarget
-                              )
-                            }
-                            disabled={isMerchantDecisionPending(m.shopId)}
-                            aria-busy={isActionPending(actionKeys.merchantApprove(m.shopId))}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#17664E] text-white text-xs font-semibold hover:opacity-90 disabled:opacity-60 disabled:cursor-not-allowed"
-                          >
-                            <CheckCircle2 className="w-3.5 h-3.5" />
-                            {isActionPending(actionKeys.merchantApprove(m.shopId))
-                              ? 'Approbation…'
-                              : 'Approuver'}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={(event) => openRejectModal(m, event.currentTarget)}
-                            disabled={isMerchantDecisionPending(m.shopId)}
-                            aria-busy={isActionPending(actionKeys.merchantReject(m.shopId))}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-red-600 text-white text-xs font-semibold hover:bg-red-700 disabled:opacity-60 disabled:cursor-not-allowed"
-                          >
-                            <XCircle className="w-3.5 h-3.5" />
-                            {isActionPending(actionKeys.merchantReject(m.shopId))
-                              ? 'Rejet…'
-                              : 'Rejeter'}
-                          </button>
-                        </>
-                      )}
-
-                      {(m.status === 'APPROVED' || m.suspendedAt || m.status === 'SUSPENDED') && (
-                        <button
-                          type="button"
-                          onClick={(event) =>
-                            requestConfirmation(
-                              {
-                                key: actionKeys.merchantSuspend(m.shopId),
-                                title: isMerchantSuspended(m)
-                                  ? 'Réactiver ce commerçant ?'
-                                  : 'Suspendre ce commerçant ?',
-                                description: (
+                                {m.status === 'PENDING' && !m.suspendedAt && (
                                   <>
-                                    Le statut de <strong>{m.shopName}</strong> sera{' '}
-                                    {isMerchantSuspended(m) ? 'réactivé.' : 'suspendu.'}
+                                    <button
+                                      type="button"
+                                      onClick={(event) =>
+                                        requestConfirmation(
+                                          {
+                                            key: actionKeys.merchantApprove(m.shopId),
+                                            title: 'Approuver ce commerçant ?',
+                                            description: (
+                                              <>
+                                                Le dossier de <strong>{m.shopName}</strong> sera approuvé.
+                                              </>
+                                            ),
+                                            confirmLabel: 'Approuver',
+                                            tone: 'primary',
+                                            onConfirm: () => void handleApproveMerchant(m.shopId),
+                                          },
+                                          event.currentTarget
+                                        )
+                                      }
+                                      disabled={isMerchantDecisionPending(m.shopId)}
+                                      aria-busy={isActionPending(actionKeys.merchantApprove(m.shopId))}
+                                      className={BTN_PRIMARY}
+                                    >
+                                      <CheckCircle2 className="w-3.5 h-3.5" />
+                                      {isActionPending(actionKeys.merchantApprove(m.shopId))
+                                        ? 'Approbation…'
+                                        : 'Approuver'}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={(event) => openRejectModal(m, event.currentTarget)}
+                                      disabled={isMerchantDecisionPending(m.shopId)}
+                                      aria-busy={isActionPending(actionKeys.merchantReject(m.shopId))}
+                                      className={BTN_DANGER_SOFT}
+                                    >
+                                      <XCircle className="w-3.5 h-3.5" />
+                                      {isActionPending(actionKeys.merchantReject(m.shopId))
+                                        ? 'Rejet…'
+                                        : 'Rejeter'}
+                                    </button>
                                   </>
-                                ),
-                                confirmLabel: isMerchantSuspended(m)
-                                  ? 'Réactiver'
-                                  : 'Suspendre',
-                                tone: isMerchantSuspended(m) ? 'primary' : 'danger',
-                                onConfirm: () =>
-                                  void handleSuspendOrReactivate(
-                                    m.shopId,
-                                    isMerchantSuspended(m),
-                                    m.shopName,
-                                    'merchant'
-                                  ),
-                              },
-                              event.currentTarget
-                            )
-                          }
-                          disabled={isActionPending(actionKeys.merchantSuspend(m.shopId))}
-                          aria-busy={isActionPending(actionKeys.merchantSuspend(m.shopId))}
-                          className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold disabled:opacity-60 disabled:cursor-not-allowed ${
-                            isMerchantSuspended(m)
-                              ? 'bg-[#84B140] text-white'
-                              : 'bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100'
-                          }`}
-                        >
-                          {isMerchantSuspended(m) ? (
-                            <RotateCcw className="w-3.5 h-3.5" />
-                          ) : (
-                            <Ban className="w-3.5 h-3.5" />
-                          )}
-                          {isActionPending(actionKeys.merchantSuspend(m.shopId))
-                            ? 'Traitement…'
-                            : isMerchantSuspended(m)
-                              ? 'Réactiver'
-                              : 'Suspendre'}
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                ))}
+                                )}
+
+                                {(m.status === 'APPROVED' || m.suspendedAt || m.status === 'SUSPENDED') && (
+                                  <button
+                                    type="button"
+                                    onClick={(event) =>
+                                      requestConfirmation(
+                                        {
+                                          key: actionKeys.merchantSuspend(m.shopId),
+                                          title: isMerchantSuspended(m)
+                                            ? 'Réactiver ce commerçant ?'
+                                            : 'Suspendre ce commerçant ?',
+                                          description: (
+                                            <>
+                                              Le statut de <strong>{m.shopName}</strong> sera{' '}
+                                              {isMerchantSuspended(m) ? 'réactivé.' : 'suspendu.'}
+                                            </>
+                                          ),
+                                          confirmLabel: isMerchantSuspended(m)
+                                            ? 'Réactiver'
+                                            : 'Suspendre',
+                                          tone: isMerchantSuspended(m) ? 'primary' : 'danger',
+                                          onConfirm: () =>
+                                            void handleSuspendOrReactivate(
+                                              m.shopId,
+                                              isMerchantSuspended(m),
+                                              m.shopName,
+                                              'merchant'
+                                            ),
+                                        },
+                                        event.currentTarget
+                                      )
+                                    }
+                                    disabled={isActionPending(actionKeys.merchantSuspend(m.shopId))}
+                                    aria-busy={isActionPending(actionKeys.merchantSuspend(m.shopId))}
+                                    className={isMerchantSuspended(m) ? BTN_SOFT : BTN_DANGER_SOFT}
+                                  >
+                                    {isMerchantSuspended(m) ? (
+                                      <RotateCcw className="w-3.5 h-3.5" />
+                                    ) : (
+                                      <Ban className="w-3.5 h-3.5" />
+                                    )}
+                                    {isActionPending(actionKeys.merchantSuspend(m.shopId))
+                                      ? 'Traitement…'
+                                      : isMerchantSuspended(m)
+                                        ? 'Réactiver'
+                                        : 'Suspendre'}
+                                  </button>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             )}
           </section>
@@ -1503,99 +1726,140 @@ export const AdminDashboardPage: React.FC = () => {
 
         {/* TAB 2: OFFER MODERATION */}
         {activeTab === 'offers' && (
-          <section className="space-y-4">
-            <h2 className="text-lg font-bold">Modération des Offres & Contrôles de Dates</h2>
+          <section className="rounded-[24px] border border-[#0B2C25]/10 bg-white p-5 shadow-[0_2px_16px_rgba(11,44,37,0.05)] lg:p-6">
+            <div>
+              <h2 className="text-[22px] font-extrabold tracking-tight">Offres & contrôles de dates</h2>
+              <p className="mt-0.5 text-sm text-[#78847F]">
+                Vérifiez les dates de péremption signalées par les clients.
+              </p>
+            </div>
             {renderSectionFeedback(
               'offers',
               offers.length > 0,
               'Chargement des contrôles de dates…',
-              <p className="text-sm text-[#78847F] bg-white rounded-2xl p-6 text-center">
+              <p className="mt-4 rounded-[20px] border border-dashed border-[#0B2C25]/15 bg-[#FAF6EE] p-8 text-center text-[15px] font-medium text-[#78847F]">
                 Aucune offre soumise à modération.
               </p>,
               <RetryButton onClick={() => void loadOffers()} />
             )}
             {offers.length > 0 && (
-              <div className="grid gap-4">
-                {offers.map((offer) => (
-                  <div
-                    key={offer.id}
-                    className="rounded-2xl bg-white border border-[#0B2C25]/10 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-                  >
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
-                        <span className="font-bold text-sm">
-                          {offer.title || offer.offerId}
-                        </span>
-                        <StatusBadge status={offer.status} />
-                        <span className="text-xs px-2 py-0.5 rounded-full bg-gray-100">
-                          {offer.result}
-                        </span>
-                      </div>
-                      <p className="text-xs text-[#78847F]">
-                        Boutique : {offer.shopId} · Date saisie : {offer.typedDate} · Extraite :{' '}
-                        {offer.extractedDate || 'N/A'}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={(event) =>
-                          requestConfirmation(
-                            {
-                              key: actionKeys.offerApprove(offer.offerId),
-                              title: 'Approuver cette offre ?',
-                              description: (
-                                <>
-                                  L’offre <strong>{offer.title || offer.offerId}</strong> sera
-                                  approuvée.
-                                </>
-                              ),
-                              confirmLabel: 'Approuver',
-                              tone: 'primary',
-                              onConfirm: () => void handleModerateOffer(offer.offerId, 'APPROVE'),
-                            },
-                            event.currentTarget
-                          )
-                        }
-                        disabled={isOfferDecisionPending(offer.offerId)}
-                        aria-busy={isActionPending(actionKeys.offerApprove(offer.offerId))}
-                        className="px-3.5 py-2 rounded-xl bg-[#17664E] text-white text-xs font-semibold disabled:opacity-60 disabled:cursor-not-allowed"
-                      >
-                        {isActionPending(actionKeys.offerApprove(offer.offerId))
-                          ? 'Traitement…'
-                          : 'Approuver'}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={(event) =>
-                          requestConfirmation(
-                            {
-                              key: actionKeys.offerReject(offer.offerId),
-                              title: 'Refuser cette offre ?',
-                              description: (
-                                <>
-                                  L’offre <strong>{offer.title || offer.offerId}</strong> sera
-                                  retirée par la modération.
-                                </>
-                              ),
-                              confirmLabel: 'Refuser',
-                              tone: 'danger',
-                              onConfirm: () => void handleModerateOffer(offer.offerId, 'REJECT'),
-                            },
-                            event.currentTarget
-                          )
-                        }
-                        disabled={isOfferDecisionPending(offer.offerId)}
-                        aria-busy={isActionPending(actionKeys.offerReject(offer.offerId))}
-                        className="px-3.5 py-2 rounded-xl bg-red-600 text-white text-xs font-semibold disabled:opacity-60 disabled:cursor-not-allowed"
-                      >
-                        {isActionPending(actionKeys.offerReject(offer.offerId))
-                          ? 'Traitement…'
-                          : 'Refuser'}
-                      </button>
-                    </div>
-                  </div>
-                ))}
+              <div className={TABLE_PANEL_CLASS}>
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[840px] border-collapse text-left">
+                    <thead>
+                      <tr className="border-b border-[#0B2C25]/10 bg-[#FAF6EE]">
+                        <th scope="col" className={TH_CLASS}>Offre</th>
+                        <th scope="col" className={TH_CLASS}>Boutique</th>
+                        <th scope="col" className={TH_CLASS}>Dates</th>
+                        <th scope="col" className={TH_CLASS}>Statut</th>
+                        <th scope="col" className={`${TH_CLASS} text-right`}>Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#0B2C25]/10">
+                      {offers.map((offer) => (
+                        <tr key={offer.id} className="transition hover:bg-[#FFFAF0]/70">
+                          <td className={TD_CLASS}>
+                            <div className="flex items-center gap-3">
+                              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#F1EDE3] text-[#0B2C25]">
+                                <PackageCheck className="h-5 w-5" />
+                              </span>
+                              <div className="min-w-0">
+                                <p className="font-bold leading-snug">
+                                  {offer.title || offer.offerId}
+                                </p>
+                                <p className="mt-0.5 break-all font-mono text-[11px] text-[#78847F]">
+                                  {offer.offerId}
+                                </p>
+                              </div>
+                            </div>
+                          </td>
+                          <td className={TD_CLASS}>
+                            <span className="font-semibold">{offer.shopId}</span>
+                          </td>
+                          <td className={TD_CLASS}>
+                            <div className="space-y-1 text-[13px]">
+                              <p className="text-[#78847F]">
+                                Saisie{' '}
+                                <strong className="font-semibold text-[#0B2C25]">
+                                  {offer.typedDate}
+                                </strong>
+                              </p>
+                              <p className="text-[#78847F]">
+                                Extraite{' '}
+                                <strong className="font-semibold text-[#0B2C25]">
+                                  {offer.extractedDate || 'Illisible'}
+                                </strong>
+                              </p>
+                            </div>
+                          </td>
+                          <td className={TD_CLASS}>
+                            <StatusBadge status={offer.status} />
+                          </td>
+                          <td className={TD_CLASS}>
+                            <div className="flex items-center justify-end gap-2">
+                              <button
+                                type="button"
+                                onClick={(event) =>
+                                  requestConfirmation(
+                                    {
+                                      key: actionKeys.offerApprove(offer.offerId),
+                                      title: 'Approuver cette offre ?',
+                                      description: (
+                                        <>
+                                          L’offre <strong>{offer.title || offer.offerId}</strong> sera
+                                          approuvée.
+                                        </>
+                                      ),
+                                      confirmLabel: 'Approuver',
+                                      tone: 'primary',
+                                      onConfirm: () => void handleModerateOffer(offer.offerId, 'APPROVE'),
+                                    },
+                                    event.currentTarget
+                                  )
+                                }
+                                disabled={isOfferDecisionPending(offer.offerId)}
+                                aria-busy={isActionPending(actionKeys.offerApprove(offer.offerId))}
+                                className={BTN_PRIMARY}
+                              >
+                                {isActionPending(actionKeys.offerApprove(offer.offerId))
+                                  ? 'Traitement…'
+                                  : 'Approuver'}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={(event) =>
+                                  requestConfirmation(
+                                    {
+                                      key: actionKeys.offerReject(offer.offerId),
+                                      title: 'Refuser cette offre ?',
+                                      description: (
+                                        <>
+                                          L’offre <strong>{offer.title || offer.offerId}</strong> sera
+                                          retirée par la modération.
+                                        </>
+                                      ),
+                                      confirmLabel: 'Refuser',
+                                      tone: 'danger',
+                                      onConfirm: () => void handleModerateOffer(offer.offerId, 'REJECT'),
+                                    },
+                                    event.currentTarget
+                                  )
+                                }
+                                disabled={isOfferDecisionPending(offer.offerId)}
+                                aria-busy={isActionPending(actionKeys.offerReject(offer.offerId))}
+                                className={BTN_DANGER_SOFT}
+                              >
+                                {isActionPending(actionKeys.offerReject(offer.offerId))
+                                  ? 'Traitement…'
+                                  : 'Refuser'}
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             )}
           </section>
@@ -1603,88 +1867,113 @@ export const AdminDashboardPage: React.FC = () => {
 
         {/* TAB 3: USER MANAGEMENT */}
         {activeTab === 'users' && (
-          <section className="space-y-4">
-            <h2 className="text-lg font-bold">Gestion des Utilisateurs & Sanctions</h2>
+          <section className="rounded-[24px] border border-[#0B2C25]/10 bg-white p-5 shadow-[0_2px_16px_rgba(11,44,37,0.05)] lg:p-6">
+            <div>
+              <h2 className="text-[22px] font-extrabold tracking-tight">Utilisateurs & sanctions</h2>
+              <p className="mt-0.5 text-sm text-[#78847F]">
+                Suspendez ou réactivez les comptes clients et marchands.
+              </p>
+            </div>
             {renderSectionFeedback(
               'users',
               users.length > 0,
               'Chargement des utilisateurs…',
-              <p className="text-sm text-[#78847F] bg-white rounded-2xl p-6 text-center">
+              <p className="mt-4 rounded-[20px] border border-dashed border-[#0B2C25]/15 bg-[#FAF6EE] p-8 text-center text-[15px] font-medium text-[#78847F]">
                 Aucun utilisateur synchronisé pour l’instant.
               </p>,
               <RetryButton onClick={() => void loadUsers()} />
             )}
             {users.length > 0 && (
-              <div className="grid gap-3">
-                {users.map((u) => {
-                  const isSuspended = u.status === 'SUSPENDED';
-                  const targetId = u.shopId || u.userId;
-                  const suspensionPending = isActionPending(actionKeys.userSuspend(targetId));
-                  return (
-                    <div
-                      key={u.userId}
-                      className="rounded-2xl bg-white border border-[#0B2C25]/10 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                    >
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span className="font-bold text-sm">{u.name}</span>
-                          <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[#0B2C25]/10">
-                            {u.role}
-                          </span>
-                          <StatusBadge status={u.status} />
-                        </div>
-                        <p className="text-xs text-[#78847F] mt-0.5">
-                          ID : {u.userId} {u.email ? `· ${u.email}` : ''}
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={(event) =>
-                          requestConfirmation(
-                            {
-                              key: actionKeys.userSuspend(targetId),
-                              title: isSuspended
-                                ? 'Réactiver ce compte ?'
-                                : 'Suspendre ce compte ?',
-                              description: (
-                                <>
-                                  Le compte <strong>{u.name}</strong> ({u.role}) sera{' '}
-                                  {isSuspended ? 'réactivé' : 'suspendu'}. Cible effective :{' '}
-                                  <strong>{targetId}</strong>.
-                                </>
-                              ),
-                              confirmLabel: isSuspended
-                                ? 'Réactiver le compte'
-                                : 'Suspendre le compte',
-                              tone: isSuspended ? 'primary' : 'danger',
-                              onConfirm: () =>
-                                void handleSuspendOrReactivate(
-                                  targetId,
-                                  isSuspended,
-                                  u.name,
-                                  'user'
-                                ),
-                            },
-                            event.currentTarget
-                          )
-                        }
-                        disabled={suspensionPending}
-                        aria-busy={suspensionPending}
-                        className={`px-3.5 py-2 rounded-xl text-xs font-semibold disabled:opacity-60 disabled:cursor-not-allowed ${
-                          isSuspended
-                            ? 'bg-[#84B140] text-white'
-                            : 'bg-rose-50 text-rose-700 border border-rose-200'
-                        }`}
-                      >
-                        {suspensionPending
-                          ? 'Traitement…'
-                          : isSuspended
-                            ? 'Réactiver le compte'
-                            : 'Suspendre le compte'}
-                      </button>
-                    </div>
-                  );
-                })}
+              <div className={TABLE_PANEL_CLASS}>
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[780px] border-collapse text-left">
+                    <thead>
+                      <tr className="border-b border-[#0B2C25]/10 bg-[#FAF6EE]">
+                        <th scope="col" className={TH_CLASS}>Utilisateur</th>
+                        <th scope="col" className={TH_CLASS}>Rôle</th>
+                        <th scope="col" className={TH_CLASS}>Statut</th>
+                        <th scope="col" className={`${TH_CLASS} text-right`}>Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#0B2C25]/10">
+                      {users.map((u) => {
+                        const isSuspended = u.status === 'SUSPENDED';
+                        const targetId = u.shopId || u.userId;
+                        const suspensionPending = isActionPending(actionKeys.userSuspend(targetId));
+                        return (
+                          <tr key={u.userId} className="transition hover:bg-[#FFFAF0]/70">
+                            <td className={TD_CLASS}>
+                              <div className="flex items-center gap-3">
+                                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#0B2C25] text-sm font-extrabold text-white">
+                                  {(u.name || 'U').charAt(0).toUpperCase()}
+                                </span>
+                                <div className="min-w-0">
+                                  <p className="font-bold leading-snug">{u.name}</p>
+                                  <p className="mt-0.5 break-all text-[12px] text-[#78847F]">
+                                    {u.email ? `${u.email} · ` : ''}ID : {u.userId}
+                                  </p>
+                                </div>
+                              </div>
+                            </td>
+                            <td className={TD_CLASS}>
+                              <span className="rounded-full bg-[#F1EDE3] px-2.5 py-1 text-[11px] font-bold text-[#0B2C25]">
+                                {u.role === 'MERCHANT' ? 'Marchand' : u.role === 'CUSTOMER' ? 'Client' : u.role}
+                              </span>
+                            </td>
+                            <td className={TD_CLASS}>
+                              <StatusBadge status={u.status} />
+                            </td>
+                            <td className={TD_CLASS}>
+                              <div className="flex justify-end">
+                                <button
+                                  type="button"
+                                  onClick={(event) =>
+                                    requestConfirmation(
+                                      {
+                                        key: actionKeys.userSuspend(targetId),
+                                        title: isSuspended
+                                          ? 'Réactiver ce compte ?'
+                                          : 'Suspendre ce compte ?',
+                                        description: (
+                                          <>
+                                            Le compte <strong>{u.name}</strong> ({u.role}) sera{' '}
+                                            {isSuspended ? 'réactivé' : 'suspendu'}. Cible effective :{' '}
+                                            <strong>{targetId}</strong>.
+                                          </>
+                                        ),
+                                        confirmLabel: isSuspended
+                                          ? 'Réactiver le compte'
+                                          : 'Suspendre le compte',
+                                        tone: isSuspended ? 'primary' : 'danger',
+                                        onConfirm: () =>
+                                          void handleSuspendOrReactivate(
+                                            targetId,
+                                            isSuspended,
+                                            u.name,
+                                            'user'
+                                          ),
+                                      },
+                                      event.currentTarget
+                                    )
+                                  }
+                                  disabled={suspensionPending}
+                                  aria-busy={suspensionPending}
+                                  className={isSuspended ? BTN_SOFT : BTN_DANGER_SOFT}
+                                >
+                                  {suspensionPending
+                                    ? 'Traitement…'
+                                    : isSuspended
+                                      ? 'Réactiver le compte'
+                                      : 'Suspendre le compte'}
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             )}
           </section>
@@ -1692,22 +1981,25 @@ export const AdminDashboardPage: React.FC = () => {
 
         {/* TAB 4: REPORTS */}
         {activeTab === 'reports' && (
-          <section className="space-y-4">
-            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-              <h2 className="text-lg font-bold">
-                Signalements Clients & Suivi du Seuil Automatique (
-                {dashboard?.kpis.suspensionThreshold ?? '—'})
-              </h2>
+          <section className="rounded-[24px] border border-[#0B2C25]/10 bg-white p-5 shadow-[0_2px_16px_rgba(11,44,37,0.05)] lg:p-6">
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+              <div>
+                <h2 className="text-[22px] font-extrabold tracking-tight">Signalements</h2>
+                <p className="mt-0.5 text-sm text-[#78847F]">
+                  Suspension automatique du marchand après{' '}
+                  {dashboard?.kpis.suspensionThreshold ?? 5} signalements distincts.
+                </p>
+              </div>
               <div className="flex flex-wrap items-center gap-2">
                 {REPORT_STATUS_FILTERS.map((filter) => (
                   <button
                     key={filter.id}
                     type="button"
                     onClick={() => changeReportStatusFilter(filter.id)}
-                    className={`px-3 py-1.5 rounded-full text-xs font-semibold ${
+                    className={`inline-flex h-9 items-center justify-center rounded-full px-3.5 text-[13px] font-semibold transition ${
                       reportStatusFilter === filter.id
-                        ? 'bg-[#17664E] text-white'
-                        : 'bg-white border border-[#0B2C25]/15 text-[#0B2C25]/70'
+                        ? 'bg-[#0B2C25] text-white'
+                        : 'border border-[#0B2C25]/15 bg-white text-[#0B2C25]/70 hover:bg-[#F6F1E7]'
                     }`}
                   >
                     {filter.label}
@@ -1719,157 +2011,186 @@ export const AdminDashboardPage: React.FC = () => {
               'reports',
               reports.length > 0,
               'Chargement des signalements…',
-              <p className="text-sm text-[#78847F] bg-white rounded-2xl p-6 text-center">
+              <p className="mt-4 rounded-[20px] border border-dashed border-[#0B2C25]/15 bg-[#FAF6EE] p-8 text-center text-[15px] font-medium text-[#78847F]">
                 Aucun signalement pour ce filtre.
               </p>,
               <RetryButton onClick={() => void loadReports()} />
             )}
             {reports.length > 0 && (
-              <div className="grid gap-4">
-                {reports.map((rep) => {
-                  const pct = Math.min(
-                    100,
-                    Math.round((rep.distinctReportsCount / rep.suspensionThreshold) * 100)
-                  );
-                  const evidence = reportEvidence[rep.id];
-                  return (
-                    <div
-                      key={rep.id}
-                      className="rounded-2xl bg-white border border-[#0B2C25]/10 p-5 space-y-3 shadow-xs"
-                    >
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-bold text-sm text-[#0B2C25]">
-                            {rep.shopName || rep.shopId}
-                          </span>
-                          <span className="text-xs px-2.5 py-0.5 rounded-full bg-red-50 text-red-700 font-semibold">
-                            {rep.reason}
-                          </span>
-                          <StatusBadge status={rep.status} />
-                        </div>
-                        <span className="text-xs text-[#78847F]">
-                          Par {rep.reporterName || rep.reporterId} ·{' '}
-                          {new Date(rep.createdAt).toLocaleDateString('fr-FR')}
-                        </span>
-                      </div>
-
-                      <p className="text-sm text-[#0B2C25]/85">{rep.description}</p>
-
-                      <div className="space-y-2">
-                        {rep.photoUrl ? (
-                          evidence?.status === 'loaded' ? (
-                            <img
-                              src={evidence.url}
-                              alt={`Preuve du signalement ${rep.id}`}
-                              className="max-h-64 w-auto max-w-full rounded-xl border border-[#0B2C25]/10 bg-black/5 object-contain"
-                            />
-                          ) : evidence?.status === 'loading' ? (
-                            <p role="status" className="text-xs text-[#78847F]">
-                              Chargement de la preuve…
-                            </p>
-                          ) : (
-                            <div className="flex flex-col items-start gap-2">
-                              <button
-                                type="button"
-                                onClick={() => void handleLoadReportEvidence(rep)}
-                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#0B2C25]/20 text-xs font-semibold"
-                              >
-                                <Eye className="w-3.5 h-3.5" />
-                                Voir la preuve
-                              </button>
-                              {evidence?.status === 'error' && (
-                                <p role="alert" className="text-xs font-medium text-red-700">
-                                  {evidence.message}
+              <div className={TABLE_PANEL_CLASS}>
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[1000px] border-collapse text-left">
+                    <thead>
+                      <tr className="border-b border-[#0B2C25]/10 bg-[#FAF6EE]">
+                        <th scope="col" className={TH_CLASS}>Signalement</th>
+                        <th scope="col" className={TH_CLASS}>Description & preuve</th>
+                        <th scope="col" className={TH_CLASS}>Seuil</th>
+                        <th scope="col" className={`${TH_CLASS} text-right`}>Décision</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#0B2C25]/10">
+                      {reports.map((rep) => {
+                        const pct = Math.min(
+                          100,
+                          Math.round((rep.distinctReportsCount / rep.suspensionThreshold) * 100)
+                        );
+                        const evidence = reportEvidence[rep.id];
+                        const nearThreshold =
+                          rep.distinctReportsCount >= rep.suspensionThreshold - 1;
+                        const thresholdReached =
+                          rep.distinctReportsCount >= rep.suspensionThreshold;
+                        return (
+                          <tr key={rep.id} className="transition hover:bg-[#FFFAF0]/70">
+                            <td className={TD_CLASS}>
+                              <div className="min-w-[190px] space-y-2">
+                                <p className="font-bold leading-snug">
+                                  {rep.shopName || rep.shopId}
                                 </p>
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="rounded-full border border-[#E5CDBF] bg-[#FAE9E5] px-2.5 py-1 text-[11px] font-bold text-[#94483A]">
+                                    {reportReasonLabel(rep.reason)}
+                                  </span>
+                                  <StatusBadge status={rep.status} />
+                                </div>
+                                <p className="text-xs text-[#78847F]">
+                                  Par {rep.reporterName || rep.reporterId} ·{' '}
+                                  {new Date(rep.createdAt).toLocaleDateString('fr-FR')}
+                                </p>
+                                <p className="break-all font-mono text-[11px] text-[#78847F]">
+                                  {rep.shopId}
+                                </p>
+                              </div>
+                            </td>
+                            <td className={TD_CLASS}>
+                              <div className="min-w-[320px] space-y-3">
+                                <p className="text-[14px] leading-relaxed text-[#0B2C25]/85">
+                                  {rep.description}
+                                </p>
+                                {rep.photoUrl ? (
+                                  evidence?.status === 'loaded' ? (
+                                    <img
+                                      src={evidence.url}
+                                      alt={`Preuve du signalement ${rep.id}`}
+                                      className="max-h-56 w-auto max-w-full rounded-xl border border-[#0B2C25]/10 bg-black/5 object-contain"
+                                    />
+                                  ) : evidence?.status === 'loading' ? (
+                                    <p role="status" className="text-xs text-[#78847F]">
+                                      Chargement de la preuve…
+                                    </p>
+                                  ) : (
+                                    <div className="flex flex-col items-start gap-2">
+                                      <button
+                                        type="button"
+                                        onClick={() => void handleLoadReportEvidence(rep)}
+                                        className={BTN_SOFT}
+                                      >
+                                        <Eye className="w-3.5 h-3.5" />
+                                        Voir la preuve
+                                      </button>
+                                      {evidence?.status === 'error' && (
+                                        <p role="alert" className="text-xs font-medium text-[#8A5B4C]">
+                                          {evidence.message}
+                                        </p>
+                                      )}
+                                    </div>
+                                  )
+                                ) : (
+                                  <p className="flex items-center gap-1.5 text-xs text-[#78847F]">
+                                    <ImageOff className="h-3.5 w-3.5" />
+                                    Aucune preuve jointe.
+                                  </p>
+                                )}
+                                {rep.status !== 'OPEN' && (rep.resolutionNote || rep.resolvedAt) && (
+                                  <div className="space-y-1 rounded-xl border border-[#0B2C25]/10 bg-[#FAF6EE] px-3 py-2 text-[13px] leading-relaxed">
+                                    {rep.resolutionNote && (
+                                      <p>
+                                        <span className="font-semibold">Note de résolution :</span>{' '}
+                                        {rep.resolutionNote}
+                                      </p>
+                                    )}
+                                    {rep.resolvedAt && (
+                                      <p className="text-[#78847F]">
+                                        Traité le{' '}
+                                        {new Date(rep.resolvedAt).toLocaleString('fr-FR')}
+                                      </p>
+                                    )}
+                                  </div>
+                                )}
+                              </div>
+                            </td>
+                            <td className={TD_CLASS}>
+                              <div className="w-44 space-y-1.5">
+                                <p className="text-[13px]">
+                                  <span
+                                    className={
+                                      nearThreshold
+                                        ? 'font-extrabold text-[#94483A]'
+                                        : 'font-extrabold text-[#0B2C25]'
+                                    }
+                                  >
+                                    {rep.distinctReportsCount} / {rep.suspensionThreshold}
+                                  </span>{' '}
+                                  <span className="text-[#78847F]">clients distincts</span>
+                                </p>
+                                <div className="h-2 overflow-hidden rounded-full bg-[#0B2C25]/10">
+                                  <div
+                                    className={`h-full rounded-full transition-all ${
+                                      thresholdReached ? 'bg-[#B0634F]' : 'bg-[#0B2C25]'
+                                    }`}
+                                    style={{ width: `${pct}%` }}
+                                  />
+                                </div>
+                                <p className="text-[11px] text-[#78847F]">
+                                  Seuil de suspension automatique
+                                </p>
+                              </div>
+                            </td>
+                            <td className={TD_CLASS}>
+                              {rep.status === 'OPEN' ? (
+                                <div className="flex min-w-[180px] flex-wrap items-center justify-end gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={(event) =>
+                                      openReportDecision(rep, 'RESOLVED', event.currentTarget)
+                                    }
+                                    disabled={isReportDecisionPending(rep.id)}
+                                    aria-busy={isActionPending(actionKeys.reportResolve(rep.id))}
+                                    className={BTN_PRIMARY}
+                                  >
+                                    {isActionPending(actionKeys.reportResolve(rep.id))
+                                      ? 'Traitement…'
+                                      : 'Marquer résolu'}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={(event) =>
+                                      openReportDecision(rep, 'DISMISSED', event.currentTarget)
+                                    }
+                                    disabled={isReportDecisionPending(rep.id)}
+                                    aria-busy={isActionPending(actionKeys.reportDismiss(rep.id))}
+                                    className={BTN_SOFT}
+                                  >
+                                    {isActionPending(actionKeys.reportDismiss(rep.id))
+                                      ? 'Traitement…'
+                                      : 'Classer sans suite'}
+                                  </button>
+                                </div>
+                              ) : (
+                                <span className="block text-right text-xs text-[#78847F]">
+                                  Aucune action
+                                </span>
                               )}
-                            </div>
-                          )
-                        ) : (
-                          <p className="text-xs text-[#78847F]">Aucune preuve jointe.</p>
-                        )}
-                      </div>
-
-                      {rep.status !== 'OPEN' && (rep.resolutionNote || rep.resolvedAt) && (
-                        <div className="space-y-1 rounded-xl border border-[#0B2C25]/10 bg-[#FFFAF0] px-3 py-2 text-xs">
-                          {rep.resolutionNote && (
-                            <p>
-                              <span className="font-semibold">Note de résolution :</span>{' '}
-                              {rep.resolutionNote}
-                            </p>
-                          )}
-                          {rep.resolvedAt && (
-                            <p className="text-[#78847F]">
-                              Traité le{' '}
-                              {new Date(rep.resolvedAt).toLocaleString('fr-FR')}
-                            </p>
-                          )}
-                        </div>
-                      )}
-
-                      <div className="space-y-1">
-                        <div className="flex justify-between text-xs font-medium">
-                          <span>Seuil de suspension automatique</span>
-                          <span
-                            className={
-                              rep.distinctReportsCount >= rep.suspensionThreshold - 1
-                                ? 'text-red-600 font-bold'
-                                : 'text-[#0B2C25]'
-                            }
-                          >
-                            {rep.distinctReportsCount} / {rep.suspensionThreshold} clients distincts
-                          </span>
-                        </div>
-                        <div className="h-2 rounded-full bg-gray-100 overflow-hidden">
-                          <div
-                            className={`h-full rounded-full transition-all ${
-                              rep.distinctReportsCount >= rep.suspensionThreshold
-                                ? 'bg-red-600'
-                                : rep.distinctReportsCount >= rep.suspensionThreshold - 1
-                                  ? 'bg-amber-500'
-                                  : 'bg-[#17664E]'
-                            }`}
-                            style={{ width: `${pct}%` }}
-                          />
-                        </div>
-                      </div>
-
-                      {rep.status === 'OPEN' && (
-                        <div className="flex items-center gap-2 pt-1">
-                          <button
-                            type="button"
-                            onClick={(event) =>
-                              openReportDecision(rep, 'RESOLVED', event.currentTarget)
-                            }
-                            disabled={isReportDecisionPending(rep.id)}
-                            aria-busy={isActionPending(actionKeys.reportResolve(rep.id))}
-                            className="px-3.5 py-1.5 rounded-xl bg-[#17664E] text-white text-xs font-semibold disabled:opacity-60 disabled:cursor-not-allowed"
-                          >
-                            {isActionPending(actionKeys.reportResolve(rep.id))
-                              ? 'Traitement…'
-                              : 'Marquer résolu'}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={(event) =>
-                              openReportDecision(rep, 'DISMISSED', event.currentTarget)
-                            }
-                            disabled={isReportDecisionPending(rep.id)}
-                            aria-busy={isActionPending(actionKeys.reportDismiss(rep.id))}
-                            className="px-3.5 py-1.5 rounded-xl border border-[#0B2C25]/20 text-xs font-semibold disabled:opacity-60 disabled:cursor-not-allowed"
-                          >
-                            {isActionPending(actionKeys.reportDismiss(rep.id))
-                              ? 'Traitement…'
-                              : 'Classer sans suite'}
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             )}
             {reportPagination && (
-              <div className="flex flex-col gap-3 rounded-2xl border border-[#0B2C25]/10 bg-white px-4 py-3 text-xs font-medium sm:flex-row sm:items-center sm:justify-between">
+              <div className="mt-4 flex flex-col gap-3 border-t border-[#0B2C25]/10 pt-4 text-xs font-medium sm:flex-row sm:items-center sm:justify-between">
                 <span className="text-[#78847F]">
                   Page {reportPage} / {reportPagination.totalPages} ·{' '}
                   {reportPagination.total} signalement(s) · {reportPagination.limit} par page
@@ -1879,7 +2200,7 @@ export const AdminDashboardPage: React.FC = () => {
                     type="button"
                     onClick={() => changeReportPage(reportPage - 1)}
                     disabled={reportPage <= 1 || sectionState.reports.loading}
-                    className="px-3 py-1.5 rounded-xl border border-[#0B2C25]/20 font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
+                    className={BTN_SOFT}
                   >
                     Précédent
                   </button>
@@ -1890,7 +2211,7 @@ export const AdminDashboardPage: React.FC = () => {
                       reportPage >= reportPagination.totalPages ||
                       sectionState.reports.loading
                     }
-                    className="px-3 py-1.5 rounded-xl border border-[#0B2C25]/20 font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
+                    className={BTN_SOFT}
                   >
                     Suivant
                   </button>
@@ -1902,72 +2223,127 @@ export const AdminDashboardPage: React.FC = () => {
 
         {/* TAB 5: REVIEWS MODERATION */}
         {activeTab === 'reviews' && (
-          <section className="space-y-4">
-            <h2 className="text-lg font-bold">Modération des Avis Clients</h2>
+          <section className="rounded-[24px] border border-[#0B2C25]/10 bg-white p-5 shadow-[0_2px_16px_rgba(11,44,37,0.05)] lg:p-6">
+            <div>
+              <h2 className="text-[22px] font-extrabold tracking-tight">Avis clients</h2>
+              <p className="mt-0.5 text-sm text-[#78847F]">
+                Modérez les avis vérifiés publiés sur les boutiques.
+              </p>
+            </div>
             {renderSectionFeedback(
               'reviews',
               adminReviews.length > 0,
               'Chargement des avis…',
-              <p className="text-sm text-[#78847F] bg-white rounded-2xl p-6 text-center">
+              <p className="mt-4 rounded-[20px] border border-dashed border-[#0B2C25]/15 bg-[#FAF6EE] p-8 text-center text-[15px] font-medium text-[#78847F]">
                 Aucun avis enregistré.
               </p>,
               <RetryButton onClick={() => void loadReviews()} />
             )}
             {adminReviews.length > 0 && (
-              <div className="grid gap-3">
-                {adminReviews.map((rev) => (
-                  <div
-                    key={rev.id}
-                    className="rounded-2xl bg-white border border-[#0B2C25]/10 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                  >
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
-                        <span className="font-bold text-sm">
-                          {rev.customerName || rev.customerId}
-                        </span>
-                        <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-600">
-                          <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-                          {rev.rating}/5
-                        </span>
-                        <span className="text-xs text-[#78847F]">Boutique : {rev.shopId}</span>
-                      </div>
-                      <p className="text-sm text-[#0B2C25]/80">
-                        {rev.comment || '(Sans commentaire)'}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={(event) =>
-                        requestConfirmation(
-                          {
-                            key: actionKeys.reviewDelete(rev.id),
-                            title: 'Supprimer cet avis ?',
-                            description: (
-                              <>
-                                L’avis de{' '}
-                                <strong>{rev.customerName || rev.customerId}</strong> ({rev.rating}/5)
-                                sera supprimé et la note moyenne recalculée. Cette action est
-                                définitive.
-                              </>
-                            ),
-                            confirmLabel: 'Supprimer l’avis',
-                            tone: 'danger',
-                            onConfirm: () => void handleDeleteReview(rev.id),
-                          },
-                          event.currentTarget
-                        )
-                      }
-                      disabled={isActionPending(actionKeys.reviewDelete(rev.id))}
-                      aria-busy={isActionPending(actionKeys.reviewDelete(rev.id))}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 text-xs font-semibold hover:bg-rose-100 disabled:opacity-60 disabled:cursor-not-allowed shrink-0"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      {isActionPending(actionKeys.reviewDelete(rev.id))
-                        ? 'Suppression…'
-                        : 'Supprimer l’avis'}
-                    </button>
-                  </div>
-                ))}
+              <div className={TABLE_PANEL_CLASS}>
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[860px] border-collapse text-left">
+                    <thead>
+                      <tr className="border-b border-[#0B2C25]/10 bg-[#FAF6EE]">
+                        <th scope="col" className={TH_CLASS}>Client</th>
+                        <th scope="col" className={TH_CLASS}>Boutique</th>
+                        <th scope="col" className={TH_CLASS}>Note</th>
+                        <th scope="col" className={TH_CLASS}>Commentaire</th>
+                        <th scope="col" className={`${TH_CLASS} text-right`}>Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#0B2C25]/10">
+                      {adminReviews.map((rev) => (
+                        <tr key={rev.id} className="transition hover:bg-[#FFFAF0]/70">
+                          <td className={TD_CLASS}>
+                            <div className="flex items-center gap-3">
+                              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#0B2C25] text-sm font-extrabold text-white">
+                                {(rev.customerName || 'C').charAt(0).toUpperCase()}
+                              </span>
+                              <div className="min-w-0">
+                                <p className="font-bold leading-snug">
+                                  {rev.customerName || rev.customerId}
+                                </p>
+                                <p className="mt-0.5 break-all font-mono text-[11px] text-[#78847F]">
+                                  {rev.customerId}
+                                </p>
+                              </div>
+                            </div>
+                          </td>
+                          <td className={TD_CLASS}>
+                            <span className="inline-flex max-w-[220px] items-center rounded-full bg-[#F1EDE3] px-2.5 py-1 text-[11px] font-semibold text-[#0B2C25]/70">
+                              <span className="truncate">{rev.shopId}</span>
+                            </span>
+                          </td>
+                          <td className={TD_CLASS}>
+                            <span
+                              className="inline-flex items-center gap-0.5 whitespace-nowrap"
+                              aria-label={`Note ${rev.rating} sur 5`}
+                            >
+                              {[1, 2, 3, 4, 5].map((star) => (
+                                <Star
+                                  key={star}
+                                  className={`h-4 w-4 ${
+                                    star <= rev.rating
+                                      ? 'fill-[#0B2C25] text-[#0B2C25]'
+                                      : 'text-[#0B2C25]/20'
+                                  }`}
+                                />
+                              ))}
+                              <span className="ml-1 text-xs font-bold text-[#0B2C25]">
+                                {rev.rating}/5
+                              </span>
+                            </span>
+                          </td>
+                          <td className={TD_CLASS}>
+                            <p
+                              className={`max-w-[420px] text-[14px] leading-relaxed ${
+                                rev.comment ? 'text-[#0B2C25]/85' : 'text-[#78847F]'
+                              }`}
+                            >
+                              {rev.comment || '(Sans commentaire)'}
+                            </p>
+                          </td>
+                          <td className={TD_CLASS}>
+                            <div className="flex justify-end">
+                              <button
+                                type="button"
+                                onClick={(event) =>
+                                  requestConfirmation(
+                                    {
+                                      key: actionKeys.reviewDelete(rev.id),
+                                      title: 'Supprimer cet avis ?',
+                                      description: (
+                                        <>
+                                          L’avis de{' '}
+                                          <strong>{rev.customerName || rev.customerId}</strong> ({rev.rating}/5)
+                                          sera supprimé et la note moyenne recalculée. Cette action est
+                                          définitive.
+                                        </>
+                                      ),
+                                      confirmLabel: 'Supprimer l’avis',
+                                      tone: 'danger',
+                                      onConfirm: () => void handleDeleteReview(rev.id),
+                                    },
+                                    event.currentTarget
+                                  )
+                                }
+                                disabled={isActionPending(actionKeys.reviewDelete(rev.id))}
+                                aria-busy={isActionPending(actionKeys.reviewDelete(rev.id))}
+                                className={BTN_DANGER_SOFT}
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                                {isActionPending(actionKeys.reviewDelete(rev.id))
+                                  ? 'Suppression…'
+                                  : 'Supprimer l’avis'}
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             )}
           </section>
@@ -1975,127 +2351,183 @@ export const AdminDashboardPage: React.FC = () => {
 
         {/* TAB 6: MANUAL OCR QUEUE */}
         {activeTab === 'ocr' && (
-          <section className="space-y-4">
-            <h2 className="text-lg font-bold">
-              File de Vérification Manuelle OCR (Confiance &lt; 70% ou illisible)
-            </h2>
+          <section className="rounded-[24px] border border-[#0B2C25]/10 bg-white p-5 shadow-[0_2px_16px_rgba(11,44,37,0.05)] lg:p-6">
+            <div>
+              <h2 className="text-[22px] font-extrabold tracking-tight">File OCR manuelle</h2>
+              <p className="mt-0.5 text-sm text-[#78847F]">
+                Dates illisibles ou confiance inférieure à 70 % — validation humaine requise.
+              </p>
+            </div>
             {renderSectionFeedback(
               'ocr',
               dateChecks.length > 0,
               'Chargement de la file OCR…',
-              <p className="text-sm text-[#78847F] bg-white rounded-2xl p-6 text-center">
+              <p className="mt-4 rounded-[20px] border border-dashed border-[#0B2C25]/15 bg-[#FAF6EE] p-8 text-center text-[15px] font-medium text-[#78847F]">
                 Aucune offre en attente de vérification OCR manuelle.
               </p>,
               <RetryButton onClick={() => void loadDateChecks()} />
             )}
             {dateChecks.length > 0 && (
-              <div className="grid md:grid-cols-2 gap-5">
-                {dateChecks.map((dc) => (
-                  <div
-                    key={dc.id}
-                    className="rounded-2xl bg-white border border-[#0B2C25]/10 p-5 space-y-4 shadow-xs"
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <h3 className="font-bold text-base text-[#0B2C25]">
-                          {dc.title || `Offre ${dc.offerId}`}
-                        </h3>
-                        <p className="text-xs text-[#78847F]">
-                          Boutique : {dc.shopId}
-                        </p>
-                      </div>
-                      <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">
-                        Confiance : {Math.round((dc.confidence ?? 0) * 100)}%
-                      </span>
-                    </div>
-
-                    {dc.photoUrl && (
-                      <img
-                        src={dc.photoUrl}
-                        alt="Date de péremption"
-                        className="w-full h-44 object-cover rounded-xl border border-gray-200"
-                      />
-                    )}
-
-                    <div className="grid grid-cols-2 gap-3 text-xs bg-[#FFFAF0] p-3.5 rounded-xl border border-[#0B2C25]/10">
-                      <div>
-                        <span className="text-[#78847F] block">Date saisie commerçant</span>
-                        <strong className="text-sm text-[#0B2C25]">{dc.typedDate}</strong>
-                      </div>
-                      <div>
-                        <span className="text-[#78847F] block">Date extraite OCR</span>
-                        <strong className="text-sm text-[#0B2C25]">
-                          {dc.extractedDate || 'Illisible'}
-                        </strong>
-                      </div>
-                    </div>
-
-                    {dc.rawOcrText && (
-                      <p className="text-[11px] font-mono bg-gray-50 p-2.5 rounded-lg text-gray-600">
-                        Texte brut : {dc.rawOcrText}
-                      </p>
-                    )}
-
-                    <div className="flex items-center gap-2.5">
-                      <button
-                        type="button"
-                        onClick={(event) =>
-                          requestConfirmation(
-                            {
-                              key: actionKeys.ocrApprove(dc.id),
-                              title: 'Valider cette date ?',
-                              description: (
-                                <>
-                                  La date saisie <strong>{dc.typedDate}</strong> et la date OCR{' '}
-                                  <strong>{dc.extractedDate || 'illisible'}</strong> seront validées
-                                  et publiées.
-                                </>
-                              ),
-                              confirmLabel: 'Valider la date',
-                              tone: 'primary',
-                              onConfirm: () => void handleDecideOcr(dc.id, 'APPROVE'),
-                            },
-                            event.currentTarget
-                          )
-                        }
-                        disabled={isOcrDecisionPending(dc.id)}
-                        aria-busy={isActionPending(actionKeys.ocrApprove(dc.id))}
-                        className="flex-1 py-2.5 rounded-xl bg-[#17664E] text-white text-xs font-semibold hover:opacity-90 disabled:opacity-60 disabled:cursor-not-allowed"
-                      >
-                        {isActionPending(actionKeys.ocrApprove(dc.id))
-                          ? 'Traitement…'
-                          : 'Valider la date (Publier)'}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={(event) =>
-                          requestConfirmation(
-                            {
-                              key: actionKeys.ocrReject(dc.id),
-                              title: 'Refuser cette offre ?',
-                              description: (
-                                <>
-                                  L’offre liée à cette vérification OCR sera refusée.
-                                </>
-                              ),
-                              confirmLabel: 'Refuser l’offre',
-                              tone: 'danger',
-                              onConfirm: () => void handleDecideOcr(dc.id, 'REJECT'),
-                            },
-                            event.currentTarget
-                          )
-                        }
-                        disabled={isOcrDecisionPending(dc.id)}
-                        aria-busy={isActionPending(actionKeys.ocrReject(dc.id))}
-                        className="flex-1 py-2.5 rounded-xl bg-red-600 text-white text-xs font-semibold hover:bg-red-700 disabled:opacity-60 disabled:cursor-not-allowed"
-                      >
-                        {isActionPending(actionKeys.ocrReject(dc.id))
-                          ? 'Traitement…'
-                          : 'Refuser l’offre'}
-                      </button>
-                    </div>
-                  </div>
-                ))}
+              <div className={TABLE_PANEL_CLASS}>
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[980px] border-collapse text-left">
+                    <thead>
+                      <tr className="border-b border-[#0B2C25]/10 bg-[#FAF6EE]">
+                        <th scope="col" className={TH_CLASS}>Offre</th>
+                        <th scope="col" className={TH_CLASS}>Photo</th>
+                        <th scope="col" className={TH_CLASS}>Dates</th>
+                        <th scope="col" className={TH_CLASS}>Confiance</th>
+                        <th scope="col" className={`${TH_CLASS} text-right`}>Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#0B2C25]/10">
+                      {dateChecks.map((dc) => {
+                        const confidencePct = Math.round((dc.confidence ?? 0) * 100);
+                        const lowConfidence = (dc.confidence ?? 0) < 0.7;
+                        const datesMatch = Boolean(
+                          dc.extractedDate && dc.typedDate === dc.extractedDate
+                        );
+                        return (
+                          <tr key={dc.id} className="transition hover:bg-[#FFFAF0]/70">
+                            <td className={TD_CLASS}>
+                              <div className="flex items-center gap-3">
+                                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#F1EDE3] text-[#0B2C25]">
+                                  <ScanText className="h-5 w-5" />
+                                </span>
+                                <div className="min-w-0">
+                                  <p className="font-bold leading-snug">
+                                    {dc.title || `Offre ${dc.offerId}`}
+                                  </p>
+                                  <p className="mt-0.5 text-[12px] text-[#78847F]">
+                                    Boutique : {dc.shopId}
+                                  </p>
+                                  <p className="mt-0.5 break-all font-mono text-[11px] text-[#78847F]">
+                                    {dc.offerId}
+                                  </p>
+                                </div>
+                              </div>
+                            </td>
+                            <td className={TD_CLASS}>
+                              <OcrThumb src={dc.photoUrl} alt="Date de péremption" />
+                            </td>
+                            <td className={TD_CLASS}>
+                              <div className="min-w-[240px] space-y-2">
+                                <div className="rounded-2xl border border-[#0B2C25]/10 bg-[#FAF6EE] p-3">
+                                  <p className="text-[11px] font-bold uppercase tracking-wide text-[#78847F]">
+                                    Date saisie commerçant
+                                  </p>
+                                  <p className="mt-0.5 font-extrabold">{dc.typedDate}</p>
+                                  <p className="mt-2 text-[11px] font-bold uppercase tracking-wide text-[#78847F]">
+                                    Date extraite OCR
+                                  </p>
+                                  <p className="mt-0.5 font-extrabold">
+                                    {dc.extractedDate || 'Illisible'}
+                                  </p>
+                                </div>
+                                {dc.extractedDate &&
+                                  (datesMatch ? (
+                                    <p className="inline-flex items-center gap-1.5 rounded-full bg-[#E4F0E8] px-2.5 py-1 text-[11px] font-bold text-[#2F5D46]">
+                                      <CheckCircle2 className="h-3.5 w-3.5" /> Dates concordantes
+                                    </p>
+                                  ) : (
+                                    <p className="inline-flex items-center gap-1.5 rounded-full bg-[#EFE9DC] px-2.5 py-1 text-[11px] font-bold text-[#6B6353]">
+                                      <Info className="h-3.5 w-3.5" /> Écart entre la date saisie et l’OCR
+                                    </p>
+                                  ))}
+                                {dc.rawOcrText && (
+                                  <p className="max-w-[300px] break-words rounded-xl bg-[#FAF6EE] p-2.5 font-mono text-[11px] leading-relaxed text-[#0B2C25]/70">
+                                    Texte brut : {dc.rawOcrText}
+                                  </p>
+                                )}
+                              </div>
+                            </td>
+                            <td className={TD_CLASS}>
+                              <div className="w-36 space-y-1.5">
+                                <p className="text-[20px] font-extrabold leading-none">
+                                  {confidencePct}
+                                  <span className="text-sm font-bold text-[#78847F]"> %</span>
+                                </p>
+                                <div className="h-2 overflow-hidden rounded-full bg-[#E9E2D6]">
+                                  <div
+                                    className={`h-full rounded-full transition-all ${
+                                      lowConfidence ? 'bg-[#B0634F]' : 'bg-[#0B2C25]'
+                                    }`}
+                                    style={{ width: `${confidencePct}%` }}
+                                  />
+                                </div>
+                                <p className="text-[11px] font-semibold text-[#78847F]">
+                                  {lowConfidence
+                                    ? 'À vérifier manuellement'
+                                    : 'Lecture lisible'}
+                                </p>
+                              </div>
+                            </td>
+                            <td className={TD_CLASS}>
+                              <div className="flex min-w-[230px] flex-wrap items-center justify-end gap-2">
+                                <button
+                                  type="button"
+                                  onClick={(event) =>
+                                    requestConfirmation(
+                                      {
+                                        key: actionKeys.ocrApprove(dc.id),
+                                        title: 'Valider cette date ?',
+                                        description: (
+                                          <>
+                                            La date saisie <strong>{dc.typedDate}</strong> et la date OCR{' '}
+                                            <strong>{dc.extractedDate || 'illisible'}</strong> seront validées
+                                            et publiées.
+                                          </>
+                                        ),
+                                        confirmLabel: 'Valider la date',
+                                        tone: 'primary',
+                                        onConfirm: () => void handleDecideOcr(dc.id, 'APPROVE'),
+                                      },
+                                      event.currentTarget
+                                    )
+                                  }
+                                  disabled={isOcrDecisionPending(dc.id)}
+                                  aria-busy={isActionPending(actionKeys.ocrApprove(dc.id))}
+                                  className={BTN_PRIMARY}
+                                >
+                                  {isActionPending(actionKeys.ocrApprove(dc.id))
+                                    ? 'Traitement…'
+                                    : 'Valider la date (Publier)'}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={(event) =>
+                                    requestConfirmation(
+                                      {
+                                        key: actionKeys.ocrReject(dc.id),
+                                        title: 'Refuser cette offre ?',
+                                        description: (
+                                          <>
+                                            L’offre liée à cette vérification OCR sera refusée.
+                                          </>
+                                        ),
+                                        confirmLabel: 'Refuser l’offre',
+                                        tone: 'danger',
+                                        onConfirm: () => void handleDecideOcr(dc.id, 'REJECT'),
+                                      },
+                                      event.currentTarget
+                                    )
+                                  }
+                                  disabled={isOcrDecisionPending(dc.id)}
+                                  aria-busy={isActionPending(actionKeys.ocrReject(dc.id))}
+                                  className={BTN_DANGER_SOFT}
+                                >
+                                  {isActionPending(actionKeys.ocrReject(dc.id))
+                                    ? 'Traitement…'
+                                    : 'Refuser l’offre'}
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             )}
           </section>
@@ -2103,20 +2535,19 @@ export const AdminDashboardPage: React.FC = () => {
 
         {/* TAB 7: MODERATION LOGS */}
         {activeTab === 'logs' && (
-          <section className="space-y-4">
+          <section className="rounded-[24px] border border-[#0B2C25]/10 bg-white p-5 shadow-[0_2px_16px_rgba(11,44,37,0.05)] lg:p-6">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <h2 className="text-lg font-bold">Journal d’Audit de Modération</h2>
-                <p className="mt-1 text-xs text-[#78847F]">
-                  Filtres exacts (action, acteur, cible), recherche libre et plage de dates.
-                  Une date seule couvre la journée concernée en UTC.
+                <h2 className="text-[22px] font-extrabold tracking-tight">Journal d’audit</h2>
+                <p className="mt-0.5 text-sm text-[#78847F]">
+                  Retrouvez chaque action de modération, son auteur et sa cible.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={refreshAuditLogs}
                 disabled={auditState.loading}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[#0B2C25]/20 bg-white px-3 py-1.5 text-xs font-semibold text-[#0B2C25] hover:bg-[#0B2C25]/5 disabled:opacity-50 disabled:cursor-not-allowed"
+                className={BTN_SOFT}
               >
                 <RotateCcw className="h-3.5 w-3.5" />
                 Actualiser
@@ -2128,11 +2559,11 @@ export const AdminDashboardPage: React.FC = () => {
                 event.preventDefault();
                 applyAuditFilters();
               }}
-              className="rounded-2xl border border-[#0B2C25]/10 bg-white p-4 space-y-3"
+              className="mt-5 rounded-[20px] border border-[#0B2C25]/10 bg-[#FAF6EE] p-4"
             >
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <AuditFilterInput
-                  label="Action (valeur exacte)"
+                  label="Action"
                   value={auditFilterDraft.action}
                   onChange={(value) => updateAuditFilterDraft('action', value)}
                   placeholder="MERCHANT_APPROVED"
@@ -2140,14 +2571,14 @@ export const AdminDashboardPage: React.FC = () => {
                   listId="audit-action-options"
                 />
                 <AuditFilterInput
-                  label="Acteur (ID exact)"
+                  label="Acteur"
                   value={auditFilterDraft.actorId}
                   onChange={(value) => updateAuditFilterDraft('actorId', value)}
                   placeholder="ID administrateur ou SYSTEM"
                   maxLength={100}
                 />
                 <AuditFilterInput
-                  label="Type de cible (exact)"
+                  label="Type de cible"
                   value={auditFilterDraft.targetType}
                   onChange={(value) => updateAuditFilterDraft('targetType', value)}
                   placeholder="SHOP"
@@ -2155,17 +2586,17 @@ export const AdminDashboardPage: React.FC = () => {
                   listId="audit-target-type-options"
                 />
                 <AuditFilterInput
-                  label="ID de cible (exact)"
+                  label="ID de cible"
                   value={auditFilterDraft.targetId}
                   onChange={(value) => updateAuditFilterDraft('targetId', value)}
-                  placeholder="ID de la boutique, du signalement…"
+                  placeholder="Boutique, signalement…"
                   maxLength={100}
                 />
                 <AuditFilterInput
-                  label="Recherche libre"
+                  label="Recherche"
                   value={auditFilterDraft.q}
                   onChange={(value) => updateAuditFilterDraft('q', value)}
-                  placeholder="Motif, action, type ou ID de cible"
+                  placeholder="Motif, action, type ou ID"
                   maxLength={200}
                 />
                 <AuditFilterInput
@@ -2192,166 +2623,191 @@ export const AdminDashboardPage: React.FC = () => {
                 ))}
               </datalist>
               {auditValidationError && (
-                <p role="alert" className="text-xs font-medium text-red-700">
+                <p role="alert" className="mt-3 text-xs font-medium text-[#8A5B4C]">
                   {auditValidationError}
                 </p>
               )}
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="submit"
-                  disabled={auditState.loading}
-                  className="px-3.5 py-1.5 rounded-xl bg-[#17664E] text-white text-xs font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
-                >
+              <div className="mt-4 flex flex-wrap items-center gap-2">
+                <button type="submit" disabled={auditState.loading} className={BTN_PRIMARY}>
                   Filtrer
                 </button>
                 <button
                   type="button"
                   onClick={resetAuditFilters}
                   disabled={auditState.loading}
-                  className="px-3.5 py-1.5 rounded-xl border border-[#0B2C25]/20 text-xs font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
+                  className={BTN_SOFT}
                 >
                   Réinitialiser
                 </button>
                 <span className="text-[11px] text-[#78847F]">
-                  Dates seules interprétées en UTC · {AUDIT_PAGE_SIZE} entrées par page.
+                  Une date seule couvre la journée concernée en UTC · {AUDIT_PAGE_SIZE} entrées par page.
                 </span>
               </div>
             </form>
 
             {auditState.loading && auditLogs.length === 0 && (
-              <SectionLoading label="Chargement du journal d’audit…" />
+              <div className="mt-4">
+                <SectionLoading label="Chargement du journal d’audit…" />
+              </div>
             )}
             {auditState.error && (
-              <SectionError
-                message={auditState.error}
-                action={<RetryButton onClick={refreshAuditLogs} />}
-              />
+              <div className="mt-4">
+                <SectionError
+                  message={auditState.error}
+                  action={<RetryButton onClick={refreshAuditLogs} />}
+                />
+              </div>
             )}
             {auditState.loading && auditLogs.length > 0 && (
-              <p role="status" className="text-xs font-medium text-[#78847F]">
+              <p role="status" className="mt-3 text-xs font-medium text-[#78847F]">
                 Actualisation du journal d’audit…
               </p>
             )}
             {!auditState.loading && !auditState.error && auditLogs.length === 0 && (
-              <div className="rounded-2xl border border-[#0B2C25]/10 bg-white">
-                <p className="p-6 text-center text-sm text-[#78847F]">
+              <div className="mt-4 rounded-[20px] border border-dashed border-[#0B2C25]/15 bg-[#FAF6EE] p-8">
+                <p className="text-center text-[15px] font-medium text-[#78847F]">
                   Aucune action journalisée pour ces critères.
                 </p>
               </div>
             )}
 
             {auditLogs.length > 0 && (
-              <div className="rounded-2xl border border-[#0B2C25]/10 bg-white overflow-hidden">
-                <div className="divide-y divide-gray-100">
-                  {auditLogs.map((log) => {
-                    const expanded = Boolean(auditExpanded[log.id]);
-                    const label = auditActionLabel(log.action);
-                    return (
-                      <div key={log.id} className="text-sm">
-                        <div className="flex flex-col gap-2 p-4 sm:flex-row sm:items-start sm:justify-between">
-                          <div className="min-w-0">
-                            <p className="font-bold text-[#0B2C25] break-words">{label}</p>
-                            {label !== log.action && (
-                              <p className="text-[11px] font-mono text-[#78847F] break-all">
-                                {log.action}
-                              </p>
-                            )}
-                            <p className="mt-1 text-xs text-[#78847F] break-all">
-                              {log.targetType} ({log.targetId})
-                            </p>
-                            {log.reason && (
-                              <p className="mt-1 text-xs text-[#0B2C25]/75 break-words">
-                                Motif : {log.reason}
-                              </p>
-                            )}
-                          </div>
-                          <div className="flex shrink-0 flex-col items-start gap-1 sm:items-end">
-                            <span className="text-xs text-[#78847F] break-all">
-                              {log.actorRole} · {log.actorId}
-                            </span>
-                            <span className="text-xs text-[#78847F]">
-                              {new Date(log.createdAt).toLocaleString('fr-FR')}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => toggleAuditDetails(log.id)}
-                              aria-expanded={expanded}
-                              className="inline-flex items-center gap-1 text-xs font-semibold text-[#17664E] hover:underline"
-                            >
-                              <Eye className="h-3.5 w-3.5" />
-                              {expanded ? 'Masquer les détails' : 'Voir les détails'}
-                            </button>
-                          </div>
-                        </div>
-                        {expanded && (
-                          <div className="space-y-3 border-t border-[#0B2C25]/5 bg-[#FFFAF0] px-4 py-3">
-                            <dl className="grid gap-2 text-xs sm:grid-cols-2">
-                              <div className="min-w-0">
-                                <dt className="text-[11px] uppercase tracking-wide text-[#78847F]">
-                                  ID du log
-                                </dt>
-                                <dd className="font-mono text-[#0B2C25] break-all">
-                                  {log.id}
-                                </dd>
-                              </div>
-                              <div className="min-w-0">
-                                <dt className="text-[11px] uppercase tracking-wide text-[#78847F]">
-                                  Action (code)
-                                </dt>
-                                <dd className="font-mono text-[#0B2C25] break-all">
-                                  {log.action}
-                                </dd>
-                              </div>
-                              <div className="min-w-0">
-                                <dt className="text-[11px] uppercase tracking-wide text-[#78847F]">
-                                  Acteur
-                                </dt>
-                                <dd className="text-[#0B2C25] break-all">
-                                  {log.actorRole} · {log.actorId}
-                                </dd>
-                              </div>
-                              <div className="min-w-0">
-                                <dt className="text-[11px] uppercase tracking-wide text-[#78847F]">
-                                  Cible
-                                </dt>
-                                <dd className="text-[#0B2C25] break-all">
+              <div className={TABLE_PANEL_CLASS}>
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[900px] border-collapse text-left">
+                    <thead>
+                      <tr className="border-b border-[#0B2C25]/10 bg-[#FAF6EE]">
+                        <th scope="col" className={TH_CLASS}>Action</th>
+                        <th scope="col" className={TH_CLASS}>Cible</th>
+                        <th scope="col" className={TH_CLASS}>Acteur</th>
+                        <th scope="col" className={TH_CLASS}>Date</th>
+                        <th scope="col" className={`${TH_CLASS} text-right`}>Détails</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#0B2C25]/10">
+                      {auditLogs.map((log) => {
+                        const expanded = Boolean(auditExpanded[log.id]);
+                        const label = auditActionLabel(log.action);
+                        return (
+                          <React.Fragment key={log.id}>
+                            <tr className="transition hover:bg-[#FFFAF0]/70">
+                              <td className={TD_CLASS}>
+                                <p className="font-bold leading-snug">{label}</p>
+                                {label !== log.action && (
+                                  <p className="mt-0.5 break-all font-mono text-[11px] text-[#78847F]">
+                                    {log.action}
+                                  </p>
+                                )}
+                              </td>
+                              <td className={TD_CLASS}>
+                                <p className="break-all text-[13px] font-medium">
                                   {log.targetType} · {log.targetId}
-                                </dd>
-                              </div>
-                              <div className="min-w-0">
-                                <dt className="text-[11px] uppercase tracking-wide text-[#78847F]">
-                                  Motif
-                                </dt>
-                                <dd className="text-[#0B2C25] break-words">
-                                  {log.reason || 'Non renseigné'}
-                                </dd>
-                              </div>
-                              <div className="min-w-0">
-                                <dt className="text-[11px] uppercase tracking-wide text-[#78847F]">
-                                  Horodatage (UTC)
-                                </dt>
-                                <dd className="font-mono text-[#0B2C25] break-all">
-                                  {log.createdAt}
-                                </dd>
-                              </div>
-                            </dl>
-                            <div>
-                              <h4 className="mb-1 text-[11px] font-bold uppercase tracking-wider text-[#78847F]">
-                                Métadonnées
-                              </h4>
-                              {renderAuditMetadata(log.metadata)}
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
+                                </p>
+                                {log.reason && (
+                                  <p className="mt-1 break-words text-xs text-[#78847F]">
+                                    Motif : {log.reason}
+                                  </p>
+                                )}
+                              </td>
+                              <td className={TD_CLASS}>
+                                <p className="break-all text-[13px]">
+                                  {log.actorRole} · {log.actorId}
+                                </p>
+                              </td>
+                              <td className={TD_CLASS}>
+                                <span className="whitespace-nowrap text-[13px] text-[#5F6B66]">
+                                  {new Date(log.createdAt).toLocaleString('fr-FR')}
+                                </span>
+                              </td>
+                              <td className={TD_CLASS}>
+                                <div className="flex justify-end">
+                                  <button
+                                    type="button"
+                                    onClick={() => toggleAuditDetails(log.id)}
+                                    aria-expanded={expanded}
+                                    className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border border-[#0B2C25]/15 bg-white px-3 text-xs font-semibold text-[#0B2C25] transition hover:bg-[#F6F1E7]"
+                                  >
+                                    <Eye className="h-3.5 w-3.5" />
+                                    {expanded ? 'Masquer' : 'Voir'}
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                            {expanded && (
+                              <tr className="bg-[#FFFAF0]/70">
+                                <td colSpan={5} className="px-4 py-4">
+                                  <div className="space-y-3 rounded-2xl border border-[#0B2C25]/10 bg-white p-4">
+                                    <dl className="grid gap-3 text-xs sm:grid-cols-2 lg:grid-cols-3">
+                                      <div className="min-w-0">
+                                        <dt className="text-[11px] font-bold uppercase tracking-wide text-[#78847F]">
+                                          ID du log
+                                        </dt>
+                                        <dd className="mt-0.5 break-all font-mono text-[#0B2C25]">
+                                          {log.id}
+                                        </dd>
+                                      </div>
+                                      <div className="min-w-0">
+                                        <dt className="text-[11px] font-bold uppercase tracking-wide text-[#78847F]">
+                                          Action (code)
+                                        </dt>
+                                        <dd className="mt-0.5 break-all font-mono text-[#0B2C25]">
+                                          {log.action}
+                                        </dd>
+                                      </div>
+                                      <div className="min-w-0">
+                                        <dt className="text-[11px] font-bold uppercase tracking-wide text-[#78847F]">
+                                          Acteur
+                                        </dt>
+                                        <dd className="mt-0.5 break-all text-[#0B2C25]">
+                                          {log.actorRole} · {log.actorId}
+                                        </dd>
+                                      </div>
+                                      <div className="min-w-0">
+                                        <dt className="text-[11px] font-bold uppercase tracking-wide text-[#78847F]">
+                                          Cible
+                                        </dt>
+                                        <dd className="mt-0.5 break-all text-[#0B2C25]">
+                                          {log.targetType} · {log.targetId}
+                                        </dd>
+                                      </div>
+                                      <div className="min-w-0">
+                                        <dt className="text-[11px] font-bold uppercase tracking-wide text-[#78847F]">
+                                          Motif
+                                        </dt>
+                                        <dd className="mt-0.5 break-words text-[#0B2C25]">
+                                          {log.reason || 'Non renseigné'}
+                                        </dd>
+                                      </div>
+                                      <div className="min-w-0">
+                                        <dt className="text-[11px] font-bold uppercase tracking-wide text-[#78847F]">
+                                          Horodatage (UTC)
+                                        </dt>
+                                        <dd className="mt-0.5 break-all font-mono text-[#0B2C25]">
+                                          {log.createdAt}
+                                        </dd>
+                                      </div>
+                                    </dl>
+                                    <div>
+                                      <h4 className="mb-1 text-[11px] font-bold uppercase tracking-wider text-[#78847F]">
+                                        Métadonnées
+                                      </h4>
+                                      {renderAuditMetadata(log.metadata)}
+                                    </div>
+                                  </div>
+                                </td>
+                              </tr>
+                            )}
+                          </React.Fragment>
+                        );
+                      })}
+                    </tbody>
+                  </table>
                 </div>
               </div>
             )}
 
             {auditPagination && (
-              <div className="flex flex-col gap-3 rounded-2xl border border-[#0B2C25]/10 bg-white px-4 py-3 text-xs font-medium sm:flex-row sm:items-center sm:justify-between">
+              <div className="mt-4 flex flex-col gap-3 border-t border-[#0B2C25]/10 pt-4 text-xs font-medium sm:flex-row sm:items-center sm:justify-between">
                 <span className="text-[#78847F]">
                   Page {auditPage} / {auditPagination.totalPages} ·{' '}
                   {auditPagination.total} entrée(s) · {auditPagination.limit} par page
@@ -2361,7 +2817,7 @@ export const AdminDashboardPage: React.FC = () => {
                     type="button"
                     onClick={() => changeAuditPage(auditPage - 1)}
                     disabled={auditPage <= 1 || auditState.loading}
-                    className="px-3 py-1.5 rounded-xl border border-[#0B2C25]/20 font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
+                    className={BTN_SOFT}
                   >
                     Précédent
                   </button>
@@ -2369,7 +2825,7 @@ export const AdminDashboardPage: React.FC = () => {
                     type="button"
                     onClick={() => changeAuditPage(auditPage + 1)}
                     disabled={auditPage >= auditPagination.totalPages || auditState.loading}
-                    className="px-3 py-1.5 rounded-xl border border-[#0B2C25]/20 font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
+                    className={BTN_SOFT}
                   >
                     Suivant
                   </button>
@@ -2378,7 +2834,9 @@ export const AdminDashboardPage: React.FC = () => {
             )}
           </section>
         )}
+
       </main>
+      </div>
 
       {/* MODAL: MERCHANT DETAILS ERROR */}
       {detailError && (
@@ -2388,7 +2846,7 @@ export const AdminDashboardPage: React.FC = () => {
             className="w-full max-w-md rounded-3xl bg-[#FFFAF0] p-6 shadow-2xl space-y-4"
           >
             <h3 className="text-lg font-bold">Détails indisponibles</h3>
-            <p className="text-sm text-red-600">{detailError}</p>
+            <p className="text-sm text-[#8A5B4C]">{detailError}</p>
             <div className="flex justify-end">
               <button
                 type="button"
@@ -2414,7 +2872,7 @@ export const AdminDashboardPage: React.FC = () => {
               <X className="w-5 h-5" />
             </button>
             <div className="flex items-center gap-3">
-              <Store className="w-5 h-5 text-[#17664E]" />
+              <Store className="w-5 h-5 text-[#0B2C25]" />
               <h3 className="text-lg font-bold">{detailModalData.merchant.shopName}</h3>
               <StatusBadge status={detailModalData.merchant.status} />
             </div>
@@ -2470,13 +2928,13 @@ export const AdminDashboardPage: React.FC = () => {
               <X className="w-5 h-5" />
             </button>
             <div className="flex items-center gap-2.5">
-              <FileText className="w-5 h-5 text-[#17664E]" />
+              <FileText className="w-5 h-5 text-[#0B2C25]" />
               <h3 className="text-lg font-bold">
                 Pièces justificatives — {docModalShop.shopName}
               </h3>
             </div>
             {docError && (
-              <p role="alert" className="text-xs font-medium text-red-600">{docError}</p>
+              <p role="alert" className="text-xs font-medium text-[#8A5B4C]">{docError}</p>
             )}
             {docsLoading ? (
               <p role="status" className="text-sm text-[#78847F]">
@@ -2494,7 +2952,7 @@ export const AdminDashboardPage: React.FC = () => {
                     className="flex items-center justify-between rounded-2xl bg-white border border-[#0B2C25]/10 p-4"
                   >
                     <div>
-                      <p className="text-xs font-bold text-[#17664E]">{doc.type}</p>
+                      <p className="text-xs font-bold text-[#0B2C25]">{doc.type}</p>
                       <p className="text-sm font-medium text-[#0B2C25]">
                         {doc.originalName || doc.filename || doc.fileUrl}
                       </p>
@@ -2562,7 +3020,7 @@ export const AdminDashboardPage: React.FC = () => {
               <p
                 id="reject-merchant-error"
                 role="alert"
-                className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700"
+                className="rounded-xl border border-[#F0CFC2] bg-[#FDF1ED] px-3 py-2 text-xs font-medium text-[#94483A]"
               >
                 {rejectError}
               </p>
@@ -2580,7 +3038,7 @@ export const AdminDashboardPage: React.FC = () => {
                 type="submit"
                 disabled={rejectPending}
                 aria-busy={rejectPending}
-                className="px-4 py-2 rounded-xl bg-red-600 text-white text-xs font-semibold disabled:opacity-60 disabled:cursor-not-allowed"
+                className="inline-flex h-10 items-center justify-center rounded-xl bg-[#B0634F] px-4 text-sm font-semibold text-white transition hover:bg-[#96503F] disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {rejectPending ? 'Rejet en cours…' : 'Confirmer le rejet'}
               </button>
@@ -2646,7 +3104,7 @@ export const AdminDashboardPage: React.FC = () => {
               <p
                 id="report-decision-error"
                 role="alert"
-                className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700"
+                className="rounded-xl border border-[#F0CFC2] bg-[#FDF1ED] px-3 py-2 text-xs font-medium text-[#94483A]"
               >
                 {reportDecisionError}
               </p>
@@ -2666,8 +3124,8 @@ export const AdminDashboardPage: React.FC = () => {
                 aria-busy={reportDecisionPending}
                 className={`px-4 py-2 rounded-xl text-white text-xs font-semibold disabled:opacity-60 disabled:cursor-not-allowed ${
                   reportDecision.status === 'RESOLVED'
-                    ? 'bg-[#17664E] hover:opacity-90'
-                    : 'bg-red-600 hover:bg-red-700'
+                    ? 'bg-[#0B2C25] hover:bg-[#1E332C]'
+                    : 'bg-[#B0634F] hover:bg-[#96503F]'
                 }`}
               >
                 {reportDecisionPending
@@ -2721,8 +3179,8 @@ export const AdminDashboardPage: React.FC = () => {
                 disabled={confirmationPending}
                 className={`px-4 py-2 rounded-xl text-xs font-semibold text-white disabled:opacity-60 disabled:cursor-not-allowed ${
                   confirmation.tone === 'danger'
-                    ? 'bg-red-600 hover:bg-red-700'
-                    : 'bg-[#17664E] hover:opacity-90'
+                    ? 'bg-[#B0634F] hover:bg-[#96503F]'
+                    : 'bg-[#0B2C25] hover:bg-[#1E332C]'
                 }`}
               >
                 {confirmation.confirmLabel}
@@ -2736,7 +3194,7 @@ export const AdminDashboardPage: React.FC = () => {
 };
 
 const SectionLoading: React.FC<{ label: string }> = ({ label }) => (
-  <p role="status" className="text-sm text-[#78847F]">
+  <p role="status" className="rounded-[20px] border border-dashed border-[#0B2C25]/15 bg-white/70 px-5 py-6 text-sm font-medium text-[#78847F]">
     {label}
   </p>
 );
@@ -2747,7 +3205,7 @@ const SectionError: React.FC<{
 }> = ({ message, action }) => (
   <div
     role="alert"
-    className="flex flex-col gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700 sm:flex-row sm:items-center sm:justify-between"
+    className="flex flex-col gap-3 rounded-[20px] border border-[#F0CFC2] bg-[#FDF1ED] px-5 py-4 text-sm font-medium text-[#94483A] sm:flex-row sm:items-center sm:justify-between"
   >
     <span>{message}</span>
     {action}
@@ -2758,7 +3216,7 @@ const RetryButton: React.FC<{ onClick: () => void }> = ({ onClick }) => (
   <button
     type="button"
     onClick={onClick}
-    className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-red-300 bg-white px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100"
+    className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-[#EFC9BE] bg-white px-4 text-sm font-semibold text-[#94483A] transition hover:bg-[#FDF1ED]"
   >
     <RotateCcw className="h-3.5 w-3.5" />
     Réessayer
@@ -2770,39 +3228,73 @@ const KpiCard: React.FC<{
   value: React.ReactNode;
   accent: string;
   icon: React.ReactNode;
-}> = ({ label, value, accent, icon }) => (
-  <div className="rounded-2xl bg-white border border-[#0B2C25]/10 p-4 flex items-center gap-3.5 shadow-xs">
-    <div className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${accent}`}>
+  dark?: boolean;
+}> = ({ label, value, accent, icon, dark }) => (
+  <div
+    className={`flex items-center gap-3.5 rounded-2xl p-4 ${
+      dark ? 'bg-[#0B2C25]' : 'bg-[#F8F4EC]'
+    }`}
+  >
+    <div
+      className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ${
+        dark ? 'bg-white/10 text-white' : accent
+      }`}
+    >
       {icon}
     </div>
-    <div>
-      <p className="text-2xl font-extrabold text-[#0B2C25] leading-none">{value}</p>
-      <p className="text-xs text-[#78847F] mt-1">{label}</p>
+    <div className="min-w-0">
+      <p
+        className={`text-[26px] font-extrabold leading-none ${
+          dark ? 'text-white' : 'text-[#0B2C25]'
+        }`}
+      >
+        {value}
+      </p>
+      <p
+        className={`mt-1.5 text-[11px] font-semibold uppercase tracking-wide ${
+          dark ? 'text-white/60' : 'text-[#78847F]'
+        }`}
+      >
+        {label}
+      </p>
     </div>
   </div>
 );
 
 const StatusBadge: React.FC<{ status: string }> = ({ status }) => {
   const styles: Record<string, string> = {
-    PENDING: 'bg-amber-100 text-amber-800',
-    MANUAL_REVIEW: 'bg-amber-100 text-amber-800',
-    APPROVED: 'bg-emerald-100 text-emerald-800',
-    ACTIVE: 'bg-emerald-100 text-emerald-800',
-    REJECTED: 'bg-red-100 text-red-700',
-    SUSPENDED: 'bg-rose-100 text-rose-800',
-    OPEN: 'bg-amber-100 text-amber-800',
-    RESOLVED: 'bg-emerald-100 text-emerald-800',
-    DISMISSED: 'bg-gray-100 text-gray-700',
+    PENDING: 'bg-[#EFE9DC] text-[#6B6353]',
+    MANUAL_REVIEW: 'bg-[#EFE9DC] text-[#6B6353]',
+    APPROVED: 'bg-[#E4F0E8] text-[#2F5D46]',
+    ACTIVE: 'bg-[#E4F0E8] text-[#2F5D46]',
+    REJECTED: 'bg-[#FAE9E5] text-[#94483A]',
+    SUSPENDED: 'bg-[#FAE9E5] text-[#94483A]',
+    OPEN: 'bg-[#EFE9DC] text-[#6B6353]',
+    RESOLVED: 'bg-[#E4F0E8] text-[#2F5D46]',
+    DISMISSED: 'bg-[#F1EDE3] text-[#5F6B66]',
+    ARCHIVED: 'bg-[#F1EDE3] text-[#5F6B66]',
+  };
+  const labels: Record<string, string> = {
+    PENDING: 'En attente',
+    MANUAL_REVIEW: 'Vérification manuelle',
+    APPROVED: 'Approuvée',
+    ACTIVE: 'Actif',
+    REJECTED: 'Refusée',
+    SUSPENDED: 'Suspendue',
+    OPEN: 'Ouvert',
+    RESOLVED: 'Résolu',
+    DISMISSED: 'Classé',
+    ARCHIVED: 'Archivé',
   };
   return (
     <span
-      className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${
-        styles[status] || 'bg-gray-100 text-gray-700'
+      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-bold ${
+        styles[status] || 'bg-[#F1EDE3] text-[#5F6B66]'
       }`}
     >
-      {status}
+      <span className="h-1.5 w-1.5 rounded-full bg-current" />
+      {labels[status] || status}
     </span>
   );
 };
-
 export default AdminDashboardPage;

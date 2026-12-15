@@ -127,7 +127,9 @@ export const ReportModal: React.FC<ReportModalProps> = ({
           </div>
         ) : success ? (
           <div className="space-y-4 py-2 text-center">
-            <CheckCircle2 className="w-12 h-12 text-[#17664E] mx-auto" />
+            <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#17664E]/10">
+              <CheckCircle2 className="h-9 w-9 text-[#17664E]" />
+            </span>
             <h4 className="text-base font-bold text-[#0B2C25]">
               Signalement transmis à l’équipe Modération
             </h4>
@@ -147,20 +149,34 @@ export const ReportModal: React.FC<ReportModalProps> = ({
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="block text-xs font-semibold text-[#0B2C25] mb-1.5">
+              <span className="block text-xs font-semibold text-[#0B2C25] mb-1.5">
                 Motif du signalement
-              </label>
-              <select
-                value={reason}
-                onChange={(e) => setReason(e.target.value as ReportReason)}
-                className="forsa-input w-full text-sm"
+              </span>
+              <div
+                className="flex flex-wrap gap-2"
+                role="radiogroup"
+                aria-label="Motif du signalement"
               >
-                {REPORT_REASONS.map((r) => (
-                  <option key={r.value} value={r.value}>
-                    {r.label}
-                  </option>
-                ))}
-              </select>
+                {REPORT_REASONS.map((r) => {
+                  const active = reason === r.value;
+                  return (
+                    <button
+                      key={r.value}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      onClick={() => setReason(r.value)}
+                      className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+                        active
+                          ? 'border-[#0B2C25] bg-[#0B2C25] text-white'
+                          : 'border-[#0B2C25]/15 bg-white text-[#0B2C25]/70 hover:border-[#0B2C25]/40'
+                      }`}
+                    >
+                      {r.label}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
             <div>
