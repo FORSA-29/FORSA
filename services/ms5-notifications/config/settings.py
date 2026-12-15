@@ -39,10 +39,24 @@ def _parse_database_url(raw_url: str) -> dict:
     schemas = query.pop("schema", None)
     clean_query = urlencode(query, doseq=True)
     clean_url = urlunparse(parsed._replace(query=clean_query))
-    cfg = dj_database_url.parse(clean_url, conn_max_age=60, conn_health_checks=True)
+    is_pgbouncer_tx = parsed.port == 6543 or (
+        parsed.hostname is not None
+        and "pooler.supabase.com" in parsed.hostname
+        and (parsed.port or 5432) == 6543
+    )
+    cfg = dj_database_url.parse(
+        clean_url,
+        conn_max_age=0 if is_pgbouncer_tx else 60,
+        conn_health_checks=not is_pgbouncer_tx,
+    )
+    options = cfg.setdefault("OPTIONS", {})
+    if parsed.hostname and "supabase.com" in parsed.hostname and "sslmode" not in options:
+        options["sslmode"] = "require"
+    if is_pgbouncer_tx:
+        # PgBouncer transaction mode (port 6543) ne supporte pas les prepared statements psycopg3.
+        options["prepare_threshold"] = None
     if schemas and schemas[0] and schemas[0] != "public":
-        cfg.setdefault("OPTIONS", {})
-        cfg["OPTIONS"]["options"] = f"-c search_path={schemas[0]}"
+        options["options"] = f"-c search_path={schemas[0]}"
     return cfg
 
 

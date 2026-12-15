@@ -687,3 +687,14 @@ class MultiNodeDemoSafetyTests(TestCase):
         self.assertEqual(call_kwargs["to"], "forsatest35@gmail.com")
         self.assertEqual(call_kwargs["template"], "admin-user-registered")
         self.assertEqual(call_kwargs["data"]["email"], "ali@forsa.dz")
+
+    def test_supabase_transaction_pooler_disables_prepared_statements(self) -> None:
+        from config.settings import _parse_database_url
+
+        cfg = _parse_database_url(
+            "postgresql://postgres.demo:secret@aws-1-eu-west-1.pooler.supabase.com:6543/postgres"
+        )
+        self.assertEqual(cfg["CONN_MAX_AGE"], 0)
+        self.assertFalse(cfg["CONN_HEALTH_CHECKS"])
+        self.assertEqual(cfg["OPTIONS"]["sslmode"], "require")
+        self.assertIsNone(cfg["OPTIONS"]["prepare_threshold"])
