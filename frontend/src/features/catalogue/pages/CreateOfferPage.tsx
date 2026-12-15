@@ -1,5 +1,5 @@
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
@@ -16,6 +16,7 @@ import {
   Edit2,
   FileImage,
   ScanSearch,
+  X,
 } from '../../../components/ui/DsIcons';
 import { HeaderBellButton } from '../../notifications/HeaderBellButton';
 
@@ -85,6 +86,8 @@ export const CreateOfferPage: React.FC = () => {
   const [isPackaged, setIsPackaged] = useState(true);
   const [datePhoto, setDatePhoto] = useState<File | null>(null);
   const [datePhotoPreview, setDatePhotoPreview] = useState('');
+  const datePhotoInputRef = useRef<HTMLInputElement>(null);
+  const datePhotoStep3InputRef = useRef<HTMLInputElement>(null);
 
   // Load categories and merchant shop ID
   useEffect(() => {
@@ -186,6 +189,18 @@ export const CreateOfferPage: React.FC = () => {
     setDatePhotoPreview(URL.createObjectURL(file));
   };
 
+  // Efface la photo de la date (bouton ✕) pour pouvoir en choisir une
+  // nouvelle — y compris le même fichier (réinitialisation des inputs).
+  const clearDatePhoto = () => {
+    if (datePhotoPreview) {
+      URL.revokeObjectURL(datePhotoPreview);
+    }
+    setDatePhoto(null);
+    setDatePhotoPreview('');
+    if (datePhotoInputRef.current) datePhotoInputRef.current.value = '';
+    if (datePhotoStep3InputRef.current) datePhotoStep3InputRef.current.value = '';
+  };
+
   // Validate each step
   const validateStep = () => {
     setError(null);
@@ -282,6 +297,14 @@ export const CreateOfferPage: React.FC = () => {
   // Publish offer through the existing API
   const handlePublish = async () => {
     setError(null);
+
+    if (isPackaged && !datePhoto) {
+      setError(
+        "Veuillez ajouter une photo de la date sur l'emballage (ou désactivez « Emballé » pour un produit frais).",
+      );
+      setStep(2);
+      return;
+    }
 
     if (!shopId) {
       setError(
@@ -778,39 +801,63 @@ export const CreateOfferPage: React.FC = () => {
 
             {/* DATE PHOTO UPLOAD */}
             {isPackaged && (
-              <label className="flex cursor-pointer flex-wrap items-center gap-4 rounded-2xl border-[1.5px] border-dashed border-[#0B2C25]/45 bg-[#FFFAF0] p-4">
-                <UploadCloud size={30} />
+              <div className="relative">
+                <label className="flex cursor-pointer flex-wrap items-center gap-4 rounded-2xl border-[1.5px] border-dashed border-[#0B2C25]/45 bg-[#FFFAF0] p-4">
+                  <UploadCloud size={30} />
 
-                <span className="min-w-0 flex-1">
-                  <strong className="block text-[13px] font-medium">
-                    Photo de la date sur l’emballage
-                  </strong>
+                  <span className="min-w-0 flex-1">
+                    <strong className="block text-[13px] font-medium">
+                      Photo de la date sur l’emballage
+                    </strong>
 
-                  <small className="mt-1 block text-[11px] text-[#0B2C25]/60">
-                    Date bien visible (DLC, DDM ou EXP).
-                    Elle sera présentée à l’étape suivante.
-                  </small>
-
-                  {datePhoto && (
-                    <small className="mt-1 block text-[#0B2C25]">
-                      {datePhoto.name}
+                    <small className="mt-1 block text-[11px] text-[#0B2C25]/60">
+                      Date bien visible (DLC, DDM ou EXP).
+                      Elle sera présentée à l’étape suivante.
                     </small>
-                  )}
-                </span>
 
-                <span className="rounded-full border border-[#0B2C25]/70 px-4 py-2 text-[11px]">
-                  Choisir un fichier
-                </span>
+                    {datePhoto && (
+                      <>
+                        <small className="mt-1 block text-[#0B2C25]">
+                          {datePhoto.name}
+                        </small>
+                        {datePhotoPreview && (
+                          <img
+                            src={datePhotoPreview}
+                            alt="Aperçu de la photo de la date"
+                            className="mt-2 h-12 w-20 rounded-lg border border-[#0B2C25]/15 object-cover"
+                          />
+                        )}
+                      </>
+                    )}
+                  </span>
 
-                <input
-                  type="file"
-                  accept="image/jpeg,image/png"
-                  className="sr-only"
-                  onChange={(event) =>
-                    handleDatePhoto(event.target.files?.[0] ?? null)
-                  }
-                />
-              </label>
+                  <span className="rounded-full border border-[#0B2C25]/70 px-4 py-2 text-[11px]">
+                    {datePhoto ? 'Changer' : 'Choisir un fichier'}
+                  </span>
+
+                  <input
+                    ref={datePhotoInputRef}
+                    type="file"
+                    accept="image/jpeg,image/png"
+                    className="sr-only"
+                    onChange={(event) =>
+                      handleDatePhoto(event.target.files?.[0] ?? null)
+                    }
+                  />
+                </label>
+
+                {datePhoto && (
+                  <button
+                    type="button"
+                    onClick={clearDatePhoto}
+                    aria-label="Effacer la photo de la date"
+                    title="Effacer la photo"
+                    className="absolute -right-2 -top-2 z-10 flex h-7 w-7 items-center justify-center rounded-full bg-[#b22222] text-white shadow-md transition hover:bg-[#8f1c1c]"
+                  >
+                    <X size={15} />
+                  </button>
+                )}
+              </div>
             )}
           </div>
         </section>
@@ -966,7 +1013,7 @@ export const CreateOfferPage: React.FC = () => {
 
                   <div className="grid gap-4 sm:grid-cols-[150px_minmax(0,1fr)]">
                     {/* UPLOADED DATE PHOTO */}
-                    <div className="flex min-h-[145px] items-center justify-center overflow-hidden rounded-xl border border-[#0B2C25]/15 bg-white">
+                    <div className="relative flex min-h-[145px] items-center justify-center overflow-hidden rounded-xl border border-[#0B2C25]/15 bg-white">
                       {datePhotoPreview ? (
                         <img
                           src={datePhotoPreview}
@@ -983,6 +1030,17 @@ export const CreateOfferPage: React.FC = () => {
                             Aucune photo disponible
                           </span>
                         </div>
+                      )}
+                      {datePhoto && (
+                        <button
+                          type="button"
+                          onClick={clearDatePhoto}
+                          aria-label="Effacer la photo de la date"
+                          title="Effacer la photo"
+                          className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-[#b22222] text-white shadow-md transition hover:bg-[#8f1c1c]"
+                        >
+                          <X size={15} />
+                        </button>
                       )}
                     </div>
 
@@ -1011,6 +1069,31 @@ export const CreateOfferPage: React.FC = () => {
                         <p className="mt-1 break-all text-xs text-[#0B2C25]">
                           {datePhoto?.name ?? 'Aucun fichier'}
                         </p>
+                      </div>
+
+                      <div className="flex flex-wrap gap-2 pt-1">
+                        <label className="inline-flex cursor-pointer items-center rounded-full border border-[#0B2C25]/70 px-3.5 py-1.5 text-[11px] font-medium text-[#0B2C25] transition hover:bg-[#0B2C25] hover:text-white">
+                          {datePhoto ? 'Changer la photo' : 'Choisir une photo'}
+                          <input
+                            ref={datePhotoStep3InputRef}
+                            type="file"
+                            accept="image/jpeg,image/png"
+                            className="sr-only"
+                            onChange={(event) =>
+                              handleDatePhoto(event.target.files?.[0] ?? null)
+                            }
+                          />
+                        </label>
+                        {datePhoto && (
+                          <button
+                            type="button"
+                            onClick={clearDatePhoto}
+                            className="inline-flex items-center gap-1.5 rounded-full border border-[#b22222]/40 px-3.5 py-1.5 text-[11px] font-medium text-[#b22222] transition hover:bg-[#b22222] hover:text-white"
+                          >
+                            <X size={13} />
+                            Effacer
+                          </button>
+                        )}
                       </div>
                     </div>
                   </div>
