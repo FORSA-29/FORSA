@@ -1,7 +1,12 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Star, MessageSquare } from 'lucide-react';
+import { switchUserMode } from '../../auth/services/authService';
 import { TrustApi } from '../services/trustApi';
 import { MerchantReviewsData } from '../types';
+
+function isMerchantRoleError(message: string): boolean {
+  return /cannot access this resource|not a merchant|mode commer/i.test(message);
+}
 
 export const MerchantReviewsPage: React.FC = () => {
   const [data, setData] = useState<MerchantReviewsData | null>(null);
@@ -9,20 +14,37 @@ export const MerchantReviewsPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
+    setLoading(true);
     try {
       const res = await TrustApi.getMerchantReceivedReviews();
       setData(res);
       setError(null);
     } catch (err: any) {
-      setData(null);
       const rawMessage: string = err?.message || '';
       // MS4 répond en anglais quand le token n'a pas le rôle effectif
-      // commerçant (« Role 'CUSTOMER' cannot access this resource. ») :
-      // le garde de route bascule normalement la session en mode
-      // commerçant avant cette page ; ce repli évite d'exposer le message
-      // technique brut si la bascule a échoué.
+      // commerçant (« Role 'CUSTOMER' cannot access this resource. »).
+      // Le garde de route bascule déjà la session avant cette page ; ce
+      // second filet force la bascule puis retente une fois (cache de token
+      // d'un autre module, bascule concurrente au premier rendu…).
+      if (isMerchantRoleError(rawMessage)) {
+        try {
+          await switchUserMode('MERCHANT');
+          try {
+            localStorage.setItem('forsa_active_mode', 'merchant');
+          } catch {
+            // stockage indisponible : le token frais suffit pour MS4
+          }
+          const retried = await TrustApi.getMerchantReceivedReviews();
+          setData(retried);
+          setError(null);
+          return;
+        } catch {
+          // Bascule refusée (compte sans boutique approuvée) : message clair.
+        }
+      }
+      setData(null);
       setError(
-        /cannot access this resource/i.test(rawMessage)
+        isMerchantRoleError(rawMessage)
           ? 'Votre session n’est pas en mode commerçant. Reconnectez-vous en mode commerçant puis réessayez.'
           : rawMessage || 'Impossible de charger les avis reçus pour le moment.'
       );

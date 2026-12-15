@@ -139,10 +139,18 @@ export const getAccessToken = (): string | null => {
   // mémoire est vide alors que `localStorage` garde un access token encore
   // valide — avant, les appels partaient sans Authorization (« Authentication
   // token required ») tant que la restauration n'avait pas fini.
-  if (inMemoryAccessToken) return inMemoryAccessToken;
-  const stored = getStoredAccessToken();
-  if (stored) inMemoryAccessToken = stored;
-  return stored;
+  // Le token stocké est relu en priorité : un autre module (e.g. `adminAuth`
+  // de MS4) peut l'avoir renouvelé sans mettre à jour ce cache mémoire, et
+  // l'inverse (bascule de mode) doit aussi être pris en compte ici. Le
+  // stockage fait foi afin qu'une déconnexion depuis un autre module soit
+  // immédiatement visible (les deux modules partagent la clé).
+  try {
+    const stored = localStorage.getItem(ACCESS_TOKEN_STORAGE_KEY);
+    inMemoryAccessToken = stored;
+    return stored;
+  } catch {
+    return inMemoryAccessToken;
+  }
 };
 
 export const getStoredAccessToken = (): string | null => {

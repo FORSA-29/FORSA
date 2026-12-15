@@ -127,12 +127,22 @@ function readStoredAccessToken(): string | null {
 }
 
 export function getAccessToken(): string | null {
-  // Repli sur le token partagé stocké (écrit par authService MS1 au bootstrap
-  // et par loginAdmin) : après un F5, la mémoire de ce module est vide.
-  if (inMemoryAccessToken) return inMemoryAccessToken;
-  const stored = readStoredAccessToken();
-  if (stored) inMemoryAccessToken = stored;
-  return stored;
+  // `localStorage` est la source de vérité partagée entre les modules : après
+  // un F5 la mémoire de ce module est vide, et surtout `switchUserMode`
+  // (authService MS1) ou le refresh admin peuvent remplacer le token sans
+  // passer par `setAccessToken` d'ici. Avant, le cache mémoire gardait
+  // l'ancien token client : la bascule en mode commerçant réussissait côté
+  // MS1 mais les appels MS4 partaient avec `role=CUSTOMER` (403 « Role
+  // 'CUSTOMER' cannot access this resource. ») jusqu'au rechargement.
+  try {
+    const stored = localStorage.getItem(ACCESS_TOKEN_STORAGE_KEY);
+    inMemoryAccessToken = stored;
+    return stored;
+  } catch {
+    // Stockage indisponible (navigation privée stricte) : la mémoire reste la
+    // seule source de ce module.
+    return inMemoryAccessToken;
+  }
 }
 
 export function getStoredToken(): string | null {
