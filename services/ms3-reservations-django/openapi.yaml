@@ -1,0 +1,386 @@
+openapi: 3.0.3
+info:
+  title: FORSA — MS3 Reservations API
+  version: 1.1.0
+  description: |
+    Reservation lifecycle service. JWT is issued by MS1 (RS256) and verified
+    locally. All business errors follow `{ error: { code, message, details } }`.
+servers:
+  - url: http://localhost:3003
+    description: Local development
+  - url: http://10.0.0.13:3003
+    description: S3 (production)
+tags:
+  - name: Health
+  - name: Customer
+  - name: Merchant
+  - name: Internal
+security:
+  - bearerAuth: []
+paths:
+  /:
+    get:
+      tags: [Health]
+      security: []
+      summary: Service descriptor
+      responses:
+        '200':
+          description: Service info
+  /health:
+    get:
+      tags: [Health]
+      security: []
+      summary: Health check
+      responses:
+        '200':
+          description: Service is up
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, example: UP }
+                  service: { type: string, example: ms3-reservations }
+                  timestamp: { type: string, format: date-time }
+  /api/reservations:
+    post:
+      tags: [Customer]
+      summary: Create a reservation (PENDING)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateReservationInput' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Reservation' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /api/reservations/mine:
+    get:
+      tags: [Customer]
+      summary: List the authenticated customer's reservations
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Paginated reservations with status history
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedReservationsWithHistory'
+  /api/reservations/{id}:
+    get:
+      tags: [Customer]
+      summary: Get one reservation (with status history)
+      parameters:
+        - $ref: '#/components/parameters/ReservationId'
+      responses:
+        '200':
+          description: Reservation
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReservationWithHistory' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/reservations/{id}/cancel:
+    post:
+      tags: [Customer]
+      summary: Cancel a PENDING or ACCEPTED reservation
+      parameters:
+        - $ref: '#/components/parameters/ReservationId'
+      responses:
+        '204': { description: Cancelled }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/reservations/shop:
+    get:
+      tags: [Merchant]
+      summary: List reservations for the merchant's shop
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Paginated reservations
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PaginatedReservations' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /api/reservations/shop/history:
+    get:
+      tags: [Merchant]
+      summary: Shop reservation history (with status history)
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Paginated reservations with history
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/ReservationWithHistory' }
+                  page: { type: integer }
+                  limit: { type: integer }
+                  total: { type: integer }
+  /api/reservations/{id}/accept:
+    post:
+      tags: [Merchant]
+      summary: Accept a PENDING reservation
+      parameters:
+        - $ref: '#/components/parameters/ReservationId'
+      responses:
+        '204': { description: Accepted }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /api/reservations/{id}/refuse:
+    post:
+      tags: [Merchant]
+      summary: Refuse a PENDING reservation
+      parameters:
+        - $ref: '#/components/parameters/ReservationId'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason: { type: string, example: OUT_OF_STOCK }
+      responses:
+        '204': { description: Refused }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /api/reservations/{id}/pickup:
+    post:
+      tags: [Merchant]
+      summary: Confirm pickup by reservation id
+      description: |
+        Allowed for ACCEPTED reservations. Suspended merchants may only finalise
+        reservations whose `acceptedAt` is strictly before `suspendedAt`.
+      parameters:
+        - $ref: '#/components/parameters/ReservationId'
+      responses:
+        '204': { description: Picked up }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /api/reservations/pickup:
+    post:
+      tags: [Merchant]
+      summary: Confirm pickup by code (typed or scanned)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                code: { type: string, example: FRS-ABC123 }
+                pickupCode: { type: string, example: FRS-ABC123 }
+      responses:
+        '204': { description: Picked up }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /internal/reservations/picked-up:
+    get:
+      tags: [Internal]
+      security:
+        - internalKey: []
+      summary: Backfill feed of PICKED_UP reservations
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+        - name: cursor
+          in: query
+          description: Opaque base64url cursor from `pagination.nextCursor`.
+          schema: { type: string }
+      responses:
+        '200':
+          description: Page of picked-up reservations
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/PickedUpEvent' }
+                  pagination:
+                    type: object
+                    properties:
+                      limit: { type: integer }
+                      nextCursor: { type: string, nullable: true }
+                      hasMore: { type: boolean }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /internal/reservations/{id}/republish:
+    post:
+      tags: [Internal]
+      security:
+        - internalKey: []
+      summary: Republish reservation.picked_up (same deterministic eventId)
+      parameters:
+        - $ref: '#/components/parameters/ReservationId'
+      responses:
+        '200':
+          description: Republished
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  eventId: { type: string }
+                  type: { type: string, example: reservation.picked_up }
+                  occurredAt: { type: string, format: date-time }
+                  published: { type: boolean }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    internalKey:
+      type: apiKey
+      in: header
+      name: x-internal-api-key
+  parameters:
+    ReservationId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    Page:
+      name: page
+      in: query
+      schema: { type: integer, minimum: 1, default: 1 }
+    Limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+  responses:
+    BadRequest:
+      description: Validation error
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Unauthorized:
+      description: Missing/invalid JWT
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Forbidden:
+      description: Not allowed
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NotFound:
+      description: Not found
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+  schemas:
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code: { type: string, example: BAD_REQUEST }
+            message: { type: string }
+            details:
+              type: array
+              items: {}
+    CreateReservationInput:
+      type: object
+      required: [shopId, offerId, quantity, unitPrice]
+      properties:
+        shopId: { type: string, example: 'shop-01' }
+        offerId: { type: string, example: 'off-bakery-01' }
+        quantity: { type: integer, minimum: 1, example: 2 }
+        unitPrice: { type: string, example: '450.00' }
+    StatusHistory:
+      type: object
+      properties:
+        id: { type: string }
+        fromStatus: { type: string, nullable: true }
+        toStatus: { type: string }
+        reason: { type: string, nullable: true }
+        actorId: { type: string, nullable: true }
+        actorRole: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+    Reservation:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        customerId: { type: string }
+        customerEmail: { type: string }
+        customerName: { type: string, nullable: true }
+        shopId: { type: string }
+        offerId: { type: string }
+        quantity: { type: integer }
+        totalPrice: { type: string, example: '900.00' }
+        status:
+          type: string
+          enum: [PENDING, ACCEPTED, REFUSED, PICKED_UP, CANCELLED, EXPIRED]
+        pickupCode: { type: string, example: FRS-8492 }
+        qrCodeData: { type: string, nullable: true }
+        pickupStart: { type: string, format: date-time }
+        pickupEnd: { type: string, format: date-time }
+        acceptedAt: { type: string, format: date-time, nullable: true }
+        refusedAt: { type: string, format: date-time, nullable: true }
+        cancelledAt: { type: string, format: date-time, nullable: true }
+        pickedUpAt: { type: string, format: date-time, nullable: true }
+        expiredAt: { type: string, format: date-time, nullable: true }
+        refusalReason: { type: string, nullable: true }
+        cancelReason: { type: string, nullable: true }
+        expiryReason: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    ReservationWithHistory:
+      allOf:
+        - $ref: '#/components/schemas/Reservation'
+        - type: object
+          properties:
+            statusHistory:
+              type: array
+              items: { $ref: '#/components/schemas/StatusHistory' }
+    PaginatedReservations:
+      type: object
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Reservation' }
+        page: { type: integer }
+        limit: { type: integer }
+        total: { type: integer }
+    PaginatedReservationsWithHistory:
+      type: object
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/ReservationWithHistory' }
+        page: { type: integer }
+        limit: { type: integer }
+        total: { type: integer }
+    PickedUpEvent:
+      type: object
+      properties:
+        reservationId: { type: string }
+        customerId: { type: string }
+        customerEmail: { type: string }
+        customerName: { type: string, nullable: true }
+        shopId: { type: string }
+        offerId: { type: string }
+        quantity: { type: integer }
+        completedAt: { type: string, format: date-time }

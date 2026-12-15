@@ -8,20 +8,51 @@ export default {
     extend: {
       colors: {
         forsa: {
-          // Palette Officielle FORSA extraite de Figma
-          dark: '#0B2C25',       // Vert forêt profond (Textes principaux, Header, Boutons primaires)
-          leaf: '#84B140',       // Vert feuille vif (Accents, badges nature, logos)
-          emerald: '#17664E',    // Vert émeraude (Liens, actions secondaires, validation)
-          cream: '#FFFDF0',      // Fond crème chaud officiel
+          // Palette Officielle FORSA
+          dark: '#0B2C25',       // Vert forêt profond
+          leaf: '#84B140',       // Vert feuille vif
+          emerald: '#17664E',    // Vert émeraude
+          cream: '#FFFDF0',      // Fond crème chaud
           sand: '#C0B49B',       // Taupe / sable chaleureux
-          muted: '#4A5B55',      // Gris vert atténué pour placeholders et sous-titres
-          border: 'rgba(11, 44, 37, 0.12)', // Bordures subtiles
+          muted: '#4A5B55',      // Gris vert atténué
+          border: 'rgba(11, 44, 37, 0.12)',
           
-          // Statuts fonctionnels (MS1 à MS4)
-          success: '#10B981',    // Approuvé, Actif, Vendu
-          warning: '#F59E0B',    // En attente de validation, Date limite proche
-          danger: '#EF4444',     // Rejeté, Suspendu, Expiré
-          info: '#3B82F6',       // Notification, En cours
+          // Compatibilité composants catalogue
+          primary: '#10B981',
+          primaryHover: '#059669',
+          secondary: '#F59E0B',
+          light: '#F8FAFC',
+          card: '#FFFFFF',
+          accent: '#EC4899',
+
+          // Statuts fonctionnels
+          success: '#10B981',
+          warning: '#F59E0B',
+          danger: '#EF4444',
+          info: '#3B82F6',
+        },
+        ui: {
+          // Tokens validés Figma Lot R0 (Namespace isolé)
+          page: '#fffaf0',
+          ink: '#0b2c25',
+          emerald: '#17664e',
+          mint: '#eef7ec',
+          'card-border': '#dbf0dd',
+          'field-border': '#e8ebdf',
+          'success-border': '#a9d3a0',
+          error: '#b3261e',
+          'error-bg': '#fdecea',
+          warn: '#8a5a00',
+          'warn-bg': '#fff4dc',
+          'warn-border': '#f0cf8f',
+          'map-ok': '#dfeadb',
+          'map-down': '#ecebe6',
+          'text-70': 'rgba(11, 44, 37, 0.7)',
+          'text-80': 'rgba(11, 44, 37, 0.8)',
+          info: '#026aa7',
+          'info-bg': '#f0f9ff',
+          'info-border': '#b9e6fe',
+          'auth-bg': '#dce1d0',
         },
         glass: {
           DEFAULT: 'rgba(255, 255, 255, 0.40)',
@@ -40,6 +71,10 @@ export default {
         'btn': '16px',
         'input': '14px',
         'pill': '9999px',
+        'ui-card': '24px',
+        'ui-ctl': '14px',
+        'ui-panel': '16px',
+        'ui-pill': '100px',
       },
       boxShadow: {
         'glass': '0 20px 40px -15px rgba(11, 44, 37, 0.10)',
@@ -52,12 +87,12 @@ export default {
         'glass-lg': '48px',
       },
       screens: {
-        'xs': '390px',  // Mobile référence Figma
+        'xs': '390px',
         'sm': '640px',
-        'md': '768px',  // Tablette
-        'lg': '1024px', // PC portable
+        'md': '768px',
+        'lg': '1024px',
         'xl': '1280px',
-        '2xl': '1440px',// Desktop référence Figma
+        '2xl': '1440px',
       }
     },
   },

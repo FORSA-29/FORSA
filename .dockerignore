@@ -1,0 +1,14 @@
+**/node_modules
+**/__pycache__
+**/.venv
+**/venv
+**/*.sqlite3
+**/.env
+**/keys
+**/*.pem
+backups
+uploads
+.git
+frontend
+docs
+**/dist

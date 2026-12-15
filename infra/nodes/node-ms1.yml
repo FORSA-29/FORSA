@@ -1,0 +1,145 @@
+﻿# ==============================================================================
+# FORSA (WAMS) — Nœud Applicatif MS1 (Accounts & Shops - 2 Instances Homogènes)
+# ==============================================================================
+# Grâce à la migration du bot Telegram vers MS5 (Lot 5B-2), les deux instances
+# MS1 sont désormais strictement identiques et interchangeables (stateless workers).
+# ==============================================================================
+
+services:
+  # ============================================================================
+  # Base de données PostgreSQL 16 locale — propriété exclusive de MS1
+  # (WAMS : 1 base isolée par microservice, partagée par les 2 instances MS1)
+  # ============================================================================
+  ms1-postgres:
+    image: postgres:16-alpine
+    container_name: forsa-ms1-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${MS1_POSTGRES_DB:-forsa_accounts}
+      POSTGRES_USER: ${MS1_POSTGRES_USER:-forsa}
+      POSTGRES_PASSWORD: ${MS1_POSTGRES_PASSWORD:-forsa_db_password}
+    ports:
+      # Exposé uniquement sur la machine hôte (psql / inspection), pas sur le LAN
+      - "127.0.0.1:${MS1_POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - ms1_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${MS1_POSTGRES_USER:-forsa} -d ${MS1_POSTGRES_DB:-forsa_accounts}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    networks:
+      - forsa-network
+
+  # Instance 1 : Stateless worker
+  ms1-accounts-1:
+    build:
+      context: ../..
+      dockerfile: services/ms1-accounts/Dockerfile
+    container_name: forsa-ms1-accounts-1
+    restart: unless-stopped
+    ports:
+      - "${MS1_1_PORT:-3001}:3001"
+    depends_on:
+      ms1-postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 3001
+      INSTANCE_ID: ${MS1_1_INSTANCE_ID:-ms1-accounts-1}
+      # Configuration Consul & Service Discovery
+      CONSUL_HOST: ${CONSUL_HOST:?CONSUL_HOST est obligatoire}
+      CONSUL_PORT: ${CONSUL_PORT:-8500}
+      # SERVICE_ADDRESS doit être l'adresse IP accessible depuis les autres serveurs (jamais localhost)
+      SERVICE_HOST: ${SERVICE_ADDRESS:?SERVICE_ADDRESS hôte externe requis}
+      SERVICE_PORT: ${MS1_1_PORT:-3001}
+      # Bus RabbitMQ
+      RABBITMQ_URL: ${RABBITMQ_URL:?RABBITMQ_URL est obligatoire}
+      EVENT_BUS_DRIVER: rabbitmq
+      # Base de données PostgreSQL (locale ms1-postgres par défaut, Neon en secours)
+      DATABASE_URL: ${MS1_DATABASE_URL:?MS1_DATABASE_URL est obligatoire (PostgreSQL local ou Neon)}
+      # Sécurité JWT RS256
+      JWT_KEY_ID: ${JWT_KEY_ID:-forsa-ms1-auth-v1}
+      JWT_PRIVATE_KEY: ${JWT_PRIVATE_KEY}
+      JWT_PUBLIC_KEY: ${JWT_PUBLIC_KEY}
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:?INTERNAL_API_KEY est obligatoire}
+      # Sécurité Django en production (DEBUG=False)
+      SECRET_KEY: ${SECRET_KEY:?SECRET_KEY est obligatoire en production}
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS:-forsa.dz,www.forsa.dz,localhost,127.0.0.1}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-https://forsa.dz,https://www.forsa.dz}
+      # Derrière Traefik : lire X-Forwarded-For pour le rate limiting et l'audit
+      TRUST_PROXY_HEADERS: "true"
+      # Telegram Bot Username (uniquement pour formater les deep links https://t.me/<username>?start=<nonce>)
+      TELEGRAM_BOT_USERNAME: ${TELEGRAM_BOT_USERNAME:?TELEGRAM_BOT_USERNAME obligatoire en prod}
+      # Google OAuth 2.0
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      # Géocodage Nominatim
+      GEOCODER_USER_AGENT: ${GEOCODER_USER_AGENT:?GEOCODER_USER_AGENT valide obligatoire en prod}
+      # Rate Limiting
+      RATE_LIMIT_START_MAX: ${RATE_LIMIT_START_MAX:-3}
+      TRAEFIK_START_RATE_LIMIT_AVERAGE: ${TRAEFIK_START_RATE_LIMIT_AVERAGE:-10}
+      TRAEFIK_START_RATE_LIMIT_BURST: ${TRAEFIK_START_RATE_LIMIT_BURST:-20}
+      OTP_TTL_SECONDS: ${OTP_TTL_SECONDS:-300}
+    networks:
+      - forsa-network
+
+  # Instance 2 : Stateless worker strictement identique à l'instance 1
+  ms1-accounts-2:
+    build:
+      context: ../..
+      dockerfile: services/ms1-accounts/Dockerfile
+    container_name: forsa-ms1-accounts-2
+    restart: unless-stopped
+    ports:
+      # Port publié sur l'hôte, distinct de MS2 (3002) et MS3 (3003).
+      # MS1_2_PORT reste le port interne du conteneur (SERVICE_PORT).
+      - "${MS1_2_PUBLISHED_PORT:-3012}:${MS1_2_PORT:-3002}"
+    depends_on:
+      ms1-postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 3002
+      INSTANCE_ID: ${MS1_2_INSTANCE_ID:-ms1-accounts-2}
+      # Configuration Consul & Service Discovery
+      CONSUL_HOST: ${CONSUL_HOST:?CONSUL_HOST est obligatoire}
+      CONSUL_PORT: ${CONSUL_PORT:-8500}
+      # SERVICE_ADDRESS doit être l'adresse IP accessible depuis les autres serveurs (jamais localhost)
+      SERVICE_HOST: ${SERVICE_ADDRESS:?SERVICE_ADDRESS hôte externe requis}
+      SERVICE_PORT: ${MS1_2_PORT:-3002}
+      # Bus RabbitMQ
+      RABBITMQ_URL: ${RABBITMQ_URL:?RABBITMQ_URL est obligatoire}
+      EVENT_BUS_DRIVER: rabbitmq
+      # Base de données PostgreSQL (locale ms1-postgres par défaut, Neon en secours)
+      DATABASE_URL: ${MS1_DATABASE_URL:?MS1_DATABASE_URL est obligatoire (PostgreSQL local ou Neon)}
+      # Sécurité JWT RS256
+      JWT_KEY_ID: ${JWT_KEY_ID:-forsa-ms1-auth-v1}
+      JWT_PRIVATE_KEY: ${JWT_PRIVATE_KEY}
+      JWT_PUBLIC_KEY: ${JWT_PUBLIC_KEY}
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:?INTERNAL_API_KEY est obligatoire}
+      # Sécurité Django en production (DEBUG=False)
+      SECRET_KEY: ${SECRET_KEY:?SECRET_KEY est obligatoire en production}
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS:-forsa.dz,www.forsa.dz,localhost,127.0.0.1}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-https://forsa.dz,https://www.forsa.dz}
+      # Derrière Traefik : lire X-Forwarded-For pour le rate limiting et l'audit
+      TRUST_PROXY_HEADERS: "true"
+      # Telegram Bot Username (uniquement pour formater les deep links https://t.me/<username>?start=<nonce>)
+      TELEGRAM_BOT_USERNAME: ${TELEGRAM_BOT_USERNAME:?TELEGRAM_BOT_USERNAME obligatoire en prod}
+      # Google OAuth 2.0
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      # Géocodage Nominatim
+      GEOCODER_USER_AGENT: ${GEOCODER_USER_AGENT:?GEOCODER_USER_AGENT valide obligatoire en prod}
+      # Rate Limiting
+      RATE_LIMIT_START_MAX: ${RATE_LIMIT_START_MAX:-3}
+      TRAEFIK_START_RATE_LIMIT_AVERAGE: ${TRAEFIK_START_RATE_LIMIT_AVERAGE:-10}
+      TRAEFIK_START_RATE_LIMIT_BURST: ${TRAEFIK_START_RATE_LIMIT_BURST:-20}
+      OTP_TTL_SECONDS: ${OTP_TTL_SECONDS:-300}
+    networks:
+      - forsa-network
+
+networks:
+  forsa-network:
+    external: true
+
+volumes:
+  ms1_postgres_data:

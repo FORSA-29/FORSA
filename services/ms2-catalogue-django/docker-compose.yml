@@ -1,0 +1,117 @@
+# Isolated MS2 Django deployment stack with local private PostgreSQL (`ms2-db`).
+# Shared infrastructure (Consul, Traefik, RabbitMQ, MS1) runs on host S0 and
+# is referenced strictly through environment variables.
+
+networks:
+  ms2-net:
+    driver: bridge
+
+volumes:
+  ms2-db-data:
+  ms2-uploads:
+
+x-ms2-common-env: &ms2-common-env
+  DEBUG: "false"
+  DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?DJANGO_SECRET_KEY must be set}
+  ALLOWED_HOSTS: ${ALLOWED_HOSTS:-*}
+  SERVICE_NAME: ${SERVICE_NAME:-ms2-catalogue}
+  LOG_LEVEL: ${LOG_LEVEL:-INFO}
+  DATABASE_URL: ${DATABASE_URL:-postgresql://${POSTGRES_USER:-ms2_user}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}@ms2-db:5432/${POSTGRES_DB:-ms2_catalogue}}
+  INTERNAL_API_KEY: ${INTERNAL_API_KEY:?INTERNAL_API_KEY must be set}
+  MS1_PUBLIC_KEY_URL: ${MS1_PUBLIC_KEY_URL:-}
+  MS1_JWT_PUBLIC_KEY: ${MS1_JWT_PUBLIC_KEY:-}
+  JWT_ISSUER: ${JWT_ISSUER:-forsa-ms1-accounts}
+  KEY_REFRESH_COOLDOWN_MS: ${KEY_REFRESH_COOLDOWN_MS:-60000}
+  RABBITMQ_URL: ${RABBITMQ_URL:?RABBITMQ_URL must be set}
+  RABBITMQ_EXCHANGE: ${RABBITMQ_EXCHANGE:-forsa.events}
+  RABBITMQ_DLX: ${RABBITMQ_DLX:-forsa.events.dlx}
+  CORS_ORIGIN: ${CORS_ORIGIN:-*}
+  MEDIA_BASE_URL: ${MEDIA_BASE_URL:?MEDIA_BASE_URL must be set}
+  UPLOAD_DIR: /app/uploads
+  MAX_FILE_SIZE_MB: ${MAX_FILE_SIZE_MB:-5}
+
+services:
+  ms2-db:
+    image: postgres:16-alpine
+    container_name: forsa-ms2-django-db
+    restart: unless-stopped
+    networks:
+      - ms2-net
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-ms2_catalogue}
+      POSTGRES_USER: ${POSTGRES_USER:-ms2_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}
+    volumes:
+      - ms2-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-ms2_user} -d ${POSTGRES_DB:-ms2_catalogue}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  ms2-api:
+    build:
+      context: .
+      target: production
+    container_name: forsa-ms2-django-api
+    restart: unless-stopped
+    networks:
+      - ms2-net
+    ports:
+      - "${MS2_PUBLISH_PORT:-3002}:${PORT:-3002}"
+    depends_on:
+      ms2-db:
+        condition: service_healthy
+    environment:
+      <<: *ms2-common-env
+      HOST: 0.0.0.0
+      PORT: ${PORT:-3002}
+      SERVICE_ADDRESS: ${SERVICE_ADDRESS:?SERVICE_ADDRESS must be set}
+      CONSUL_ENABLED: ${CONSUL_ENABLED:-true}
+      CONSUL_HOST: ${CONSUL_HOST:?CONSUL_HOST must be set}
+      CONSUL_PORT: ${CONSUL_PORT:-8500}
+      GUNICORN_WORKERS: ${GUNICORN_WORKERS:-2}
+      GUNICORN_THREADS: ${GUNICORN_THREADS:-4}
+    volumes:
+      - ms2-uploads:/app/uploads
+    # Traefik routing tags are pushed to Consul Catalog by Gunicorn (common/consul.py);
+    # /internal/* and /health* are omitted from the public Traefik router rule.
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os, urllib.request; urllib.request.urlopen(f'http://127.0.0.1:{os.environ.get(\"PORT\", \"3002\")}/health/live', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      start_period: 20s
+      retries: 5
+
+  ms2-consumers:
+    build:
+      context: .
+      target: production
+    container_name: forsa-ms2-django-consumers
+    restart: unless-stopped
+    command: ["consumers"]
+    networks:
+      - ms2-net
+    depends_on:
+      ms2-api:
+        condition: service_healthy
+    environment:
+      <<: *ms2-common-env
+      CONSUL_ENABLED: "false"
+
+  ms2-expiration:
+    build:
+      context: .
+      target: production
+    container_name: forsa-ms2-django-expiration
+    restart: unless-stopped
+    command: ["expiration"]
+    networks:
+      - ms2-net
+    depends_on:
+      ms2-api:
+        condition: service_healthy
+    environment:
+      <<: *ms2-common-env
+      CONSUL_ENABLED: "false"
+      EXPIRATION_INTERVAL_SECONDS: ${EXPIRATION_INTERVAL_SECONDS:-60}
