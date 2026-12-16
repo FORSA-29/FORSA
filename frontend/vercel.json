@@ -1,7 +1,31 @@
 {
   "rewrites": [
-    { "source": "/api/:path*", "destination": "https://inbox-designing-assessing-alliance.trycloudflare.com/api/:path*" },
-    { "source": "/media/:path*", "destination": "https://inbox-designing-assessing-alliance.trycloudflare.com/media/:path*" },
+    { "source": "/api/offers", "destination": "https://ms2-catalogue-production-092700b7.up.railway.app/api/offers" },
+    { "source": "/api/offers/:path*", "destination": "https://ms2-catalogue-production-092700b7.up.railway.app/api/offers/:path*" },
+    { "source": "/api/categories", "destination": "https://ms2-catalogue-production-092700b7.up.railway.app/api/categories" },
+    { "source": "/api/categories/:path*", "destination": "https://ms2-catalogue-production-092700b7.up.railway.app/api/categories/:path*" },
+    { "source": "/api/merchant", "destination": "https://ms2-catalogue-production-092700b7.up.railway.app/api/merchant" },
+    { "source": "/api/merchant/:path*", "destination": "https://ms2-catalogue-production-092700b7.up.railway.app/api/merchant/:path*" },
+    { "source": "/api/catalogue", "destination": "https://ms2-catalogue-production-092700b7.up.railway.app/api/catalogue" },
+    { "source": "/api/catalogue/:path*", "destination": "https://ms2-catalogue-production-092700b7.up.railway.app/api/catalogue/:path*" },
+    { "source": "/media/:path*", "destination": "https://ms2-catalogue-production-092700b7.up.railway.app/media/:path*" },
+
+    { "source": "/api/reservations", "destination": "https://ms3-reservations-production.up.railway.app/api/reservations" },
+    { "source": "/api/reservations/:path*", "destination": "https://ms3-reservations-production.up.railway.app/api/reservations/:path*" },
+
+    { "source": "/api/reviews", "destination": "https://ms4-trust-production-8e0e8ade.up.railway.app/api/reviews" },
+    { "source": "/api/reviews/:path*", "destination": "https://ms4-trust-production-8e0e8ade.up.railway.app/api/reviews/:path*" },
+    { "source": "/api/reports", "destination": "https://ms4-trust-production-8e0e8ade.up.railway.app/api/reports" },
+    { "source": "/api/reports/:path*", "destination": "https://ms4-trust-production-8e0e8ade.up.railway.app/api/reports/:path*" },
+    { "source": "/api/trust", "destination": "https://ms4-trust-production-8e0e8ade.up.railway.app/api/trust" },
+    { "source": "/api/trust/:path*", "destination": "https://ms4-trust-production-8e0e8ade.up.railway.app/api/trust/:path*" },
+    { "source": "/api/admin", "destination": "https://ms4-trust-production-8e0e8ade.up.railway.app/api/admin" },
+    { "source": "/api/admin/:path*", "destination": "https://ms4-trust-production-8e0e8ade.up.railway.app/api/admin/:path*" },
+
+    { "source": "/api/notifications", "destination": "https://ms5-notifications-production-d5f69ade.up.railway.app/api/notifications" },
+    { "source": "/api/notifications/:path*", "destination": "https://ms5-notifications-production-d5f69ade.up.railway.app/api/notifications/:path*" },
+
+    { "source": "/api/:path*", "destination": "https://ms1-accounts-production-38008782.up.railway.app/api/:path*" },
     { "source": "/(.*)", "destination": "/index.html" }
   ]
 }

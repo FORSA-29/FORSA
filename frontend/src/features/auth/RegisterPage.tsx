@@ -29,7 +29,6 @@ import {
   verifyEmailCode,
   resendEmailCode,
   getCurrentUser,
-  registerWithEmailPassword,
   authFetch,
 } from './services/authService';
 
@@ -352,22 +351,13 @@ export const RegisterPage: React.FC = () => {
       setErrorMessage('Veuillez accepter les Conditions d’utilisation.');
       return;
     }
-    if (clientData.phone.trim() && !validateAndNormalizePhone(clientData.phone)) {
-      setErrorMessage('Numéro de mobile algérien invalide (ex: 05 XX XX XX XX, 06 XX... ou 07 XX...).');
-      return;
-    }
 
     setLoading(true);
     try {
-      await registerWithEmailPassword(
-        clientData.email.trim(),
-        clientData.password,
-        clientData.fullName.trim(),
-        'CUSTOMER'
-      );
-      navigate('/home', { replace: true });
+      await initiateTelegramAuth(clientData.phone, clientData.email);
+      setClientStep('WAITING_TELEGRAM');
     } catch (err: any) {
-      setErrorMessage(err.message || 'Impossible de créer le compte.');
+      setErrorMessage(err.message || 'Impossible d’initialiser l’inscription.');
     } finally {
       setLoading(false);
     }
@@ -577,29 +567,13 @@ export const RegisterPage: React.FC = () => {
       setErrorMessage('Veuillez accepter les Conditions d’utilisation.');
       return;
     }
-    const normalized = merchantData.phone.trim()
-      ? validateAndNormalizePhone(merchantData.phone)
-      : null;
-    if (merchantData.phone.trim() && !normalized) {
-      setErrorMessage('Numéro de mobile algérien invalide (ex: 05 XX XX XX XX, 06 XX... ou 07 XX...).');
-      return;
-    }
-    if (normalized) {
-      setNormalizedPhone(normalized);
-    }
 
     setLoading(true);
     try {
-      await registerWithEmailPassword(
-        merchantData.email.trim(),
-        merchantData.password,
-        merchantData.ownerName.trim(),
-        'MERCHANT'
-      );
-      setMerchantAuthStep('AUTH_DONE');
-      setMerchantStep(2);
+      await initiateTelegramAuth(merchantData.phone, merchantData.email);
+      setMerchantAuthStep('WAITING_TELEGRAM');
     } catch (err: any) {
-      setErrorMessage(err.message || 'Impossible de créer le compte commerçant.');
+      setErrorMessage(err.message || 'Impossible d’initialiser l’inscription commerçant.');
     } finally {
       setLoading(false);
     }
@@ -869,14 +843,15 @@ export const RegisterPage: React.FC = () => {
               />
 
               <Field
-                label="Numéro de mobile (optionnel)"
+                label="Numéro de mobile"
                 type="tel"
+                required
                 prefix="+213"
                 leftIcon={<Icon name="phone" size={18} />}
                 placeholder="05 / 06 / 07 XX XX XX XX"
                 value={clientData.phone}
                 onChange={(e) => setClientData({ ...clientData, phone: e.target.value })}
-                helperText="Facultatif — utilisé pour vos retraits"
+                helperText="Validation sécurisée par code Telegram"
               />
 
               <Field
@@ -1241,14 +1216,15 @@ export const RegisterPage: React.FC = () => {
               />
 
               <Field
-                label="Numéro de mobile personnel (optionnel)"
+                label="Numéro de mobile personnel"
                 type="tel"
+                required
                 prefix="+213"
                 leftIcon={<Icon name="phone" size={18} />}
                 placeholder="05 / 06 / 07 XX XX XX XX"
                 value={merchantData.phone}
                 onChange={(e) => setMerchantData({ ...merchantData, phone: e.target.value })}
-                helperText="Facultatif — vous renseignerez le téléphone de la boutique à l’étape 2"
+                helperText="Ce numéro sera vérifié via Telegram"
               />
 
               <Field
