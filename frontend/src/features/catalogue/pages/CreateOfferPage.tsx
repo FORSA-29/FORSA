@@ -283,6 +283,13 @@ export const CreateOfferPage: React.FC = () => {
         return false;
       }
 
+      if (new Date(`${expiryDate}T${pickupEnd}:00`) <= new Date()) {
+        setError(
+          "L'heure de fin du retrait doit être dans le futur (choisissez une heure plus tardive ou une date ultérieure)."
+        );
+        return false;
+      }
+
       if (isPackaged && !datePhoto) {
         setError(
           "Veuillez ajouter une photo de la date sur l'emballage."
@@ -1156,6 +1163,16 @@ export const CreateOfferPage: React.FC = () => {
             </div>
           </div>
         </section>
+      )}
+
+      {step === 3 && error && (
+        <div
+          role="alert"
+          className="mt-6 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800"
+        >
+          <AlertCircle size={18} className="mt-0.5 shrink-0" />
+          {error}
+        </div>
       )}
 
       {/* NAVIGATION BUTTONS */}
