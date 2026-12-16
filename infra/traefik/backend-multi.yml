@@ -1,0 +1,114 @@
+# Routage Traefik MULTI-SERVEURS (production, HTTPS) - variante de backend-prod.yml.
+# Chaque microservice tourne sur son propre serveur, joint par le VPN (10.6.0.x) :
+#   S0 infra Traefik/Consul/RabbitMQ (10.6.0.1) - S1 MS1 (.2) - S2 MS2 (.3)
+#   S3 MS3 (.4) - S4 MS4 (.5) - S5 MS5 (.6)
+# Routage Traefik du serveur BACKEND seul (production, HTTPS).
+# Le navigateur n'appelle QUE ce serveur via https://api.<domaine>/api/... :
+#   - /api/auth, /api/users, /api/shops      -> MS1 Comptes   (3001)
+#   - /api/offers, /api/categories,
+#     /api/merchant, /api/catalogue, /media  -> MS2 Catalogue (3002)
+#   - /api/reservations                      -> MS3 Réservations (3003)
+#   - /api/reviews, /api/reports,
+#     /api/trust, /api/admin                 -> MS4 Trust     (3004)
+#   - /api/notifications                     -> MS5 Notifs    (3005)
+# Les noms ci-dessous sont les noms de services Docker sur forsa-network.
+http:
+  routers:
+    ms1-start:
+      rule: "Path(`/api/auth/telegram/start`)"
+      entryPoints: ["websecure"]
+      priority: 110
+      middlewares: ["telegram-ratelimit"]
+      service: "ms1"
+      tls:
+        certResolver: "letsencrypt"
+
+    ms1-recovery:
+      rule: "Path(`/api/auth/recovery/start`)"
+      entryPoints: ["websecure"]
+      priority: 110
+      middlewares: ["recovery-ratelimit"]
+      service: "ms1"
+      tls:
+        certResolver: "letsencrypt"
+
+    ms1:
+      rule: "PathPrefix(`/api/auth`) || PathPrefix(`/api/users`) || PathPrefix(`/api/shops`)"
+      entryPoints: ["websecure"]
+      priority: 50
+      service: "ms1"
+      tls:
+        certResolver: "letsencrypt"
+
+    ms2:
+      rule: "PathPrefix(`/api/offers`) || PathPrefix(`/api/categories`) || PathPrefix(`/api/merchant`) || PathPrefix(`/api/catalogue`) || PathPrefix(`/media`)"
+      entryPoints: ["websecure"]
+      priority: 50
+      service: "ms2"
+      tls:
+        certResolver: "letsencrypt"
+
+    ms3:
+      rule: "PathPrefix(`/api/reservations`)"
+      entryPoints: ["websecure"]
+      priority: 50
+      service: "ms3"
+      tls:
+        certResolver: "letsencrypt"
+
+    ms4:
+      rule: "PathPrefix(`/api/reviews`) || PathPrefix(`/api/reports`) || PathPrefix(`/api/trust`) || PathPrefix(`/api/admin`)"
+      entryPoints: ["websecure"]
+      priority: 50
+      service: "ms4"
+      tls:
+        certResolver: "letsencrypt"
+
+    ms5:
+      rule: "PathPrefix(`/api/notifications`)"
+      entryPoints: ["websecure"]
+      priority: 50
+      service: "ms5"
+      tls:
+        certResolver: "letsencrypt"
+
+  middlewares:
+    telegram-ratelimit:
+      rateLimit:
+        average: 10
+        burst: 20
+        period: 1m
+        sourceCriterion:
+          ipStrategy:
+            depth: 1
+
+    recovery-ratelimit:
+      rateLimit:
+        average: 5
+        burst: 10
+        period: 1m
+        sourceCriterion:
+          ipStrategy:
+            depth: 1
+
+  services:
+    ms1:
+      loadBalancer:
+        servers:
+          - url: "http://10.6.0.2:3001"
+    ms2:
+      loadBalancer:
+        servers:
+          - url: "http://10.6.0.3:3002"
+    ms3:
+      loadBalancer:
+        servers:
+          - url: "http://10.6.0.4:3003"
+    ms4:
+      loadBalancer:
+        servers:
+          - url: "http://10.6.0.5:3004"
+    ms5:
+      loadBalancer:
+        servers:
+          - url: "http://10.6.0.6:3005"
