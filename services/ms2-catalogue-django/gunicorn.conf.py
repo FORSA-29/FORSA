@@ -41,16 +41,41 @@ errorlog = "-"
 loglevel = os.environ.get("LOG_LEVEL", "info").lower()
 
 
+_consumer_lock_fd = None
+
+
+def _acquire_consumer_leader_lock() -> bool:
+    global _consumer_lock_fd
+    try:
+        import fcntl
+    except ImportError:
+        return True
+    lock_path = os.path.join(tempfile.gettempdir(), "ms2_rabbitmq_consumer.lock")
+    fd = open(lock_path, "w", encoding="utf-8")
+    try:
+        fcntl.flock(fd.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        fd.close()
+        return False
+    _consumer_lock_fd = fd
+    return True
+
+
 def when_ready(server) -> None:
-    """Register with Consul, warm MS1 key cache, and start consumers once."""
+    """Register with Consul on master without spawning threads before fork()."""
+    django.setup()
+    from common.consul import register_with_consul
+
+    register_with_consul()
+
+
+def post_fork(server, worker) -> None:
+    """Start MS1 key warmup and RabbitMQ consumers cleanly inside worker after fork()."""
     global _consumer_thread
     django.setup()
     from django.conf import settings
 
     from common.auth import refresh_ms1_public_key
-    from common.consul import register_with_consul
-
-    register_with_consul()
 
     threading.Thread(
         target=refresh_ms1_public_key,
@@ -63,6 +88,7 @@ def when_ready(server) -> None:
         getattr(settings, "WORKER_CONSUMERS_ENABLED", True)
         and getattr(settings, "RABBITMQ_URL", "").strip()
         and (_consumer_thread is None or not _consumer_thread.is_alive())
+        and _acquire_consumer_leader_lock()
     ):
         from messaging.consumers import start_consumers
 
@@ -74,6 +100,18 @@ def when_ready(server) -> None:
             daemon=True,
         )
         _consumer_thread.start()
+
+
+def worker_exit(server, worker) -> None:
+    """Stop worker consumer thread and release leader lock on worker exit."""
+    global _consumer_lock_fd
+    _consumer_stop_event.set()
+    if _consumer_lock_fd is not None:
+        try:
+            _consumer_lock_fd.close()
+        except OSError:
+            pass
+        _consumer_lock_fd = None
 
 
 def on_exit(server) -> None:

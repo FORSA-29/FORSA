@@ -11,11 +11,14 @@ state (``disconnected`` / ``unregistered`` / ``missing``) instead of lying.
 
 from __future__ import annotations
 
+import logging
 from datetime import datetime, timezone
 
 from django.conf import settings
+from django.db import Error as DjangoDbError
 from django.db import connection
-from django.db.utils import DatabaseError
+
+logger = logging.getLogger(__name__)
 
 
 def iso_now() -> str:
@@ -34,7 +37,12 @@ def database_status() -> str:
             cursor.execute("SELECT 1")
             cursor.fetchone()
         return "connected"
-    except DatabaseError:
+    except (DjangoDbError, Exception) as exc:
+        logger.warning("Database health probe failed (%s): %s", type(exc).__name__, exc)
+        try:
+            connection.close()
+        except Exception:
+            pass
         return "disconnected"
 
 

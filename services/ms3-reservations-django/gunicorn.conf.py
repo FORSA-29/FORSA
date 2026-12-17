@@ -39,12 +39,18 @@ loglevel = os.environ.get("LOG_LEVEL", "info").lower()
 
 
 def when_ready(server) -> None:
-    """Register with Consul and warm MS1 key cache once workers start."""
+    """Register with Consul on master without spawning threads before fork()."""
     django.setup()
-    from common.auth import refresh_ms1_public_key
     from common.consul import register_with_consul
 
     register_with_consul()
+
+
+def post_fork(server, worker) -> None:
+    """Warm MS1 key cache cleanly inside worker after fork()."""
+    django.setup()
+    from common.auth import refresh_ms1_public_key
+
     threading.Thread(
         target=refresh_ms1_public_key,
         kwargs={"force": True},
