@@ -5,6 +5,7 @@ from accounts import views
 
 urlpatterns = [
     path("me", views.MeView.as_view(), name="me"),
+    path("me/deactivate", views.DeactivateAccountView.as_view(), name="me-deactivate"),
     path("me/password", views.PasswordUpdateView.as_view(), name="me-password"),
     path("me/email/change", views.EmailChangeView.as_view(), name="me-email-change"),
     path("me/switch-mode", views.SwitchModeAliasView.as_view(), name="me-switch-mode"),

@@ -55,6 +55,7 @@ export interface AuthUser {
   pendingEmail?: string | null;
   emailVerified?: boolean;
   email_verified?: boolean;
+  hasPassword?: boolean;
   avatarUrl?: string | null;
   shop?: ShopInfo | null;
   preferences?: UserPreferences | null;
@@ -681,6 +682,50 @@ export async function logout(): Promise<void> {
   } finally {
     logoutLocally();
   }
+}
+
+/**
+ * DELETE /api/users/me (MS1 Suppression définitive du compte)
+ */
+export async function deleteMyAccount(password?: string): Promise<void> {
+  const res = await authFetch('/api/users/me', {
+    method: 'DELETE',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(password ? { password } : {}),
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok) {
+    const msg =
+      data?.error?.message ||
+      data?.message ||
+      'Impossible de supprimer votre compte.';
+    const err: any = new Error(msg);
+    err.status = res.status;
+    throw err;
+  }
+  logoutLocally();
+}
+
+/**
+ * POST /api/users/me/deactivate (MS1 Désactivation temporaire du compte)
+ */
+export async function deactivateMyAccount(): Promise<void> {
+  const res = await authFetch('/api/users/me/deactivate', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({}),
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok) {
+    const msg =
+      data?.error?.message ||
+      data?.message ||
+      'Impossible de désactiver votre compte.';
+    const err: any = new Error(msg);
+    err.status = res.status;
+    throw err;
+  }
+  logoutLocally();
 }
 
 /**

@@ -19,9 +19,10 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from accounts.models import SocialAccount, User, UserPreferences, log_audit
+from accounts.models import SocialAccount, User, UserPreferences, UserStatus, log_audit
 from accounts.serializers import iso, user_dict
-from authentication.models import AuthChallenge, ChallengePurpose, ChallengeStatus
+from authentication.cookies import clear_auth_cookies
+from authentication.models import AuthChallenge, ChallengePurpose, ChallengeStatus, RefreshToken
 from authentication.services_challenge import create_auth_challenge, verify_auth_challenge
 from authentication.services_recovery import check_and_apply_pending_phone
 from authentication.services_session import client_ip
@@ -199,6 +200,87 @@ class MeView(APIView):
 
         refreshed = User.objects.select_related("shop", "preferences").get(id=user.id)
         return Response({"user": user_dict(refreshed)})
+
+    def delete(self, request):
+        user = User.objects.filter(id=request.user.id).first()
+        if user is None:
+            raise NotFoundError("Utilisateur non trouvé.")
+
+        data = request.data if isinstance(request.data, dict) else {}
+        password = data.get("password") or data.get("currentPassword")
+
+        if user.has_usable_password():
+            if not isinstance(password, str) or not password:
+                raise BadRequestError(
+                    "Veuillez saisir votre mot de passe pour confirmer la suppression."
+                )
+            if not user.check_password(password):
+                raise UnauthorizedError("Mot de passe actuel incorrect.")
+
+        user_id = str(user.id)
+        user_email = user.email
+        ip = client_ip(request)
+        ua = request.META.get("HTTP_USER_AGENT")
+
+        with transaction.atomic():
+            AuthChallenge.objects.filter(user=user).delete()
+            RefreshToken.objects.filter(user=user).delete()
+            user.delete()
+
+        log_audit(
+            user_id=None,
+            action="USER_DELETED",
+            ip_address=ip,
+            user_agent=ua,
+            metadata={"deletedUserId": user_id, "email": user_email},
+        )
+        try:
+            bus.publish(
+                "user.deleted",
+                {"userId": user_id, "email": user_email},
+            )
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("[EventBus] Erreur publish user.deleted: %s", exc)
+
+        return clear_auth_cookies(
+            Response(
+                {
+                    "success": True,
+                    "message": "Compte supprimé définitivement.",
+                }
+            )
+        )
+
+
+class DeactivateAccountView(APIView):
+    """POST /api/users/me/deactivate — désactivation temporaire du compte."""
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        user = User.objects.filter(id=request.user.id).first()
+        if user is None:
+            raise NotFoundError("Utilisateur non trouvé.")
+
+        with transaction.atomic():
+            user.status = UserStatus.DEACTIVATED
+            user.save(update_fields=["status"])
+            RefreshToken.objects.filter(user=user, revoked=False).update(revoked=True)
+
+        log_audit(
+            user_id=str(user.id),
+            action="USER_DEACTIVATED",
+            ip_address=client_ip(request),
+            user_agent=request.META.get("HTTP_USER_AGENT"),
+        )
+        return clear_auth_cookies(
+            Response(
+                {
+                    "success": True,
+                    "message": "Compte désactivé temporairement.",
+                }
+            )
+        )
 
 
 class PasswordUpdateView(APIView):

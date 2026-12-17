@@ -302,3 +302,83 @@ class AccountEndpointsTest(TestCase):
         )
         self.assertEqual(conflict.status_code, 409)
         self.assertEqual(conflict.json()["error"]["code"], "PHONE_ALREADY_EXISTS")
+
+    def test_delete_account_requires_valid_password_and_removes_user_from_db(self) -> None:
+        from accounts.models import AuditLog
+        from authentication.models import RefreshToken
+
+        victim = User.objects.create_user(
+            email="delete-me@forsa.dz",
+            password="DeleteMe123!",
+            full_name="Delete Victim",
+            phone_e164="+213550778899",
+            roles=[Role.CUSTOMER],
+        )
+        session = create_session(victim)
+        client = APIClient()
+        client.credentials(HTTP_AUTHORIZATION=f"Bearer {session['accessToken']}")
+
+        # Sans mot de passe -> 400, utilisateur conservé en base
+        missing = client.delete("/api/users/me", {}, format="json")
+        self.assertEqual(missing.status_code, 400)
+        self.assertTrue(User.objects.filter(id=victim.id).exists())
+
+        # Mauvais mot de passe -> 401, utilisateur conservé en base
+        wrong = client.delete(
+            "/api/users/me", {"password": "WrongPassword!"}, format="json"
+        )
+        self.assertEqual(wrong.status_code, 401)
+        self.assertTrue(User.objects.filter(id=victim.id).exists())
+
+        # Bon mot de passe -> 200, utilisateur et sessions supprimés en base
+        ok = client.delete(
+            "/api/users/me", {"password": "DeleteMe123!"}, format="json"
+        )
+        self.assertEqual(ok.status_code, 200)
+        self.assertTrue(ok.json()["success"])
+        self.assertFalse(User.objects.filter(id=victim.id).exists())
+        self.assertFalse(RefreshToken.objects.filter(user_id=victim.id).exists())
+        self.assertTrue(
+            AuditLog.objects.filter(
+                action="USER_DELETED", metadata__deletedUserId=str(victim.id)
+            ).exists()
+        )
+
+    def test_delete_passwordless_account_removes_user_from_db(self) -> None:
+        social = User.objects.create_user(
+            email="social-delete@forsa.dz",
+            password=None,
+            full_name="Social Delete",
+            phone_e164="+213550445566",
+            roles=[Role.CUSTOMER],
+        )
+        session = create_session(social)
+        client = APIClient()
+        client.credentials(HTTP_AUTHORIZATION=f"Bearer {session['accessToken']}")
+
+        res = client.delete("/api/users/me", {}, format="json")
+        self.assertEqual(res.status_code, 200)
+        self.assertFalse(User.objects.filter(id=social.id).exists())
+
+    def test_deactivate_account_sets_status_and_revokes_sessions(self) -> None:
+        from accounts.models import UserStatus
+        from authentication.models import RefreshToken
+
+        target = User.objects.create_user(
+            email="deactivate-me@forsa.dz",
+            password="Deactivate123!",
+            full_name="Deactivate User",
+            phone_e164="+213550334455",
+            roles=[Role.CUSTOMER],
+        )
+        session = create_session(target)
+        client = APIClient()
+        client.credentials(HTTP_AUTHORIZATION=f"Bearer {session['accessToken']}")
+
+        res = client.post("/api/users/me/deactivate", {}, format="json")
+        self.assertEqual(res.status_code, 200)
+        target.refresh_from_db()
+        self.assertEqual(target.status, UserStatus.DEACTIVATED)
+        self.assertFalse(
+            RefreshToken.objects.filter(user=target, revoked=False).exists()
+        )

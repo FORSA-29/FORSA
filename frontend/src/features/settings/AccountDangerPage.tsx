@@ -2,7 +2,12 @@
 import React, { useState, useEffect } from 'react';
 import { BackButton } from '../../components/ui';
 import { useNavigate } from 'react-router-dom';
-import { getCurrentUser, logout, AuthUser } from '../auth/services/authService';
+import {
+  AuthUser,
+  deactivateMyAccount,
+  deleteMyAccount,
+  getCurrentUser,
+} from '../auth/services/authService';
 import { useUserProfile } from '../profile/useUserProfile';
 
 // Official Figma SVGs (from 1:2263, 1:2319)
@@ -28,6 +33,7 @@ export const AccountDangerPage: React.FC = () => {
   const [confirmCheckbox, setConfirmCheckbox] = useState(false);
   const [passwordInput, setPasswordInput] = useState('');
   const [passwordError, setPasswordError] = useState<string | null>(null);
+  const [deactivateError, setDeactivateError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
@@ -56,13 +62,16 @@ export const AccountDangerPage: React.FC = () => {
   const initials = shared.initials;
   const userAvatar = shared.userAvatar;
 
+  const requiresPassword = user?.hasPassword !== false;
+
   const handleDeactivate = async () => {
     setSubmitting(true);
+    setDeactivateError(null);
     try {
-      await logout();
+      await deactivateMyAccount();
       navigate('/login');
-    } catch {
-      navigate('/login');
+    } catch (err: any) {
+      setDeactivateError(err?.message || 'Impossible de désactiver votre compte.');
     } finally {
       setSubmitting(false);
     }
@@ -70,20 +79,17 @@ export const AccountDangerPage: React.FC = () => {
 
   const handleDeleteAccount = async () => {
     if (!confirmCheckbox) return;
-    if (!passwordInput.trim()) {
+    if (requiresPassword && !passwordInput.trim()) {
       setPasswordError('Veuillez saisir votre mot de passe pour confirmer la suppression.');
       return;
     }
     setSubmitting(true);
     setPasswordError(null);
     try {
-      // Nettoyage local et déconnexion
-      localStorage.removeItem('forsa_user');
-      localStorage.removeItem('forsa_auth_token');
-      await logout();
+      await deleteMyAccount(requiresPassword ? passwordInput : undefined);
       navigate('/login');
-    } catch {
-      navigate('/login');
+    } catch (err: any) {
+      setPasswordError(err?.message || 'Impossible de supprimer votre compte.');
     } finally {
       setSubmitting(false);
     }
@@ -296,30 +302,36 @@ export const AccountDangerPage: React.FC = () => {
             </div>
 
             {/* Champ Mot de passe actuel (1:2394) */}
-            <div className="flex flex-col gap-[8px] w-full" data-node-id="1:2394">
-              <label className="font-medium text-[14px] text-[#0b2c25]" data-node-id="1:2395">
-                Mot de passe actuel
-              </label>
+            {requiresPassword ? (
+              <div className="flex flex-col gap-[8px] w-full" data-node-id="1:2394">
+                <label className="font-medium text-[14px] text-[#0b2c25]" data-node-id="1:2395">
+                  Mot de passe actuel
+                </label>
 
-              <div className="bg-white border-2 border-[#17664e] rounded-[14px] px-[16px] py-[12px] flex items-center gap-[12px] w-full" data-node-id="1:2396">
-                <img src={figmaModalLockIcon} alt="" className="size-[20px] shrink-0" />
-                <input
-                  type="password"
-                  value={passwordInput}
-                  onChange={(e) => {
-                    setPasswordInput(e.target.value);
-                    if (passwordError) setPasswordError(null);
-                  }}
-                  placeholder="••••••••"
-                  className="w-full bg-transparent border-none outline-hidden font-normal text-[15px] text-[#0b2c25] placeholder:text-[#0b2c25]/40"
-                  data-node-id="1:2398"
-                />
+                <div className="bg-white border-2 border-[#17664e] rounded-[14px] px-[16px] py-[12px] flex items-center gap-[12px] w-full" data-node-id="1:2396">
+                  <img src={figmaModalLockIcon} alt="" className="size-[20px] shrink-0" />
+                  <input
+                    type="password"
+                    value={passwordInput}
+                    onChange={(e) => {
+                      setPasswordInput(e.target.value);
+                      if (passwordError) setPasswordError(null);
+                    }}
+                    placeholder="••••••••"
+                    className="w-full bg-transparent border-none outline-hidden font-normal text-[15px] text-[#0b2c25] placeholder:text-[#0b2c25]/40"
+                    data-node-id="1:2398"
+                  />
+                </div>
+
+                {passwordError && (
+                  <p className="text-[12px] text-[#b3261e] font-medium">{passwordError}</p>
+                )}
               </div>
-
-              {passwordError && (
+            ) : (
+              passwordError && (
                 <p className="text-[12px] text-[#b3261e] font-medium">{passwordError}</p>
-              )}
-            </div>
+              )
+            )}
 
             {/* Case à cocher (1:2399) */}
             <label
@@ -401,6 +413,10 @@ export const AccountDangerPage: React.FC = () => {
             <p className="font-normal text-[15px] leading-[24px] text-[rgba(11,44,37,0.7)]">
               Votre compte sera immédiatement masqué. Vous pourrez le réactiver à tout moment simplement en vous reconnectant avec vos identifiants habituels.
             </p>
+
+            {deactivateError && (
+              <p className="text-[12px] text-[#b3261e] font-medium">{deactivateError}</p>
+            )}
 
             <div className="flex items-center justify-end gap-[12px] w-full pt-2">
               <button

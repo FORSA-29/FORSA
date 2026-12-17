@@ -175,6 +175,10 @@ class LoginView(APIView):
 
         ratelimit.reset("login-email", email)
 
+        if user.status == "DEACTIVATED":
+            user.status = "ACTIVE"
+            user.save(update_fields=["status"])
+
         session = create_session(user, request)
         log_audit(
             user_id=str(user.id),
