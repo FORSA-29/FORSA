@@ -132,7 +132,7 @@ OTP_TTL_SECONDS = env_int("OTP_TTL_SECONDS", 300)
 MAX_PENDING_CHALLENGES = env_int("MAX_PENDING_CHALLENGES", 10000)
 
 # ─── E-mail & Worker de réessai ─────────────────────────────────────────────────
-_VALID_EMAIL_DRIVERS = {"smtp", "log", "log-masked", "mailpit"}
+_VALID_EMAIL_DRIVERS = {"smtp", "log", "log-masked", "mailpit", "brevo"}
 EMAIL_DRIVER = "log" if IS_TEST else (env("EMAIL_DRIVER", "log") or "log").strip().lower()
 if EMAIL_DRIVER not in _VALID_EMAIL_DRIVERS:
     raise RuntimeError(
@@ -145,6 +145,10 @@ SMTP_PORT = env_int("SMTP_PORT", 1025 if _is_mailpit else 587)
 SMTP_USER = env("SMTP_USER", "") or ""
 SMTP_PASS = env("SMTP_PASS", "") or ""
 MAIL_FROM = env("MAIL_FROM", "FORSA <no-reply@forsa.dz>") or "FORSA <no-reply@forsa.dz>"
+
+# Envoi HTTPS (Railway bloque SMTP 587/465) - Brevo API
+BREVO_API_KEY = env("BREVO_API_KEY", "") or ""
+BREVO_API_URL = env("BREVO_API_URL", "https://api.brevo.com/v3/smtp/email") or "https://api.brevo.com/v3/smtp/email"
 ADMIN_ALERT_EMAIL = "" if IS_TEST else (env("ADMIN_ALERT_EMAIL", "") or "").strip()
 EMAIL_TIMEOUT = max(1, env_int("EMAIL_TIMEOUT", 10))
 EMAIL_VERIFY_TTL_SECONDS = env_int("EMAIL_VERIFY_TTL_SECONDS", 600)
