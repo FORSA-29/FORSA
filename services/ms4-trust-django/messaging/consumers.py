@@ -27,7 +27,7 @@ from typing import Any, Callable
 import pika
 import pika.exceptions
 from django.conf import settings
-from django.db import IntegrityError, connection, transaction
+from django.db import IntegrityError, close_old_connections, connection, transaction
 
 from messaging.rabbitmq import build_connection_parameters, declare_topology
 from trust.events import publish_trust_event
@@ -39,7 +39,7 @@ from trust.models import (
     VerificationRequest,
     VerificationStatus,
 )
-from trust.ocr import normalize_typed_date, verify_offer_date_image
+from trust.ocr_pipeline import process_offer_verification
 
 logger = logging.getLogger(__name__)
 
@@ -229,85 +229,14 @@ def handle_merchant_event(event_type: str, payload: dict[str, Any], envelope: di
 def handle_offer_needs_verification(
     event_type: str, payload: dict[str, Any], envelope: dict[str, Any]
 ) -> None:
-    offer_id = _non_empty_string(payload.get("offerId"))
-    if not offer_id:
-        return
-
-    event_id = envelope.get("eventId")
-    if event_id and ProcessedEvent.objects.filter(event_id=event_id).exists():
-        logger.info("[MS4-Consumer] Événement dupliqué ignoré (%s): %s", event_type, event_id)
-        return
-
-    shop_id = payload.get("shopId") or payload.get("merchantId") or "unknown-shop"
-    verification_event_id = payload.get("verificationEventId")
-    raw_typed_date = payload.get("typedExpiryDate") or payload.get("productExpiryDate") or ""
-    typed_date = normalize_typed_date(str(raw_typed_date))
-    photo_url = payload.get("photoUrl")
-    if photo_url is None:
-        photo_url = payload.get("datePhotoUrl") or ""
-
-    # OCR runs outside the DB transaction (no lock held during recognition).
-    outcome = verify_offer_date_image(photo_url=photo_url or None, typed_date=typed_date)
-
-    def work() -> None:
-        values = {
-            "shop_id": shop_id,
-            "verification_event_id": verification_event_id,
-            "title": payload.get("title"),
-            "typed_date": typed_date,
-            "photo_url": photo_url,
-            "extracted_date": outcome["extractedDate"],
-            "raw_ocr_text": outcome["rawOcrText"],
-            "confidence": outcome["confidence"],
-            "result": outcome["result"],
-            "status": outcome["status"],
-        }
-        rejection_reason = outcome.get("rejectionReason")
-        if rejection_reason is not None:
-            values["decision_note"] = rejection_reason
-
-        existing = DateCheck.objects.filter(offer_id=offer_id).first()
-        if existing is None:
-            DateCheck.objects.create(offer_id=offer_id, **values)
-            return
-        for field_name, value in values.items():
-            setattr(existing, field_name, value)
-        existing.save(update_fields=[*values.keys(), "updated_at"])
-
-    processed = run_idempotent_in_transaction(event_id, event_type, work)
-    if not processed:
-        return
-
-    event_body = {
-        "offerId": offer_id,
-        "shopId": shop_id,
-        "verificationEventId": verification_event_id,
-        "result": outcome["result"],
-        "confidence": outcome["confidence"],
-        "extractedDate": outcome["extractedDate"],
-        "typedDate": outcome["typedDate"],
-    }
-
-    if outcome["result"] == "MATCH":
-        publish_trust_event(
-            "offer.date_verified",
-            {
-                **event_body,
-                "verified": True,
-                "verifiedDate": outcome["extractedDate"] or outcome["typedDate"],
-            },
-        )
-    elif outcome["result"] == "UNCERTAIN":
-        publish_trust_event("offer.manual_review", event_body)
-    else:
-        publish_trust_event(
-            "offer.date_verified.rejected",
-            {
-                **event_body,
-                "verified": False,
-                "rejectionReason": outcome.get("rejectionReason"),
-            },
-        )
+    process_offer_verification(
+        payload,
+        event_id=envelope.get("eventId"),
+        event_type=event_type,
+        publish_events=True,
+        publish_fn=publish_trust_event,
+        sync_ms2=True,
+    )
 
 
 def handle_reservation_event(
@@ -526,6 +455,7 @@ def _republish_for_retry(channel: Any, method: Any, properties: Any, body: bytes
 def make_pika_callback(queue_name: str):
     def _on_message(channel: Any, method: Any, properties: Any, body: bytes) -> None:
         delivery_tag = getattr(method, "delivery_tag", None)
+        close_old_connections()
         try:
             dispatch_queue_message(queue_name, body)
         except Exception:
@@ -560,6 +490,8 @@ def make_pika_callback(queue_name: str):
             channel.basic_nack(delivery_tag=delivery_tag, requeue=False)
         else:
             channel.basic_ack(delivery_tag=delivery_tag)
+        finally:
+            close_old_connections()
 
     return _on_message
 

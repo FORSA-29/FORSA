@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import os
 import tempfile
+import threading
 
 import django
 
@@ -17,6 +18,9 @@ os.environ.setdefault(
     "CONSUL_STATE_FILE",
     os.path.join(tempfile.gettempdir(), "ms4_consul_state"),
 )
+
+_consumer_stop_event = threading.Event()
+_consumer_thread: threading.Thread | None = None
 
 host = os.environ.get("HOST", "0.0.0.0")
 port = os.environ.get("PORT", "3004")
@@ -35,15 +39,35 @@ loglevel = os.environ.get("LOG_LEVEL", "info").lower()
 
 
 def when_ready(server) -> None:
-    """Register the HTTP API instance with Consul once workers are about to serve."""
+    """Register with Consul and start the RabbitMQ consumer thread once on master."""
+    global _consumer_thread
     django.setup()
+    from django.conf import settings
+
     from common.consul import register_with_consul
 
     register_with_consul()
 
+    if (
+        getattr(settings, "WORKER_CONSUMERS_ENABLED", True)
+        and getattr(settings, "RABBITMQ_URL", "").strip()
+        and (_consumer_thread is None or not _consumer_thread.is_alive())
+    ):
+        from messaging.consumers import start_consumers
+
+        _consumer_stop_event.clear()
+        _consumer_thread = threading.Thread(
+            target=start_consumers,
+            kwargs={"stop_event": _consumer_stop_event},
+            name="ms4-rabbitmq-consumers",
+            daemon=True,
+        )
+        _consumer_thread.start()
+
 
 def on_exit(server) -> None:
-    """Deregister cleanly from Consul on SIGTERM / SIGINT shutdown."""
+    """Stop RabbitMQ consumer thread and deregister cleanly from Consul on shutdown."""
+    _consumer_stop_event.set()
     django.setup()
     from common.consul import deregister_from_consul
 

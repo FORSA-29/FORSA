@@ -719,3 +719,43 @@ def get_evidence_file(request: HttpRequest, filename: str):
             error_body(exc.code, exc.message, exc.details),
             status=exc.status,
         )
+
+
+@csrf_exempt
+@api_view(["POST"])
+def internal_verify_offer_date(request):
+    """POST /internal/ocr/verify — OCR synchrone borné à 5s appelé par MS2."""
+    import base64
+
+    from common.auth import require_internal_key
+    from trust.ocr_pipeline import process_offer_verification
+
+    require_internal_key(request)
+    body = body_of(request)
+    offer_id = body.get("offerId")
+    if not isinstance(offer_id, str) or not offer_id.strip():
+        raise bad_request("offerId requis.")
+
+    image_bytes = None
+    raw_b64 = body.get("imageBase64")
+    if isinstance(raw_b64, str) and raw_b64.strip():
+        try:
+            image_bytes = base64.b64decode(raw_b64, validate=True)
+        except Exception:
+            image_bytes = None
+
+    timeout_raw = body.get("timeoutSeconds")
+    timeout_seconds = None
+    if isinstance(timeout_raw, (int, float)) and timeout_raw > 0:
+        timeout_seconds = float(timeout_raw)
+
+    result = process_offer_verification(
+        body,
+        event_id=body.get("verificationEventId"),
+        event_type="offer.needs_verification",
+        image_bytes=image_bytes,
+        timeout_seconds=timeout_seconds,
+        publish_events=True,
+        sync_ms2=False,
+    )
+    return Response(result or {"status": "MANUAL_REVIEW", "result": "UNCERTAIN"})

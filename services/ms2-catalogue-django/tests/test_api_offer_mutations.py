@@ -353,3 +353,65 @@ class SubmitAndWithdrawTests(APITestCase):
         self.assertEqual(self.offer.status, "WITHDRAWN")
         mock_publish.assert_called_once()
         self.assertEqual(mock_publish.call_args[0][0]["type"], "offer.withdrawn")
+
+    @patch("catalogue.services.publish_event", return_value=True)
+    def test_submit_auto_publishes_when_ms4_ocr_matches_within_5s(self, mock_publish):
+        make_photo(self.offer)
+        self.offer.product_type = "PACKAGED"
+        self.offer.date_photo_url = "https://ms2.test/media/date.jpg"
+        self.offer.save()
+        self.client.force_authenticate(user=self.claims)
+
+        expected_date = self.offer.product_expiry_date.astimezone(ALGIERS).strftime("%Y-%m-%d")
+
+        def fake_ocr(event_payload):
+            return {
+                "eventType": "offer.date_verified",
+                "payload": {
+                    "offerId": self.offer.id,
+                    "verificationEventId": event_payload["verificationEventId"],
+                    "verified": True,
+                    "verifiedDate": expected_date,
+                },
+            }
+
+        with patch("catalogue.services._request_ms4_ocr_verification", side_effect=fake_ocr):
+            res = self.client.post(f"/api/offers/{self.offer.id}/submit")
+
+        self.assertEqual(res.status_code, 200, res.content)
+        self.assertEqual(res.json()["data"]["status"], "ACTIVE")
+
+    @patch("catalogue.services.publish_event", return_value=True)
+    def test_internal_verification_decision_publishes_pending_offer(self, mock_publish):
+        from django.conf import settings
+
+        self.offer.status = "PENDING_VERIFICATION"
+        self.offer.verification_event_id = "verif-sync-1"
+        self.offer.product_type = "PACKAGED"
+        self.offer.save()
+
+        headers = {"HTTP_X_INTERNAL_API_KEY": settings.INTERNAL_API_KEY}
+        pending_res = self.client.get("/internal/offers/pending-verification", **headers)
+        self.assertEqual(pending_res.status_code, 200)
+        pending_ids = [item["offerId"] for item in pending_res.json()["data"]]
+        self.assertIn(self.offer.id, pending_ids)
+
+        expected_date = self.offer.product_expiry_date.astimezone(ALGIERS).strftime("%Y-%m-%d")
+        decision_res = self.client.post(
+            f"/internal/offers/{self.offer.id}/verification-decision",
+            {
+                "type": "offer.date_verified",
+                "payload": {
+                    "offerId": self.offer.id,
+                    "verificationEventId": "verif-sync-1",
+                    "verified": True,
+                    "verifiedDate": expected_date,
+                    "manualApproval": True,
+                },
+            },
+            format="json",
+            **headers,
+        )
+        self.assertEqual(decision_res.status_code, 200, decision_res.content)
+        self.assertTrue(decision_res.json()["data"]["applied"])
+        self.assertEqual(decision_res.json()["data"]["offer"]["status"], "ACTIVE")

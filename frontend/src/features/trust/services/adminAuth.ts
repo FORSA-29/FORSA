@@ -432,6 +432,7 @@ export async function loginAdmin(
     res = await fetch(`${AUTH_API_BASE}/api/auth/admin/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
       body: JSON.stringify({ email, password }),
     });
     if (res.status === 404) {
@@ -440,6 +441,7 @@ export async function loginAdmin(
       res = await fetch(`${AUTH_API_BASE}/api/auth/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
         body: JSON.stringify({ email, password }),
       });
     }

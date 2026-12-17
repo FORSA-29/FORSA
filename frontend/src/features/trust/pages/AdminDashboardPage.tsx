@@ -1182,8 +1182,12 @@ export const AdminDashboardPage: React.FC = () => {
         action,
         action === 'REJECT' ? 'Offre retirée par la modération.' : 'Offre approuvée.'
       );
-      notify(action === 'APPROVE' ? 'Offre approuvée.' : 'Offre refusée.');
-      void loadAll();
+      notify(
+        action === 'APPROVE'
+          ? 'Offre approuvée et publiée en ligne.'
+          : 'Offre refusée.'
+      );
+      await loadAll();
     } catch (err: any) {
       showActionError(err?.message || 'Action impossible sur cette offre.');
     } finally {
@@ -1260,10 +1264,10 @@ export const AdminDashboardPage: React.FC = () => {
       );
       notify(
         decision === 'APPROVE'
-          ? 'Date validée (offer.date_verified publié).'
-          : 'Offre refusée (offer.date_verified.rejected publié).'
+          ? 'Date validée — l’article est maintenant publié.'
+          : 'Offre refusée — le commerçant en a été informé.'
       );
-      void loadAll();
+      await loadAll();
     } catch (err: any) {
       showActionError(err?.message || 'Erreur lors de la décision OCR.');
     } finally {
@@ -1546,7 +1550,7 @@ export const AdminDashboardPage: React.FC = () => {
             {merchants.length > 0 && (
               <div className={TABLE_PANEL_CLASS}>
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[920px] border-collapse text-left">
+                  <table className="w-full min-w-[760px] border-collapse text-left">
                     <thead>
                       <tr className="border-b border-[#0B2C25]/10 bg-[#FAF6EE]">
                         <th scope="col" className={TH_CLASS}>Commerçant</th>
@@ -1627,7 +1631,7 @@ export const AdminDashboardPage: React.FC = () => {
                               <span className="text-[13px] text-[#78847F]">document(s)</span>
                             </td>
                             <td className={TD_CLASS}>
-                              <div className="flex min-w-[270px] flex-wrap items-center justify-end gap-2">
+                              <div className="flex min-w-[210px] flex-wrap items-center justify-end gap-1.5">
                                 <button
                                   type="button"
                                   onClick={() => void handleOpenDetails(m.shopId)}
@@ -1824,64 +1828,70 @@ export const AdminDashboardPage: React.FC = () => {
                             <StatusBadge status={offer.status} />
                           </td>
                           <td className={TD_CLASS}>
-                            <div className="flex items-center justify-end gap-2">
-                              <button
-                                type="button"
-                                onClick={(event) =>
-                                  requestConfirmation(
-                                    {
-                                      key: actionKeys.offerApprove(offer.offerId),
-                                      title: 'Approuver cette offre ?',
-                                      description: (
-                                        <>
-                                          L’offre <strong>{offer.title || offer.offerId}</strong> sera
-                                          approuvée.
-                                        </>
-                                      ),
-                                      confirmLabel: 'Approuver',
-                                      tone: 'primary',
-                                      onConfirm: () => void handleModerateOffer(offer.offerId, 'APPROVE'),
-                                    },
-                                    event.currentTarget
-                                  )
-                                }
-                                disabled={isOfferDecisionPending(offer.offerId)}
-                                aria-busy={isActionPending(actionKeys.offerApprove(offer.offerId))}
-                                className={BTN_PRIMARY}
-                              >
-                                {isActionPending(actionKeys.offerApprove(offer.offerId))
-                                  ? 'Traitement…'
-                                  : 'Approuver'}
-                              </button>
-                              <button
-                                type="button"
-                                onClick={(event) =>
-                                  requestConfirmation(
-                                    {
-                                      key: actionKeys.offerReject(offer.offerId),
-                                      title: 'Refuser cette offre ?',
-                                      description: (
-                                        <>
-                                          L’offre <strong>{offer.title || offer.offerId}</strong> sera
-                                          retirée par la modération.
-                                        </>
-                                      ),
-                                      confirmLabel: 'Refuser',
-                                      tone: 'danger',
-                                      onConfirm: () => void handleModerateOffer(offer.offerId, 'REJECT'),
-                                    },
-                                    event.currentTarget
-                                  )
-                                }
-                                disabled={isOfferDecisionPending(offer.offerId)}
-                                aria-busy={isActionPending(actionKeys.offerReject(offer.offerId))}
-                                className={BTN_DANGER_SOFT}
-                              >
-                                {isActionPending(actionKeys.offerReject(offer.offerId))
-                                  ? 'Traitement…'
-                                  : 'Refuser'}
-                              </button>
-                            </div>
+                            {offer.status === 'MANUAL_REVIEW' || offer.status === 'PENDING' ? (
+                              <div className="flex items-center justify-end gap-2">
+                                <button
+                                  type="button"
+                                  onClick={(event) =>
+                                    requestConfirmation(
+                                      {
+                                        key: actionKeys.offerApprove(offer.offerId),
+                                        title: 'Approuver cette offre ?',
+                                        description: (
+                                          <>
+                                            L’offre <strong>{offer.title || offer.offerId}</strong> sera
+                                            approuvée et publiée.
+                                          </>
+                                        ),
+                                        confirmLabel: 'Approuver',
+                                        tone: 'primary',
+                                        onConfirm: () => void handleModerateOffer(offer.offerId, 'APPROVE'),
+                                      },
+                                      event.currentTarget
+                                    )
+                                  }
+                                  disabled={isOfferDecisionPending(offer.offerId)}
+                                  aria-busy={isActionPending(actionKeys.offerApprove(offer.offerId))}
+                                  className={BTN_PRIMARY}
+                                >
+                                  {isActionPending(actionKeys.offerApprove(offer.offerId))
+                                    ? 'Traitement…'
+                                    : 'Approuver'}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={(event) =>
+                                    requestConfirmation(
+                                      {
+                                        key: actionKeys.offerReject(offer.offerId),
+                                        title: 'Refuser cette offre ?',
+                                        description: (
+                                          <>
+                                            L’offre <strong>{offer.title || offer.offerId}</strong> sera
+                                            retirée par la modération.
+                                          </>
+                                        ),
+                                        confirmLabel: 'Refuser',
+                                        tone: 'danger',
+                                        onConfirm: () => void handleModerateOffer(offer.offerId, 'REJECT'),
+                                      },
+                                      event.currentTarget
+                                    )
+                                  }
+                                  disabled={isOfferDecisionPending(offer.offerId)}
+                                  aria-busy={isActionPending(actionKeys.offerReject(offer.offerId))}
+                                  className={BTN_DANGER_SOFT}
+                                >
+                                  {isActionPending(actionKeys.offerReject(offer.offerId))
+                                    ? 'Traitement…'
+                                    : 'Refuser'}
+                                </button>
+                              </div>
+                            ) : (
+                              <p className="text-right text-xs font-semibold text-[#78847F]">
+                                Traitée
+                              </p>
+                            )}
                           </td>
                         </tr>
                       ))}
@@ -2609,7 +2619,7 @@ export const AdminDashboardPage: React.FC = () => {
                   label="Acteur"
                   value={auditFilterDraft.actorId}
                   onChange={(value) => updateAuditFilterDraft('actorId', value)}
-                  placeholder="ID administrateur ou SYSTEM"
+                  placeholder="ID admin ou SYSTEM"
                   maxLength={100}
                 />
                 <AuditFilterInput

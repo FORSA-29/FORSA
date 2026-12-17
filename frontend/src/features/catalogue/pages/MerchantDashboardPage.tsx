@@ -471,6 +471,19 @@ export const MerchantDashboardPage: React.FC = () => {
           />
         </section>
 
+        {stats.pendingVerification > 0 && (
+          <Link
+            to="/merchant/pending-offers"
+            className="mt-5 flex items-center justify-between gap-3 rounded-[16px] border border-[#D9A441]/40 bg-[#FBF3DE] px-4 py-3 text-[13px] font-semibold text-[#9A6B14] transition hover:bg-[#FBF3DE]/75"
+          >
+            <span className="flex items-center gap-2">
+              <Clock3 size={16} className="shrink-0" />
+              {stats.pendingVerification} article{stats.pendingVerification > 1 ? 's' : ''} en attente de vérification / confirmation admin
+            </span>
+            <span aria-hidden="true">Voir →</span>
+          </Link>
+        )}
+
         <section className="mt-6 sm:mt-[50px]">
           <h2 className="mb-3 font-poppins text-[17px] font-semibold text-[#0B2C25] sm:mb-[22px] sm:text-[20px]">
             Vos offres du jour

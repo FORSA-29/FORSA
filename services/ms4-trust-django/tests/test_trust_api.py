@@ -556,6 +556,34 @@ class DateCheckAdminTests(TrustApiTestCase):
         self.assertEqual(response.status_code, 200, response.content)
         self.assertEqual(response.json()["dateCheck"]["status"], "REJECTED")
 
+    def test_manual_approval_uses_typed_date_for_ms2_publication(self):
+        check = DateCheck.objects.create(
+            offer_id="off-manual-typed-1",
+            shop_id=SHOP_ID,
+            verification_event_id="verif-manual-1",
+            typed_date="2099-05-15",
+            extracted_date="2099-05-10",
+            confidence=0.45,
+            photo_url="/media/blurry.jpg",
+            result=DateCheckResult.UNCERTAIN,
+            status=DateCheckStatus.MANUAL_REVIEW,
+        )
+        self.client.force_authenticate(user=admin_claims())
+        with patch("trust.admin_views.publish_trust_event") as publish_mock:
+            with self.captureOnCommitCallbacks(execute=True):
+                response = self.client.post(
+                    f"/api/admin/date-checks/{check.id}/decide",
+                    {"decision": "APPROVE", "note": "Validé visuellement."},
+                    format="json",
+                )
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()["dateCheck"]["status"], "APPROVED")
+        publish_mock.assert_called_once()
+        evt_name, evt_payload = publish_mock.call_args.args
+        self.assertEqual(evt_name, "offer.date_verified")
+        self.assertTrue(evt_payload["verified"])
+        self.assertEqual(evt_payload["verifiedDate"], "2099-05-15")
+
 
 class CookieAuthenticationTests(TestCase):
     """Le SPA n'envoie plus de Bearer : le cookie HttpOnly doit authentifier."""

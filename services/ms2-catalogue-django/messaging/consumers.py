@@ -19,11 +19,12 @@ from typing import Any, Callable
 import pika
 import pika.exceptions
 from django.conf import settings
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, close_old_connections, transaction
 from django.db.models import F, Q
 from django.utils import timezone
 
 from catalogue.models import Offer, OfferStatus, ProductType
+from catalogue.services import apply_offer_verification_decision
 from common.algiers import algiers_calendar_date
 from common.events import build_event, publish_event
 from inventory.models import MovementType, StockMovement
@@ -381,43 +382,6 @@ def handle_merchant_event(event_type: str, payload: dict[str, Any]) -> None:
 # ---------------------------------------------------------------------------
 # 3. Offer verification events (ms2.offer.verified)
 # ---------------------------------------------------------------------------
-def _mark_offer_rejected(
-    *,
-    offer: Offer,
-    verification_event_id: str,
-    reason: str,
-    now: datetime,
-) -> None:
-    """Transition a pending offer to REJECTED and notify MS3 exactly once.
-
-    MS3 cancels PENDING/ACCEPTED reservations on ``offer.rejected``.  The
-    correlated update acts as the idempotency guard: a stale redelivery no
-    longer matches ``PENDING_VERIFICATION`` + ``verification_event_id`` and
-    therefore publishes nothing.
-    """
-    rejected_count = Offer.objects.filter(
-        pk=offer.id,
-        status=OfferStatus.PENDING_VERIFICATION,
-        verification_event_id=verification_event_id,
-    ).update(
-        status=OfferStatus.REJECTED,
-        rejection_reason=reason,
-        verification_event_id=None,
-        updated_at=now,
-    )
-    if rejected_count == 1:
-        publish_event(
-            build_event(
-                "offer.rejected",
-                {
-                    "offerId": offer.id,
-                    "merchantId": offer.merchant_id,
-                    "shopId": offer.shop_id,
-                },
-            )
-        )
-
-
 def handle_offer_verified_event(event_type: str, payload: dict[str, Any]) -> None:
     if event_type not in {
         "offer.date_verified",
@@ -434,130 +398,12 @@ def handle_offer_verified_event(event_type: str, payload: dict[str, Any]) -> Non
             f"{event_type} requires both offerId and verificationEventId."
         )
 
-    offer = Offer.objects.filter(pk=offer_id).first()
-    if offer is None:
-        logger.warning("Ignoring %s: offer %s does not exist.", event_type, offer_id)
-        return
-
-    if offer.status != OfferStatus.PENDING_VERIFICATION:
-        logger.info(
-            "Ignoring stale %s for offer %s (current status=%s).",
-            event_type,
-            offer_id,
-            offer.status,
-        )
-        return
-
-    if offer.verification_event_id != verification_event_id:
-        logger.info(
-            "Ignoring stale %s for offer %s (expected verificationEventId=%s, got=%s).",
-            event_type,
-            offer_id,
-            offer.verification_event_id,
-            verification_event_id,
-        )
-        return
-
-    now = timezone.now()
-    if offer.expires_at <= now or offer.product_expiry_date <= now:
-        expired_count = Offer.objects.filter(
-            pk=offer_id,
-            status=OfferStatus.PENDING_VERIFICATION,
-            verification_event_id=verification_event_id,
-        ).update(
-            status=OfferStatus.EXPIRED,
-            expired_at=now,
-            verification_event_id=None,
-            updated_at=now,
-        )
-        if expired_count == 1:
-            publish_event(
-                build_event(
-                    "offer.expired",
-                    {
-                        "offerId": offer.id,
-                        "merchantId": offer.merchant_id,
-                        "shopId": offer.shop_id,
-                    },
-                )
-            )
-        return
-
-    if event_type == "offer.date_verified.rejected":
-        reason = (
-            payload.get("rejectionReason")
-            or payload.get("reason")
-            or "Date verification rejected"
-        )
-        _mark_offer_rejected(
-            offer=offer,
-            verification_event_id=verification_event_id,
-            reason=reason,
-            now=now,
-        )
-        return
-
-    if event_type == "offer.manual_review":
-        reason = payload.get("reason")
-        logger.info("Offer %s flagged for manual review; remains PENDING_VERIFICATION (reason=%s)", offer_id, reason)
-        return
-
-    # event_type == "offer.date_verified"
-    if payload.get("verified") is not True:
-        reason = (
-            payload.get("rejectionReason")
-            or payload.get("reason")
-            or "Verification check failed."
-        )
-        _mark_offer_rejected(
-            offer=offer,
-            verification_event_id=verification_event_id,
-            reason=reason,
-            now=now,
-        )
-        return
-
-    if offer.product_type == ProductType.PACKAGED:
-        raw_verified_date = payload.get("verifiedDate")
-        verified_date = _normalize_algiers_date(raw_verified_date)
-        expected_date = algiers_calendar_date(offer.product_expiry_date)
-        if not verified_date or verified_date != expected_date:
-            reason = (
-                f"Date on package label ({verified_date}) does not match entered expiry date ({expected_date})."
-                if verified_date
-                else "Packaged product verification rejected: missing OCR verified date from label."
-            )
-            _mark_offer_rejected(
-                offer=offer,
-                verification_event_id=verification_event_id,
-                reason=reason,
-                now=now,
-            )
-            return
-
-    published_count = Offer.objects.filter(
-        pk=offer_id,
-        status=OfferStatus.PENDING_VERIFICATION,
-        verification_event_id=verification_event_id,
-    ).update(
-        status=OfferStatus.ACTIVE,
-        published_at=now,
-        rejection_reason=None,
-        verification_event_id=None,
-        updated_at=now,
+    apply_offer_verification_decision(
+        offer_id=offer_id,
+        event_type=event_type,
+        payload=payload,
+        publish_fn=publish_event,
     )
-    if published_count == 1:
-        publish_event(
-            build_event(
-                "offer.published",
-                {
-                    "offerId": offer.id,
-                    "merchantId": offer.merchant_id,
-                    "shopId": offer.shop_id,
-                    "categoryId": offer.category_id,
-                },
-            )
-        )
 
 
 # ---------------------------------------------------------------------------
@@ -680,6 +526,7 @@ def make_pika_callback(queue_name: str):
 
     def _on_message(channel: Any, method: Any, properties: Any, body: bytes) -> None:
         delivery_tag = getattr(method, "delivery_tag", None)
+        close_old_connections()
         try:
             dispatch_queue_message(queue_name, body)
         except Exception:
@@ -691,6 +538,8 @@ def make_pika_callback(queue_name: str):
             channel.basic_nack(delivery_tag=delivery_tag, requeue=False)
         else:
             channel.basic_ack(delivery_tag=delivery_tag)
+        finally:
+            close_old_connections()
 
     return _on_message
 

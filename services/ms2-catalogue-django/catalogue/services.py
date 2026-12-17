@@ -9,10 +9,19 @@ business rules testable without going through the URL layer.
 
 from __future__ import annotations
 
+import base64
+import json
+import logging
+import urllib.error
+import urllib.request
 import uuid
 from datetime import datetime
 from decimal import Decimal
+from pathlib import Path
+from typing import Any
+from urllib.parse import quote, urlparse
 
+from django.conf import settings
 from django.db import transaction
 from django.db.models import Q, Sum
 from django.utils import timezone
@@ -23,10 +32,265 @@ from common.errors import ApiError
 from common.events import build_event, publish_event
 from common.values import calc_discount, iso_z, js_number
 
-from .models import Category, Offer, OfferPhoto, OfferStatus
+from .models import Category, Offer, OfferPhoto, OfferStatus, ProductType
 from .presenters import offer_to_dict
 from shops.models import ShopSnapshot
 from inventory.models import MovementType, StockMovement
+
+logger = logging.getLogger(__name__)
+
+
+def _normalize_algiers_date_value(raw_date: object) -> str | None:
+    if not isinstance(raw_date, str):
+        return None
+    cleaned = raw_date.strip()
+    if not cleaned:
+        return None
+    if len(cleaned) == 10 and cleaned[4] == "-" and cleaned[7] == "-":
+        return cleaned
+    try:
+        parsed = datetime.fromisoformat(cleaned.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if timezone.is_naive(parsed):
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return algiers_calendar_date(parsed)
+
+
+def mark_offer_rejected(
+    *,
+    offer: Offer,
+    verification_event_id: str | None,
+    reason: str,
+    now: datetime,
+    publish_fn=None,
+) -> bool:
+    """Transition a pending offer to REJECTED and emit offer.rejected once."""
+    emit = publish_fn or publish_event
+    filters: dict[str, Any] = {
+        "pk": offer.id,
+        "status": OfferStatus.PENDING_VERIFICATION,
+    }
+    if verification_event_id is not None:
+        filters["verification_event_id"] = verification_event_id
+
+    rejected_count = Offer.objects.filter(**filters).update(
+        status=OfferStatus.REJECTED,
+        rejection_reason=reason,
+        verification_event_id=None,
+        updated_at=now,
+    )
+    if rejected_count == 1:
+        emit(
+            build_event(
+                "offer.rejected",
+                {
+                    "offerId": offer.id,
+                    "merchantId": offer.merchant_id,
+                    "shopId": offer.shop_id,
+                },
+            )
+        )
+        return True
+    return False
+
+
+def apply_offer_verification_decision(
+    *,
+    offer_id: str,
+    event_type: str,
+    payload: dict[str, Any],
+    publish_fn=None,
+) -> bool:
+    """Apply an OCR or admin moderation decision to a PENDING_VERIFICATION offer."""
+    emit = publish_fn or publish_event
+    verification_event_id = payload.get("verificationEventId")
+    offer = Offer.objects.filter(pk=offer_id).first()
+    if offer is None:
+        logger.warning("Ignoring %s: offer %s does not exist.", event_type, offer_id)
+        return False
+
+    if offer.status != OfferStatus.PENDING_VERIFICATION:
+        logger.info(
+            "Ignoring stale %s for offer %s (current status=%s).",
+            event_type,
+            offer_id,
+            offer.status,
+        )
+        return False
+
+    if verification_event_id and offer.verification_event_id != verification_event_id:
+        logger.info(
+            "Ignoring stale %s for offer %s (expected verificationEventId=%s, got=%s).",
+            event_type,
+            offer_id,
+            offer.verification_event_id,
+            verification_event_id,
+        )
+        return False
+
+    effective_verif_id = verification_event_id or offer.verification_event_id
+    now = timezone.now()
+    if offer.expires_at <= now or offer.product_expiry_date <= now:
+        expired_filters: dict[str, Any] = {
+            "pk": offer_id,
+            "status": OfferStatus.PENDING_VERIFICATION,
+        }
+        if effective_verif_id is not None:
+            expired_filters["verification_event_id"] = effective_verif_id
+        expired_count = Offer.objects.filter(**expired_filters).update(
+            status=OfferStatus.EXPIRED,
+            expired_at=now,
+            verification_event_id=None,
+            updated_at=now,
+        )
+        if expired_count == 1:
+            emit(
+                build_event(
+                    "offer.expired",
+                    {
+                        "offerId": offer.id,
+                        "merchantId": offer.merchant_id,
+                        "shopId": offer.shop_id,
+                    },
+                )
+            )
+        return expired_count == 1
+
+    if event_type == "offer.date_verified.rejected":
+        reason = (
+            payload.get("rejectionReason")
+            or payload.get("reason")
+            or "Date verification rejected"
+        )
+        return mark_offer_rejected(
+            offer=offer,
+            verification_event_id=effective_verif_id,
+            reason=reason,
+            now=now,
+            publish_fn=emit,
+        )
+
+    if event_type == "offer.manual_review":
+        logger.info(
+            "Offer %s flagged for manual review; remains PENDING_VERIFICATION (reason=%s)",
+            offer_id,
+            payload.get("reason"),
+        )
+        return False
+
+    if payload.get("verified") is not True:
+        reason = (
+            payload.get("rejectionReason")
+            or payload.get("reason")
+            or "Verification check failed."
+        )
+        return mark_offer_rejected(
+            offer=offer,
+            verification_event_id=effective_verif_id,
+            reason=reason,
+            now=now,
+            publish_fn=emit,
+        )
+
+    if offer.product_type == ProductType.PACKAGED:
+        raw_verified_date = payload.get("verifiedDate")
+        verified_date = _normalize_algiers_date_value(raw_verified_date)
+        expected_date = algiers_calendar_date(offer.product_expiry_date)
+        if not verified_date or verified_date != expected_date:
+            reason = (
+                f"Date on package label ({verified_date}) does not match entered expiry date ({expected_date})."
+                if verified_date
+                else "Packaged product verification rejected: missing OCR verified date from label."
+            )
+            return mark_offer_rejected(
+                offer=offer,
+                verification_event_id=effective_verif_id,
+                reason=reason,
+                now=now,
+                publish_fn=emit,
+            )
+
+    pub_filters: dict[str, Any] = {
+        "pk": offer_id,
+        "status": OfferStatus.PENDING_VERIFICATION,
+    }
+    if effective_verif_id is not None:
+        pub_filters["verification_event_id"] = effective_verif_id
+    published_count = Offer.objects.filter(**pub_filters).update(
+        status=OfferStatus.ACTIVE,
+        published_at=now,
+        rejection_reason=None,
+        verification_event_id=None,
+        updated_at=now,
+    )
+    if published_count == 1:
+        emit(
+            build_event(
+                "offer.published",
+                {
+                    "offerId": offer.id,
+                    "merchantId": offer.merchant_id,
+                    "shopId": offer.shop_id,
+                    "categoryId": offer.category_id,
+                },
+            )
+        )
+        return True
+    return False
+
+
+def _read_local_date_photo_base64(date_photo_url: str | None) -> str | None:
+    if not date_photo_url:
+        return None
+    try:
+        parsed_path = urlparse(date_photo_url).path if "://" in date_photo_url else date_photo_url
+        filename = Path(parsed_path).name
+        if not filename:
+            return None
+        media_root = Path(settings.MEDIA_ROOT).resolve()
+        candidate = (media_root / filename).resolve()
+        if candidate.parent != media_root or not candidate.is_file():
+            return None
+        raw = candidate.read_bytes()
+        if len(raw) > 512 * 1024:
+            return None
+        return base64.b64encode(raw).decode("ascii")
+    except OSError:
+        return None
+
+
+def _request_ms4_ocr_verification(event_payload: dict[str, Any]) -> dict[str, Any] | None:
+    ms4_base = str(getattr(settings, "MS4_BASE_URL", "") or "").strip().rstrip("/")
+    internal_key = str(getattr(settings, "INTERNAL_API_KEY", "") or "").strip()
+    if not ms4_base or not internal_key:
+        return None
+
+    ocr_budget = float(getattr(settings, "OCR_TIMEOUT_SECONDS", 5.0))
+    body_payload = {
+        **event_payload,
+        "timeoutSeconds": ocr_budget,
+    }
+    encoded_photo = _read_local_date_photo_base64(event_payload.get("datePhotoUrl"))
+    if encoded_photo:
+        body_payload["imageBase64"] = encoded_photo
+
+    req = urllib.request.Request(
+        f"{ms4_base}/internal/ocr/verify",
+        data=json.dumps(body_payload, default=str).encode("utf-8"),
+        headers={
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+            "X-Internal-API-Key": internal_key,
+        },
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=ocr_budget + 1.5) as resp:
+            return json.loads(resp.read().decode("utf-8", errors="replace"))
+    except Exception as exc:  # noqa: BLE001 - timeout (>5s) or transient outage -> stay PENDING_VERIFICATION for admin
+        logger.warning("[MS2-OCR] OCR synchrone indisponible/délai > 5s pour %s: %s", event_payload.get("offerId"), exc)
+        return None
 
 
 # ---------------------------------------------------------------------------
@@ -406,23 +670,30 @@ def submit_offer(claims: MS1Claims, offer_id: str) -> Offer:
 
     updated = _offer_with_relations(offer.pk)
 
+    verification_payload = {
+        "verificationEventId": verification_event_id,
+        "offerId": updated.id,
+        "shopId": updated.shop_id,
+        "merchantId": claims.sub,
+        "title": updated.name,
+        "productType": updated.product_type,
+        "productExpiryDate": iso_z(updated.product_expiry_date),
+        "typedExpiryDate": iso_z(updated.product_expiry_date),
+        "datePhotoUrl": updated.date_photo_url,
+        "freshnessInspectionNeeded": updated.product_type == "FRESH",
+    }
+
     published = publish_event(
         build_event(
             "offer.needs_verification",
-            {
-                "verificationEventId": verification_event_id,
-                "offerId": updated.id,
-                "merchantId": claims.sub,
-                "productType": updated.product_type,
-                "productExpiryDate": iso_z(updated.product_expiry_date),
-                "datePhotoUrl": updated.date_photo_url,
-                "freshnessInspectionNeeded": updated.product_type == "FRESH",
-            },
+            verification_payload,
             event_id=verification_event_id,
         )
     )
 
-    if not published:
+    sync_result = _request_ms4_ocr_verification(verification_payload)
+
+    if not published and sync_result is None:
         offer.status = original_status
         offer.verification_event_id = None
         offer.updated_at = timezone.now()
@@ -433,6 +704,20 @@ def submit_offer(claims: MS1Claims, offer_id: str) -> Offer:
             code="INTERNAL_ERROR",
             status=500,
         )
+
+    if isinstance(sync_result, dict):
+        decision_type = sync_result.get("eventType")
+        decision_payload = sync_result.get("payload")
+        if (
+            decision_type in {"offer.date_verified", "offer.date_verified.rejected"}
+            and isinstance(decision_payload, dict)
+        ):
+            apply_offer_verification_decision(
+                offer_id=updated.id,
+                event_type=decision_type,
+                payload=decision_payload,
+            )
+            return _offer_with_relations(offer.pk)
 
     return updated
 

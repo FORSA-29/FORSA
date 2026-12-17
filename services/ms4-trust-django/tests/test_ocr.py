@@ -142,3 +142,20 @@ class VerifyImageFallbackTests(SimpleTestCase):
             )
         self.assertEqual(outcome["status"], "MANUAL_REVIEW")
         self.assertIsNone(outcome["extractedDate"])
+
+    def test_ocr_timeout_5s_falls_back_to_manual_review(self):
+        with patch("trust.ocr.fetch_image_buffer", return_value=b"fake-image"), patch(
+            "trust.ocr._preprocess_variants",
+            return_value=[("raw", object(), "11")],
+        ), patch(
+            "trust.ocr._run_tesseract",
+            side_effect=RuntimeError("Tesseract process timeout"),
+        ):
+            outcome = verify_offer_date_image(
+                photo_url="http://localhost:3002/media/x.jpg",
+                typed_date="2027-03-01",
+                timeout_seconds=5.0,
+            )
+        self.assertEqual(outcome["status"], "MANUAL_REVIEW")
+        self.assertEqual(outcome["result"], "UNCERTAIN")
+        self.assertTrue(outcome["timedOut"])

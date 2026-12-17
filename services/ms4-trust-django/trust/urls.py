@@ -57,4 +57,6 @@ urlpatterns = [
     re_path(r"^api/admin/reviews/(?P<review_id>[^/]+)/?$", admin_views.delete_review, name="admin-review-delete"),
     re_path(r"^api/admin/date-checks/?$", admin_views.list_date_checks, name="admin-date-checks"),
     re_path(r"^api/admin/date-checks/(?P<check_id>[^/]+)/decide/?$", admin_views.decide_date_check, name="admin-date-check-decide"),
+    # Internal service-to-service (MS2 -> MS4)
+    re_path(r"^internal/ocr/verify/?$", views.internal_verify_offer_date, name="internal-ocr-verify"),
 ]

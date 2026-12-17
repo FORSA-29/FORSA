@@ -7,8 +7,8 @@
 // manuelle par un administrateur (file OCR du panneau admin). Cette page
 // donne au commerçant la liste exacte de ce qui est bloqué — avant, il ne
 // voyait qu'un onglet discret dans « Mes offres » et aucune explication.
-import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { CatalogueApi } from '../services/api';
 import { Offer } from '../types';
 import {
@@ -109,9 +109,10 @@ const PendingCard: React.FC<PendingCardProps> = ({ offer }) => {
           )}
           {!isRejected && (
             <p className="mt-3 max-w-[520px] text-[12px] leading-relaxed text-[#68756E]">
-              La date sur l’emballage est vérifiée automatiquement (OCR). Si la
-              lecture est impossible, un administrateur la confirme
-              manuellement : l’article sera alors publié.
+              La date sur l’emballage est vérifiée automatiquement (OCR sous 5 s).
+              Si la lecture prend plus de 5 s ou reste incertaine, un
+              administrateur la confirme manuellement : l’article sera alors
+              publié automatiquement.
             </p>
           )}
         </div>
@@ -157,43 +158,71 @@ const PendingCard: React.FC<PendingCardProps> = ({ offer }) => {
 };
 
 export const PendingOffersPage: React.FC = () => {
+  const [searchParams] = useSearchParams();
+  const ocrReason = searchParams.get('ocr');
   const [offers, setOffers] = useState<Offer[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [justPublishedNotice, setJustPublishedNotice] = useState(false);
+  const prevPendingIdsRef = useRef<string[]>([]);
 
-  const loadOffers = () => {
-    setLoading(true);
-    setError(null);
+  const loadOffers = useCallback((silent = false) => {
+    if (!silent) {
+      setLoading(true);
+      setError(null);
+    }
     CatalogueApi.getMyOffers()
-      .then((res) =>
-        setOffers(
-          res.data.filter(
-            (offer) =>
-              offer.status === 'PENDING_VERIFICATION' ||
-              offer.status === 'REJECTED',
-          ),
-        ),
-      )
+      .then((res) => {
+        const nextOffers = res.data.filter(
+          (offer) =>
+            offer.status === 'PENDING_VERIFICATION' ||
+            offer.status === 'REJECTED',
+        );
+        const publishedFromPending = res.data.some(
+          (offer) =>
+            offer.status === 'ACTIVE' &&
+            prevPendingIdsRef.current.includes(offer.id),
+        );
+        if (publishedFromPending) {
+          setJustPublishedNotice(true);
+        }
+        prevPendingIdsRef.current = nextOffers
+          .filter((offer) => offer.status === 'PENDING_VERIFICATION')
+          .map((offer) => offer.id);
+        setOffers(nextOffers);
+      })
       .catch((err: unknown) => {
         console.error('Unable to load unconfirmed offers:', err);
-        setError(
-          err instanceof Error
-            ? err.message
-            : 'Impossible de charger vos articles non confirmés.',
-        );
-        setOffers([]);
+        if (!silent) {
+          setError(
+            err instanceof Error
+              ? err.message
+              : 'Impossible de charger vos articles non confirmés.',
+          );
+          setOffers([]);
+        }
       })
-      .finally(() => setLoading(false));
-  };
+      .finally(() => {
+        if (!silent) setLoading(false);
+      });
+  }, []);
 
   useEffect(() => {
-    loadOffers();
-  }, []);
+    loadOffers(false);
+  }, [loadOffers]);
 
   const pendingCount = offers.filter(
     (o) => o.status === 'PENDING_VERIFICATION',
   ).length;
   const rejectedCount = offers.filter((o) => o.status === 'REJECTED').length;
+
+  useEffect(() => {
+    if (pendingCount === 0) return;
+    const timer = window.setInterval(() => {
+      loadOffers(true);
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, [pendingCount, loadOffers]);
 
   return (
     <div className="mx-auto w-full max-w-[1120px] font-poppins text-[#0B2C25]">
@@ -209,7 +238,7 @@ export const PendingOffersPage: React.FC = () => {
         </div>
         <button
           type="button"
-          onClick={loadOffers}
+          onClick={() => loadOffers(false)}
           disabled={loading}
           className="flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-[#0B2C25]/25 bg-white px-3 text-[11px] font-semibold text-[#0B2C25] transition hover:bg-[#0B2C25] hover:text-white disabled:opacity-50 sm:h-[42px] sm:gap-2 sm:px-5 sm:text-[13px]"
         >
@@ -218,15 +247,44 @@ export const PendingOffersPage: React.FC = () => {
         </button>
       </div>
 
+      {justPublishedNotice && (
+        <div className="mt-4 flex items-center justify-between gap-3 rounded-[16px] border border-[#17664E]/30 bg-[#E4F0E8] px-4 py-3 text-[13px] font-medium text-[#0B2C25]">
+          <span>Votre article a été confirmé par l’administration et publié en ligne !</span>
+          <Link to="/merchant/my-offers" className="shrink-0 font-bold text-[#17664E] underline">
+            Voir mes offres
+          </Link>
+        </div>
+      )}
+
+      {ocrReason === 'manual' && !justPublishedNotice && (
+        <div className="mt-4 flex items-start gap-2.5 rounded-[16px] border border-[#D9A441]/40 bg-[#FBF3DE] px-4 py-3 text-[13px] leading-relaxed text-[#9A6B14]">
+          <Clock size={16} className="mt-0.5 shrink-0" />
+          <span>
+            L’analyse OCR a dépassé 5 s ou est restée incertaine : votre article
+            est en attente de confirmation par un administrateur. Dès qu’il sera
+            validé, il passera automatiquement en ligne.
+          </span>
+        </div>
+      )}
+
+      {ocrReason === 'rejected' && (
+        <div className="mt-4 flex items-start gap-2.5 rounded-[16px] border border-[#C0574F]/30 bg-[#FDECEA] px-4 py-3 text-[13px] leading-relaxed text-[#9B2C2C]">
+          <AlertCircle size={16} className="mt-0.5 shrink-0" />
+          <span>
+            La date n’a pas pu être validée automatiquement : consultez le motif
+            ci-dessous pour corriger l’offre.
+          </span>
+        </div>
+      )}
+
       <div className="mt-4 flex items-start gap-2.5 rounded-[16px] border border-[#E7E0CC] bg-[#FFFAF0] p-4 text-[12px] leading-relaxed text-[#0B2C25]/80 sm:text-[13px]">
         <AlertCircle size={16} className="mt-0.5 shrink-0 text-[#9A6B14]" />
         <p>
-          La date imprimée sur l’emballage est lue automatiquement (OCR). Quand
-          la lecture est impossible ou trop incertaine — ou que l’OCR est
-          indisponible — un <strong>administrateur confirme manuellement</strong> :
-          vous n’avez rien à faire, sauf en cas de refus (voir le motif sur
-          l’article, corrigez le prix/la date ou envoyez une nouvelle photo
-          depuis « Modifier l’offre »).
+          La date imprimée sur l’emballage est lue automatiquement (OCR sous 5 s).
+          Si la lecture dépasse 5 s ou reste incertaine, un{' '}
+          <strong>administrateur confirme manuellement</strong> : dès sa
+          confirmation, l’article est publié automatiquement. En cas de refus,
+          corrigez le prix ou la date depuis « Modifier l’offre ».
         </p>
       </div>
 
@@ -236,7 +294,7 @@ export const PendingOffersPage: React.FC = () => {
           <span className="min-w-0 flex-1">{error}</span>
           <button
             type="button"
-            onClick={loadOffers}
+            onClick={() => loadOffers(false)}
             className="rounded-full bg-[#9B2C2C] px-4 py-1.5 text-[12px] font-semibold text-white transition hover:opacity-90"
           >
             Réessayer

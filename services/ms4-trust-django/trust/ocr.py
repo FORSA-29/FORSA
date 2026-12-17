@@ -17,8 +17,10 @@ from __future__ import annotations
 import calendar
 import io
 import logging
+import os
 import re
 import threading
+import time
 import urllib.error
 import urllib.request
 from datetime import date, datetime, timezone
@@ -411,7 +413,18 @@ def fetch_image_buffer(photo_url: str) -> bytes:
     if not trimmed:
         raise ValueError("URL de photo vide.")
 
-    allowed_base = urlparse(str(getattr(settings, "MS2_BASE_URL", "http://localhost:3002")))
+    allowed_bases = []
+    for raw_base in (
+        getattr(settings, "MS2_BASE_URL", "http://localhost:3002"),
+        os.environ.get("MS2_URL", ""),
+        os.environ.get("MEDIA_BASE_URL", ""),
+    ):
+        raw_str = str(raw_base or "").strip()
+        if raw_str and "://" in raw_str:
+            allowed_bases.append(urlparse(raw_str))
+    if not allowed_bases:
+        allowed_bases = [urlparse("http://localhost:3002")]
+    allowed_base = allowed_bases[0]
     timeout = float(getattr(settings, "MS2_TIMEOUT_SECONDS", 8))
     opener = urllib.request.build_opener(_NoRedirectHandler)
 
@@ -422,7 +435,10 @@ def fetch_image_buffer(photo_url: str) -> bytes:
 
     if re.match(r"^https?://", trimmed, re.IGNORECASE):
         parsed = urlparse(trimmed)
-        if parsed.scheme != allowed_base.scheme or parsed.netloc != allowed_base.netloc:
+        if not any(
+            parsed.scheme == base.scheme and parsed.netloc == base.netloc
+            for base in allowed_bases
+        ):
             raise ValueError(f"Origine photo non autorisée (SSRF bloquée) : {parsed.scheme}://{parsed.netloc}")
         return fetch(parsed.geturl())
 
@@ -451,7 +467,7 @@ def fetch_image_buffer(photo_url: str) -> bytes:
 _ocr_lock = threading.Lock()
 
 
-def _run_tesseract(image, *, lang: str, psm: str) -> dict[str, Any]:
+def _run_tesseract(image, *, lang: str, psm: str, timeout: float | None = None) -> dict[str, Any]:
     """Run Tesseract once per attempt.
 
     ``image_to_data`` alone carries words, confidences and line structure, so
@@ -461,7 +477,10 @@ def _run_tesseract(image, *, lang: str, psm: str) -> dict[str, Any]:
     import pytesseract
 
     config = f"--psm {psm}"
-    data = pytesseract.image_to_data(image, lang=lang, config=config, output_type=pytesseract.Output.DICT)
+    kwargs: dict[str, Any] = {"lang": lang, "config": config, "output_type": pytesseract.Output.DICT}
+    if timeout is not None:
+        kwargs["timeout"] = max(0.5, float(timeout))
+    data = pytesseract.image_to_data(image, **kwargs)
     texts = data.get("text", [])
     confs = data.get("conf", [])
     blocks = data.get("block_num", [])
@@ -571,21 +590,44 @@ def _preprocess_variants(image_buffer: bytes):
         logger.warning("[MS4-OCR] Prétraitement d'image indisponible, OCR brut conservé : %s", exc)
 
 
-def recognize_date_from_image_buffer(image_buffer: bytes) -> dict[str, Any]:
-    """Run Tesseract over an image until a trustworthy expiry date is found."""
+def recognize_date_from_image_buffer(
+    image_buffer: bytes,
+    *,
+    timeout_seconds: float | None = None,
+) -> dict[str, Any]:
+    """Run Tesseract over an image until a trustworthy expiry date is found or timeout hits."""
     threshold = float(getattr(settings, "OCR_CONFIDENCE_THRESHOLD", 0.7))
+    budget = (
+        float(timeout_seconds)
+        if timeout_seconds is not None
+        else float(getattr(settings, "OCR_TIMEOUT_SECONDS", 5.0))
+    )
+    deadline = time.monotonic() + max(0.5, budget)
     attempts: list[dict[str, Any]] = []
+    timed_out = False
 
     def is_satisfied(attempt: dict[str, Any]) -> bool:
         evaluated = attempt_date_confidence(attempt)
         return evaluated["extractedDate"] is not None and evaluated["confidence"] >= threshold
 
     def run_pipeline(lang: str, label_prefix: str) -> None:
+        nonlocal timed_out
         first = True
         for label, image, psm in _preprocess_variants(image_buffer):
             if not first and best_satisfied():
                 break
-            result = _run_tesseract(image, lang=lang, psm=psm)
+            remaining = deadline - time.monotonic()
+            if remaining <= 0.2:
+                timed_out = True
+                break
+            try:
+                result = _run_tesseract(image, lang=lang, psm=psm, timeout=min(3.5, remaining))
+            except (RuntimeError, TimeoutError) as exc:
+                if "timeout" in str(exc).lower() or isinstance(exc, TimeoutError):
+                    timed_out = True
+                    logger.warning("[MS4-OCR] Délai Tesseract atteint (%s%s): %s", label_prefix, label, exc)
+                    break
+                raise
             attempt = {"label": f"{label_prefix}{label}", **result}
             attempts.append(attempt)
             first = False
@@ -599,8 +641,12 @@ def recognize_date_from_image_buffer(image_buffer: bytes) -> dict[str, Any]:
     with _ocr_lock:
         run_pipeline("fra+eng", "")
 
-        # Arabic fallback: only when the Latin pipeline found no date at all.
-        if not (select_best_ocr_attempt(attempts) or {}).get("extractedDate"):
+        # Arabic fallback: only when the Latin pipeline found no date at all and time remains.
+        if (
+            not timed_out
+            and (deadline - time.monotonic()) > 0.5
+            and not (select_best_ocr_attempt(attempts) or {}).get("extractedDate")
+        ):
             try:
                 run_pipeline("ara+eng", "ara-")
             except Exception as exc:  # noqa: BLE001
@@ -611,6 +657,7 @@ def recognize_date_from_image_buffer(image_buffer: bytes) -> dict[str, Any]:
         "rawOcrText": (best or {}).get("text") or "",
         "confidence": (best or {}).get("confidence", 0),
         "extractedDate": (best or {}).get("extractedDate"),
+        "timedOut": timed_out,
         "attempts": [
             {
                 "label": a["label"],
@@ -622,11 +669,17 @@ def recognize_date_from_image_buffer(image_buffer: bytes) -> dict[str, Any]:
     }
 
 
-def verify_offer_date_image(*, photo_url: str | None, typed_date: str) -> dict[str, Any]:
-    """Download an expiry date image and run OCR + date comparison."""
+def verify_offer_date_image(
+    *,
+    photo_url: str | None,
+    typed_date: str,
+    image_bytes: bytes | None = None,
+    timeout_seconds: float | None = None,
+) -> dict[str, Any]:
+    """Download an expiry date image and run OCR + date comparison (<= 5s budget)."""
     normalized_typed = normalize_typed_date(typed_date)
 
-    if not photo_url:
+    if not photo_url and not image_bytes:
         return {
             "result": "UNCERTAIN",
             "status": "MANUAL_REVIEW",
@@ -634,17 +687,35 @@ def verify_offer_date_image(*, photo_url: str | None, typed_date: str) -> dict[s
             "typedDate": normalized_typed,
             "confidence": 0,
             "rawOcrText": "",
+            "timedOut": False,
         }
 
     try:
-        image_buffer = fetch_image_buffer(photo_url)
-        recognized = recognize_date_from_image_buffer(image_buffer)
+        image_buffer = image_bytes if image_bytes else fetch_image_buffer(photo_url or "")
+        recognized = recognize_date_from_image_buffer(
+            image_buffer,
+            timeout_seconds=timeout_seconds,
+        )
         outcome = evaluate_expiry_date(
             typed_date=normalized_typed,
             extracted_date=recognized["extractedDate"],
             confidence=recognized["confidence"],
         )
-        return {**outcome, "rawOcrText": recognized["rawOcrText"]}
+        if recognized.get("timedOut") and outcome.get("status") != "AUTO_DECIDED":
+            return {
+                "result": "UNCERTAIN",
+                "status": "MANUAL_REVIEW",
+                "extractedDate": outcome.get("extractedDate"),
+                "typedDate": normalized_typed,
+                "confidence": outcome.get("confidence", 0),
+                "rawOcrText": recognized["rawOcrText"],
+                "timedOut": True,
+            }
+        return {
+            **outcome,
+            "rawOcrText": recognized["rawOcrText"],
+            "timedOut": bool(recognized.get("timedOut")),
+        }
     except Exception as exc:  # noqa: BLE001 - any failure falls back to manual review
         logger.warning(
             "[MS4-OCR] Analyse impossible pour %s, envoi en file manuelle: %s",
@@ -658,4 +729,5 @@ def verify_offer_date_image(*, photo_url: str | None, typed_date: str) -> dict[s
             "typedDate": normalized_typed,
             "confidence": 0,
             "rawOcrText": "",
+            "timedOut": False,
         }

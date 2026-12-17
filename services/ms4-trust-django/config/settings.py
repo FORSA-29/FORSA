@@ -296,8 +296,29 @@ KEY_REFRESH_COOLDOWN_MS = env_int("KEY_REFRESH_COOLDOWN_MS", 60000)
 KEY_REFRESH_COOLDOWN_SECONDS = KEY_REFRESH_COOLDOWN_MS / 1000.0
 MS1_KEY_FETCH_TIMEOUT_SECONDS = float(os.environ.get("MS1_KEY_FETCH_TIMEOUT_SECONDS", "5"))
 
-# MS1 (accounts/shops) — merchant documents proxy.
-MS1_BASE_URL = os.environ.get("MS1_BASE_URL", "http://localhost:3001").strip().rstrip("/") or "http://localhost:3001"
+_ON_RAILWAY = "test" not in sys.argv and bool(
+    os.environ.get("RAILWAY_ENVIRONMENT") or os.environ.get("RAILWAY_PROJECT_ID")
+)
+
+
+def _resolve_service_base(primary_var: str, alias_var: str, fallback: str, *, origin_hint_var: str = "") -> str:
+    direct = (os.environ.get(primary_var) or os.environ.get(alias_var) or "").strip()
+    if direct:
+        return direct.rstrip("/")
+    hint = os.environ.get(origin_hint_var, "").strip() if origin_hint_var else ""
+    if hint and "://" in hint:
+        parsed_hint = urlparse(hint)
+        if parsed_hint.scheme and parsed_hint.netloc:
+            return f"{parsed_hint.scheme}://{parsed_hint.netloc}"
+    return fallback
+
+
+MS1_BASE_URL = _resolve_service_base(
+    "MS1_BASE_URL",
+    "MS1_URL",
+    "https://ms1-accounts-production-38008782.up.railway.app" if _ON_RAILWAY else "http://localhost:3001",
+    origin_hint_var="MS1_PUBLIC_KEY_URL",
+)
 MS1_TIMEOUT_SECONDS = float(os.environ.get("MS1_TIMEOUT_SECONDS", "4"))
 # Repli de la file admin : si le consumer RabbitMQ était arrêté au moment où un
 # commerçant a soumis son dossier, MS4 relit les boutiques PENDING de MS1 à
@@ -308,8 +329,19 @@ MS4_SYNC_PENDING_MERCHANTS = (
     not in {"0", "false", "no", "off"}
 )
 # MS2 (catalogue) — offer date photo fetch (SSRF-allowlisted origin, like Node).
-MS2_BASE_URL = os.environ.get("MS2_BASE_URL", "http://localhost:3002").strip().rstrip("/") or "http://localhost:3002"
+MS2_BASE_URL = _resolve_service_base(
+    "MS2_BASE_URL",
+    "MS2_URL",
+    "https://ms2-catalogue-production-092700b7.up.railway.app" if _ON_RAILWAY else "http://localhost:3002",
+    origin_hint_var="MEDIA_BASE_URL",
+)
 MS2_TIMEOUT_SECONDS = float(os.environ.get("MS2_TIMEOUT_SECONDS", "8"))
+MS4_SYNC_PENDING_OFFERS = (
+    "test" not in sys.argv
+    and os.environ.get("MS4_SYNC_PENDING_OFFERS", "1").strip().lower()
+    not in {"0", "false", "no", "off"}
+)
+WORKER_CONSUMERS_ENABLED = env_bool("WORKER_CONSUMERS_ENABLED", True)
 
 
 # ---------------------------------------------------------------------------
@@ -339,6 +371,8 @@ LOG_LEVEL = os.environ.get("LOG_LEVEL", "INFO").upper()
 REPORT_SUSPENSION_THRESHOLD = env_int("REPORT_SUSPENSION_THRESHOLD", 5)
 # OCR date-word/global confidence below which a date check goes to MANUAL_REVIEW.
 OCR_CONFIDENCE_THRESHOLD = env_float("OCR_CONFIDENCE_THRESHOLD", 0.7)
+# Maximum OCR processing budget (seconds) before falling back to admin MANUAL_REVIEW.
+OCR_TIMEOUT_SECONDS = env_float("OCR_TIMEOUT_SECONDS", 5.0)
 # Evidence upload dir (report photos) — Node default ./uploads/reports.
 UPLOAD_DIR = MEDIA_ROOT
 # Anti-spam (Node express-rate-limit parity, per client IP / 15 minutes).

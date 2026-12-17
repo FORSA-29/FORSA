@@ -357,6 +357,29 @@ CONSUL_PORT = env_int("CONSUL_PORT", 8500)
 CONSUL_ENABLED = env_bool("CONSUL_ENABLED", True)
 CONSUL_STATE_FILE = os.environ.get("CONSUL_STATE_FILE", "").strip()
 
+# ---------------------------------------------------------------------------
+# MS4 Trust & Moderation (OCR <= 5s) + In-process RabbitMQ consumers
+# ---------------------------------------------------------------------------
+_ON_RAILWAY = "test" not in sys.argv and bool(
+    os.environ.get("RAILWAY_ENVIRONMENT") or os.environ.get("RAILWAY_PROJECT_ID")
+)
+MS4_BASE_URL = (
+    ""
+    if "test" in sys.argv
+    else (
+        os.environ.get("MS4_BASE_URL")
+        or os.environ.get("MS4_URL")
+        or ("https://ms4-trust-production-8e0e8ade.up.railway.app" if _ON_RAILWAY else "")
+    )
+    .strip()
+    .rstrip("/")
+)
+try:
+    OCR_TIMEOUT_SECONDS = float(os.environ.get("OCR_TIMEOUT_SECONDS", "5.0"))
+except (TypeError, ValueError):
+    OCR_TIMEOUT_SECONDS = 5.0
+WORKER_CONSUMERS_ENABLED = env_bool("WORKER_CONSUMERS_ENABLED", True)
+
 
 # ---------------------------------------------------------------------------
 # Service metadata reported by /health

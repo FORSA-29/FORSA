@@ -570,9 +570,10 @@ class AdminShopStatusView(APIView):
             ShopStatus.REJECTED: "merchant-rejected",
             ShopStatus.SUSPENDED: "merchant-suspended",
         }
+        silent = bool(request.data.get("silent"))
         email_template = merchant_email_templates.get(status)
         recipient = (user.email or user.pending_email) if user is not None else None
-        if email_template and status != previous_shop_status and recipient:
+        if not silent and email_template and status != previous_shop_status and recipient:
             reason = shop.suspension_reason or shop.reject_reason or None
             email_data: dict[str, object] = {"shopName": shop.name}
             if reason:

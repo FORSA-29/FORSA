@@ -71,8 +71,22 @@ function currentUserId(): string {
   }
 }
 
+function canSyncCustomerCart(): boolean {
+  if (!getAccessToken()) return false;
+  try {
+    const user = getStoredUser() as { role?: string; activeMode?: string; roles?: string[] } | null;
+    if (!user) return false;
+    const role = (user.role || '').toUpperCase();
+    if (role === 'ADMIN') return false;
+    if (user.activeMode === 'merchant') return false;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function schedulePush(): void {
-  if (applyingRemote || !getAccessToken()) return;
+  if (applyingRemote || !canSyncCustomerCart()) return;
   if (pushTimer) clearTimeout(pushTimer);
   pushTimer = setTimeout(() => {
     pushTimer = null;
@@ -92,7 +106,7 @@ function emit(next: CartItem[]): void {
 }
 
 async function pushCart(snapshot: CartItem[]): Promise<void> {
-  if (!getAccessToken()) return;
+  if (!canSyncCustomerCart()) return;
   try {
     const res = await authFetch(CART_PATH, {
       method: 'PUT',
@@ -144,7 +158,7 @@ function mergeCartItems(serverItems: CartItem[], localItems: CartItem[]): CartIt
  * Neutralisé (throttle 10 s) sur les montages répétés, forcé sur événement.
  */
 export async function syncCartFromServer(options?: { force?: boolean }): Promise<void> {
-  if (!getAccessToken()) return;
+  if (!canSyncCustomerCart()) return;
   const userId = currentUserId();
   if (!options?.force && syncInFlight) return syncInFlight;
   if (!options?.force && Date.now() - lastSyncAt < 10_000 && lastSyncedUserId === userId && userId) {

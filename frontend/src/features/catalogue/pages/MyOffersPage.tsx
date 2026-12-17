@@ -1,9 +1,9 @@
 // frontend/src/features/catalogue/pages/MyOffersPage.tsx
-import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { CatalogueApi } from '../services/api';
 import { Offer, OfferStatus } from '../types';
-import { Plus, Edit, Trash2, Eye, Clock, Package } from '../../../components/ui/DsIcons';
+import { Plus, Edit, Trash2, Eye, Clock, Package, Check } from '../../../components/ui/DsIcons';
 
 // ---------------------------------------------------------------------------
 // Présentation FORSA (même langage que la page Réservations commerçant :
@@ -153,24 +153,40 @@ const OfferRow: React.FC<OfferRowProps> = ({ offer, onDelete }) => {
 };
 
 export const MyOffersPage: React.FC = () => {
+  const [searchParams] = useSearchParams();
+  const ocrStatus = searchParams.get('ocr');
   const [offers, setOffers] = useState<Offer[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<string>('ALL');
 
-  const loadOffers = () => {
-    setLoading(true);
+  const loadOffers = useCallback((silent = false) => {
+    if (!silent) setLoading(true);
     CatalogueApi.getMyOffers()
       .then((res) => setOffers(res.data))
       .catch((err: unknown) => {
         console.error('Unable to load merchant offers:', err);
-        setOffers([]);
+        if (!silent) setOffers([]);
       })
-      .finally(() => setLoading(false));
-  };
+      .finally(() => {
+        if (!silent) setLoading(false);
+      });
+  }, []);
 
   useEffect(() => {
-    loadOffers();
-  }, []);
+    loadOffers(false);
+  }, [loadOffers]);
+
+  const hasPendingVerification = offers.some(
+    (o) => o.status === 'PENDING_VERIFICATION',
+  );
+
+  useEffect(() => {
+    if (!hasPendingVerification) return;
+    const timer = window.setInterval(() => {
+      loadOffers(true);
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, [hasPendingVerification, loadOffers]);
 
   const handleDelete = async (id: string, name: string) => {
     if (!window.confirm(`Êtes-vous sûr de vouloir supprimer l'offre "${name}" ?`)) return;
@@ -221,6 +237,14 @@ export const MyOffersPage: React.FC = () => {
           Créer une offre
         </Link>
       </div>
+
+      {/* ── Retour publication OCR immédiate ─────────────────────────────── */}
+      {ocrStatus === 'published' && (
+        <div className="mt-4 flex items-center gap-2 rounded-[16px] border border-[#17664E]/30 bg-[#E4F0E8] px-4 py-3 text-[13px] font-semibold text-[#17664E] sm:mt-5">
+          <Check size={16} className="shrink-0" />
+          <span>Votre offre a été vérifiée par OCR et publiée en ligne !</span>
+        </div>
+      )}
 
       {/* ── Articles non confirmés (OCR / validation manuelle admin) ─────── */}
       {(offers.some((o) => o.status === 'PENDING_VERIFICATION') ||

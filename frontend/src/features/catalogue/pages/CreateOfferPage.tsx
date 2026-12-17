@@ -64,6 +64,7 @@ export const CreateOfferPage: React.FC = () => {
   const [shopId, setShopId] = useState('');
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [submittingMessage, setSubmittingMessage] = useState('Publication en cours…');
   const [error, setError] = useState<string | null>(null);
 
   // Product information
@@ -321,6 +322,7 @@ export const CreateOfferPage: React.FC = () => {
     }
 
     setSubmitting(true);
+    setSubmittingMessage('Création de l’offre…');
 
     try {
       const isSameDay = !isPackaged && expiryDate === today();
@@ -346,16 +348,45 @@ export const CreateOfferPage: React.FC = () => {
       });
 
       if (photos.length > 0) {
+        setSubmittingMessage('Envoi des photos du produit…');
         await CatalogueApi.uploadPhotos(created.id, photos);
       }
 
       if (isPackaged && datePhoto) {
+        setSubmittingMessage('Envoi de la photo de la date…');
         await CatalogueApi.uploadDatePhoto(created.id, datePhoto);
       }
 
-      await CatalogueApi.submitOffer(created.id);
+      setSubmittingMessage(
+        isPackaged
+          ? 'Vérification OCR de la date (max 5 s)…'
+          : 'Publication de l’offre…',
+      );
+      let finalOffer = await CatalogueApi.submitOffer(created.id);
 
-      navigate('/merchant/my-offers');
+      if (finalOffer.status === 'PENDING_VERIFICATION') {
+        const deadline = Date.now() + 5000;
+        while (Date.now() < deadline) {
+          const waitMs = Math.min(1000, Math.max(0, deadline - Date.now()));
+          if (waitMs <= 0) break;
+          await new Promise((resolve) => setTimeout(resolve, waitMs));
+          const latest = await CatalogueApi.getMyOfferById(created.id).catch(() => null);
+          if (latest) {
+            finalOffer = latest;
+            if (latest.status !== 'PENDING_VERIFICATION') {
+              break;
+            }
+          }
+        }
+      }
+
+      if (finalOffer.status === 'ACTIVE') {
+        navigate('/merchant/my-offers?ocr=published');
+      } else if (finalOffer.status === 'REJECTED') {
+        navigate('/merchant/pending-offers?ocr=rejected');
+      } else {
+        navigate('/merchant/pending-offers?ocr=manual');
+      }
     } catch (err) {
       // Session expirée/révoquée (401) : message actionnable clair — le
       // formulaire n'est pas perdu, l'utilisateur se reconnecte et réessaie.
@@ -1064,16 +1095,16 @@ export const CreateOfferPage: React.FC = () => {
                       <div>
                         <span className="inline-flex items-center gap-2 rounded-full bg-[#FFF0D5] px-3 py-1.5 text-[11px] font-medium text-[#94651A]">
                           <Clock3 size={14} />
-                          En attente d'analyse OCR
+                          Prête pour vérification OCR (max 5 s)
                         </span>
                       </div>
 
                       <div>
                         <p className="text-xs text-[#0B2C25]/55">
-                          Date détectée par reconnaissance automatique
+                          Reconnaissance automatique de la date
                         </p>
-                        <p className="mt-1 text-lg font-semibold text-[#0B2C25]">
-                          Non disponible
+                        <p className="mt-1 text-sm font-semibold text-[#0B2C25]">
+                          Analysée à la publication (validation admin si incertaine ou &gt; 5 s)
                         </p>
                       </div>
 
@@ -1130,8 +1161,10 @@ export const CreateOfferPage: React.FC = () => {
                     </p>
 
                     <p className="mt-2 text-[11px] leading-relaxed text-[#0B2C25]/55">
-                      Cette date sera comparée à celle extraite de
-                      la photo lorsque le service OCR sera connecté.
+                      Dès que vous cliquez sur « Publier l’offre », l’OCR compare
+                      cette date avec la photo en 5 s maximum : si elle concorde,
+                      l’offre est publiée directement ; sinon, elle passe en
+                      validation administrateur.
                     </p>
                   </div>
                 </div>
@@ -1219,7 +1252,7 @@ export const CreateOfferPage: React.FC = () => {
             className="rounded-[10px] bg-[#0B2C25] px-5 py-3 text-[13px] font-semibold text-white hover:bg-[#124438] disabled:opacity-50"
           >
             {submitting
-              ? 'Publication en cours…'
+              ? submittingMessage
               : 'Publier l’offre'}
           </button>
         )}

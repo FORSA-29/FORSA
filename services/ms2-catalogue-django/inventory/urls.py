@@ -6,6 +6,21 @@ from . import views
 
 urlpatterns = [
     re_path(
+        r"^internal/offers/pending-verification/?$",
+        views.InternalPendingVerificationOffersView.as_view(),
+        name="internal-offer-pending-verification",
+    ),
+    re_path(
+        r"^internal/offers/(?P<offer_id>[^/]+)/verification-decision/?$",
+        views.InternalOfferVerificationDecisionView.as_view(),
+        name="internal-offer-verification-decision",
+    ),
+    re_path(
+        r"^internal/shops/(?P<shop_id>[^/]+)/status/?$",
+        views.InternalShopStatusView.as_view(),
+        name="internal-shop-status",
+    ),
+    re_path(
         r"^internal/offers/(?P<offer_id>[^/]+)/reserve/?$",
         views.InternalReserveView.as_view(),
         name="internal-offer-reserve",

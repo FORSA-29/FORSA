@@ -60,6 +60,11 @@ from trust.models import (
 )
 from trust.moderation import suspend_merchant
 from trust.ocr import to_algiers_date_string
+from trust.ocr_pipeline import (
+    notify_ms2_offer_decision,
+    notify_ms2_shop_status,
+    process_offer_verification,
+)
 from trust.presenters import (
     date_check_to_dict,
     moderation_log_to_dict,
@@ -123,6 +128,7 @@ def open_report_counts(shop_ids: list[str]) -> dict[str, int]:
 def get_dashboard(request):
     admin_claims(request)
     sync_pending_merchants(request)
+    sync_pending_offers()
 
     pending = VerificationRequest.objects.filter(
         status=VerificationStatus.PENDING, suspended_at__isnull=True
@@ -376,6 +382,41 @@ def _forwarded_auth(request) -> str:
     return request.headers.get("Authorization", "")
 
 
+def _ms1_patch_shop_status(
+    shop_id: str,
+    auth_header: str,
+    *,
+    status: str,
+    reason: str | None = None,
+) -> bool:
+    import sys
+
+    if "test" in sys.argv or not auth_header:
+        return False
+    ms1_base = str(getattr(settings, "MS1_BASE_URL", "") or "").strip().rstrip("/")
+    if not ms1_base:
+        return False
+    payload_dict: dict[str, object] = {"status": status, "silent": True}
+    if reason:
+        payload_dict["reason"] = reason
+    req = urllib.request.Request(
+        f"{ms1_base}/api/shops/{quote(shop_id, safe='')}/status",
+        data=json.dumps(payload_dict).encode("utf-8"),
+        headers={
+            "Authorization": auth_header,
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+        },
+        method="PATCH",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=float(getattr(settings, "MS1_TIMEOUT_SECONDS", 4))) as resp:
+            return 200 <= getattr(resp, "status", 200) < 300
+    except Exception as exc:  # noqa: BLE001 - RabbitMQ remains the async fallback
+        logger.warning("[MS4-Admin] Synchro HTTP statut boutique vers MS1 impossible pour %s: %s", shop_id, exc)
+        return False
+
+
 def _ms1_get_json(url: str, auth_header: str, timeout: float):
     req = urllib.request.Request(
         url,
@@ -446,6 +487,57 @@ def sync_pending_merchants(request) -> int:
             created,
         )
     return created
+
+
+def sync_pending_offers() -> int:
+    """Replie dans la file OCR les offres PENDING_VERIFICATION de MS2 manquantes."""
+    if not getattr(settings, "MS4_SYNC_PENDING_OFFERS", True):
+        return 0
+
+    ms2_base = str(getattr(settings, "MS2_BASE_URL", "") or "").strip().rstrip("/")
+    internal_key = str(getattr(settings, "INTERNAL_API_KEY", "") or "").strip()
+    if not ms2_base or not internal_key:
+        return 0
+
+    req = urllib.request.Request(
+        f"{ms2_base}/internal/offers/pending-verification",
+        headers={
+            "Accept": "application/json",
+            "X-Internal-API-Key": internal_key,
+        },
+        method="GET",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=float(getattr(settings, "MS2_TIMEOUT_SECONDS", 8))) as resp:
+            payload = json.loads(resp.read().decode("utf-8", errors="replace"))
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("[MS4-Admin] Synchronisation des offres MS2 impossible: %s", exc)
+        return 0
+
+    offers = payload.get("data") if isinstance(payload, dict) else None
+    if not isinstance(offers, list):
+        return 0
+
+    synced = 0
+    for item in offers:
+        if not isinstance(item, dict):
+            continue
+        offer_id = item.get("offerId") or item.get("id")
+        if not offer_id:
+            continue
+        existing = DateCheck.objects.filter(offer_id=offer_id).first()
+        verif_id = item.get("verificationEventId")
+        if existing is not None and (not verif_id or existing.verification_event_id == verif_id):
+            continue
+        process_offer_verification(
+            item,
+            event_id=verif_id,
+            event_type="offer.needs_verification",
+            publish_events=True,
+            sync_ms2=True,
+        )
+        synced += 1
+    return synced
 
 
 @api_view(["GET"])
@@ -545,17 +637,30 @@ def approve_merchant(request, shop_id: str):
             target_id=shop_id,
         )
         updated = existing
+        auth_header = _forwarded_auth(request)
         transaction.on_commit(
-            lambda: publish_trust_event(
-                "merchant.approved",
-                {
-                    "shopId": shop_id,
-                    "shopName": updated.shop_name,
-                    "userId": updated.user_id,
-                    "merchantId": updated.user_id,
-                    "adminId": admin_id,
-                    "decidedAt": iso_z(now),
-                },
+            lambda: (
+                publish_trust_event(
+                    "merchant.approved",
+                    {
+                        "shopId": shop_id,
+                        "shopName": updated.shop_name,
+                        "userId": updated.user_id,
+                        "merchantId": updated.user_id,
+                        "adminId": admin_id,
+                        "decidedAt": iso_z(now),
+                    },
+                ),
+                _ms1_patch_shop_status(shop_id, auth_header, status="APPROVED"),
+                notify_ms2_shop_status(
+                    shop_id,
+                    status="APPROVED",
+                    merchant_id=updated.user_id,
+                    shop_name=updated.shop_name,
+                    address=updated.address,
+                    latitude=updated.latitude,
+                    longitude=updated.longitude,
+                ),
             )
         )
 
@@ -595,18 +700,31 @@ def reject_merchant(request, shop_id: str):
             reason=reason_text,
         )
         updated = existing
+        auth_header = _forwarded_auth(request)
         transaction.on_commit(
-            lambda: publish_trust_event(
-                "merchant.rejected",
-                {
-                    "shopId": shop_id,
-                    "shopName": updated.shop_name,
-                    "userId": updated.user_id,
-                    "merchantId": updated.user_id,
-                    "adminId": admin_id,
-                    "reason": reason_text,
-                    "decidedAt": iso_z(now),
-                },
+            lambda: (
+                publish_trust_event(
+                    "merchant.rejected",
+                    {
+                        "shopId": shop_id,
+                        "shopName": updated.shop_name,
+                        "userId": updated.user_id,
+                        "merchantId": updated.user_id,
+                        "adminId": admin_id,
+                        "reason": reason_text,
+                        "decidedAt": iso_z(now),
+                    },
+                ),
+                _ms1_patch_shop_status(shop_id, auth_header, status="REJECTED", reason=reason_text),
+                notify_ms2_shop_status(
+                    shop_id,
+                    status="REJECTED",
+                    merchant_id=updated.user_id,
+                    shop_name=updated.shop_name,
+                    address=updated.address,
+                    latitude=updated.latitude,
+                    longitude=updated.longitude,
+                ),
             )
         )
 
@@ -881,6 +999,22 @@ def suspend_account(request, target_id: str):
         automatic=False,
         total_reports=total_reports,
     )
+    if not result.already_suspended:
+        _ms1_patch_shop_status(
+            shop.shop_id,
+            _forwarded_auth(request),
+            status="SUSPENDED",
+            reason=reason_text,
+        )
+        notify_ms2_shop_status(
+            shop.shop_id,
+            status="SUSPENDED",
+            merchant_id=shop.user_id,
+            shop_name=shop.shop_name,
+            address=shop.address,
+            latitude=shop.latitude,
+            longitude=shop.longitude,
+        )
 
     return Response(
         {
@@ -1003,17 +1137,30 @@ def reactivate_account(request, target_id: str):
         )
 
         updated = existing
+        auth_header = _forwarded_auth(request)
         transaction.on_commit(
-            lambda: publish_trust_event(
-                "merchant.reactivated",
-                {
-                    "shopId": updated.shop_id,
-                    "shopName": updated.shop_name,
-                    "userId": updated.user_id,
-                    "merchantId": updated.user_id,
-                    "adminId": admin_id,
-                    "reactivatedAt": iso_z(now),
-                },
+            lambda: (
+                publish_trust_event(
+                    "merchant.reactivated",
+                    {
+                        "shopId": updated.shop_id,
+                        "shopName": updated.shop_name,
+                        "userId": updated.user_id,
+                        "merchantId": updated.user_id,
+                        "adminId": admin_id,
+                        "reactivatedAt": iso_z(now),
+                    },
+                ),
+                _ms1_patch_shop_status(updated.shop_id, auth_header, status="APPROVED"),
+                notify_ms2_shop_status(
+                    updated.shop_id,
+                    status="APPROVED",
+                    merchant_id=updated.user_id,
+                    shop_name=updated.shop_name,
+                    address=updated.address,
+                    latitude=updated.latitude,
+                    longitude=updated.longitude,
+                ),
             )
         )
 
@@ -1086,7 +1233,7 @@ def apply_date_check_decision(
         )
         updated = existing
 
-        verified_date = updated.extracted_date or updated.typed_date
+        verified_date = updated.typed_date or updated.extracted_date
         event_payload = {
             "offerId": existing.offer_id,
             "shopId": existing.shop_id,
@@ -1097,20 +1244,30 @@ def apply_date_check_decision(
             "typedDate": updated.typed_date,
         }
         if approved:
+            full_payload = {
+                **event_payload,
+                "verifiedDate": verified_date,
+                "verified": True,
+                "manualApproval": True,
+            }
             transaction.on_commit(
-                lambda payload={**event_payload, "verifiedDate": verified_date}: publish_trust_event(
-                    "offer.date_verified", {**payload, "verified": True}
+                lambda payload=full_payload: (
+                    publish_trust_event("offer.date_verified", payload),
+                    notify_ms2_offer_decision(existing.offer_id, "offer.date_verified", payload),
                 )
             )
         else:
+            rejected_payload = {
+                **event_payload,
+                "verified": False,
+                "rejectionReason": note or "Date de péremption refusée par la modération.",
+            }
             transaction.on_commit(
-                lambda payload=dict(event_payload): publish_trust_event(
-                    "offer.date_verified.rejected",
-                    {
-                        **payload,
-                        "verified": False,
-                        "rejectionReason": note or "Date de péremption refusée par la modération.",
-                    },
+                lambda payload=rejected_payload: (
+                    publish_trust_event("offer.date_verified.rejected", payload),
+                    notify_ms2_offer_decision(
+                        existing.offer_id, "offer.date_verified.rejected", payload
+                    ),
                 )
             )
 
@@ -1120,6 +1277,7 @@ def apply_date_check_decision(
 @api_view(["GET"])
 def list_offers_for_moderation(request):
     admin_claims(request)
+    sync_pending_offers()
     page, limit, skip = parse_pagination(request)
     qs = DateCheck.objects.all()
     total = qs.count()
@@ -1161,6 +1319,7 @@ def moderate_offer(request, offer_id: str):
 @api_view(["GET"])
 def list_date_checks(request):
     admin_claims(request)
+    sync_pending_offers()
     page, limit, skip = parse_pagination(request)
     raw_status = str(request.query_params.get("status") or "manual").lower()
 
