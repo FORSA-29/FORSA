@@ -23,7 +23,7 @@ x-ms4-env: &ms4-env
   DATABASE_URL: postgresql://${MS4_POSTGRES_USER:-forsa_user}:${MS4_POSTGRES_PASSWORD:?MS4_POSTGRES_PASSWORD must be set}@ms4-postgres:5432/${MS4_POSTGRES_DB:-forsa_trust}
   INTERNAL_API_KEY: ${INTERNAL_API_KEY:?INTERNAL_API_KEY must be set}
   # Vérification JWT RS256 (MS1) — URL publique OU PEM statique, jamais les deux vides en prod
-  MS1_PUBLIC_KEY_URL: ${MS1_PUBLIC_KEY_URL:-http://ms1-accounts-1:3001/api/auth/public-key}
+  MS1_PUBLIC_KEY_URL: ${MS1_PUBLIC_KEY_URL:-http://ms1-accounts-1:3001/api/auth/public-key,http://ms1-accounts-2:3001/api/auth/public-key}
   MS1_JWT_PUBLIC_KEY: ${MS1_JWT_PUBLIC_KEY:-}
   JWT_ISSUER: ${JWT_ISSUER:-forsa-ms1-accounts}
   # MS1 (comptes/JWT) et MS2 (catalogue + photos de dates via /media, appels internes)

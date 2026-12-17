@@ -33,7 +33,7 @@ from common.events import build_event, publish_event
 from common.values import calc_discount, iso_z, js_number
 
 from .models import Category, Offer, OfferPhoto, OfferStatus, ProductType
-from .presenters import offer_to_dict
+from .presenters import offer_to_dict, public_media_url
 from shops.models import ShopSnapshot
 from inventory.models import MovementType, StockMovement
 
@@ -598,7 +598,7 @@ def update_offer(
                     "merchantId": claims.sub,
                     "productType": updated.product_type,
                     "productExpiryDate": iso_z(updated.product_expiry_date),
-                    "datePhotoUrl": updated.date_photo_url,
+                    "datePhotoUrl": public_media_url(updated.date_photo_url),
                     "freshnessInspectionNeeded": (
                         updated.product_type == "FRESH"
                     ),
@@ -679,7 +679,7 @@ def submit_offer(claims: MS1Claims, offer_id: str) -> Offer:
         "productType": updated.product_type,
         "productExpiryDate": iso_z(updated.product_expiry_date),
         "typedExpiryDate": iso_z(updated.product_expiry_date),
-        "datePhotoUrl": updated.date_photo_url,
+        "datePhotoUrl": public_media_url(updated.date_photo_url),
         "freshnessInspectionNeeded": updated.product_type == "FRESH",
     }
 
@@ -975,7 +975,7 @@ def merchant_dashboard(claims: MS1Claims) -> dict:
                     "icon": offer.category.icon,
                 },
                 "thumbnailUrl": (
-                    offer.photos.all()[0].url
+                    public_media_url(offer.photos.all()[0].url)
                     if offer.photos.all()
                     else None
                 ),

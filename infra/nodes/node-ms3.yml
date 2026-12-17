@@ -23,7 +23,7 @@ x-ms3-env: &ms3-env
   DATABASE_URL: ${MS3_DATABASE_URL:-postgresql://${MS3_POSTGRES_USER:-ms3_user}:${MS3_POSTGRES_PASSWORD:-}@ms3-postgres:5432/${MS3_POSTGRES_DB:-ms3_reservations}}
   INTERNAL_API_KEY: ${INTERNAL_API_KEY:?INTERNAL_API_KEY must be set}
   # Vérification JWT RS256 (MS1) — URL publique OU PEM statique, jamais les deux vides en prod
-  MS1_PUBLIC_KEY_URL: ${MS1_PUBLIC_KEY_URL:-}
+  MS1_PUBLIC_KEY_URL: ${MS1_PUBLIC_KEY_URL:-http://ms1-accounts-1:3001/api/auth/public-key,http://ms1-accounts-2:3001/api/auth/public-key}
   MS1_JWT_PUBLIC_KEY: ${MS1_JWT_PUBLIC_KEY:-}
   JWT_ISSUER: ${JWT_ISSUER:-forsa-ms1-accounts}
   KEY_REFRESH_COOLDOWN_MS: ${KEY_REFRESH_COOLDOWN_MS:-60000}

@@ -415,3 +415,20 @@ class SubmitAndWithdrawTests(APITestCase):
         self.assertEqual(decision_res.status_code, 200, decision_res.content)
         self.assertTrue(decision_res.json()["data"]["applied"])
         self.assertEqual(decision_res.json()["data"]["offer"]["status"], "ACTIVE")
+
+    def test_media_serves_from_stored_media_fallback_when_disk_cleared(self) -> None:
+        import tempfile
+        from django.test import override_settings
+        from catalogue.models import StoredMedia
+
+        StoredMedia.objects.create(
+            filename="ephemeral-photo.jpg",
+            mime_type="image/jpeg",
+            content=b"\xff\xd8\xff\xe0TESTJPEG",
+        )
+        with tempfile.TemporaryDirectory() as tmp_dir, override_settings(MEDIA_ROOT=tmp_dir):
+            resp = self.client.get("/media/ephemeral-photo.jpg")
+        self.assertEqual(resp.status_code, 200)
+        body = b"".join(resp.streaming_content) if getattr(resp, "streaming", False) else resp.content
+        self.assertEqual(body, b"\xff\xd8\xff\xe0TESTJPEG")
+        self.assertEqual(resp["Cross-Origin-Resource-Policy"], "cross-origin")

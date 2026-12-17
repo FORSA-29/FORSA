@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import os
 import tempfile
+import threading
 
 import django
 
@@ -35,11 +36,18 @@ loglevel = os.environ.get("LOG_LEVEL", "info").lower()
 
 
 def when_ready(server) -> None:
-    """Register the HTTP API instance with Consul once workers are about to serve."""
+    """Register with Consul and warm MS1 key cache once workers start."""
     django.setup()
+    from common.auth import refresh_ms1_public_key
     from common.consul import register_with_consul
 
     register_with_consul()
+    threading.Thread(
+        target=refresh_ms1_public_key,
+        kwargs={"force": True},
+        name="ms3-pubkey-warmup",
+        daemon=True,
+    ).start()
 
 
 def on_exit(server) -> None:

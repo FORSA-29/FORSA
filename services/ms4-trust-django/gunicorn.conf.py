@@ -39,14 +39,22 @@ loglevel = os.environ.get("LOG_LEVEL", "info").lower()
 
 
 def when_ready(server) -> None:
-    """Register with Consul and start the RabbitMQ consumer thread once on master."""
+    """Register with Consul, warm MS1 key cache, and start consumers once."""
     global _consumer_thread
     django.setup()
     from django.conf import settings
 
+    from common.auth import refresh_ms1_public_key
     from common.consul import register_with_consul
 
     register_with_consul()
+
+    threading.Thread(
+        target=refresh_ms1_public_key,
+        kwargs={"force": True},
+        name="ms4-pubkey-warmup",
+        daemon=True,
+    ).start()
 
     if (
         getattr(settings, "WORKER_CONSUMERS_ENABLED", True)

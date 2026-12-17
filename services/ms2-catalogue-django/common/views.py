@@ -11,8 +11,11 @@ same status values, compact JSON, ISO-8601 UTC timestamps.
 
 from __future__ import annotations
 
+import os
+from pathlib import Path
+
 from django.conf import settings
-from django.http import HttpRequest, JsonResponse
+from django.http import Http404, HttpRequest, HttpResponse, JsonResponse
 from django.views.static import serve as static_serve
 
 from common import health as health_checks
@@ -71,8 +74,27 @@ def health(request: HttpRequest) -> JsonResponse:
 
 
 def media(request: HttpRequest, path: str):
-    """Serve uploaded files, matching the Express ``/media`` static route."""
-    response = static_serve(request, path, document_root=settings.MEDIA_ROOT)
+    """Serve uploaded files from disk, falling back to StoredMedia in PostgreSQL."""
+    try:
+        response = static_serve(request, path, document_root=settings.MEDIA_ROOT)
+    except Http404:
+        clean_name = os.path.basename((path or "").strip("/"))
+        if not clean_name or clean_name != (path or "").strip("/"):
+            raise
+        from catalogue.models import StoredMedia
+
+        asset = StoredMedia.objects.filter(filename=clean_name).first()
+        if asset is None:
+            raise
+        raw = bytes(asset.content)
+        try:
+            cache_dir = Path(settings.MEDIA_ROOT)
+            cache_dir.mkdir(parents=True, exist_ok=True)
+            (cache_dir / clean_name).write_bytes(raw)
+        except OSError:
+            pass
+        response = HttpResponse(raw, content_type=asset.mime_type or "image/jpeg")
+        response["Cache-Control"] = "public, max-age=86400"
     response["Cross-Origin-Resource-Policy"] = "cross-origin"
     return response
 

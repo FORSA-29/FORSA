@@ -203,3 +203,20 @@ class OfferPhoto(models.Model):
 
     def __str__(self) -> str:
         return self.filename
+
+
+class StoredMedia(models.Model):
+    """Persisted media bytes so uploaded offer photos survive ephemeral disks."""
+
+    filename = models.TextField(primary_key=True)
+    mime_type = models.TextField(default="image/jpeg")
+    content = models.BinaryField()
+    created_at = TimestampField(
+        default=timezone.now, db_default=current_timestamp(), editable=False
+    )
+
+    class Meta:
+        db_table = "stored_media"
+
+    def __str__(self) -> str:
+        return self.filename

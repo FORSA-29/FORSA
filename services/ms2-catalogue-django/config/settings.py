@@ -218,7 +218,7 @@ STATIC_URL = "static/"
 MEDIA_URL = "/media/"
 MEDIA_ROOT = Path(os.environ.get("UPLOAD_DIR", BASE_DIR / "uploads"))
 MAX_FILE_SIZE_MB = env_int("MAX_FILE_SIZE_MB", 5)
-MEDIA_BASE_URL = os.environ.get("MEDIA_BASE_URL", "http://localhost:3002/media")
+MEDIA_BASE_URL = os.environ.get("MEDIA_BASE_URL", "/media")
 
 # Express accepted JSON bodies up to 10 MB (`express.json({limit: "10mb"})`).
 DATA_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024
@@ -320,12 +320,26 @@ _raw_public_key = (
 )
 MS1_JWT_PUBLIC_KEY = _raw_public_key.replace("\\n", "\n").strip()
 JWT_PUBLIC_KEY = MS1_JWT_PUBLIC_KEY  # legacy alias preserved from Node env.ts
+_ON_RAILWAY = "test" not in sys.argv and bool(
+    os.environ.get("RAILWAY_ENVIRONMENT") or os.environ.get("RAILWAY_PROJECT_ID")
+)
+_DEFAULT_PROD_MS1_KEY_URLS = (
+    "https://ms1-accounts-production-38008782.up.railway.app/api/auth/public-key,"
+    "http://ms1-accounts.railway.internal:3001/api/auth/public-key"
+    if _ON_RAILWAY
+    else "http://ms1-accounts-1:3001/api/auth/public-key,"
+    "http://ms1-accounts-2:3001/api/auth/public-key"
+)
 MS1_PUBLIC_KEY_URL = (
     ""
     if "test" in sys.argv
-    else os.environ.get(
-        "MS1_PUBLIC_KEY_URL",
-        "" if not DEBUG else "http://localhost:3001/api/auth/public-key",
+    else (
+        os.environ.get("MS1_PUBLIC_KEY_URL")
+        or (
+            _DEFAULT_PROD_MS1_KEY_URLS
+            if not DEBUG
+            else "http://localhost:3001/api/auth/public-key"
+        )
     ).strip()
 )
 if not MS1_JWT_PUBLIC_KEY and not MS1_PUBLIC_KEY_URL and not DEBUG and "test" not in sys.argv:
@@ -360,9 +374,6 @@ CONSUL_STATE_FILE = os.environ.get("CONSUL_STATE_FILE", "").strip()
 # ---------------------------------------------------------------------------
 # MS4 Trust & Moderation (OCR <= 5s) + In-process RabbitMQ consumers
 # ---------------------------------------------------------------------------
-_ON_RAILWAY = "test" not in sys.argv and bool(
-    os.environ.get("RAILWAY_ENVIRONMENT") or os.environ.get("RAILWAY_PROJECT_ID")
-)
 MS4_BASE_URL = (
     ""
     if "test" in sys.argv

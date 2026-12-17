@@ -188,6 +188,20 @@ class MS1PublicKeyLoaderTests(APITestCase):
         self.assertEqual(resp.status_code, 200, resp.content)
         self.assertEqual(mock_urlopen.call_count, 2)
 
+    @override_settings(
+        MS1_PUBLIC_KEY_URL="http://10.0.0.11:3001/api/auth/public-key",
+        MS1_JWT_PUBLIC_KEY="",
+    )
+    @patch("common.auth.urllib.request.urlopen")
+    def test_tries_fallback_urls_when_primary_url_fails(self, mock_urlopen) -> None:
+        mock_urlopen.side_effect = [
+            urllib.error.URLError("unreachable 10.0.0.11"),
+            _mock_http_response(json.dumps({"publicKey": PUBLIC_KEY_1})),
+        ]
+        key = refresh_ms1_public_key()
+        self.assertEqual(key, PUBLIC_KEY_1.strip())
+        self.assertEqual(mock_urlopen.call_count, 2)
+
 
 @override_settings(
     MS1_PUBLIC_KEY_URL="http://ms1:3001/api/auth/public-key",

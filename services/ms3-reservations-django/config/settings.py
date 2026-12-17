@@ -271,12 +271,26 @@ _raw_public_key = (
 )
 MS1_JWT_PUBLIC_KEY = _raw_public_key.replace("\\n", "\n").strip()
 JWT_PUBLIC_KEY = MS1_JWT_PUBLIC_KEY
+_ON_RAILWAY = "test" not in sys.argv and bool(
+    os.environ.get("RAILWAY_ENVIRONMENT") or os.environ.get("RAILWAY_PROJECT_ID")
+)
+_DEFAULT_PROD_MS1_KEY_URLS = (
+    "https://ms1-accounts-production-38008782.up.railway.app/api/auth/public-key,"
+    "http://ms1-accounts.railway.internal:3001/api/auth/public-key"
+    if _ON_RAILWAY
+    else "http://ms1-accounts-1:3001/api/auth/public-key,"
+    "http://ms1-accounts-2:3001/api/auth/public-key"
+)
 MS1_PUBLIC_KEY_URL = (
     ""
     if "test" in sys.argv
-    else os.environ.get(
-        "MS1_PUBLIC_KEY_URL",
-        "" if not DEBUG else "http://localhost:3001/api/auth/public-key",
+    else (
+        os.environ.get("MS1_PUBLIC_KEY_URL")
+        or (
+            _DEFAULT_PROD_MS1_KEY_URLS
+            if not DEBUG
+            else "http://localhost:3001/api/auth/public-key"
+        )
     ).strip()
 )
 if not MS1_JWT_PUBLIC_KEY and not MS1_PUBLIC_KEY_URL and not DEBUG and "test" not in sys.argv:
@@ -291,7 +305,12 @@ KEY_REFRESH_COOLDOWN_SECONDS = KEY_REFRESH_COOLDOWN_MS / 1000.0
 MS1_KEY_FETCH_TIMEOUT_SECONDS = float(os.environ.get("MS1_KEY_FETCH_TIMEOUT_SECONDS", "5"))
 
 # MS2 (catalogue/stock) — internal base URL for reserve/release/fetchOffer.
-MS2_URL = os.environ.get("MS2_URL", "http://localhost:3002").strip().rstrip("/") or "http://localhost:3002"
+_DEFAULT_MS2_URL = (
+    "https://ms2-catalogue-production-092700b7.up.railway.app"
+    if _ON_RAILWAY
+    else "http://localhost:3002"
+)
+MS2_URL = os.environ.get("MS2_URL", _DEFAULT_MS2_URL).strip().rstrip("/") or _DEFAULT_MS2_URL
 MS2_TIMEOUT_SECONDS = float(os.environ.get("MS2_TIMEOUT_SECONDS", "5"))
 
 

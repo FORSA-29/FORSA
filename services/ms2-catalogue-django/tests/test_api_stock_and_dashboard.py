@@ -349,7 +349,7 @@ class MerchantDashboardEndpointTests(APITestCase):
         )
         self.assertEqual(top["id"], active.id)
         self.assertEqual(top["discountedPrice"], 350)
-        self.assertEqual(top["thumbnailUrl"], "http://localhost:3002/media/primary.jpg")
+        self.assertEqual(top["thumbnailUrl"], "/media/primary.jpg")
         self.assertEqual(set(top["category"]), {"nameFr", "icon"})
 
         self.assertEqual(len(data["shops"]), 1)

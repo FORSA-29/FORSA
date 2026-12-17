@@ -14,9 +14,25 @@ Input validation still uses DRF serializers (see ``serializers.py``).
 
 from __future__ import annotations
 
+import re
+
 from common.values import iso_z, js_number
 
 from .models import Category, Offer, OfferPhoto
+
+
+def public_media_url(url: str | None) -> str | None:
+    """Return a relative ``/media/...`` path for MS2-hosted images.
+
+    Rewrites legacy absolute URLs (such as ``http://localhost:3002/media/...`` or
+    ``https://.../media/...``) so Vercel / Cloudflare / Vite proxies can serve
+    images uniformly without mixed-content or localhost failures.
+    """
+    if not url:
+        return url
+    value = str(url).strip()
+    match = re.match(r"^https?://[^/]+(/media/.*)$", value)
+    return match.group(1) if match else value
 
 
 def category_to_dict(category: Category) -> dict:
@@ -33,7 +49,7 @@ def category_to_dict(category: Category) -> dict:
 def photo_to_dict(photo: OfferPhoto) -> dict:
     return {
         "id": photo.id,
-        "url": photo.url,
+        "url": public_media_url(photo.url),
         "sortOrder": photo.sort_order,
     }
 
@@ -59,7 +75,7 @@ def offer_to_dict(offer: Offer) -> dict:
         "expiresAt": iso_z(offer.expires_at),
         "productExpiryDate": iso_z(offer.product_expiry_date),
         "status": offer.status,
-        "datePhotoUrl": offer.date_photo_url,
+        "datePhotoUrl": public_media_url(offer.date_photo_url),
         "rejectionReason": offer.rejection_reason,
         "createdAt": iso_z(offer.created_at),
         "updatedAt": iso_z(offer.updated_at),
@@ -120,7 +136,7 @@ def internal_offer_to_dict(offer: Offer, reserved_quantity: int) -> dict:
         "expiresAt": iso_z(offer.expires_at),
         "productExpiryDate": iso_z(offer.product_expiry_date),
         "status": offer.status,
-        "datePhotoUrl": offer.date_photo_url,
+        "datePhotoUrl": public_media_url(offer.date_photo_url),
         "rejectionReason": offer.rejection_reason,
         "createdAt": iso_z(offer.created_at),
         "updatedAt": iso_z(offer.updated_at),

@@ -29,7 +29,8 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 from common.auth import MS1Claims
 from common.errors import ApiError
 
-from .models import Offer, OfferPhoto, OfferStatus
+from .models import Offer, OfferPhoto, OfferStatus, StoredMedia
+from .presenters import public_media_url
 from .services import is_offer_owned_by_merchant
 
 ALLOWED_MIME_TYPES = ("image/jpeg", "image/png", "image/webp")
@@ -110,7 +111,18 @@ def _cleanup(paths: list[str]) -> None:
 
 
 def _media_url(filename: str) -> str:
-    return f"{settings.MEDIA_BASE_URL}/{filename}"
+    return public_media_url(f"{settings.MEDIA_BASE_URL.rstrip('/')}/{filename}")
+
+
+def _persist_stored_media(filename: str, path: str) -> None:
+    try:
+        raw = Path(path).read_bytes()
+    except OSError:
+        return
+    StoredMedia.objects.update_or_create(
+        filename=filename,
+        defaults={"mime_type": "image/jpeg", "content": raw},
+    )
 
 
 def add_offer_photos(claims: MS1Claims, offer_id: str, uploads: list) -> list[dict]:
@@ -182,7 +194,8 @@ def add_offer_photos(claims: MS1Claims, offer_id: str, uploads: list) -> list[di
             base_sort_order = (max_sort if max_sort is not None else -1) + 1
 
             created = []
-            for index, (filename, _path, size) in enumerate(compressed):
+            for index, (filename, path, size) in enumerate(compressed):
+                _persist_stored_media(filename, path)
                 photo = OfferPhoto.objects.create(
                     offer_id=offer_id,
                     url=_media_url(filename),
@@ -194,7 +207,7 @@ def add_offer_photos(claims: MS1Claims, offer_id: str, uploads: list) -> list[di
                 created.append(
                     {
                         "id": photo.id,
-                        "url": photo.url,
+                        "url": public_media_url(photo.url),
                         "sortOrder": photo.sort_order,
                     }
                 )
@@ -245,10 +258,12 @@ def set_date_photo(claims: MS1Claims, offer_id: str, upload) -> dict:
         )
 
     try:
-        offer.date_photo_url = _media_url(filename)
-        offer.save()
+        with transaction.atomic():
+            _persist_stored_media(filename, path)
+            offer.date_photo_url = _media_url(filename)
+            offer.save()
     except Exception:
         _cleanup([path])
         raise
 
-    return {"datePhotoUrl": offer.date_photo_url}
+    return {"datePhotoUrl": public_media_url(offer.date_photo_url)}

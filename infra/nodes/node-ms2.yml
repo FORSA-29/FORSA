@@ -29,7 +29,7 @@ x-ms2-env: &ms2-env
   DATABASE_URL: postgresql://${MS2_POSTGRES_USER:-ms2_user}:${MS2_POSTGRES_PASSWORD:?MS2_POSTGRES_PASSWORD must be set}@ms2-postgres:5432/${MS2_POSTGRES_DB:-ms2_catalogue}
   INTERNAL_API_KEY: ${INTERNAL_API_KEY:?INTERNAL_API_KEY must be set}
   # Vérification JWT RS256 (MS1) — URL publique OU PEM statique, jamais les deux vides en prod
-  MS1_PUBLIC_KEY_URL: ${MS1_PUBLIC_KEY_URL:-}
+  MS1_PUBLIC_KEY_URL: ${MS1_PUBLIC_KEY_URL:-http://ms1-accounts-1:3001/api/auth/public-key,http://ms1-accounts-2:3001/api/auth/public-key}
   MS1_JWT_PUBLIC_KEY: ${MS1_JWT_PUBLIC_KEY:-}
   JWT_ISSUER: ${JWT_ISSUER:-forsa-ms1-accounts}
   KEY_REFRESH_COOLDOWN_MS: ${KEY_REFRESH_COOLDOWN_MS:-60000}
@@ -40,7 +40,7 @@ x-ms2-env: &ms2-env
   RABBITMQ_DLX: ${RABBITMQ_DLX:-forsa.events.dlx}
   CORS_ORIGIN: ${CORS_ORIGIN:-*}
   # URL publique préfixée aux photos uploadées (gateway/Traefik sur S0)
-  MEDIA_BASE_URL: ${MEDIA_BASE_URL:-http://localhost:3002/media}
+  MEDIA_BASE_URL: ${MEDIA_BASE_URL:-/media}
   UPLOAD_DIR: /app/uploads
   MAX_FILE_SIZE_MB: ${MAX_FILE_SIZE_MB:-5}
 

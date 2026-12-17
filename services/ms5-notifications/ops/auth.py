@@ -39,7 +39,11 @@ def _fetch_public_key_from_ms1(url: str) -> str | None:
         0.5, float(getattr(settings, "MS1_KEY_FETCH_TIMEOUT_SECONDS", 5) or 5)
     )
     req = urllib.request.Request(
-        url, headers={"Accept": "application/json, text/plain"}
+        url,
+        headers={
+            "Accept": "application/json, text/plain",
+            "User-Agent": "FORSA-Service/1.0",
+        },
     )
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         if getattr(resp, "status", 200) != 200:
@@ -88,19 +92,40 @@ def _load_public_key() -> str:
         or ""
     ).strip()
     if configured_url:
-        try:
-            fetched = _fetch_public_key_from_ms1(configured_url)
-        except (urllib.error.URLError, TimeoutError, OSError, ValueError) as exc:
-            logger.warning(
-                "[MS5-Auth] Récupération clé publique MS1 impossible (%s) : %s",
-                configured_url,
-                exc,
+        candidate_urls = [u.strip() for u in configured_url.split(",") if u.strip()]
+        on_railway = bool(
+            os.environ.get("RAILWAY_ENVIRONMENT") or os.environ.get("RAILWAY_PROJECT_ID")
+        )
+        fallbacks = (
+            (
+                "https://ms1-accounts-production-38008782.up.railway.app/api/auth/public-key",
+                "http://ms1-accounts.railway.internal:3001/api/auth/public-key",
             )
-            fetched = None
-        if fetched:
-            _cached_public_key = fetched
-            logger.info("[MS5-Auth] Clé publique RS256 récupérée depuis MS1.")
-            return _cached_public_key
+            if on_railway
+            else (
+                "http://ms1-accounts-1:3001/api/auth/public-key",
+                "http://ms1-accounts-2:3001/api/auth/public-key",
+                "http://host.docker.internal:3001/api/auth/public-key",
+            )
+        )
+        for fallback in fallbacks:
+            if fallback not in candidate_urls:
+                candidate_urls.append(fallback)
+        fetched = None
+        for target_url in candidate_urls:
+            try:
+                fetched = _fetch_public_key_from_ms1(target_url)
+            except (urllib.error.URLError, TimeoutError, OSError, ValueError) as exc:
+                logger.warning(
+                    "[MS5-Auth] Récupération clé publique MS1 impossible (%s) : %s",
+                    target_url,
+                    exc,
+                )
+                continue
+            if fetched:
+                _cached_public_key = fetched
+                logger.info("[MS5-Auth] Clé publique RS256 récupérée depuis %s.", target_url)
+                return _cached_public_key
         logger.warning(
             "[MS5-Auth] Clé publique MS1 non récupérée, repli sur la configuration locale."
         )

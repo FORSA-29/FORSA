@@ -277,12 +277,26 @@ _raw_public_key = (
 )
 MS1_JWT_PUBLIC_KEY = _raw_public_key.replace("\\n", "\n").strip()
 JWT_PUBLIC_KEY = MS1_JWT_PUBLIC_KEY
+_ON_RAILWAY = "test" not in sys.argv and bool(
+    os.environ.get("RAILWAY_ENVIRONMENT") or os.environ.get("RAILWAY_PROJECT_ID")
+)
+_DEFAULT_PROD_MS1_KEY_URLS = (
+    "https://ms1-accounts-production-38008782.up.railway.app/api/auth/public-key,"
+    "http://ms1-accounts.railway.internal:3001/api/auth/public-key"
+    if _ON_RAILWAY
+    else "http://ms1-accounts-1:3001/api/auth/public-key,"
+    "http://ms1-accounts-2:3001/api/auth/public-key"
+)
 MS1_PUBLIC_KEY_URL = (
     ""
     if "test" in sys.argv
-    else os.environ.get(
-        "MS1_PUBLIC_KEY_URL",
-        "" if not DEBUG else "http://localhost:3001/api/auth/public-key",
+    else (
+        os.environ.get("MS1_PUBLIC_KEY_URL")
+        or (
+            _DEFAULT_PROD_MS1_KEY_URLS
+            if not DEBUG
+            else "http://localhost:3001/api/auth/public-key"
+        )
     ).strip()
 )
 if not MS1_JWT_PUBLIC_KEY and not MS1_PUBLIC_KEY_URL and not DEBUG and "test" not in sys.argv:
@@ -295,10 +309,6 @@ JWT_ISSUER = os.environ.get("JWT_ISSUER", "forsa-ms1-accounts").strip() or "fors
 KEY_REFRESH_COOLDOWN_MS = env_int("KEY_REFRESH_COOLDOWN_MS", 60000)
 KEY_REFRESH_COOLDOWN_SECONDS = KEY_REFRESH_COOLDOWN_MS / 1000.0
 MS1_KEY_FETCH_TIMEOUT_SECONDS = float(os.environ.get("MS1_KEY_FETCH_TIMEOUT_SECONDS", "5"))
-
-_ON_RAILWAY = "test" not in sys.argv and bool(
-    os.environ.get("RAILWAY_ENVIRONMENT") or os.environ.get("RAILWAY_PROJECT_ID")
-)
 
 
 def _resolve_service_base(primary_var: str, alias_var: str, fallback: str, *, origin_hint_var: str = "") -> str:

@@ -12,11 +12,15 @@ from __future__ import annotations
 import hmac
 import json
 import logging
+import os
+import sys
+import tempfile
 import threading
 import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 import jwt
@@ -96,10 +100,47 @@ def _fallback_pem_key() -> str | None:
     return None
 
 
+def _shared_key_cache_path() -> Path | None:
+    if "test" in sys.argv:
+        return None
+    svc = str(getattr(settings, "SERVICE_NAME", "ms2") or "ms2").replace("/", "_")
+    return Path(tempfile.gettempdir()) / f"forsa_{svc}_ms1_pubkey.pem"
+
+
+def _read_shared_public_key() -> str | None:
+    path = _shared_key_cache_path()
+    if path is None or not path.is_file():
+        return None
+    try:
+        pem = _normalize_pem(path.read_text(encoding="utf-8"))
+        return _validate_rsa_public_key(pem) if pem else None
+    except OSError:
+        return None
+
+
+def _write_shared_public_key(pem: str) -> None:
+    path = _shared_key_cache_path()
+    if path is None:
+        return
+    try:
+        tmp = path.with_suffix(".tmp")
+        tmp.write_text(pem, encoding="utf-8")
+        tmp.replace(path)
+    except OSError:
+        pass
+
+
 def get_active_public_key() -> str | None:
-    """Return the cached MS1 RSA public key, falling back to configured PEM."""
+    """Return the cached MS1 RSA public key, falling back to shared file / PEM."""
+    global _active_public_key
     with _key_lock:
         if _active_public_key:
+            return _active_public_key
+    shared = _read_shared_public_key()
+    if shared:
+        with _key_lock:
+            if not _active_public_key:
+                _active_public_key = shared
             return _active_public_key
     return _fallback_pem_key()
 
@@ -116,6 +157,8 @@ def set_active_public_key(key: str | None) -> None:
     normalized = _normalize_pem(key) if key is not None else None
     with _key_lock:
         _active_public_key = normalized
+    if normalized:
+        _write_shared_public_key(normalized)
 
 
 def reset_public_key_cache() -> None:
@@ -131,7 +174,10 @@ def _fetch_key_from_ms1(url: str) -> str | None:
     timeout = max(0.5, float(getattr(settings, "MS1_KEY_FETCH_TIMEOUT_SECONDS", 5.0)))
     req = urllib.request.Request(
         url,
-        headers={"Accept": "application/json, text/plain"},
+        headers={
+            "Accept": "application/json, text/plain",
+            "User-Agent": "FORSA-Service/1.0",
+        },
     )
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         status_code = getattr(resp, "status", 200)
@@ -165,6 +211,38 @@ def _fetch_key_from_ms1(url: str) -> str | None:
     return validated
 
 
+_DEFAULT_DOCKER_KEY_URLS = (
+    "http://ms1-accounts-1:3001/api/auth/public-key",
+    "http://ms1-accounts-2:3001/api/auth/public-key",
+    "http://host.docker.internal:3001/api/auth/public-key",
+)
+_DEFAULT_RAILWAY_KEY_URLS = (
+    "https://ms1-accounts-production-38008782.up.railway.app/api/auth/public-key",
+    "http://ms1-accounts.railway.internal:3001/api/auth/public-key",
+)
+
+
+def _candidate_key_urls() -> list[str]:
+    """MS1_PUBLIC_KEY_URL (comma-separated URLs), plus runtime fallbacks.
+
+    Returns an empty list when MS1_PUBLIC_KEY_URL is unset so unit tests running
+    with empty settings preserve static-PEM / no-network behaviour.
+    """
+    raw = str(getattr(settings, "MS1_PUBLIC_KEY_URL", "") or "")
+    configured = [u.strip() for u in raw.split(",") if u.strip()]
+    if not configured:
+        return []
+    on_railway = bool(
+        os.environ.get("RAILWAY_ENVIRONMENT") or os.environ.get("RAILWAY_PROJECT_ID")
+    )
+    fallbacks = _DEFAULT_RAILWAY_KEY_URLS if on_railway else _DEFAULT_DOCKER_KEY_URLS
+    urls: list[str] = []
+    for url in [*configured, *fallbacks]:
+        if url not in urls:
+            urls.append(url)
+    return urls
+
+
 def refresh_ms1_public_key(*, force: bool = False) -> str | None:
     """Fetch MS1's public key with single-flight deduplication and cooldown.
 
@@ -173,11 +251,14 @@ def refresh_ms1_public_key(*, force: bool = False) -> str | None:
     """
     global _active_public_key, _last_refresh_attempt, _in_flight_event
 
-    endpoint_url = getattr(settings, "MS1_PUBLIC_KEY_URL", "").strip()
-    if not endpoint_url:
+    endpoint_urls = _candidate_key_urls()
+    if not endpoint_urls:
         return get_active_public_key()
 
     cooldown = max(0.0, float(getattr(settings, "KEY_REFRESH_COOLDOWN_SECONDS", 60.0)))
+    # Sans clé en cache, réessayer vite (3 s max) au lieu de bloquer 60 s en 503.
+    if not get_active_public_key():
+        cooldown = min(cooldown, 3.0)
 
     with _key_lock:
         if _in_flight_event is not None:
@@ -201,18 +282,28 @@ def refresh_ms1_public_key(*, force: bool = False) -> str | None:
             leader = True
 
     if not leader:
-        wait_event.wait(timeout=max(1.0, float(getattr(settings, "MS1_KEY_FETCH_TIMEOUT_SECONDS", 5.0)) + 1.0))
+        wait_event.wait(timeout=max(1.0, float(getattr(settings, "MS1_KEY_FETCH_TIMEOUT_SECONDS", 5.0)) + 2.0))
         return get_active_public_key()
 
     fetched_key: str | None = None
     try:
-        fetched_key = _fetch_key_from_ms1(endpoint_url)
-        if fetched_key:
-            with _key_lock:
-                _active_public_key = fetched_key
-            logger.info("Refreshed MS1 RS256 public key from %s", endpoint_url)
-    except (urllib.error.URLError, TimeoutError, OSError, ValueError) as exc:
-        logger.warning("Failed to refresh MS1 public key from %s: %s", endpoint_url, exc)
+        for endpoint_url in endpoint_urls:
+            try:
+                fetched_key = _fetch_key_from_ms1(endpoint_url)
+            except (urllib.error.URLError, TimeoutError, OSError, ValueError) as exc:
+                logger.warning("Failed to refresh MS1 public key from %s: %s", endpoint_url, exc)
+                continue
+            if fetched_key:
+                with _key_lock:
+                    _active_public_key = fetched_key
+                _write_shared_public_key(fetched_key)
+                logger.info("Refreshed MS1 RS256 public key from %s", endpoint_url)
+                break
+        if not fetched_key:
+            logger.error(
+                "MS1 public key unreachable on every URL tried: %s",
+                ", ".join(endpoint_urls),
+            )
     finally:
         with _key_lock:
             if _in_flight_event is wait_event:
