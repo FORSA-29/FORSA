@@ -296,6 +296,7 @@ class RegisterView(APIView):
                 email=email,
                 password=password,
                 full_name=full_name.strip(),
+                email_verified_at=timezone.now(),
                 roles=initial_roles,
                 active_mode=initial_mode,
                 status="ACTIVE",
@@ -593,15 +594,13 @@ class TelegramVerifyView(APIView):
             )
             if user.active_mode != target_mode:
                 updates["active_mode"] = target_mode
-            pending_email_to_verify: str | None = None
             if normalized_email and not user.email:
-                updates["pending_email"] = normalized_email
-                pending_email_to_verify = normalized_email
+                updates["email"] = normalized_email
+                updates["pending_email"] = None
+                updates["email_verified_at"] = timezone.now()
             if updates:
                 User.objects.filter(id=user.id).update(**updates)
                 user.refresh_from_db()
-            if pending_email_to_verify:
-                initiate_email_verification(user.id, pending_email_to_verify)
         else:
             full_name: str | None = None
             if isinstance(raw_full_name, str) and raw_full_name.strip():
@@ -631,11 +630,11 @@ class TelegramVerifyView(APIView):
             with transaction.atomic():
                 user = User.objects.create_user(
                     phone_e164=phone,
-                    email=None,
-                    pending_email=normalized_email,
+                    email=normalized_email,
+                    pending_email=None,
                     password=password,
                     full_name=full_name,
-                    email_verified_at=None,
+                    email_verified_at=timezone.now() if normalized_email else None,
                     roles=initial_roles,
                     active_mode=initial_mode,
                     status="ACTIVE",
@@ -646,8 +645,6 @@ class TelegramVerifyView(APIView):
                     push_enabled=True,
                     telegram_notifications=True,
                 )
-            if normalized_email:
-                initiate_email_verification(user.id, normalized_email)
             _publish_user_registered(
                 user_id=user.id,
                 email=normalized_email or user.email,

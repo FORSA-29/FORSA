@@ -363,10 +363,10 @@ class AuthEndpointsTest(TestCase):
         )
         self.assertEqual(verify.status_code, 200)
         body = verify.json()
-        self.assertIsNone(body["user"]["email"])
-        self.assertEqual(body["user"]["pendingEmail"], "inscr@forsa.dz")
+        self.assertEqual(body["user"]["email"], "inscr@forsa.dz")
+        self.assertIsNone(body["user"]["pendingEmail"])
         self.assertEqual(body["user"]["fullName"], "Nadia Test")
-        self.assertFalse(body["user"]["emailVerified"])
+        self.assertTrue(body["user"]["emailVerified"])
 
         created = User.objects.get(phone_e164="+213555443322")
         self.assertTrue(created.has_usable_password())
@@ -379,17 +379,8 @@ class AuthEndpointsTest(TestCase):
         )
         self.assertEqual(dup.status_code, 409)
 
-        email_ch = AuthChallenge.objects.get(
-            user_id=str(created.id),
-            purpose=ChallengePurpose.EMAIL_VERIFY,
-            status=ChallengeStatus.PENDING,
-        )
-        AuthChallenge.objects.filter(id=email_ch.id).update(code_hash=hash_string("654321"))
-
         authed = APIClient()
         authed.credentials(HTTP_AUTHORIZATION=f"Bearer {body['accessToken']}")
-        email_ok = authed.post("/api/auth/email/verify", {"code": "654321"}, format="json")
-        self.assertEqual(email_ok.status_code, 200)
 
         me = authed.get("/api/users/me")
         self.assertEqual(me.status_code, 200)
@@ -710,7 +701,7 @@ class AuthCookieSessionTest(TestCase):
 
     def test_cookie_alone_authenticates_api_calls(self) -> None:
         self._login()
-        # Aucun en-tête Authorization : seul le cookie doit suffire.
+        # Aucun en-tÃªte Authorization : seul le cookie doit suffire.
         me = self.client.get("/api/users/me")
         self.assertEqual(me.status_code, 200)
         self.assertEqual(me.json()["user"]["email"], "cookie@forsa.dz")
@@ -730,6 +721,6 @@ class AuthCookieSessionTest(TestCase):
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.cookies["forsa_access"]["max-age"], 0)
         self.assertEqual(res.cookies["forsa_refresh"]["max-age"], 0)
-        # Le cookie d'accès effacé ne doit plus authentifier.
+        # Le cookie d'accÃ¨s effacÃ© ne doit plus authentifier.
         self.client.cookies.clear()
         self.assertEqual(self.client.get("/api/users/me").status_code, 401)
