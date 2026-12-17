@@ -140,25 +140,35 @@ def build_databases() -> dict:
         from urllib.parse import parse_qs
 
         query = parse_qs(parsed.query or "")
+        hostname = parsed.hostname or "localhost"
+        port = parsed.port or 5432
+        is_supabase_pooler = "pooler.supabase.com" in hostname.lower()
+        if is_supabase_pooler and port == 5432:
+            port = 6543
+        is_tx_pooler = is_supabase_pooler and port == 6543
+
         options: dict[str, object] = {"connect_timeout": 5}
         sslmode = (query.get("sslmode") or [None])[0]
         if sslmode:
             options["sslmode"] = sslmode
-        default_conn_max_age = (
-            0 if "pooler.supabase.com" in (parsed.hostname or "").lower() else 60
-        )
-        return {
-            "default": {
-                "ENGINE": "django.db.backends.postgresql",
-                "NAME": (parsed.path or "/ms3_reservations").lstrip("/"),
-                "USER": unquote(parsed.username or ""),
-                "PASSWORD": unquote(parsed.password or ""),
-                "HOST": parsed.hostname or "localhost",
-                "PORT": str(parsed.port or 5432),
-                "OPTIONS": options,
-                "CONN_MAX_AGE": env_int("DB_CONN_MAX_AGE", default_conn_max_age),
-            }
+        elif "supabase.com" in hostname.lower():
+            options["sslmode"] = "require"
+        if is_tx_pooler:
+            options["prepare_threshold"] = None
+
+        cfg: dict[str, object] = {
+            "ENGINE": "django.db.backends.postgresql",
+            "NAME": (parsed.path or "/ms3_reservations").lstrip("/"),
+            "USER": unquote(parsed.username or ""),
+            "PASSWORD": unquote(parsed.password or ""),
+            "HOST": hostname,
+            "PORT": str(port),
+            "OPTIONS": options,
+            "CONN_MAX_AGE": 0 if is_tx_pooler else env_int("DB_CONN_MAX_AGE", 60),
         }
+        if is_tx_pooler:
+            cfg["DISABLE_SERVER_SIDE_CURSORS"] = True
+        return {"default": cfg}
     if parsed.scheme == "sqlite":
         path = raw_url.replace("sqlite:///", "", 1) or str(BASE_DIR / "db.sqlite3")
         return {

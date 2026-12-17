@@ -144,23 +144,36 @@ if DATABASE_URL and not USE_SQLITE and not IS_TEST:
     if parsed.scheme not in {"postgres", "postgresql"}:
         raise RuntimeError("MS1: DATABASE_URL doit pointer vers PostgreSQL.")
     query = parse_qs(parsed.query or "")
-    options: dict[str, object] = {}
+    hostname = parsed.hostname or "localhost"
+    port = parsed.port or 5432
+    is_supabase_pooler = "pooler.supabase.com" in hostname.lower()
+    if is_supabase_pooler and port == 5432:
+        port = 6543
+    is_tx_pooler = is_supabase_pooler and port == 6543
+
+    options: dict[str, object] = {"connect_timeout": 5}
     sslmode = (query.get("sslmode") or [None])[0]
     if sslmode:
         options["sslmode"] = sslmode
-    DATABASES = {
-        "default": {
-            "ENGINE": "django.db.backends.postgresql",
-            "NAME": unquote(parsed.path.lstrip("/")) or "forsa_ms1_accounts",
-            "USER": unquote(parsed.username or ""),
-            "PASSWORD": unquote(parsed.password or ""),
-            "HOST": parsed.hostname or "localhost",
-            "PORT": str(parsed.port or 5432),
-            "OPTIONS": options,
-            "CONN_MAX_AGE": 300,
-            "CONN_HEALTH_CHECKS": True,
-        }
+    elif "supabase.com" in hostname.lower():
+        options["sslmode"] = "require"
+    if is_tx_pooler:
+        options["prepare_threshold"] = None
+
+    default_db: dict[str, object] = {
+        "ENGINE": "django.db.backends.postgresql",
+        "NAME": unquote(parsed.path.lstrip("/")) or "forsa_ms1_accounts",
+        "USER": unquote(parsed.username or ""),
+        "PASSWORD": unquote(parsed.password or ""),
+        "HOST": hostname,
+        "PORT": str(port),
+        "OPTIONS": options,
+        "CONN_MAX_AGE": 0 if is_tx_pooler else 300,
+        "CONN_HEALTH_CHECKS": not is_tx_pooler,
     }
+    if is_tx_pooler:
+        default_db["DISABLE_SERVER_SIDE_CURSORS"] = True
+    DATABASES = {"default": default_db}
 else:
     DATABASES = {
         "default": {
