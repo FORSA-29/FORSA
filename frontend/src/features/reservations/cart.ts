@@ -77,8 +77,13 @@ function canSyncCustomerCart(): boolean {
     const user = getStoredUser() as { role?: string; activeMode?: string; roles?: string[] } | null;
     if (!user) return false;
     const role = (user.role || '').toUpperCase();
-    if (role === 'ADMIN') return false;
-    if (user.activeMode === 'merchant') return false;
+    const roles = Array.isArray(user.roles) ? user.roles.map((r) => String(r).toUpperCase()) : [];
+    if (role === 'ADMIN' || roles.includes('ADMIN')) return false;
+    const activeMode = (localStorage.getItem('forsa_active_mode') || user.activeMode || '').toLowerCase();
+    if (activeMode === 'merchant' || activeMode === 'admin') return false;
+    if (typeof window !== 'undefined' && (window.location.pathname.startsWith('/merchant') || window.location.pathname.startsWith('/admin'))) {
+      return false;
+    }
     return true;
   } catch {
     return false;

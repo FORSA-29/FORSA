@@ -58,7 +58,7 @@ const OfferRow: React.FC<OfferRowProps> = ({ offer, onDelete }) => {
   return (
     <li className={`-mx-3 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-[18px] px-3 py-3 transition-colors hover:bg-white/60 sm:py-5 xl:grid ${ROW_GRID}`}>
       {/* Offre */}
-      <div className="flex min-w-0 flex-1 items-center gap-3 sm:min-w-[230px] sm:gap-3.5">
+      <div className="flex min-w-0 flex-1 items-center gap-3 sm:min-w-[200px] sm:gap-3.5 xl:min-w-0">
         <div className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-[14px] bg-[#EAF3E4] sm:size-[56px]">
           {photoUrl && !photoError ? (
             <img
@@ -80,7 +80,7 @@ const OfferRow: React.FC<OfferRowProps> = ({ offer, onDelete }) => {
       </div>
 
       {/* Prix */}
-      <div className="min-w-[120px]">
+      <div className="min-w-[120px] xl:min-w-0">
         <p className="text-[13px] font-bold leading-snug sm:text-[15px]">{formatPrice(offer.discountedPrice)}</p>
         {offer.discountPercent > 0 && (
           <p className="mt-0.5 text-[12px] text-[#68756E]">
@@ -91,7 +91,7 @@ const OfferRow: React.FC<OfferRowProps> = ({ offer, onDelete }) => {
       </div>
 
       {/* Stock */}
-      <div className="min-w-[130px]">
+      <div className="min-w-[130px] xl:min-w-0">
         <p className="text-[13px] leading-snug">
           <span className="text-[15px] font-bold">{offer.quantityAvailable}</span>
           <span className="text-[#68756E]"> / {offer.quantityInitial} restants</span>

@@ -137,6 +137,16 @@ def build_databases() -> dict:
 
     parsed = urlparse(raw_url)
     if parsed.scheme in {"postgres", "postgresql"}:
+        from urllib.parse import parse_qs
+
+        query = parse_qs(parsed.query or "")
+        options: dict[str, object] = {"connect_timeout": 5}
+        sslmode = (query.get("sslmode") or [None])[0]
+        if sslmode:
+            options["sslmode"] = sslmode
+        default_conn_max_age = (
+            0 if "pooler.supabase.com" in (parsed.hostname or "").lower() else 60
+        )
         return {
             "default": {
                 "ENGINE": "django.db.backends.postgresql",
@@ -145,7 +155,8 @@ def build_databases() -> dict:
                 "PASSWORD": unquote(parsed.password or ""),
                 "HOST": parsed.hostname or "localhost",
                 "PORT": str(parsed.port or 5432),
-                "CONN_MAX_AGE": env_int("DB_CONN_MAX_AGE", 60),
+                "OPTIONS": options,
+                "CONN_MAX_AGE": env_int("DB_CONN_MAX_AGE", default_conn_max_age),
             }
         }
     if parsed.scheme == "sqlite":

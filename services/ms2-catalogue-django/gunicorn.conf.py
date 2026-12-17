@@ -26,8 +26,11 @@ host = os.environ.get("HOST", "0.0.0.0")
 port = os.environ.get("PORT", "3002")
 
 bind = f"{host}:{port}"
-workers = int(os.environ.get("GUNICORN_WORKERS", "2"))
-threads = int(os.environ.get("GUNICORN_THREADS", "4"))
+_on_railway = bool(
+    os.environ.get("RAILWAY_ENVIRONMENT") or os.environ.get("RAILWAY_PROJECT_ID")
+)
+workers = int(os.environ.get("GUNICORN_WORKERS", "1" if _on_railway else "2"))
+threads = int(os.environ.get("GUNICORN_THREADS", "6" if _on_railway else "4"))
 worker_class = "gthread"
 timeout = int(os.environ.get("GUNICORN_TIMEOUT", "60"))
 graceful_timeout = 10

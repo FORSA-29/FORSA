@@ -48,8 +48,16 @@ const SessionBootstrap: React.FC<{ children: React.ReactNode }> = ({ children })
       // Le refresh token vit dans un cookie `HttpOnly` : impossible de savoir
       // depuis JavaScript s'il existe. On tente donc toujours la restauration ;
       // un visiteur anonyme reçoit simplement un 401 (aucun jeton en mémoire).
-      await restoreAuthSession();
-      if (active) setReady(true);
+      // Garde-fou : ne jamais bloquer indéfiniment l'interface si le backend met
+      // plus de 4 secondes à répondre au démarrage.
+      try {
+        await Promise.race([
+          restoreAuthSession(),
+          new Promise<void>((resolve) => setTimeout(resolve, 4000)),
+        ]);
+      } finally {
+        if (active) setReady(true);
+      }
     };
 
     void bootstrap();

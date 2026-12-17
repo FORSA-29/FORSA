@@ -81,9 +81,15 @@ def media(request: HttpRequest, path: str):
         clean_name = os.path.basename((path or "").strip("/"))
         if not clean_name or clean_name != (path or "").strip("/"):
             raise
+        from django.db import DatabaseError, close_old_connections
+
         from catalogue.models import StoredMedia
 
-        asset = StoredMedia.objects.filter(filename=clean_name).first()
+        try:
+            close_old_connections()
+            asset = StoredMedia.objects.filter(filename=clean_name).first()
+        except DatabaseError as exc:
+            raise Http404("Media temporarily unavailable.") from exc
         if asset is None:
             raise
         raw = bytes(asset.content)

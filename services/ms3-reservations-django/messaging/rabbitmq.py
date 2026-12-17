@@ -156,7 +156,7 @@ def is_rabbitmq_connected() -> bool:
                 _connection.process_data_events(time_limit=0)
                 if getattr(_connection, "is_open", False) and getattr(_channel, "is_open", False):
                     return True
-            except (pika.exceptions.AMQPError, OSError):
+            except (pika.exceptions.AMQPError, OSError, Exception):
                 _reset_connection_unlocked()
                 return False
 
@@ -169,7 +169,7 @@ def is_rabbitmq_connected() -> bool:
         try:
             _ensure_publisher_channel_unlocked()
             return True
-        except (pika.exceptions.AMQPError, OSError) as exc:
+        except (pika.exceptions.AMQPError, OSError, Exception) as exc:
             _last_connect_failure = time.monotonic()
             _reset_connection_unlocked()
             logger.warning("RabbitMQ readiness probe failed: %s", exc)
